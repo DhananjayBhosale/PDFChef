@@ -73,7 +73,7 @@ The kit is `components/Tool/`. A tool builds its controls as local constants and
   main `action`, and `progress` for while it runs (`ProgressLine`, with Cancel).
 - **Results:** do nothing special. The result strip draws itself into the screen's action area.
 - **Never remove a control.** A setting may move behind a slot or into a chip, but
-  `npm run test:browser:ui-controls` compares every tool against `inventory/today.json` and
+  `npm run test:browser:ui-controls` compares every tool against `tests/fixtures/ui/controls-baseline.json` and
   `--touch` checks the 48 px touch floor.
 
 ### Strings and translation

@@ -280,6 +280,40 @@ export const Dashboard: React.FC = () => {
     return () => window.removeEventListener('scroll', remember);
   }, []);
 
+  // The six category chips: one row when they fit. When they do not (German, a narrow phone),
+  // equal columns, so six chips make full rows and none drops onto a row alone (fix round
+  // 2 Dec 2026, item 11). Measured from each label's own width and the space the bar may take,
+  // so the choice never depends on the layout it picks.
+  const categoryBarRef = useRef<HTMLDivElement>(null);
+  const [categoryColumns, setCategoryColumns] = useState(0);
+  useLayoutEffect(() => {
+    const bar = categoryBarRef.current;
+    const holder = bar?.parentElement;
+    if (!bar || !holder) return undefined;
+    const px = (value: string) => parseFloat(value) || 0;
+    const measure = () => {
+      const barStyle = getComputedStyle(bar);
+      const holderStyle = getComputedStyle(holder);
+      const space = holder.clientWidth - px(holderStyle.paddingLeft) - px(holderStyle.paddingRight)
+        - px(barStyle.paddingLeft) - px(barStyle.paddingRight) - px(barStyle.borderLeftWidth) - px(barStyle.borderRightWidth);
+      const gap = px(barStyle.columnGap);
+      const widths = (Array.from(bar.children) as HTMLElement[]).map((chip) => {
+        const chipStyle = getComputedStyle(chip);
+        const label = chip.firstElementChild as HTMLElement | null;
+        return Math.max(px(chipStyle.minWidth), (label?.getBoundingClientRect().width ?? 0) + px(chipStyle.paddingLeft) + px(chipStyle.paddingRight));
+      });
+      const row = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, widths.length - 1);
+      const widest = Math.max(0, ...widths);
+      setCategoryColumns(row <= space + 0.5 ? 0 : widest * 3 + gap * 2 <= space + 0.5 ? 3 : 2);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(holder);
+    (Array.from(bar.children) as HTMLElement[]).forEach((chip) => { if (chip.firstElementChild) observer.observe(chip.firstElementChild); });
+    return () => observer.disconnect();
+  }, [revision]);
+
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = { All: tools.length, Create: 0, Edit: 0, Convert: 0, Secure: 0, Optimize: 0 };
     for (const tool of tools) counts[tool.category] += 1;
@@ -476,8 +510,8 @@ export const Dashboard: React.FC = () => {
           </p>
 
           {/* 46px shell, 3px inset, 38px segments. Where the six don't fit one row (German,
-              a narrow phone, large text) the strip wraps to a second row instead of scrolling
-              a category out of reach (T-11, DESIGN.md); the row gap is wider than the 48px
+              a narrow phone, large text) the strip becomes equal columns, two full rows of three,
+              instead of scrolling a category out of reach (T-11, DESIGN.md); the row gap is wider than the 48px
               hit extension so two rows never share a target. The segments grow to fill each row.
               On desktop the segments keep their own width with the same padding, so the
               labels sit evenly apart (T-16).
@@ -487,9 +521,15 @@ export const Dashboard: React.FC = () => {
               stays, on the label, because selection is one of the things the
               accent is for. */}
           <div
+            ref={categoryBarRef}
             role="group"
             aria-label={t("dashboard.filter.tools.by.category.72789b")}
-            className="mt-3 flex w-full flex-wrap items-stretch gap-x-[2px] gap-y-[12px] rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sunken)] p-[3px] md:w-fit md:max-w-full"
+            data-wrapped={categoryColumns ? categoryColumns : undefined}
+            style={categoryColumns ? { gridTemplateColumns: `repeat(${categoryColumns}, minmax(0, 1fr))` } : undefined}
+            className={cx(
+              'mt-3 w-full items-stretch gap-x-[2px] gap-y-[12px] rounded-[20px] border border-[var(--border-hairline)] bg-[var(--surface-sunken)] p-[3px] md:w-fit md:max-w-full',
+              categoryColumns ? 'grid' : 'flex flex-wrap',
+            )}
           >
             {categoryOrder.map((item) => {
               const selected = item === category;

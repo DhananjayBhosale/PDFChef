@@ -32,6 +32,7 @@ import { useReplaceOnDrop } from '../../hooks/useFileDrop';
 import { formatPercent } from '../../services/i18n/core.ts';
 import { useRemembered, useRememberedFields } from '../Tool/useRemembered';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';
+import { pageCanvasContext } from '../../services/pageCanvas';
 
 /** The page phrases this sentence owns (plan 2.14). */
 const IMAGE_PAGE_KEYS: PageKeys = {
@@ -87,7 +88,7 @@ const PageImagePreview: React.FC<{
       const viewport = page.getViewport({ scale: getPdfRenderScale(page, scale) });
       canvas.width = viewport.width;
       canvas.height = viewport.height;
-      const context = canvas.getContext('2d');
+      const context = pageCanvasContext(canvas);
       if (!context) return;
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, canvas.width, canvas.height);
@@ -701,6 +702,7 @@ export const PDFToImage: React.FC = () => {
         : selectedEmbeddedImages.length > 0 ? 'sentence.pdfToImage.embedded' : 'sentence.pdfToImage.embeddedNone'}
       groupLabel={t('sentence.groupLabel', { tool: title })}
       disabled={status.isProcessing}
+      form="sentence"
       slots={{ what: whatSlot }}
     />
   ) : config.format === 'image/png' ? (
@@ -709,13 +711,16 @@ export const PDFToImage: React.FC = () => {
       template={exportPageCount === 1 ? 'sentence.pdfToImage.losslessOne' : 'sentence.pdfToImage.lossless'}
       groupLabel={t('sentence.groupLabel', { tool: title })}
       disabled={status.isProcessing}
+      form="sentence"
       slots={{ what: whatSlot, format: formatSlot, scale: scaleSlot }}
     />
   ) : (
+    // Always a sentence, never rows, however long (owner, 2 Dec 2026: "sentence format only, always").
     <Sentence
       template={exportPageCount === 1 ? 'sentence.pdfToImage.lossyOne' : 'sentence.pdfToImage.lossy'}
       groupLabel={t('sentence.groupLabel', { tool: title })}
       disabled={status.isProcessing}
+      form="sentence"
       slots={{ what: whatSlot, format: formatSlot, quality: qualitySlot, scale: scaleSlot }}
     />
   );

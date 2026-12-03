@@ -11,7 +11,8 @@ const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 test('items 1, 2, 7-10: the strip stays in its slot, Open PDF previews, and the cards fit', () => {
   // StrictMode's second mount registers the slot again (the strip covered Save PDF in development).
-  assert.match(read('components/UI/resultSlot.ts'), /if \(latest\.current && !element\.current && enabledRef\.current\) register\(latest\.current\);/);
+  assert.match(read('components/UI/elementSlot.ts'), /if \(latest\.current && !element\.current && enabledRef\.current\) register\(latest\.current\);/);
+  assert.match(read('components/UI/resultSlot.ts'), /= createElementSlot\(\);/);
   // Open PDF on a tool screen shows the result over the tool instead of leaving it.
   const output = read('components/UI/OutputCenter.tsx');
   assert.match(output, /if \(!openTools && slotTarget\) \{[^}]*setPreviewFile\(file\);/s);

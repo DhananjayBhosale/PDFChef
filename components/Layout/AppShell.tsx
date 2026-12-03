@@ -46,6 +46,17 @@ const isKeyboardEditable = (element: Element | null) =>
   element instanceof HTMLElement && element.matches(KEYBOARD_EDITABLE_SELECTOR);
 
 /**
+ * A tool screen shrinks to the room above the keyboard (tool.css `.tk-screen`, fix round 2 Dec 2026,
+ * item 4): the field being typed in is scrolled into that room. Not a paragraph being edited (Edit
+ * PDF keeps its own place) and nothing outside a tool screen (cards and sheets place their fields).
+ */
+const revealTypedField = () => {
+  const field = document.activeElement;
+  if (!(field instanceof HTMLElement) || field.isContentEditable || !field.closest('.tk-screen')) return;
+  field.scrollIntoView({ block: 'nearest' });
+};
+
+/**
  * Some mobile WebViews overlay the keyboard instead of resizing the layout
  * viewport, and iOS additionally scrolls the *visual* viewport to reveal a
  * focused editable. Mirror both into CSS, without React state or rerenders:
@@ -76,7 +87,9 @@ const useVisualViewportInsets = () => {
       const coveredHeight = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
       const unzoomed = Math.abs(viewport.scale - 1) <= 0.05;
       const editing = isKeyboardEditable(document.activeElement);
-      const keyboardVisible = editing && unzoomed && coveredHeight >= 80;
+      // The keyboard is judged by its own height: iOS may push the page up by most of it, and the
+      // little it still covers (under 80 px) can hold the main action.
+      const keyboardVisible = editing && unzoomed && layoutHeight - viewport.height >= 80;
       const nextInset = keyboardVisible ? Math.round(coveredHeight) : 0;
       if (!editing) restingHeights.set(window.innerWidth, window.innerHeight);
       const restingHeight = restingHeights.get(window.innerWidth);
@@ -85,13 +98,16 @@ const useVisualViewportInsets = () => {
       const typing = keyboardVisible || (editing && (restingHeight === undefined
         ? currentTyping
         : restingHeight - window.innerHeight >= 120));
-      if (typing !== currentTyping) {
+      const typingChanged = typing !== currentTyping;
+      if (typingChanged) {
         currentTyping = typing;
         document.documentElement.toggleAttribute('data-chef-keyboard', typing);
       }
       // While the reader is pinch-zoomed the offset is theirs to pan, so leave the chrome alone
       // and only follow the viewport when the page is at its natural scale.
       const nextOffsetTop = unzoomed ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
+      // The keyboard came up, or the room above it changed while typing.
+      const moved = typing && (typingChanged || nextInset !== currentInset || nextOffsetTop !== currentOffsetTop);
 
       if (nextInset !== currentInset) {
         currentInset = nextInset;
@@ -101,6 +117,8 @@ const useVisualViewportInsets = () => {
         currentOffsetTop = nextOffsetTop;
         rootStyle.setProperty('--chef-viewport-offset-top', `${nextOffsetTop}px`);
       }
+      // After the new values are set, so the screen has its new height when the field is placed.
+      if (moved) revealTypedField();
     };
 
     const scheduleUpdate = () => {

@@ -9,8 +9,10 @@ import { fitMiddleName } from './format';
  * line, so it never does).
  */
 export const middleFit = (box: HTMLElement, name: string): string | null => {
-  const room = box.clientWidth;
-  if (room <= 0 || typeof document === 'undefined') return null;
+  if (box.clientWidth <= 0 || typeof document === 'undefined') return null;
+  // clientWidth drops the fraction: a box exactly as wide as its name (Read PDF's header, 125.4 px)
+  // measured 125 and cut a name that fits ("qa-1…pages.pdf", 3 Dec 2026). Within a pixel is a fit.
+  const room = box.clientWidth + 1;
   const probe = document.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;inset-inline-start:0;top:0;pointer-events:none';

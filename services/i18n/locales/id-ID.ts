@@ -303,7 +303,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Situs web: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Baca Kebijakan Privasi",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Alat PDF Privat",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Alat PDF privat yang berjalan di browser Anda. Gabungkan, pisahkan, konversi, edit, amankan, dan optimalkan PDF secara lokal.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Gabungkan, pisahkan, kompres, edit, dan tanda tangani PDF di perangkat Anda sendiri. Tanpa unggahan, tanpa akun. Di web, Android, dan iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Lihat PDF Online | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Buka dan lihat PDF secara privat di PDF Chef, lalu kirim file saat ini ke alat pengeditan, penandatanganan, kompresi, dan alat lainnya.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Kompres PDF - Perkecil Ukuran File Online | PDF Chef",
@@ -1411,7 +1411,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Halaman akhir {v0} di luar rentang (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Halaman awal harus kurang dari atau sama dengan halaman akhir.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "PDF yang dipilih tidak memiliki halaman.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Halaman ini tidak dapat diperiksa untuk menemukan kotak isian. Coba halaman lain, atau gambar kotak sendiri.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Tambahkan setidaknya satu bidang formulir sebelum mengekspor.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "PDF yang dipilih tidak memiliki halaman.",
   "image-browser.image.could.not.be.decoded.7984a8": "Gambar tidak dapat didekodekan",
@@ -2447,5 +2446,9 @@ export default {
   "sentence.makePdf.export": {
     "other": "Ekspor {count} halaman sebagai {name}."
   },
-  "sentence.watermark.short": "Bubuhkan {text} {color} dengan ukuran {size}, {look}."
+  "sentence.watermark.short": "Bubuhkan {text} {color} dengan ukuran {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

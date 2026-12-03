@@ -306,7 +306,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Webbplats: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Läs integritetspolicyn",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Privata PDF-verktyg",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Privata PDF-verktyg som körs i din webbläsare. Slå samman, dela, konvertera, redigera, skydda och optimera PDF-filer lokalt.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Slå samman, dela, komprimera, redigera och signera PDF-filer på din egen enhet. Inga uppladdningar, inget konto. På webben, Android och iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Visa PDF online | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Öppna och visa PDF-filer privat i PDF Chef, och skicka sedan den aktuella filen vidare till redigering, signering, komprimering och andra verktyg.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Komprimera PDF - Minska filstorlek online | PDF Chef",
@@ -1435,7 +1435,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Slutsidan {v0} ligger utanför intervallet (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Startsidan måste vara mindre än eller lika med slutsidan.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Den valda PDF-filen har inga sidor.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Det gick inte att söka igenom den här sidan efter ifyllbara fält. Prova en annan sida eller rita fälten själv.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Lägg till minst ett formulärfält före export.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Den valda PDF-filen har inga sidor.",
   "image-browser.image.could.not.be.decoded.7984a8": "Bilden kunde inte avkodas",
@@ -2544,5 +2543,9 @@ export default {
     "one": "Exportera den här sidan som {name}.",
     "other": "Exportera de här {count} sidorna som {name}."
   },
-  "sentence.watermark.short": "Stämpla {text} {color} i {size}, {look}."
+  "sentence.watermark.short": "Stämpla {text} {color} i {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

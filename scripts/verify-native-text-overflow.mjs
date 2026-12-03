@@ -49,6 +49,8 @@ try {
   assert.ok(address && typeof address !== 'string');
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
+  // Its own Vite server compiles the editor on first load, which takes over 30 s on a busy Mac.
+  page.setDefaultTimeout(120_000);
   await page.goto(`http://127.0.0.1:${address.port}`);
   const cases = [
     ...[0, 90, 180, 270].map((rotate) => ({

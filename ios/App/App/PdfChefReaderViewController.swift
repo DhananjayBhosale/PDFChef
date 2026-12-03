@@ -7,6 +7,69 @@ enum PdfChefReaderResult {
     case batched(Int)
 }
 
+/// PDF Chef colours from assets/design-tokens.css (light / dark), so the native reader
+/// looks like the in-app Read PDF screen and not like a system viewer.
+enum PdfChefBrand {
+    static let paper = color(light: 0xFAF7F2, dark: 0x14120F)        // --surface-canvas
+    static let sunken = color(light: 0xF2EDE5, dark: 0x24201B)       // --surface-sunken
+    static let raised = color(light: 0xFFFFFF, dark: 0x1C1915)       // --surface-raised
+    static let hairline = color(light: 0xE6DFD4, dark: 0x332D25)     // --border-hairline
+    static let ink = color(light: 0x1D1A16, dark: 0xF4EEE4)          // --text-primary
+    static let inkSecondary = color(light: 0x57504A, dark: 0xBFB4A5) // --text-secondary
+    static let inkTertiary = color(light: 0x6F665C, dark: 0x9E9385)  // --text-tertiary
+    static let accent = color(light: 0xC23A22, dark: 0xC9402A)       // --accent-rest (fills)
+    static let accentText = color(light: 0xA93119, dark: 0xFF8A70)   // --accent-text (4.5:1 as text)
+    static let accentQuiet = color(light: 0xFBE9E3, dark: 0x3A2018)  // --accent-quiet
+    static let onAccentQuiet = color(light: 0x8A2814, dark: 0xFFC2B2) // --accent-on-quiet
+
+    /// The web app's display face (--font-display, Iowan Old Style 600) for the file name.
+    static func displayFont(size: CGFloat) -> UIFont {
+        UIFont(name: "IowanOldStyle-Bold", size: size) ?? .systemFont(ofSize: size, weight: .semibold)
+    }
+
+    private static func color(light: UInt32, dark: UInt32) -> UIColor {
+        UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((value >> 16) & 0xFF) / 255,
+                green: CGFloat((value >> 8) & 0xFF) / 255,
+                blue: CGFloat(value & 0xFF) / 255,
+                alpha: 1
+            )
+        }
+    }
+}
+
+/// A label on a capsule, for the page count between Previous and Next.
+private final class PdfChefPillLabel: UIView {
+    let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = PdfChefBrand.accentQuiet
+        label.textColor = PdfChefBrand.onAccentQuiet
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
+}
+
 /// Native, file-backed PDF reader. PDFKit tiles visible pages instead of copying
 /// the complete retained file through the Capacitor bridge.
 final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdating, PDFDocumentDelegate {
@@ -50,7 +113,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let onFinished: (PdfChefReaderResult) -> Void
 
     private let pdfView = PDFView()
-    private let pageLabel = UILabel()
+    private let pagePill = PdfChefPillLabel()
+    private var pageLabel: UILabel { pagePill.label }
     private let previousPageButton = UIButton(type: .system)
     private let nextPageButton = UIButton(type: .system)
     private let statusStack = UIStackView()
@@ -69,6 +133,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let searchStateLock = NSLock()
     private var loadGeneration = 0
     private var finished = false
+    private var hasAppeared = false
+    private var firstPagePending = true
     private var batchCancellation: PdfChefPdfBatchCancellationToken?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     private var furthestPreparedPage = 0
@@ -111,16 +177,27 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     override func viewDidLoad() {
         super.viewDidLoad()
         title = displayName
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = PdfChefBrand.paper
+        // Cursor, selection and alert buttons take the accent; text buttons use its text step.
+        view.tintColor = PdfChefBrand.accentText
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.leftBarButtonItem = UIBarButtonItem(
+        let close = UIBarButtonItem(
             title: localized("Close"),
             style: .plain,
             target: self,
             action: #selector(close)
         )
+        // Like the in-app reader: plain actions in ink, Tools as the one accent button.
+        close.tintColor = PdfChefBrand.ink
+        navigationItem.leftBarButtonItem = close
         let tools = UIBarButtonItem(title: localized("Tools"), style: .done, target: self, action: #selector(showTools))
         tools.accessibilityLabel = localized("PDF Tools")
+        if #available(iOS 26.0, *) {
+            tools.style = .prominent
+            tools.tintColor = PdfChefBrand.accent
+        } else {
+            tools.tintColor = PdfChefBrand.accentText
+        }
         let share = UIBarButtonItem(
             image: UIImage(systemName: "square.and.arrow.up"),
             style: .plain,
@@ -128,7 +205,9 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             action: #selector(share)
         )
         share.accessibilityLabel = localized("Share PDF")
+        share.tintColor = PdfChefBrand.ink
         navigationItem.rightBarButtonItems = [tools, share]
+        applyBarColours()
 
         configureReader()
         configurePageBar()
@@ -137,14 +216,107 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         loadDocument()
     }
 
+    /// Alerts and the Tools sheet do not inherit the reader's tint, so give them the accent here.
+    override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
+        if let alert = viewControllerToPresent as? UIAlertController {
+            alert.view.tintColor = PdfChefBrand.accentText
+        }
+        super.present(viewControllerToPresent, animated: flag, completion: completion)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        applyToolbarColours()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         navigationController?.setToolbarHidden(false, animated: false)
+        hasAppeared = true
+        settleFirstPage()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateZoomBounds()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        settleFirstPage()
+    }
+
+    /// A reader opened while the app is still coming to the front (a PDF from another app)
+    /// can lay the document out before its bars have their final size, which left page 1
+    /// far below the search field. Until the reader has appeared with its document, page 1
+    /// is put back at the top after each layout change.
+    private func settleFirstPage() {
+        guard firstPagePending, pdfView.document != nil else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.firstPagePending, !self.finished, self.pdfView.document != nil else { return }
+            self.view.layoutIfNeeded()
+            self.pdfView.goToFirstPage(nil)
+            if self.hasAppeared { self.firstPagePending = false }
+        }
+    }
+
+    /// Paper bars with a hairline edge and the file name in the display face.
+    private func applyBarColours() {
+        let bar = UINavigationBarAppearance()
+        bar.configureWithOpaqueBackground()
+        bar.backgroundColor = PdfChefBrand.paper
+        bar.shadowColor = PdfChefBrand.hairline
+        bar.titleTextAttributes = [
+            .foregroundColor: PdfChefBrand.ink,
+            .font: PdfChefBrand.displayFont(size: 17)
+        ]
+        navigationItem.standardAppearance = bar
+        navigationItem.compactAppearance = bar
+        navigationItem.scrollEdgeAppearance = bar
+        navigationItem.compactScrollEdgeAppearance = bar
+    }
+
+    private func applyToolbarColours() {
+        guard let toolbar = navigationController?.toolbar else { return }
+        let appearance = UIToolbarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = PdfChefBrand.paper
+        appearance.shadowColor = PdfChefBrand.hairline
+        toolbar.standardAppearance = appearance
+        toolbar.compactAppearance = appearance
+        toolbar.scrollEdgeAppearance = appearance
+        toolbar.compactScrollEdgeAppearance = appearance
+    }
+
+    /// Previous and Next as raised capsules with a hairline edge, readable over any page.
+    private static func pageButtonConfiguration(title: String, systemImage: String, trailing: Bool) -> UIButton.Configuration {
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = title
+        configuration.image = UIImage(systemName: systemImage)
+        configuration.imagePlacement = trailing ? .trailing : .leading
+        configuration.imagePadding = 4
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline)
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = .preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        configuration.cornerStyle = .capsule
+        configuration.background.backgroundColor = PdfChefBrand.raised
+        configuration.background.strokeColor = PdfChefBrand.hairline
+        configuration.background.strokeWidth = 1
+        configuration.baseForegroundColor = PdfChefBrand.ink
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 14)
+        return configuration
+    }
+
+    private static func keepPageButtonColours(_ button: UIButton) {
+        button.configurationUpdateHandler = { button in
+            guard var configuration = button.configuration else { return }
+            configuration.baseForegroundColor = button.isEnabled ? PdfChefBrand.ink : PdfChefBrand.inkTertiary
+            configuration.background.backgroundColor = PdfChefBrand.raised
+            button.configuration = configuration
+        }
     }
 
     private func configureReader() {
@@ -155,13 +327,15 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pdfView.displaysPageBreaks = true
         pdfView.pageShadowsEnabled = false
         pdfView.pageBreakMargins = UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
-        pdfView.backgroundColor = .secondarySystemBackground
+        pdfView.backgroundColor = PdfChefBrand.sunken
         view.addSubview(pdfView)
         NSLayoutConstraint.activate([
             pdfView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             pdfView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             pdfView.topAnchor.constraint(equalTo: view.topAnchor),
-            pdfView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            // Pages end above the page bar, so the bar sits on the reader's paper and no
+            // page text shows blurred behind Previous, the page count and Next.
+            pdfView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         ])
         NotificationCenter.default.addObserver(
             self,
@@ -172,18 +346,23 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     }
 
     private func configurePageBar() {
-        previousPageButton.configuration = .plain()
-        previousPageButton.configuration?.image = UIImage(systemName: "chevron.backward")
-        previousPageButton.configuration?.title = localized("Previous")
+        previousPageButton.configuration = Self.pageButtonConfiguration(
+            title: localized("Previous"),
+            systemImage: "chevron.backward",
+            trailing: false
+        )
+        Self.keepPageButtonColours(previousPageButton)
         previousPageButton.addTarget(self, action: #selector(previousPage), for: .touchUpInside)
         previousPageButton.accessibilityLabel = localized("Previous page")
         previousPageButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         previousPageButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
-        nextPageButton.configuration = .plain()
-        nextPageButton.configuration?.image = UIImage(systemName: "chevron.forward")
-        nextPageButton.configuration?.imagePlacement = .trailing
-        nextPageButton.configuration?.title = localized("Next")
+        nextPageButton.configuration = Self.pageButtonConfiguration(
+            title: localized("Next"),
+            systemImage: "chevron.forward",
+            trailing: true
+        )
+        Self.keepPageButtonColours(nextPageButton)
         nextPageButton.addTarget(self, action: #selector(nextPage), for: .touchUpInside)
         nextPageButton.accessibilityLabel = localized("Next page")
         nextPageButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -193,12 +372,21 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pageLabel.adjustsFontForContentSizeCategory = true
         pageLabel.textAlignment = .center
         pageLabel.accessibilityTraits.insert(.updatesFrequently)
-        toolbarItems = [
+        let pageItems = [
             UIBarButtonItem(customView: previousPageButton),
-            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(customView: pageLabel),
-            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            UIBarButtonItem(customView: pagePill),
             UIBarButtonItem(customView: nextPageButton)
+        ]
+        if #available(iOS 26.0, *) {
+            // The capsules draw their own background; no glass behind them.
+            pageItems.forEach { $0.hidesSharedBackground = true }
+        }
+        toolbarItems = [
+            pageItems[0],
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            pageItems[1],
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            pageItems[2]
         ]
     }
 
@@ -208,21 +396,31 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         statusStack.spacing = 10
         statusStack.isLayoutMarginsRelativeArrangement = true
         statusStack.layoutMargins = UIEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
-        statusStack.backgroundColor = .secondarySystemGroupedBackground
+        statusStack.backgroundColor = PdfChefBrand.raised
         statusStack.layer.cornerRadius = 16
+        statusStack.layer.borderWidth = 1
+        statusStack.layer.borderColor = PdfChefBrand.hairline.resolvedColor(with: traitCollection).cgColor
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
+            self.statusStack.layer.borderColor = PdfChefBrand.hairline.resolvedColor(with: self.traitCollection).cgColor
+        }
         statusStack.translatesAutoresizingMaskIntoConstraints = false
         statusStack.isHidden = true
 
         statusTitle.font = .preferredFont(forTextStyle: .headline)
         statusTitle.adjustsFontForContentSizeCategory = true
         statusTitle.textAlignment = .center
+        statusTitle.textColor = PdfChefBrand.ink
         statusDetail.font = .preferredFont(forTextStyle: .subheadline)
         statusDetail.adjustsFontForContentSizeCategory = true
-        statusDetail.textColor = .secondaryLabel
+        statusDetail.textColor = PdfChefBrand.inkSecondary
         statusDetail.textAlignment = .center
         statusDetail.numberOfLines = 0
+        statusActivity.color = PdfChefBrand.inkSecondary
         retryButton.configuration = .filled()
         retryButton.configuration?.title = localized("Retry")
+        retryButton.configuration?.baseBackgroundColor = PdfChefBrand.accent
+        retryButton.configuration?.baseForegroundColor = .white
+        retryButton.configuration?.cornerStyle = .capsule
         retryButton.addTarget(self, action: #selector(retry), for: .touchUpInside)
         retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
@@ -253,6 +451,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         searchController.searchBar.placeholder = localized("Search PDF")
         searchController.searchBar.autocapitalizationType = .none
         searchController.searchBar.autocorrectionType = .no
+        searchController.searchBar.tintColor = PdfChefBrand.accentText
+        searchController.searchBar.searchTextField.textColor = PdfChefBrand.ink
         navigationItem.searchController = searchController
         // Keep search discoverable without requiring a pull-down gesture. The
         // reader still gives the extreme-right navigation position to Tools.
@@ -294,6 +494,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pdfView.autoScales = true
         updateZoomBounds()
         pageChanged()
+        settleFirstPage()
         UIAccessibility.post(notification: .screenChanged, argument: pdfView)
     }
 

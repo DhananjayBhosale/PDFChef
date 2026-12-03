@@ -49,7 +49,7 @@ const touchDrag = async (page, slider, from, to) => {
   await page.waitForTimeout(150);
 };
 
-// A row (labelled rows on a phone, owner decision 2026-11-15) reads label then value: take the value.
+// A row (a sentence past four lines) reads label then value: take the value.
 const slotText = async (opener) => {
   const value = opener.locator('.tk-row-value');
   return ((await ((await value.count()) ? value.first() : opener).textContent()) || '').replace(/\s+/g, ' ').trim();

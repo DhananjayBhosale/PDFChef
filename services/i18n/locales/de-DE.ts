@@ -306,7 +306,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Website: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Datenschutzerklärung lesen",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Private PDF-Tools",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Private PDF-Tools, die in Ihrem Browser laufen. PDFs lokal zusammenführen, teilen, konvertieren, bearbeiten, schützen und optimieren.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "PDFs auf dem eigenen Gerät zusammenführen, teilen, komprimieren, bearbeiten und unterschreiben. Kein Hochladen, kein Konto. Im Web, auf Android und iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "PDF online anzeigen | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "PDFs privat in PDF Chef öffnen und ansehen, dann die aktuelle Datei an Bearbeitungs-, Signatur-, Komprimierungs- und andere Tools übergeben.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF komprimieren - Dateigröße online reduzieren | PDF Chef",
@@ -1463,7 +1463,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Endseite {v0} liegt außerhalb des zulässigen Bereichs (1–{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Die Startseite muss kleiner oder gleich der Endseite sein.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Das ausgewählte PDF enthält keine Seiten.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Diese Seite konnte nicht auf Eingabefelder überprüft werden. Versuchen Sie es mit einer anderen Seite oder zeichnen Sie die Felder selbst.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Fügen Sie vor dem Export mindestens ein Formularfeld hinzu.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Das ausgewählte PDF enthält keine Seiten.",
   "image-browser.image.could.not.be.decoded.7984a8": "Das Bild konnte nicht decodiert werden.",
@@ -2544,5 +2543,9 @@ export default {
     "one": "Exportieren Sie diese Seite als {name}.",
     "other": "Exportieren Sie diese {count} Seiten als {name}."
   },
-  "sentence.watermark.short": "Stempeln Sie {text} {color} in {size}, {look}."
+  "sentence.watermark.short": "Stempeln Sie {text} {color} in {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

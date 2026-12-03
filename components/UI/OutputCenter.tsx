@@ -12,7 +12,6 @@ import { isConfirmEnter } from './keys';
 import { filenameStemLimit, formatBytes, renameKeepingExtension, sanitizeFilenameStem, splitFilename } from './format';
 import type { SavedCopy } from '../../services/platform/contracts';
 import { useDiscardPrompt } from '../../hooks/useConfirmDiscard';
-import { returnToTools } from '../Layout/navigationHistory';
 import { isSettingsPage } from '../Layout/AppShell';
 import {
   FALLBACK_DOCUMENT_NAME,
@@ -342,7 +341,8 @@ export const OutputCenter: React.FC = () => {
   const isArchive = mimeType === 'application/zip' || safeName.toLowerCase().endsWith('.zip');
 
   const act = useCallback(
-    async (action: () => Promise<void | boolean>, failure: string) => {
+    // `plain`: show `failure` instead of the error's own text (a storage error's text is internal).
+    async (action: () => Promise<void | boolean>, failure: string, plain = false) => {
       setBusy(true);
       setError('');
       try {
@@ -353,7 +353,7 @@ export const OutputCenter: React.FC = () => {
       } catch (caught) {
         if (caught instanceof Error && caught.name === 'AbortError') return false;
         haptic('error');
-        setError(caught instanceof Error && caught.message ? localizeError(caught) : failure);
+        setError(!plain && caught instanceof Error && caught.message ? localizeError(caught) : failure);
         return false;
       } finally {
         setBusy(false);
@@ -366,11 +366,17 @@ export const OutputCenter: React.FC = () => {
   const recent = record.recentRecord;
   const result = record.blob ? { blob: record.blob, name: safeName, mimeType } : null;
   const accessLocked = Boolean(record.accessLocked && !access?.unlocked);
+  // A new download asks for the result's own name (kept through a Rename), not the name Downloads
+  // gave the last copy: "split-qa-sample (2).zip" saved again became "… (2) (1).zip" (Android 2.5.0
+  // review, 3 Dec 2026). Downloads still adds its own " (1)" when the name is taken.
+  const requested = record.filename?.trim();
+  const downloadName = !requested ? safeName
+    : originalExtension && !requested.toLowerCase().endsWith(originalExtension.toLowerCase()) ? `${requested}${originalExtension}` : requested;
 
   const downloadResult = async () => {
     let copy: SavedCopy | void = undefined;
     const download = async () => {
-      copy = await (recent ? platform.save(recent, safeName) : platform.saveFresh(result!));
+      copy = await (recent ? platform.save(recent, downloadName) : platform.saveFresh({ ...result!, name: downloadName }));
     };
     if (accessLocked) {
       // The preview's operation ID is its metering key: saving it records that job against
@@ -397,9 +403,13 @@ export const OutputCenter: React.FC = () => {
     if (retained || recent) return;
     if (!platform.keepFresh || !result) return false;
     const keep = async () => {
-      await platform.keepFresh!(result);
+      const kept = await platform.keepFresh!({ ...result, toolPath: record.toolPath });
       announceRecordsChanged();
-      if (recordRef.current?.id === record.id) setRetained(true);
+      if (recordRef.current?.id !== record.id) return;
+      setRetained(true);
+      // From here the result is the kept copy, as when Recent kept it by itself: Rename renames
+      // that copy, not only the name on this sheet (iOS review I12-08).
+      if (kept) setRecord(current => current?.id === record.id ? { ...current, recentRecord: kept } : current);
     };
     if (!accessLocked) return keep();
     const accessResult = await runWithExportAccess(keep, { operationId: record.id });
@@ -508,12 +518,14 @@ export const OutputCenter: React.FC = () => {
       )}
     >
       <div className="chef-result-card pointer-events-auto rounded-[var(--radius-field)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 py-2 shadow-[var(--elevation-panel)]">
-        <div className="flex items-center gap-2">
+        {/* A grid (index.css, .chef-result-row): on a phone the size line has the whole width
+            under the buttons, so the before and after sizes show whole (fix round 2 Dec, item 3a). */}
+        <div className="chef-result-row">
           {stale
-            ? <Clock aria-hidden size={17} className="shrink-0 text-[var(--text-secondary)]" />
-            : <CheckCircle2 aria-hidden size={17} className="shrink-0 text-[var(--status-success-text)]" />}
+            ? <Clock aria-hidden size={17} className="chef-result-tick shrink-0 text-[var(--text-secondary)]" />
+            : <CheckCircle2 aria-hidden size={17} className="chef-result-tick shrink-0 text-[var(--status-success-text)]" />}
           {fromTool ? (
-            <p className="min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]">
+            <p className="chef-result-from min-w-0 text-sm font-medium text-[var(--text-primary)]">
               <span className="chef-filename block truncate">
                 {t('output-center.from.tool', { tool: fromTool })}
                 <span className="tabular text-[var(--text-secondary)]"> · {formatBytes(record.size ?? null)}</span>
@@ -523,51 +535,55 @@ export const OutputCenter: React.FC = () => {
           // Line 1 the file's name, cut in the middle so its end and extension stay; line 2 its
           // size (T-07). Where it is kept, and the tool's own message, are in the sheet. (Q1: the
           // place was tried on line 2; in German at 360 px it was cut away, so it stays in the sheet.)
-          <p className="min-w-0 flex-1 text-sm font-medium text-[var(--text-primary)]">
-            <MiddleName name={safeName} result />
-            <span className="type-footnote tabular block truncate text-[var(--text-secondary)]">
+          <>
+            <p className="chef-result-name min-w-0 text-sm font-medium text-[var(--text-primary)]">
+              <MiddleName name={safeName} result />
+            </p>
+            <p className="chef-result-detail type-footnote tabular min-w-0 text-[var(--text-secondary)]">
               {stale ? `${t('output-center.earlier')} · ${sizeLine}` : sizeLine}
-            </span>
+            </p>
             {accessLocked && (
-              <span className="type-footnote block text-[var(--status-caution-text)]">{t("output-center.preview.only.unlock.to.save.share.or.1b46c3")}</span>
+              <p className="chef-result-lock type-footnote min-w-0 text-[var(--status-caution-text)]">{t("output-center.preview.only.unlock.to.save.share.or.1b46c3")}</p>
             )}
-          </p>
+          </>
           )}
 
-          {/* One tap to save (path to 9, item 3): the sheet keeps its own Download. Named with the
-              file, so it is told apart from the sheet's button; shown while the sheet would offer
-              Download (until a PDF is saved; always for an archive). */}
-          {/* Not for an earlier result: one tap would save a file made from other settings or
-              another file (final fix, item 3). More actions still offers Download. */}
-          {(primary === 'save' || !isPdf) && !stale && (
+          <div className="chef-result-actions">
+            {/* One tap to save (path to 9, item 3): the sheet keeps its own Download. Named with the
+                file, so it is told apart from the sheet's button; shown while the sheet would offer
+                Download (until a PDF is saved; always for an archive). */}
+            {/* Not for an earlier result: one tap would save a file made from other settings or
+                another file (final fix, item 3). More actions still offers Download. */}
+            {(primary === 'save' || !isPdf) && !stale && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void act(downloadResult, t("output-center.that.file.could.not.be.saved.4d740f"))}
+                aria-label={t('output-center.download.named', { v0: safeName })}
+                className="chef-result-download chef-pressable chef-target flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] font-semibold text-[var(--accent-text)] disabled:opacity-55"
+              >
+                <Download aria-hidden size={18} />
+                <span aria-hidden className="chef-result-download-word text-sm">{t("output-center.download.9ce5b1")}</span>
+              </button>
+            )}
+            <button
+              ref={moreButtonRef}
+              type="button"
+              onClick={() => { openerRef.current = moreButtonRef.current; setMoreOpen(true); }}
+              aria-label={t("output-center.more.actions.for.e1329b", { v0: safeName })}
+              className="chef-result-more chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--accent-text)]"
+            >
+              <MoreHorizontal aria-hidden size={18} />
+            </button>
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void act(downloadResult, t("output-center.that.file.could.not.be.saved.4d740f"))}
-              aria-label={t('output-center.download.named', { v0: safeName })}
-              className="chef-result-download chef-pressable chef-target flex shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] font-semibold text-[var(--accent-text)] disabled:opacity-55"
+              onClick={() => { if (unsaved) discardPrompt.ask(dismiss); else dismiss(); }}
+              aria-label={t("output-center.dismiss.48845b")}
+              className="chef-result-dismiss chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)]"
             >
-              <Download aria-hidden size={18} />
-              <span aria-hidden className="chef-result-download-word text-sm">{t("output-center.download.9ce5b1")}</span>
+              <X aria-hidden size={16} />
             </button>
-          )}
-          <button
-            ref={moreButtonRef}
-            type="button"
-            onClick={() => { openerRef.current = moreButtonRef.current; setMoreOpen(true); }}
-            aria-label={t("output-center.more.actions.for.e1329b", { v0: safeName })}
-            className="chef-result-more chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--accent-text)]"
-          >
-            <MoreHorizontal aria-hidden size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => { if (unsaved) discardPrompt.ask(dismiss); else dismiss(); }}
-            aria-label={t("output-center.dismiss.48845b")}
-            className="chef-result-dismiss chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)]"
-          >
-            <X aria-hidden size={16} />
-          </button>
+          </div>
         </div>
 
         <SeparateAction sep={separate} variant="strip" />
@@ -661,23 +677,22 @@ export const OutputCenter: React.FC = () => {
                 setRenameOpen(true);
               }}
             >{t("output-center.rename.3064d7")}</Button>
-            <Button
-              block
-              icon={<Wrench aria-hidden size={16} />}
-              onClick={() => {
-                if (isPdf) {
-                  void act(() => openPdf(true), t("output-center.that.file.could.not.be.saved.4d740f"));
-                  return;
-                }
-                if (isArchive) {
+            {/* A PDF opens with the tools; an archive says why it cannot. A text summary, a picture or a
+                Word file has no tool to go to, so the action is not offered (iOS review I12-09: it
+                asked to discard the files, then opened Tools without the file). */}
+            {(isPdf || isArchive) && (
+              <Button
+                block
+                icon={<Wrench aria-hidden size={16} />}
+                onClick={() => {
+                  if (isPdf) {
+                    void act(() => openPdf(true), t("output-center.that.file.could.not.be.saved.4d740f"));
+                    return;
+                  }
                   setHandOffNote(t("android-workspace-platform.error.6e5880db7e"));
-                  return;
-                }
-                if (unsaved) setMoreOpen(false);
-                else dismiss();
-                returnToTools(navigate);
-              }}
-            >{t("output-center.use.in.another.tool.a1c3e7")}</Button>
+                }}
+              >{t("output-center.use.in.another.tool.a1c3e7")}</Button>
+            )}
             {/* Keeping is offered only while the result is not in Recent. A greyed "Saved" here
                 read as "saved to the phone" when the file was only inside the app. */}
             {platform.keepFresh && !retained && !recent && (
@@ -685,7 +700,7 @@ export const OutputCenter: React.FC = () => {
                 block
                 busy={busy}
                 icon={<CheckCircle2 aria-hidden size={16} />}
-                onClick={() => void act(keepResult, t("output-center.that.file.could.not.be.saved.4d740f"))}
+                onClick={() => void act(keepResult, t("output-center.this.result.could.not.be.kept.in.recent.8569a4"), true)}
               >{t("output-center.keep.in.recent.36bf88")}</Button>
             )}
             {!accessLocked && retained && (
@@ -700,6 +715,8 @@ export const OutputCenter: React.FC = () => {
             )}
           </div>
           <p role="status" className="type-footnote text-[var(--text-secondary)] empty:hidden">{handOffNote}</p>
+          {/* The strip behind the sheet also shows it, but the sheet covers the strip. */}
+          {error && <StatusLine tone="danger">{error}</StatusLine>}
         </div>
       </Sheet>
 

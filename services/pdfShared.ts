@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import {
   announceOutput,
   getWorkspaceSettings,
+  recentRecordOf,
   recordOutput,
   type OutputRecord,
 } from './workspace.ts';
@@ -253,6 +254,7 @@ const browserResultAnnouncer = (
       const ready: OutputReadyRecord = {
         ...record,
         historyRetained: retained,
+        ...(retained ? { recentRecord: recentRecordOf(record) } : {}),
         externallyExported: downloaded,
         ...(separateSave ? { separateSave } : {}),
       };
@@ -432,7 +434,13 @@ export const deliverBlob = async (
     blob, filename, resolvedMimeType, toolPath, settings.keepLocalHistory);
   // Whether this delivery downloaded the result, said by the delivery itself (s2-07).
   const announceSuccess = (downloaded: boolean) => {
-    const ready: OutputReadyRecord = { ...recoverable, historyRetained, externallyExported: downloaded };
+    const ready: OutputReadyRecord = {
+      ...recoverable,
+      historyRetained,
+      // The copy in Recent, so Rename renames it there too, as in the apps.
+      ...(historyRetained ? { recentRecord: recentRecordOf(recoverable) } : {}),
+      externallyExported: downloaded,
+    };
     announceOutput(ready);
   };
   const download = () => {

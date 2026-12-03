@@ -302,7 +302,7 @@
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "वेबसाइट: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "गोपनीयता नीति पढ़ें",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - निजी PDF टूल्स",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "निजी PDF टूल्स जो आपके ब्राउज़र में चलते हैं। स्थानीय रूप से PDF को मर्ज, विभाजित, कनवर्ट, संपादित, सुरक्षित और ऑप्टिमाइज़ करें।",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "अपने ही डिवाइस पर PDF को मर्ज, विभाजित, कंप्रेस, संपादित और साइन करें। कोई अपलोड नहीं, कोई खाता नहीं। वेब, Android और iPhone पर।",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "ऑनलाइन PDF देखें | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "PDF Chef में निजी तौर पर PDF खोलें और देखें, फिर वर्तमान फ़ाइल को संपादन, हस्ताक्षर, कंप्रेशन और अन्य टूल्स में भेजें।",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF कंप्रेस करें - ऑनलाइन फ़ाइल का साइज़ घटाएँ | PDF Chef",
@@ -1475,7 +1475,6 @@
   "android-parity.end.page.is.out.of.range.1.927fe9": "अंतिम पेज {v0} सीमा से बाहर है (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "शुरुआती पेज अंतिम पेज से कम या उसके बराबर होना चाहिए.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "चुने गए PDF में कोई पेज नहीं है.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "टाइप करने वाले बॉक्स के लिए इस पेज की जांच नहीं की जा सकी. कोई दूसरा पेज आज़माएं, या खुद बॉक्स बनाएं.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "एक्सपोर्ट करने से पहले कम से कम एक फ़ॉर्म फ़ील्ड जोड़ें.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "चुने गए PDF में कोई पेज नहीं है.",
   "image-browser.image.could.not.be.decoded.7984a8": "इमेज को डिकोड नहीं किया जा सका",
@@ -2538,5 +2537,9 @@
     "one": "इस पेज को {name} के रूप में एक्सपोर्ट करें।",
     "other": "इन {count} पेजों को {name} के रूप में एक्सपोर्ट करें।"
   },
-  "sentence.watermark.short": "वॉटरमार्क लगाएं: {text} {color}, {size}, {look}।"
+  "sentence.watermark.short": "वॉटरमार्क लगाएं: {text} {color}, {size}, {look}।",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 }

@@ -40,6 +40,7 @@ import { Badge, Portal } from '../UI/Primitives';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { useMonetization } from '../../hooks/useMonetization';
 import { isConfirmEnter } from '../UI/keys';
+import { pageCanvasContext } from '../../services/pageCanvas';
 
 const VIEWER_TOOL_PATHS = [
   '/compress',
@@ -125,7 +126,7 @@ const ViewerPage: React.FC<{
         const viewport = page.getViewport({ scale });
         if (!canvas || cancelled) return;
 
-        const context = canvas.getContext('2d');
+        const context = pageCanvasContext(canvas);
         if (!context) return;
 
         setDimensions({ width: viewport.width / scale, height: viewport.height / scale });
@@ -246,9 +247,26 @@ export const ViewPDF: React.FC = () => {
   // The name keeps one line, cut in the middle (pass 5, item 8); only when the cut would hide half
   // of it beside the buttons does it take a line of its own.
   const titleName = openedPdf?.name ?? '';
-  const topRowRef = useLongName<HTMLDivElement>('.tk-rtitle-name', openedPdf?.name, (title) => {
+  // The page line is never cut either ("Page 1 of 1…" for 100 pages, iOS review I12-10): it is
+  // measured at its longest, "Page 100 of 100", once the page count is known, against the room
+  // beside the buttons.
+  const pageCount = pdfDoc?.numPages ?? 0;
+  const widestPage = pageCount ? t("view-pdf.page.of.477c22", { v0: pageCount, v1: pageCount }) : '';
+  const topRowRef = useLongName<HTMLDivElement>('.tk-rtitle-name', `${titleName}|${widestPage}`, (title) => {
     const shown = middleFit(title, titleName);
-    return shown !== null && Array.from(shown).length < Array.from(titleName).length / 2;
+    // The "…" is not a letter of the name: "qa…s.pdf" shows 7 of 15.
+    if (shown !== null && Array.from(shown.replace('…', '')).length < Array.from(titleName).length / 2) return true;
+    const line = title.closest('.tk-rtitle')?.querySelector<HTMLElement>('.tk-rtitle-page');
+    if (!line || !widestPage) return false;
+    const probe = document.createElement('span');
+    probe.className = line.className;
+    probe.textContent = widestPage;
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content';
+    line.after(probe);
+    const needed = probe.getBoundingClientRect().width;
+    probe.remove();
+    const spare = title.closest('.tk-rtop-row')?.querySelector<HTMLElement>(':scope > .tk-spacer')?.getBoundingClientRect().width ?? 0;
+    return needed > line.clientWidth + spare + 1;
   });
   // The reader draws its own header (plan 2.3); before a file it is an ordinary ToolScreen.
   useShellOwnChrome(true);

@@ -25,20 +25,24 @@ const run = (url: string, { cookie, withOld = true }: { cookie?: string; withOld
     : new Response(page('new build'), { headers: html })),
 });
 
-test('a visitor without the cookie gets the old build, with the switch on its page', async () => {
-  const body = await (await run('https://pdfchef.dhananjaytech.app/')).text();
+test('a visitor without the cookie gets the new build, marked so its Settings shows the switch', async () => {
+  // Owner, 2 Dec 2026: the new version is the default; the old one is chosen only in Settings.
+  const body = await (await run('https://pdfchef.dhananjaytech.app/merge')).text();
+  assert.match(body, /new build/);
+  assert.match(body, /<meta name="pdfchef-version-switch" content="new" \/>/);
+  assert.doesNotMatch(body, /switch\.js/);
+  assert.equal(await (await run('https://pdfchef.dhananjaytech.app/sw.js')).text(), '// new worker');
+  const chosenNew = await (await run('https://pdfchef.dhananjaytech.app/', { cookie: 'pdfchef_version=new' })).text();
+  assert.match(chosenNew, /new build/);
+});
+
+test('the old cookie picks the old build, with the switch back to the new one on its page', async () => {
+  const cookie = 'theme=dark; pdfchef_version=old';
+  const body = await (await run('https://pdfchef.dhananjaytech.app/', { cookie })).text();
   assert.match(body, /old build/);
   assert.match(body, /<script src="\/__version\/switch\.js" defer><\/script>/);
   assert.doesNotMatch(body, /pdfchef-version-switch/);
-  assert.equal(await (await run('https://pdfchef.dhananjaytech.app/sw.js')).text(), '// old worker');
-});
-
-test('the cookie picks the new build, marked so its Settings shows the switch', async () => {
-  const cookie = 'theme=dark; pdfchef_version=new';
-  const body = await (await run('https://pdfchef.dhananjaytech.app/merge', { cookie })).text();
-  assert.match(body, /new build/);
-  assert.match(body, /<meta name="pdfchef-version-switch" content="new" \/>/);
-  assert.equal(await (await run('https://pdfchef.dhananjaytech.app/sw.js', { cookie })).text(), '// new worker');
+  assert.equal(await (await run('https://pdfchef.dhananjaytech.app/sw.js', { cookie })).text(), '// old worker');
 });
 
 test('a deployment without the old build serves the root build to everyone, with no switch', async () => {

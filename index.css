@@ -897,6 +897,14 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
   :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-slider-row:not([data-titled]) > .contents > .chef-slider-value { grid-column: 2; }
   :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-slider-row:not([data-titled]) > .chef-slider { grid-column: 1 / -1; grid-row: 2; }
 }
+/* Android's text zoom (services/textZoom.ts) draws the words larger but leaves rem as it is, so the
+   5.25rem label column and the 16rem container size above never grow with them: "Horizontal" ran
+   over its slider, and "-45" over its degree sign, at 200% (Android 2.5.0 review, 3 Dec 2026).
+   There the slider always takes its own line, and the number box widens with the text. */
+:root[data-system-text-zoom] .tk-pop .tk-sliders .chef-slider-row:not([data-titled]) { grid-template-columns: minmax(0, 1fr) auto; }
+:root[data-system-text-zoom] .tk-pop .tk-sliders .chef-slider-row:not([data-titled]) > .contents > .chef-slider-value { grid-column: 2; }
+:root[data-system-text-zoom] .tk-pop .tk-sliders .chef-slider-row:not([data-titled]) > .chef-slider { grid-column: 1 / -1; grid-row: 2; }
+:root[data-system-text-zoom] .tk-pop .tk-sliders .chef-slider-value input { width: calc(min(3.5rem, 6ch) * var(--system-text-zoom, 1)); }
 
 /* The value field draws the ring around the whole field, so the ring of the number inside it
    never cuts through the unit (Page Numbers' "14 pt" on Android, 2026-11-15). */
@@ -1143,18 +1151,33 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
   50% { transform: translateX(280%); }
 }
 
-/* Windows high contrast (forced colors) drops fills, rings and shadows, so the states they carried
-   are drawn again in system colours, which forced colors keeps (research r4, desktop-01, -02).
-   !important: these lines exist only in this mode and must win over each control's own state rules. */
 /* The result strip's Download (path to 9, item 3): the word shows while the strip has room for it;
    a narrow strip (a phone, large text) keeps the icon, named with the file. */
 .chef-result-card { container-type: inline-size; }
 .chef-result-download { padding-inline: 10px; }
+/* The strip's row: the tick, the name with its size line under it, and the buttons. A wide strip
+   keeps the buttons beside both lines. A narrow strip (a phone) gives the size line the whole
+   width under the buttons, so "3.2 MB → 137.5 kB, -96%" shows whole and may wrap (fix round
+   2 Dec, item 3a). Empty rows take no height. */
+.chef-result-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0.5rem; align-items: center; }
+.chef-result-row > .chef-result-tick { grid-column: 1; grid-row: 1 / span 3; }
+.chef-result-row > .chef-result-name { grid-column: 2; grid-row: 1; }
+.chef-result-row > .chef-result-from { grid-column: 2; grid-row: 1 / span 3; }
+.chef-result-row > .chef-result-detail { grid-column: 2; grid-row: 2; }
+.chef-result-row > .chef-result-lock { grid-column: 2; grid-row: 3; }
+.chef-result-row > .chef-result-actions { grid-column: 3; grid-row: 1 / span 3; display: flex; align-items: center; gap: 0.5rem; }
 @container (max-width: 26rem) {
   .chef-result-download-word { display: none; }
   .chef-result-download { padding-inline: 0; }
+  .chef-result-row > .chef-result-tick,
+  .chef-result-row > .chef-result-actions { grid-row: 1; }
+  .chef-result-row > .chef-result-detail { grid-column: 2 / -1; margin-top: -0.25rem; }
+  .chef-result-row > .chef-result-lock { grid-column: 2 / -1; }
 }
 
+/* Windows high contrast (forced colors) drops fills, rings and shadows, so the states they carried
+   are drawn again in system colours, which forced colors keeps (research r4, desktop-01, -02).
+   !important: these lines exist only in this mode and must win over each control's own state rules. */
 @media (forced-colors: active) {
   /* The chosen option of a choice or a pressed toggle is filled; its words keep the matching colour.
      forced-color-adjust: none, or the words get the mode's Canvas backplate and vanish into it. */
@@ -1198,6 +1221,9 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
   .tk-drag,
   .tk-rtile-eyebtn { border: 1px solid ButtonText !important; }
   .tk-peek, .tk-peek-badge { border: 1px solid ButtonText !important; }
+  /* A page preview's only edge is its shadow, and Page Numbers' resize handle is a filled dot. */
+  .tk-filepreview-open,
+  .tk-pn-resize { border: 1px solid ButtonText !important; }
   /* A slider: the track, the part already chosen, and the knob. */
   .chef-slider__track { background-color: GrayText !important; }
   .chef-slider__fill { background-color: Highlight !important; }

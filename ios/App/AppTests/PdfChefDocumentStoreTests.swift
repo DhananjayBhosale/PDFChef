@@ -160,6 +160,34 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         try store.removePresentationCopy(at: textCopy)
     }
 
+    func testPresentationCopyKeepsZipNameWhenItHoldsPdfs() throws {
+        // Split saves its parts uncompressed, so "%PDF-" sits inside the first 1024 bytes.
+        var zip = Data("PK\u{03}\u{04}".utf8)
+        zip.append(Data(repeating: 0, count: 26))
+        zip.append(Data("part_1_pages_1-2.pdf%PDF-1.7\n".utf8))
+        let session = try store.beginWrite(name: "split-qa-sample.zip", mimeType: "application/zip")
+        try store.append(sessionID: session, data: zip)
+        let retained = try store.finishWrite(sessionID: session)
+
+        let copy = try store.makePresentationCopy(ref: retained.ref, name: "split-qa-sample.zip")
+        XCTAssertEqual(copy.lastPathComponent, "split-qa-sample.zip")
+        try store.removePresentationCopy(at: copy)
+    }
+
+    func testPresentationCopyOfAnUntypedZipHoldingPdfsGetsNoPdfExtension() throws {
+        // An old or untyped record: only the bytes say what it is.
+        var zip = Data("PK\u{03}\u{04}".utf8)
+        zip.append(Data(repeating: 0, count: 26))
+        zip.append(Data("part_1_pages_1-2.pdf%PDF-1.7\n".utf8))
+        let session = try store.beginWrite(name: "split parts", mimeType: nil)
+        try store.append(sessionID: session, data: zip)
+        let retained = try store.finishWrite(sessionID: session)
+
+        let copy = try store.makePresentationCopy(ref: retained.ref, name: "split parts")
+        XCTAssertEqual(copy.lastPathComponent, "split parts")
+        try store.removePresentationCopy(at: copy)
+    }
+
     func testPresentationCopyShortensNamesTooLongForTheFileSystem() throws {
         // iOS file names hold at most 255 characters; Recent rename has no length limit.
         let longName = String(repeating: "Quarterly report ", count: 20) + ".pdf"
@@ -349,6 +377,22 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertFalse(inbox.acceptSynchronously(url: source))
         wait(for: [reported], timeout: 3)
         XCTAssertTrue(try store.takePendingImports().isEmpty)
+    }
+
+    func testInboxSaysAnEmptyPdfDidNotOpenAndKeepsNothing() throws {
+        let source = rootURL.appendingPathComponent("empty.pdf")
+        try Data().write(to: source)
+        let inbox = PdfChefDocumentInbox(storeProvider: { self.store })
+        let reported = expectation(description: "failure reported")
+        inbox.failureHandler = { failure in
+            XCTAssertEqual(failure, .notKept)
+            reported.fulfill()
+        }
+
+        XCTAssertFalse(inbox.acceptSynchronously(url: source))
+        wait(for: [reported], timeout: 3)
+        XCTAssertTrue(try store.takePendingImports().isEmpty)
+        XCTAssertTrue(try store.listDocuments().isEmpty)
     }
 
     func testKeptCopyIgnoresTheDocumentItselfAndTransientCopies() throws {

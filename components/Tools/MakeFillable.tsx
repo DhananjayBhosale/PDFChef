@@ -18,8 +18,8 @@ import { useWide } from '../../hooks/useMediaQuery';
 import { MAX_ZOOM, useZoom } from '../../hooks/useZoom';
 import { usePdfPinchZoom } from '../../hooks/usePdfPinchZoom';
 import { ZoomControls } from '../UI/ZoomControls';
-import { createFillablePdf, detectVisualFormFields, getPageSelectableTextLines, getPdfFormFields, getPdfPagePreviews, loadPDFDocument, type PdfPreviewProgress } from '../../services/pdfLazy';
-import { type FillableFieldKind, type FillableFieldPlacement } from '../../services/fillableForms';
+import { createFillablePdf, getPageSelectableTextLines, getPdfFormFields, getPdfPagePreviews, loadPDFDocument, renderPdfPagePixels, type PdfPreviewProgress } from '../../services/pdfLazy';
+import { type FillableFieldKind, type FillableFieldPlacement, type PageRect } from '../../services/fillableForms';
 import { downloadBytes, revokeObjectUrls } from '../../services/pdfShared';
 import { getWorkspaceSettings } from '../../services/workspace';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
@@ -110,6 +110,15 @@ export const MakeFillable: React.FC = () => {
   }, [fields, pendingReviewCount, locale]);
 
   const announce = useToolAnnounce();
+  // "Suggested 3 boxes…" is true only until the first one is kept or removed. Then the notice line
+  // goes back to what still blocks the export ("Keep or remove the 2 suggested fields…"), and to
+  // the field count once none wait (fix round 2 Dec 2026, item 8).
+  const suggestedLineRef = useRef('');
+  const endSuggestedLine = () => setStatus((current) => (
+    suggestedLineRef.current && current.message === suggestedLineRef.current && !current.isProcessing && !current.error
+      ? { ...current, message: '' }
+      : current
+  ));
   const removeField = (id: string) => {
     const name = fields.find((field) => field.id === id)?.name;
     setFields((current) => current.filter((field) => field.id !== id));
@@ -120,6 +129,7 @@ export const MakeFillable: React.FC = () => {
       return next;
     });
     setSelectedFieldId((current) => current === id ? null : current);
+    endSuggestedLine();
   };
 
   const keepSuggestion = (id: string) => {
@@ -128,6 +138,7 @@ export const MakeFillable: React.FC = () => {
       next.delete(id);
       return next;
     });
+    endSuggestedLine();
   };
 
   const goToPage = (nextPageIndex: number) => {
@@ -221,41 +232,53 @@ export const MakeFillable: React.FC = () => {
     let pdf: any = null;
     try {
       pdf = await loadPDFDocument(file);
+      // Loaded with detection itself, so the screen does not carry it before Detect is pressed.
+      const { findFormFieldShapes, joinSuggestions, overlapsExistingField } = await import('../../services/fillableForms');
+      // Nothing is suggested on top of a field the PDF already has.
+      const existingFields = await getPdfFormFields(pdf);
       const suggestions: FillableFieldPlacement[] = [];
       for (let index = 0; index < pdf.numPages; index += 1) {
         if (suggestions.length >= 80) break;
         const page = await pdf.getPage(index + 1);
         const viewport = page.getViewport({ scale: 1 });
+        // The PDF's own fields, and the boxes already placed here (a second Detect adds nothing twice).
+        const fieldsHere: PageRect[] = [
+          ...existingFields
+            .filter((field) => field.pageIndex === index)
+            .map((field) => ({ x: field.x / viewport.width, y: field.y / viewport.height, width: field.width / viewport.width, height: field.height / viewport.height })),
+          ...fields.filter((field) => field.pageIndex === index),
+        ];
         const lines = await getPageSelectableTextLines(pdf, index, 1);
-        for (const line of lines) {
+        const labels = lines
+          .filter((line) => /[:?]\s*$/.test(line.text) || /\b(name|date|email|phone|address|city|state|country|signature|amount|company|title)\b/i.test(line.text))
+          .map((line) => {
+            const left = Math.min(0.72, Math.max(0.03, (line.left + line.width + 10) / viewport.width));
+            return {
+              name: line.text.replace(/[:?]+$/, '').trim().replace(/\W+/g, '_').toLowerCase(),
+              label: { x: line.left / viewport.width, y: line.top / viewport.height, width: line.width / viewport.width, height: line.height / viewport.height },
+              box: {
+                x: left,
+                y: Math.max(0.02, (line.top - 2) / viewport.height),
+                width: Math.max(0.16, Math.min(0.42, 0.96 - left)),
+                height: Math.max(0.032, Math.min(0.07, line.height * 1.6 / viewport.height)),
+              },
+            };
+          })
+          .filter((label) => !overlapsExistingField(label.box, fieldsHere));
+        // A picture drawn for the job, about 1200 pixels wide: in the small preview a thin border is
+        // under one pixel, and each browser softens it differently (fix round 2 Dec 2026, item 8).
+        const detectScale = Math.min(1200 / viewport.width, 1600 / viewport.height);
+        const picture = await renderPdfPagePixels(page, detectScale);
+        // Lines with letters or digits: a box glyph alone ("☐") may still be a checkbox.
+        const text = lines
+          .filter((line) => /[\p{L}\p{N}]/u.test(line.text))
+          .map((line) => ({ x: line.left / viewport.width, y: line.top / viewport.height, width: line.width / viewport.width, height: line.height / viewport.height }));
+        const shapes = findFormFieldShapes(picture.pixels, picture.width, picture.height, { fields: fieldsHere, text });
+        for (const candidate of joinSuggestions(labels, shapes)) {
           if (suggestions.length >= 80) break;
-          const looksLikeLabel = /[:?]\s*$/.test(line.text) || /\b(name|date|email|phone|address|city|state|country|signature|amount|company|title)\b/i.test(line.text);
-          if (!looksLikeLabel) continue;
-          const left = Math.min(0.72, Math.max(0.03, (line.left + line.width + 10) / viewport.width));
-          const top = Math.max(0.02, (line.top - 2) / viewport.height);
           suggestions.push({
             id: makeId(),
-            name: line.text.replace(/[:?]+$/, '').trim().replace(/\W+/g, '_').toLowerCase() || `field_${suggestions.length + 1}`,
-            kind: 'text',
-            pageIndex: index,
-            x: left,
-            y: top,
-            width: Math.max(0.16, Math.min(0.42, 0.96 - left)),
-            height: Math.max(0.032, Math.min(0.07, line.height * 1.6 / viewport.height)),
-            required: false,
-          });
-        }
-        if (suggestions.length >= 80) break;
-        const visualCandidates = await detectVisualFormFields(previews[index]);
-        for (const candidate of visualCandidates) {
-          if (suggestions.length >= 80) break;
-          const duplicate = suggestions.some((existing) => existing.pageIndex === index
-            && Math.abs(existing.x - candidate.x) < 0.035
-            && Math.abs(existing.y - candidate.y) < 0.035);
-          if (duplicate) continue;
-          suggestions.push({
-            id: makeId(),
-            name: `${candidate.kind}_${suggestions.length + 1}`,
+            name: candidate.name || `${candidate.kind}_${suggestions.length + 1}`,
             kind: candidate.kind,
             pageIndex: index,
             x: candidate.x,
@@ -276,7 +299,9 @@ export const MakeFillable: React.FC = () => {
       });
       setSelectedFieldId(suggestions[0]?.id ?? null);
       if (suggestions[0]) setPageIndex(suggestions[0].pageIndex);
-      setStatus({ isProcessing: false, progress: 100, message: suggestions.length ? t("make-fillable.suggested.check.each.one.and.keep.or.8c1c0b", { count: suggestions.length }) : t("make-fillable.noPlacesFound") });
+      const resultLine = suggestions.length ? t("make-fillable.suggested.check.each.one.and.keep.or.8c1c0b", { count: suggestions.length }) : t("make-fillable.noPlacesFound");
+      suggestedLineRef.current = suggestions.length ? resultLine : '';
+      setStatus({ isProcessing: false, progress: 100, message: resultLine });
     } catch (error) {
       setStatus({ isProcessing: false, progress: 0, message: '', error: error instanceof Error ? localizeError(error) : t("make-fillable.field.suggestions.failed.25903c") });
     } finally {
@@ -418,8 +443,10 @@ export const MakeFillable: React.FC = () => {
       onPointerCancel={() => { dragStart.current = null; setTouchDrawMode(false); }}
     >
       <img src={previews[pageIndex]} alt={t("make-fillable.page.c140ba", { v0: pageIndex + 1 })} className="tk-fill-img block max-w-full object-contain" style={zoom > 1 && fitWidth ? { width: '100%', maxWidth: 'none', maxHeight: 'none' } : undefined} draggable={false} />
-      {/* Above the page picture, under the field boxes. Only while zoomed: at 100% the file is not opened a second time. */}
-      <SharpPageLayer source={{ file }} pageIndex={pageIndex} zoom={zoom > 1 ? zoom : undefined} />
+      {/* Above the page picture, under the field boxes. At 100% too: the picture is drawn small, and
+          on a phone's sharp screen it looks soft. The layer draws only when the picture is softer
+          than the screen shows it. */}
+      <SharpPageLayer source={{ file }} pageIndex={pageIndex} zoom={zoom} />
       {fieldsOnPage.map((field) => (
         <button
           key={field.id}
@@ -436,7 +463,11 @@ export const MakeFillable: React.FC = () => {
           className={`absolute text-left text-[10px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${pendingReviewIds.has(field.id) ? 'border-2 border-dashed border-amber-600 bg-amber-300/20 text-amber-950' : 'border-2 border-blue-600 bg-blue-400/15 text-blue-950'} ${selectedFieldId === field.id ? 'ring-2 ring-slate-900 ring-offset-1' : ''}`}
           style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}
         >
-          <span className={`absolute left-0 top-0 max-w-full truncate rounded px-1.5 py-0.5 text-white ${pendingReviewIds.has(field.id) ? 'bg-amber-700' : 'bg-blue-700'}`}>{pendingReviewIds.has(field.id) ? t("make-fillable.review.2a60e2") : ''}{field.name}</span>
+          {/* A checkbox or radio button is too small for its name tag, which would cover the words
+              beside it; its name is in the button's label and the field list. */}
+          {field.kind !== 'checkbox' && field.kind !== 'radio' && (
+            <span className={`absolute left-0 top-0 max-w-full truncate rounded px-1.5 py-0.5 text-white ${pendingReviewIds.has(field.id) ? 'bg-amber-700' : 'bg-blue-700'}`}>{pendingReviewIds.has(field.id) ? t("make-fillable.review.2a60e2") : ''}{field.name}</span>
+          )}
         </button>
       ))}
     </div>

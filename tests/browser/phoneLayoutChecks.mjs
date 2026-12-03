@@ -189,15 +189,20 @@ for (const tool of [
   });
 }
 
-// Item 3: four or more values read as labelled rows on a phone; desktop keeps the sentence.
+// Every tool reads as a sentence on a phone at normal text (owner, 3 Dec 2026, after PDF to Image on
+// 2 Dec and Watermark on 24 Nov); only a sentence past four lines turns into rows. These five had
+// turned into labelled rows on a phone.
 for (const tool of [
   { id: 'pdf-to-jpg', route: '/pdf-to-jpg' },
   { id: 'watermark', route: '/watermark' },
+  { id: 'page-numbers', route: '/page-numbers' },
+  { id: 'header-footer', route: '/header-footer' },
+  { id: 'compress', route: '/compress' },
 ]) {
-  await check(`rows-${tool.id}`, [...phones, laptop], async (page, size) => {
+  await check(`sentence-${tool.id}`, [...phones, laptop], async (page) => {
     await open(page, tool.route, [qaPdf]);
     const form = await page.locator('.tk-sentence-group').first().getAttribute('data-form');
-    assertThat(form === (size.phone ? 'rows' : 'sentence'), `form ${form}`);
+    assertThat(form === 'sentence', `form ${form}`);
     return form;
   });
 }

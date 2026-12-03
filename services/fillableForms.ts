@@ -1,9 +1,9 @@
 import { LocalizedError } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
-import { readFileAsArrayBuffer } from './pdfShared';
-import { getPdfPageVisualGeometry } from './pdfPageGeometry';
-import { getVisualPageSize, visualPointToPdf } from './pdfEditorGeometry';
+import { readFileAsArrayBuffer } from './pdfShared.ts';
+import { getPdfPageVisualGeometry } from './pdfPageGeometry.ts';
+import { getVisualPageSize, visualPointToPdf } from './pdfEditorGeometry.ts';
 
 export type FillableFieldKind = 'text' | 'multiline' | 'checkbox' | 'radio' | 'dropdown';
 
@@ -29,84 +29,139 @@ export interface VisualFormFieldSuggestion {
   kind: 'text' | 'checkbox';
 }
 
-const loadImage = (source: string) => new Promise<HTMLImageElement>((resolve, reject) => {
-  const image = new Image();
-  image.decoding = 'async';
-  image.onload = () => resolve(image);
-  image.onerror = () => reject(new LocalizedError("fillable-forms.this.page.could.not.be.checked.for.00b0bd"));
-  image.src = source;
-});
+/** A rectangle as fractions of the page, measured from its top-left corner. */
+export interface PageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
-const overlaps = (left: VisualFormFieldSuggestion, right: VisualFormFieldSuggestion) => {
-  const intersectionWidth = Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x));
-  const intersectionHeight = Math.max(0, Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y));
-  const intersection = intersectionWidth * intersectionHeight;
-  return intersection > Math.min(left.width * left.height, right.width * right.height) * 0.55;
-};
+const sharedArea = (left: PageRect, right: PageRect) =>
+  Math.max(0, Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x))
+  * Math.max(0, Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y));
+
+const overlaps = (left: PageRect, right: PageRect) =>
+  sharedArea(left, right) > Math.min(left.width * left.height, right.width * right.height) * 0.55;
+
+/** True when the box lies on any part of a field the PDF already has, so it is never suggested twice. */
+export const overlapsExistingField = (box: PageRect, fields: PageRect[]) =>
+  fields.some((field) => sharedArea(box, field) > Math.min(box.width * box.height, field.width * field.height) * 0.1);
+
+/** What a suggestion must keep clear of: the fields the PDF already has, and its lines of text. */
+export interface KeepClear {
+  fields?: PageRect[];
+  text?: PageRect[];
+}
 
 /**
- * Finds common empty field outlines and writing lines without shipping the Android-only FFDNet model.
- * This intentionally prefers fewer, stronger candidates; the editor always requires human review.
+ * Finds empty field outlines and writing lines in a page picture's pixels (RGBA, row by row).
+ * It prefers fewer, stronger candidates; the editor always asks a person to review each one.
+ * Nothing is suggested on a field the PDF already has, nor mostly inside a line of text (a
+ * letter's bowl, "D" or "O", is a small closed shape too).
  */
-export const detectVisualFormFields = async (imageSource: string): Promise<VisualFormFieldSuggestion[]> => {
-  const image = await loadImage(imageSource);
-  const maximumWidth = 1200;
-  const scale = Math.min(1, maximumWidth / Math.max(1, image.naturalWidth));
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return [];
-  context.drawImage(image, 0, 0, width, height);
-  const pixels = context.getImageData(0, 0, width, height).data;
+export const findFormFieldShapes = (
+  pixels: ArrayLike<number>,
+  width: number,
+  height: number,
+  { fields = [], text = [] }: KeepClear = {},
+): VisualFormFieldSuggestion[] => {
   const dark = (x: number, y: number) => {
-    const index = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+    if (x < 0 || y < 0 || x >= width || y >= height) return false;
+    const index = (y * width + x) * 4;
     return pixels[index + 3] > 80 && (pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114) < 118;
   };
 
+  // Every row is read: a thin border can fall on any row, odd or even.
   const horizontalRuns: Array<{ y: number; start: number; end: number }> = [];
-  for (let y = 2; y < height - 2; y += 2) {
+  for (let y = 2; y < height - 2; y += 1) {
     let start = -1;
     let gaps = 0;
-    for (let x = 2; x < width - 2; x += 1) {
-      if (dark(x, y)) {
+    for (let x = 2; x <= width - 2; x += 1) {
+      const ink = x < width - 2 && dark(x, y);
+      if (ink) {
         if (start < 0) start = x;
         gaps = 0;
-      } else if (start >= 0 && gaps < 2) {
+      } else if (start >= 0 && gaps < 2 && x < width - 2) {
         gaps += 1;
       } else if (start >= 0) {
-        if (x - gaps - start >= 12) horizontalRuns.push({ y, start, end: x - gaps });
+        // `end` is the first column after the run.
+        const end = x - gaps;
+        if (end - start >= 12) horizontalRuns.push({ y, start, end });
         start = -1;
         gaps = 0;
       }
     }
   }
 
+  // The runs of each row, so a search looks only at the rows it needs: a scanned or ruled page
+  // has thousands of runs, and comparing each with every other froze the screen.
+  const runsByRow = new Map<number, Array<{ y: number; start: number; end: number }>>();
+  for (const run of horizontalRuns) {
+    const row = runsByRow.get(run.y);
+    if (row) row.push(run);
+    else runsByRow.set(run.y, [run]);
+  }
+
+  // How far ink runs straight up or down from a point, a column either side allowed.
+  const strokeLength = (x: number, y: number, step: 1 | -1, limit: number) => {
+    let length = 0;
+    for (let row = y + step; length < limit; row += step) {
+      if (!dark(x - 1, row) && !dark(x, row) && !dark(x + 1, row)) break;
+      length += 1;
+    }
+    return length;
+  };
+
   const suggestions: VisualFormFieldSuggestion[] = [];
   const add = (candidate: VisualFormFieldSuggestion) => {
-    if (candidate.width < 0.025 || candidate.height < 0.012) return;
+    // A checkbox is a closed square, a strong shape, so a small one counts (a 10 pt box is 1.6% of
+    // a Letter page's width). A text field needs more room.
+    const [minimumWidth, minimumHeight] = candidate.kind === 'checkbox' ? [0.012, 0.008] : [0.025, 0.012];
+    if (candidate.width < minimumWidth || candidate.height < minimumHeight) return;
+    if (overlapsExistingField(candidate, fields)) return;
+    if (text.some((line) => sharedArea(candidate, line) > candidate.width * candidate.height * 0.3)) return;
     if (suggestions.some((existing) => overlaps(existing, candidate))) return;
     suggestions.push(candidate);
   };
 
   // Closed small boxes are treated as checkbox candidates. Larger outlines become text fields.
+  const maximumBoxHeight = Math.min(Math.round(width * 0.09), Math.round(height * 0.12));
   for (const top of horizontalRuns) {
     const runWidth = top.end - top.start;
     if (runWidth < 10 || runWidth > width * 0.75) continue;
-    const maximumBoxHeight = Math.min(Math.round(width * 0.09), Math.round(height * 0.12));
-    const bottom = horizontalRuns.find((candidate) => {
-      const boxHeight = candidate.y - top.y;
-      if (boxHeight < 8 || boxHeight > maximumBoxHeight) return false;
-      return Math.abs(candidate.start - top.start) <= 4 && Math.abs(candidate.end - top.end) <= 4;
-    });
+    let bottom: { y: number; start: number; end: number } | undefined;
+    for (let y = top.y + 8; y <= top.y + maximumBoxHeight && !bottom; y += 1) {
+      bottom = runsByRow.get(y)?.find((candidate) => Math.abs(candidate.start - top.start) <= 4 && Math.abs(candidate.end - top.end) <= 4);
+    }
     if (!bottom) continue;
     const boxHeight = bottom.y - top.y;
-    const leftInk = Array.from({ length: boxHeight + 1 }, (_, offset) => dark(top.start, top.y + offset)).filter(Boolean).length / (boxHeight + 1);
-    const rightInk = Array.from({ length: boxHeight + 1 }, (_, offset) => dark(top.end, top.y + offset)).filter(Boolean).length / (boxHeight + 1);
-    if (leftInk < 0.55 || rightInk < 0.55) continue;
+    const right = top.end - 1;
+    const sideInk = (x: number) => Array.from({ length: boxHeight + 1 }, (_, offset) =>
+      dark(x - 1, top.y + offset) || dark(x, top.y + offset) || dark(x + 1, top.y + offset)).filter(Boolean).length / (boxHeight + 1);
+    if (sideInk(top.start) < 0.55 || sideInk(right) < 0.55) continue;
     const nearSquare = runWidth / boxHeight > 0.68 && runWidth / boxHeight < 1.45 && runWidth < width * 0.075;
+    // An empty field is a thin outline with (almost) nothing inside; a checkbox's sides are also
+    // straight. A bold letter's bowl ("D", "O") is none of these.
+    if (nearSquare && (sideInk(top.start) < 0.85 || sideInk(right) < 0.85)) continue;
+    // The top border's thickness, the thinnest of three columns: a divider between two boxes that
+    // share a border can sit on the middle column.
+    const thickness = (x: number) => {
+      let rows = 0;
+      while (rows < boxHeight && dark(x, top.y + rows)) rows += 1;
+      return rows;
+    };
+    const border = Math.min(...[0.25, 0.5, 0.75].map((share) => thickness(Math.round(top.start + (right - top.start) * share))));
+    if (border > Math.max(4, Math.round(boxHeight * 0.2))) continue;
+    let inside = 0;
+    let area = 0;
+    for (let y = top.y + border + 1; y < bottom.y - 1; y += 1) {
+      for (let x = top.start + border + 1; x < right - border; x += 1) {
+        area += 1;
+        if (dark(x, y)) inside += 1;
+      }
+    }
+    if (inside > area * 0.05) continue;
     add({
       x: top.start / width,
       y: top.y / height,
@@ -116,23 +171,88 @@ export const detectVisualFormFields = async (imageSource: string): Promise<Visua
     });
   }
 
-  // Long isolated writing lines become text fields positioned just above the baseline.
+  // Long writing lines become text fields in the clear space just above the line. A line is
+  // skipped when it is the edge of a box (ink runs up or down from both ends), and when ink (a
+  // heading or a label) leaves too little room to write above it (fix round 2 Dec 2026, item 8).
+  const edgeLength = Math.max(6, Math.round(width * 0.006));
+  const boxHeight = Math.round(Math.max(18, height * 0.035));
+  // About 10 pt on a Letter page: room for one line of handwriting.
+  const minimumClear = Math.max(10, Math.round(height * 0.0125));
   for (const run of horizontalRuns) {
     const runWidth = run.end - run.start;
     if (runWidth < width * 0.11 || runWidth > width * 0.72) continue;
-    const candidate: VisualFormFieldSuggestion = {
+    const right = run.end - 1;
+    const down = strokeLength(run.start, run.y, 1, edgeLength) >= edgeLength && strokeLength(right, run.y, 1, edgeLength) >= edgeLength;
+    const up = strokeLength(run.start, run.y, -1, edgeLength) >= edgeLength && strokeLength(right, run.y, -1, edgeLength) >= edgeLength;
+    if (down || up) continue;
+    const top = Math.max(0, run.y - boxHeight);
+    // The line's own rows (a thick line spans several) are not the space above it.
+    let clearBottom = run.y;
+    while (clearBottom > top && runsByRow.get(clearBottom - 1)?.some((other) => other.start <= run.start + 4 && other.end >= run.end - 4)) clearBottom -= 1;
+    clearBottom = Math.max(top, clearBottom - 2);
+    // Up from the line to the first row with ink across it: a label close above ("Full name"
+    // over its line) leaves a shorter field, not none.
+    let clearTop = clearBottom;
+    while (clearTop > top) {
+      let rowInk = 0;
+      for (let x = run.start; x < run.end; x += 1) if (dark(x, clearTop - 1)) rowInk += 1;
+      if (rowInk > Math.max(2, runWidth * 0.02)) break;
+      clearTop -= 1;
+    }
+    const fieldTop = clearTop > top ? Math.min(clearBottom, clearTop + 2) : top;
+    if (run.y - fieldTop < minimumClear) continue;
+    add({
       x: run.start / width,
-      y: Math.max(0, (run.y - Math.max(18, height * 0.035)) / height),
+      y: fieldTop / height,
       width: runWidth / width,
-      height: Math.max(18, height * 0.035) / height,
+      height: (run.y - fieldTop) / height,
       kind: 'text',
-    };
-    add(candidate);
+    });
     if (suggestions.length >= 80) break;
   }
 
   return suggestions.slice(0, 80);
 };
+
+/** A label on the page ("Name:", "Signature") and the box it suggests to its right. */
+export interface LabelSuggestion {
+  name: string;
+  label: PageRect;
+  box: PageRect;
+}
+
+export type JoinedSuggestion = PageRect & { kind: VisualFormFieldSuggestion['kind']; name?: string };
+
+/**
+ * Joins the two kinds of suggestion on one page. A shape found just right of a label or just under
+ * it is that label's field: it takes the label's name, and the label suggests no box of its own
+ * (which would sit beside "Signature" while the line is under it). Top to bottom, then left to right.
+ */
+export const joinSuggestions = (labels: LabelSuggestion[], shapes: VisualFormFieldSuggestion[]): JoinedSuggestion[] => {
+  const used = new Set<LabelSuggestion>();
+  const across = (left: PageRect, right: PageRect) => Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x);
+  const down = (left: PageRect, right: PageRect) => Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y);
+  const belongsTo = (shape: PageRect, { label, box }: LabelSuggestion) => {
+    if (sharedArea(shape, box) > 0) return true;
+    const labelEnd = label.x + label.width;
+    const labelBottom = label.y + label.height;
+    const rightOfLabel = down(shape, label) > 0 && shape.x >= labelEnd - 0.01 && shape.x - labelEnd < 0.08;
+    const underLabel = across(shape, label) > 0 && shape.y >= labelBottom - 0.005 && shape.y - labelBottom < label.height * 2.5;
+    return rightOfLabel || underLabel;
+  };
+  const joined: JoinedSuggestion[] = shapes.map((shape) => {
+    const owner = labels.find((label) => !used.has(label) && belongsTo(shape, label));
+    if (!owner) return { ...shape };
+    used.add(owner);
+    return { ...shape, name: owner.name };
+  });
+  labels.forEach((label) => {
+    if (used.has(label) || joined.some((shape) => sharedArea(shape, label.box) > 0)) return;
+    joined.push({ ...label.box, kind: 'text', name: label.name });
+  });
+  return joined.sort((left, right) => (Math.abs(left.y - right.y) > 0.01 ? left.y - right.y : left.x - right.x));
+};
+
 
 const fieldName = (raw: string, index: number, used: Set<string>) => {
   const base = raw.trim().replace(/[^A-Za-z0-9_.-]+/g, '_').replace(/^[_\-.]+|[_\-.]+$/g, '') || `field_${index + 1}`;

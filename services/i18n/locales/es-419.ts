@@ -309,7 +309,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Sitio web: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Leer la Política de privacidad",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Herramientas privadas para PDF",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Herramientas privadas para PDF que se ejecutan en tu navegador. Une, divide, convierte, edita, protege y optimiza archivos PDF de forma local.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Une, divide, comprime, edita y firma archivos PDF en tu propio dispositivo. Sin subir archivos, sin cuenta. En la web, Android y iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Ver PDF en línea | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Abre y visualiza archivos PDF de forma privada en PDF Chef, luego envía el archivo actual a herramientas de edición, firma, compresión y otras funciones.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Comprimir PDF - Reduce el tamaño del archivo en línea | PDF Chef",
@@ -1459,7 +1459,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "La página final {v0} está fuera del rango (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "La página inicial debe ser menor o igual que la página final.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "El PDF seleccionado no tiene páginas.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "No se pudo comprobar si esta página tiene casillas para escribir. Prueba con otra página o dibuja las casillas tú mismo.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Agrega al menos un campo de formulario antes de exportar.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "El PDF seleccionado no tiene páginas.",
   "image-browser.image.could.not.be.decoded.7984a8": "No se pudo decodificar la imagen",
@@ -2641,5 +2640,9 @@ export default {
     "many": "Exportar estas {count} páginas como {name}.",
     "other": "Exportar estas {count} páginas como {name}."
   },
-  "sentence.watermark.short": "Estampar {text} {color} en {size}, {look}."
+  "sentence.watermark.short": "Estampar {text} {color} en {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

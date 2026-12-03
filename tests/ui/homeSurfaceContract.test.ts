@@ -69,7 +69,10 @@ test('the categories wrap to a second row instead of scrolling out of reach', ()
   const strip = dashboard.slice(dashboard.indexOf('categoryOrder.map'));
   // T-11: a sideways-scrolling strip hid the last category ("Sc…") in German and at Largest
   // text. The strip wraps; its row gap is wider than the 48px hit extension of the segments.
-  assert.match(dashboard, /flex w-full flex-wrap items-stretch gap-x-\[2px\] gap-y-\[12px\] rounded-\[20px\]/);
+  // Fix round 2 Dec 2026, item 11: when it wraps, it is equal columns, so no chip sits alone.
+  assert.match(dashboard, /w-full items-stretch gap-x-\[2px\] gap-y-\[12px\] rounded-\[20px\]/);
+  assert.match(dashboard, /categoryColumns \? 'grid' : 'flex flex-wrap'/);
+  assert.match(dashboard, /repeat\(\$\{categoryColumns\}, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(dashboard, /flex-nowrap items-stretch gap-x-\[2px\] overflow-x-auto/);
   assert.match(strip, /shrink-0 basis-auto items-center justify-center whitespace-nowrap/);
   // 46px shell, 3px inset plus the 1px border, 38px segments inside a 48x48

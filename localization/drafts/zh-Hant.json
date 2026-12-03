@@ -299,7 +299,7 @@
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "網站：https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "閱讀隱私權政策",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - 隱私安全的 PDF 工具",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "在瀏覽器中執行的隱私安全 PDF 工具。於本機合併、分割、轉換、編輯、保護與最佳化 PDF。",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "在您自己的裝置上合併、分割、壓縮、編輯及簽署 PDF。無需上傳，無需帳號。支援網頁版、Android 與 iPhone。",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "線上檢視 PDF | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "在 PDF Chef 中私密開啟並檢視 PDF，接著將目前檔案傳送至編輯、簽名、壓縮與其他工具中。",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "壓縮 PDF - 線上縮減檔案大小 | PDF Chef",
@@ -1407,7 +1407,6 @@
   "android-parity.end.page.is.out.of.range.1.927fe9": "結束頁 {v0} 超出範圍 (1-{v1})。",
   "android-parity.start.page.must.be.less.than.or.28c57b": "起始頁必須小於或等於結束頁。",
   "docx-export.selected.pdf.has.no.pages.3882f9": "所選的 PDF 沒有任何頁面。",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "無法檢查此頁面中可輸入內容的方塊。請嘗試其他頁面，或自行繪製方塊。",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "匯出前請新增至少一個表單欄位。",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "所選的 PDF 沒有任何頁面。",
   "image-browser.image.could.not.be.decoded.7984a8": "無法解碼圖片",
@@ -2441,5 +2440,9 @@
   "sentence.makePdf.export": {
     "other": "將 {count} 頁匯出為 {name}。"
   },
-  "sentence.watermark.short": "新增浮水印 {text} {color}，{size}，{look}。"
+  "sentence.watermark.short": "新增浮水印 {text} {color}，{size}，{look}。",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 }

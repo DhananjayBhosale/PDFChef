@@ -24,6 +24,7 @@ import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
 import { loadPDFDocument } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
+import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { clearPDFMetadataAndCatalogActions, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
 export { readHiddenInfo, type HiddenInfoItem, type HiddenInfoKey } from './pdfHiddenInfo.ts';
 import { headerFooterFontSize, headerFooterLines, type HeaderFooterOptions } from './headerFooterText';
@@ -886,7 +887,7 @@ const isPageBlank = async (pdfDoc: any, pageIndex: number, threshold: number) =>
   canvas.width = Math.max(1, Math.floor(viewport.width));
   canvas.height = Math.max(1, Math.floor(viewport.height));
 
-  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const context = pageCanvasContext(canvas);
   if (!context) {
     throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
   }
@@ -894,6 +895,7 @@ const isPageBlank = async (pdfDoc: any, pageIndex: number, threshold: number) =>
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: context, viewport }).promise;
+  whiteBehind(context);
 
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
   let nonWhite = 0;

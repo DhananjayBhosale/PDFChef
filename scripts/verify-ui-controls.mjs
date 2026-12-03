@@ -1,10 +1,14 @@
 // No control removed: records every control each screen has today, then checks later builds against it.
 //
-//   PDF_CHEF_URL=http://127.0.0.1:4194 node scripts/verify-ui-controls.mjs --record   # phase 0, today's build
+//   PDF_CHEF_URL=http://127.0.0.1:4194 node scripts/verify-ui-controls.mjs --record --inventory=<new file>
 //   PDF_CHEF_URL=http://127.0.0.1:4194 node scripts/verify-ui-controls.mjs            # compare with the record
+//
+// The record is tests/fixtures/ui/controls-baseline.json (the old UI, recorded 12 Nov 2026). Recording
+// needs its own --inventory path, so it can never overwrite that baseline.
 //
 // Options: --only=split,merge  --sizes=390x844,1440x900  --states=empty,loaded,result
 //          --inventory=<path>  --concurrency=4  --touch (also fail on controls under 48 px on phones)
+//          --settle=1800 (ms to wait after files load; raise it when the Mac is busy)
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -17,12 +21,18 @@ import {
 const args = new Map(process.argv.slice(2).map(arg => { const [k, v = 'true'] = arg.replace(/^--/, '').split('='); return [k, v]; }));
 const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4194';
 const record = args.has('record');
-const inventoryPath = resolve(root, args.get('inventory') || 'output/web/ui-redesign/build/inventory/today.json');
+const baselinePath = resolve(root, 'tests/fixtures/ui/controls-baseline.json');
+const inventoryPath = resolve(root, args.get('inventory') || baselinePath);
+if (record && (!args.has('inventory') || inventoryPath === baselinePath)) {
+  console.error('--record needs --inventory=<path> other than the baseline tests/fixtures/ui/controls-baseline.json');
+  process.exit(2);
+}
 const exceptionsPath = resolve(root, 'scripts/lib/ui-control-exceptions.json');
 const only = args.get('only')?.split(',');
 const sizeFilter = args.get('sizes')?.split(',');
 const stateFilter = args.get('states')?.split(',');
 const concurrency = Number(args.get('concurrency') || 4);
+const settleAfterLoad = Number(args.get('settle') || 1800);
 
 const screens = [
   ...rootScreens.map(screen => ({ ...screen, kind: 'root', states: ['empty'] })),
@@ -58,7 +68,7 @@ async function capture(screen, state, size) {
     await settle(page, 600);
     if (state !== 'empty') {
       await loadFiles(page, screen.files(), { perInput: screen.perInput });
-      await settle(page, 1800);
+      await settle(page, settleAfterLoad);
     }
     let editors = true;
     if (state === 'result') {

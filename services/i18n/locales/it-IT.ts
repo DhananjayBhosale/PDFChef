@@ -309,7 +309,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Sito web: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Leggi l'Informativa sulla privacy",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Strumenti PDF privati",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Strumenti PDF privati eseguiti nel tuo browser. Unisci, dividi, converti, modifica, proteggi e ottimizza i PDF localmente.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Unisci, dividi, comprimi, modifica e firma i PDF sul tuo dispositivo. Nessun caricamento, nessun account. Sul web, su Android e su iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Visualizza PDF online | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Apri e visualizza i PDF privatamente in PDF Chef, quindi invia il file corrente agli strumenti di modifica, firma, compressione e altri.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Comprimi PDF - Riduci le dimensioni del file online | PDF Chef",
@@ -1459,7 +1459,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "La pagina finale {v0} è fuori intervallo (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "La pagina iniziale deve essere minore o uguale alla pagina finale.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Il PDF selezionato non ha pagine.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Impossibile controllare questa pagina per trovare caselle in cui digitare. Prova con un'altra pagina o disegna tu stesso le caselle.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Aggiungi almeno un campo modulo prima di esportare.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Il PDF selezionato non ha pagine.",
   "image-browser.image.could.not.be.decoded.7984a8": "Impossibile decodificare l'immagine",
@@ -2641,5 +2640,9 @@ export default {
     "many": "Esporta queste {count} pagine come {name}.",
     "other": "Esporta queste {count} pagine come {name}."
   },
-  "sentence.watermark.short": "Applica il timbro {text} {color} in {size}, {look}."
+  "sentence.watermark.short": "Applica il timbro {text} {color} in {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

@@ -128,10 +128,11 @@ const verifyCompressionPreview = async mobile => {
     // The preview shows pages turned into pictures, which is off by default.
     // The switch is the sentence's one-tap word (owner decision 1, A-004): one tap turns it off.
     await page.getByRole('switch', { name: 'Keep text selectable' }).uncheck();
-    // On a phone the quality and its Preview sit in the Quality value's card (owner decision 2026-11-15).
-    if (mobile) await page.getByRole('button', { name: /^Quality, / }).click();
+    // On a phone Preview is the eye button beside Compress (fix round 2 Dec, item 3b); the Quality
+    // value's card keeps a Preview chip too. On a laptop it is the chip in the quality column.
     // Exact: the first page beside it is a button too, "Preview page 1", which opens it large (pass 5).
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    const preview = page.getByRole('button', { name: 'Preview', exact: true });
+    await (mobile ? preview.and(page.locator('.tk-btn')) : preview).click();
     const dialog = page.getByRole('dialog');
     const original = page.getByTestId('compression-original-preview');
     const compressed = page.getByTestId('compression-compressed-preview');

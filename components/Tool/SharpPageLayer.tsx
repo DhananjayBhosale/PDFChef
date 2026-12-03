@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { loadDisposablePDFDocument } from '../../services/pdfLazy';
+import { pageCanvasContext } from '../../services/pageCanvas';
 import {
   SHARP_ZOOM_SETTLE_MS,
   planSharpRender,
@@ -154,6 +155,8 @@ export const SharpPageLayer: React.FC<{
     let run = 0;
     // Set by the observer below, which reports once as soon as it starts.
     let onScreen = typeof IntersectionObserver === 'undefined';
+    // A page PDF.js cannot draw keeps its own drawing and is not tried again.
+    let broken = false;
     let opened: Promise<SharpPdfDocument> | null = null;
     let waits = 0;
     let waitTimer: number | null = null;
@@ -177,7 +180,7 @@ export const SharpPageLayer: React.FC<{
     const look = () => {
       if (waitTimer !== null) window.clearTimeout(waitTimer);
       waitTimer = null;
-      if (document.hidden || !onScreen || !box.isConnected) { drop(); return; }
+      if (broken || document.hidden || !onScreen || !box.isConnected) { drop(); return; }
       const base = box.previousElementSibling;
       const baseWidth = base instanceof HTMLCanvasElement ? base.width : base instanceof HTMLImageElement ? base.naturalWidth : 0;
       if (!baseWidth) {
@@ -239,7 +242,7 @@ export const SharpPageLayer: React.FC<{
           if (Math.abs((unit.width / unit.height) / (pageBox.width / pageBox.height) - 1) > 0.01) { drop(); return; }
           canvas.width = plan.width;
           canvas.height = plan.height;
-          const context = canvas.getContext('2d', { alpha: false });
+          const context = pageCanvasContext(canvas, { alpha: false });
           if (!context) throw new Error('No canvas');
           context.fillStyle = '#ffffff';
           context.fillRect(0, 0, canvas.width, canvas.height);
@@ -265,8 +268,11 @@ export const SharpPageLayer: React.FC<{
           drawing = null;
         } catch (error) {
           if (mine !== run || (error as { name?: string } | null)?.name === 'RenderingCancelledException') return;
-          // No message: the page's own drawing stays, and the next try asks for half as much.
-          budgetScale = Math.max(1 / 8, budgetScale / 2);
+          // No message: the page's own drawing stays. Out of memory: the next try asks for half as much.
+          // Any other error is this page's own fault, so the other pages and files keep their budget.
+          const { name = '', message = '' } = (error ?? {}) as { name?: string; message?: string };
+          if (message === 'No canvas' || name === 'RangeError' || /memory|alloc/i.test(message)) budgetScale = Math.max(1 / 8, budgetScale / 2);
+          else broken = true;
           drop();
         } finally {
           if (shown?.canvas !== canvas) { canvas.width = 0; canvas.height = 0; }

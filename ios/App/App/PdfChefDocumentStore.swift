@@ -324,8 +324,12 @@ final class PdfChefDocumentStore {
             var filename = try presentationFilename(name ?? document.name, fallback: ref)
             // Older records and untyped outputs can lack a PDF MIME type. Without the
             // extension the share sheet offers generic data, which WhatsApp sends as .bin.
-            let isPDF = document.mimeType?.lowercased() == "application/pdf"
-                || hasPDFHeader(contentURL(for: ref))
+            // Only untyped files are sniffed: a stored ZIP of PDFs (Split) also holds
+            // "%PDF-" near its start and must keep its own type and name.
+            let mimeType = document.mimeType?.lowercased()
+            let isUntyped = mimeType == nil || mimeType == "" || mimeType == "application/octet-stream"
+            let isPDF = mimeType == "application/pdf"
+                || (isUntyped && hasPDFHeader(contentURL(for: ref)))
             if isPDF && !filename.lowercased().hasSuffix(".pdf") {
                 filename += ".pdf"
             }
@@ -557,6 +561,8 @@ final class PdfChefDocumentStore {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         guard let prefix = try? handle.read(upToCount: 1024) else { return false }
+        // A ZIP whose first entry is a stored PDF also holds "%PDF-" near its start.
+        if prefix.starts(with: Data("PK\u{03}\u{04}".utf8)) { return false }
         return prefix.range(of: Data("%PDF-".utf8)) != nil
     }
 

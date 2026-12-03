@@ -228,6 +228,8 @@ export interface FreshResult {
   blob: Blob;
   name: string;
   mimeType: string;
+  /** The tool that made it, so Recent can name the tool (keepFresh). */
+  toolPath?: string;
 }
 
 export interface OutputDeliveryRequest {
@@ -285,7 +287,8 @@ export interface WorkspacePlatform {
    * on any platform yet. Rejects with an AbortError when the person cancels.
    */
   saveFreshMany?: (results: FreshResult[]) => Promise<void | SavedCopy[]>;
-  keepFresh?: (result: FreshResult) => Promise<void>;
+  /** Keeps a result in Recent. Resolves to the kept record where the platform has one, so a later Rename renames it. */
+  keepFresh?: (result: FreshResult) => Promise<RecentRecord | void>;
   shareFresh?: (result: FreshResult) => Promise<void>;
 }
 

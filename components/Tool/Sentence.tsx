@@ -16,11 +16,12 @@ import { setWorkPart } from '../UI/workSignature';
  *
  * Every slot is a button that opens an editor holding today's control (with today's
  * name and handler); the editor stays mounted while closed, so a typed draft survives.
- * The accessible name is "{setting name}, {visible value}". When the sentence needs a
- * third line (long language, large text, narrow phone) it is drawn as labelled rows
- * instead, with the same buttons, editors and names; so does a phone sentence with four or
- * more values (owner decision 2026-11-15). A statement (no slots) is drawn at
- * one statement size, short or long (`data-form="statement"`, T-15), so sibling tools match.
+ * The accessible name is "{setting name}, {visible value}". Every tool reads as a sentence at
+ * every size (owner, 3 Dec 2026; this replaced the labelled rows of 15 Nov), up to four lines.
+ * Only a sentence that needs more (the phone's largest accessibility text on a small phone) is
+ * drawn as labelled rows instead, with the same buttons, editors and names, so the page above
+ * keeps its room. A statement (no slots) is drawn at one statement size, short or long
+ * (`data-form="statement"`, T-15), so sibling tools match.
  */
 
 export interface SlotDef {
@@ -72,6 +73,9 @@ const SPLIT = /(\d+)/;
 const TRAILING = /^[\u00a0\u202f\u2066-\u2069]*[\p{Pe}\p{Pf}\p{Po}]+/u;
 
 type Values = Record<string, string | number>;
+
+/** More lines than this and the sentence is drawn as labelled rows (owner, 3 Dec 2026). */
+const MAX_SENTENCE_LINES = 4;
 const tr = t as unknown as (key: TranslationKey, values?: Values) => string;
 
 const slotName = (def: SlotDef) => {
@@ -155,7 +159,8 @@ export const Sentence: React.FC<{
   slots?: Record<string, SlotDef>;
   groupLabel: string;
   disabled?: boolean;
-  form?: 'auto' | 'sentence' | 'rows';
+  /** 'sentence': never rows, however long (PDF to Image, owner 2 Dec 2026). */
+  form?: 'auto' | 'sentence';
   /** 16/36 instead of 19/36 (Watermark's band). */
   compact?: boolean;
   className?: string;
@@ -208,20 +213,14 @@ export const Sentence: React.FC<{
     const measure = () => {
       const lineHeight = parseFloat(getComputedStyle(node).lineHeight) || 36;
       const lines = Math.round(node.getBoundingClientRect().height / lineHeight);
-      setOverflow(lines > 2);
+      setOverflow(lines > MAX_SENTENCE_LINES);
     };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
     observer?.observe(node);
     return () => observer?.disconnect();
   }, [signature, form]);
-
-  // Phone (owner decision 2026-11-15, item 3): four or more values read as labelled rows rather
-  // than a long sentence. A control drawn inline (Rotate's left and right, Watermark's colour
-  // swatch) and plain text are not values (owner decision 2026-11-24: Watermark's short sentence).
-  const valueCount = names.filter((name) => !slots[name].static && !slots[name].inline).length;
-  const many = !wide && valueCount >= 4;
-  const rows = !statement && (form === 'rows' || (form === 'auto' && (overflow || many)));
+  const rows = !statement && form === 'auto' && overflow;
 
   /* ---- each slot learns its line, so its touch area grows away from the other line ---- */
   useLayoutEffect(() => {
@@ -322,7 +321,7 @@ export const Sentence: React.FC<{
       {...pendingProps}
     >
       {/* The measuring copy: same type, same slot boxes, no controls. */}
-      {form === 'auto' && (
+      {form === 'auto' && !statement && (
         <p ref={measureRef} aria-hidden className="tk-sentence tk-measure">
           {parts.map((part, index) => {
             if (index % 2 === 0) return index > 0 ? part.slice(glueAt(index - 1).length) : part;
@@ -332,7 +331,7 @@ export const Sentence: React.FC<{
         </p>
       )}
       {rows ? (
-        <div className="tk-rows" data-many={many ? '' : undefined}>{names.map((_, index) => renderSlot(index, true))}</div>
+        <div className="tk-rows">{names.map((_, index) => renderSlot(index, true))}</div>
       ) : (
         <p ref={sentenceRef} className="tk-sentence">
           {parts.map((part, index) => {

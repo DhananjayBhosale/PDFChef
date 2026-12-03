@@ -392,13 +392,17 @@ for (const [name, route, overlay] of [
   const image = page.locator('img.tk-fill-img').first();
   await image.waitFor({ timeout: 60_000 });
   const source = await image.getAttribute('src');
-  assert.equal(await page.locator('[data-sharp-zoom-layer]').count(), 0, `${label}: nothing is opened a second time at 100%`);
+  // The sharp layer is there at 100% too: on a 2x screen it draws the page at the screen's resolution.
+  assert.equal(await page.locator('[data-sharp-zoom-layer]').count(), 1, `${label}: the sharp layer is there at 100%`);
+  checkSharp(await settled(page), device, `${label} at 100%`);
   await zoomToMax(page);
   const state = await settled(page);
   checkSharp(state, device, `${label} at 400%`);
   assert.equal(await image.getAttribute('src'), source, `${label}: the page picture itself is not replaced`);
   await page.getByRole('button', { name: /Reset zoom to 100%/ }).first().click();
-  await page.waitForFunction((sharp) => !document.querySelector(sharp), sharp, { timeout: 1000 });
+  const back = await settled(page);
+  assert.equal(back.canvases.length, 1, `${label}: one detail canvas back at 100%`);
+  checkSharp(back, device, `${label} back at 100%`);
   assert.deepEqual(errors, [], `${label}: no page errors`);
   results.push({ surface: label, pixels: state.total });
   await context.close();

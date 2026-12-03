@@ -35,9 +35,10 @@ import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetizatio
 import { datedOutputName } from '../UI/format';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';
 
+/** Each side's picture, or none when that file has no page at this number (the shorter file). */
 interface PreviewState {
-  left: string;
-  right: string;
+  left?: string;
+  right?: string;
 }
 
 interface ComparisonResult {
@@ -88,7 +89,8 @@ export const ComparePDF: React.FC = () => {
   const wide = useWide();
   const previewRef = useRef<PreviewState | null>(null);
 
-  const maxPageCount = Math.min(pdf1?.numPages ?? 0, pdf2?.numPages ?? 0);
+  // The pager runs through the longer file; the shorter side says it has no such page (owner, 2 Dec 2026).
+  const maxPageCount = Math.max(pdf1?.numPages ?? 0, pdf2?.numPages ?? 0);
 
   useEffect(() => () => {
     if (pdf1?.destroy) void pdf1.destroy();
@@ -116,18 +118,18 @@ export const ComparePDF: React.FC = () => {
       setPreview(null);
 
       try {
-        const [left, right] = await Promise.all([
-          renderPageAsImage(pdf1, pageIndex, { format: 'image/jpeg', quality: 0.9, scale: 1.5 }),
-          renderPageAsImage(pdf2, pageIndex, { format: 'image/jpeg', quality: 0.9, scale: 1.5 }),
-        ]);
+        const side = (pdf: any) => (pageIndex < pdf.numPages
+          ? renderPageAsImage(pdf, pageIndex, { format: 'image/jpeg', quality: 0.9, scale: 1.5 }).then((image) => image.objectUrl as string)
+          : Promise.resolve(undefined));
+        const [left, right] = await Promise.all([side(pdf1), side(pdf2)]);
 
         if (!active) {
-          revokePreview(left.objectUrl);
-          revokePreview(right.objectUrl);
+          revokePreview(left);
+          revokePreview(right);
           return;
         }
 
-        const nextPreview = { left: left.objectUrl, right: right.objectUrl };
+        const nextPreview = { left, right };
         previewRef.current = nextPreview;
         setPreview(nextPreview);
       } catch (error) {
@@ -478,6 +480,9 @@ export const ComparePDF: React.FC = () => {
                 <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--surface-raised)]/80">
                   <Loader2 aria-label={t("compare-pdf.loading.page.preview.73f2ff", { v0: pageIndex + 1 })} className="h-6 w-6 animate-spin text-[var(--accent-text)]" />
                 </div>
+              )}
+              {!previewLoading && !previewError && pageIndex >= (entry.pdf?.numPages ?? 0) && (
+                <p className="tk-compare-nopage px-4 text-center text-sm font-medium text-[var(--text-secondary)]">{t('compare-pdf.noPage', { v0: pageIndex + 1 })}</p>
               )}
               {entry.src && (
                 // The page and its sharp layer move together, about the frame's centre.

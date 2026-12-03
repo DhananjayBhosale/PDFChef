@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "pdfchef", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "..", "run", "dev"], "port": 3000 }
+  ]
+}

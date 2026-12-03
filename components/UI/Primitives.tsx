@@ -141,6 +141,10 @@ export function SegmentedControl<T extends string>({
   // Fixed columns hold only while every label fits one line in its cell (research r3, mobile-07:
   // German "Sehr groß" broke in two); otherwise two across, then one, and only then a label wraps.
   const [across, setAcross] = useState<number | null>(null);
+  // Equal columns that leave the widest label under about 8 px each side (Japanese
+  // "コンパクト" touched its edges, fix round 2 Dec, A3): the columns then take their labels'
+  // widths and share the spare room equally, so a long label gets more and a short one less.
+  const [snug, setSnug] = useState(false);
   useLayoutEffect(() => {
     const strip = group.current;
     if (!strip || !columns) return undefined;
@@ -160,6 +164,8 @@ export function SegmentedControl<T extends string>({
       const base = columns === 4 && window.innerWidth < 360 ? 2 : columns;
       const fits = (count: number) => widest + chrome <= (strip.clientWidth - gap * (count - 1)) / count + 0.5;
       const count = [base, 2, 1].find((candidate) => candidate <= base && fits(candidate));
+      const cell = count ? (strip.clientWidth - gap * (count - 1)) / count : 0;
+      setSnug(count !== undefined && count > 1 && cell - widest < 16);
       // Always set: Tailwind drops `min-[360px]:` here (the `md` screen is a raw query), so the
       // classes alone left Text size at 2x2 on every phone (pass 3).
       setAcross(count ?? 0);
@@ -211,7 +217,7 @@ export function SegmentedControl<T extends string>({
         columns === 4 && 'grid grid-cols-2 gap-x-1 gap-y-2.5',
         columns && across !== null && across < columns && 'gap-y-2.5',
       )}
-      style={columns && across !== null ? { gridTemplateColumns: `repeat(${Math.max(1, across)}, minmax(0, 1fr))` } : undefined}
+      style={columns && across !== null ? { gridTemplateColumns: `repeat(${Math.max(1, across)}, ${snug ? 'auto' : 'minmax(0, 1fr)'})` } : undefined}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -412,11 +418,12 @@ export const Sheet: React.FC<{
   if (typeof document === 'undefined') return null;
 
   // iOS keeps the layout viewport under the keyboard, so the sheet rises by the part it covers
-  // and a field in it stays in sight. Where the window resizes instead, the inset is zero.
+  // and a field in it stays in sight; it also starts below what iOS pushed up off the top.
+  // Where the window resizes instead, both values are zero.
   return createPortal(
     <div
       className="chef-safe-x fixed inset-0 z-[100] flex items-end justify-center sm:items-center"
-      style={{ background: 'var(--surface-scrim)', paddingBottom: 'var(--chef-keyboard-inset, 0px)' }}
+      style={{ background: 'var(--surface-scrim)', paddingBottom: 'var(--chef-keyboard-inset, 0px)', paddingTop: 'var(--chef-viewport-offset-top, 0px)' }}
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}
@@ -429,9 +436,9 @@ export const Sheet: React.FC<{
         aria-describedby={description ? descriptionId : undefined}
         className={cx(
           'chef-enter-sheet chef-safe-bottom chef-scroller w-full max-w-lg overflow-y-auto',
-          'max-h-[calc(100dvh-env(safe-area-inset-top)-var(--chef-keyboard-inset,0px))] overscroll-contain',
+          'max-h-[calc(100dvh-env(safe-area-inset-top)-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] overscroll-contain',
           'rounded-t-[var(--radius-sheet)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-4 shadow-[var(--elevation-sheet)] sm:p-5',
-          'sm:max-h-[calc(100dvh-2rem-var(--chef-keyboard-inset,0px))] sm:rounded-[var(--radius-sheet)]',
+          'sm:max-h-[calc(100dvh-2rem-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] sm:rounded-[var(--radius-sheet)]',
         )}
       >
         <div className="flex items-start justify-between gap-3">

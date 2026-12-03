@@ -303,7 +303,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "网站：https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "阅读隐私政策",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - 私密 PDF 工具",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "在您的浏览器中运行的私密 PDF 工具。在本地合并、拆分、转换、编辑、保护和优化 PDF。",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "在您自己的设备上合并、拆分、压缩、编辑和签署 PDF。无需上传，无需账户。支持网页版、Android 和 iPhone。",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "在线查看 PDF | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "在 PDF Chef 中私密打开并查看 PDF，然后将当前文件发送至编辑、签名、压缩等其他工具中。",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "压缩 PDF - 在线减小文件大小 | PDF Chef",
@@ -1444,7 +1444,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "结束页 {v0} 超出范围 (1-{v1})。",
   "android-parity.start.page.must.be.less.than.or.28c57b": "起始页必须小于或等于结束页。",
   "docx-export.selected.pdf.has.no.pages.3882f9": "所选 PDF 不包含任何页面。",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "无法检查此页面中可供输入的框。请尝试其他页面，或自行绘制文本框。",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "导出前请至少添加一个表单字段。",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "所选 PDF 不包含任何页面。",
   "image-browser.image.could.not.be.decoded.7984a8": "无法解码图片",
@@ -2447,5 +2446,9 @@ export default {
   "sentence.makePdf.export": {
     "other": "将 {count} 页导出为 {name}。"
   },
-  "sentence.watermark.short": "添加水印 {text} {color}，{size}，{look}。"
+  "sentence.watermark.short": "添加水印 {text} {color}，{size}，{look}。",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

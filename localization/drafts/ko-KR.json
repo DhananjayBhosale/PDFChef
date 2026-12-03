@@ -299,7 +299,7 @@
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "웹사이트: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "개인정보 처리방침 읽기",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - 비공개 PDF 도구",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "브라우저에서 실행되는 비공개 PDF 도구입니다. PDF를 로컬에서 병합, 분할, 변환, 편집, 보안 설정 및 최적화하세요.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "내 기기에서 PDF를 병합, 분할, 압축, 편집하고 서명하세요. 업로드도 계정도 필요 없습니다. 웹, Android, iPhone에서 사용할 수 있습니다.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "온라인에서 PDF 보기 | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "PDF Chef에서 비공개로 PDF를 열어 확인한 다음, 현재 파일을 편집, 서명, 압축 및 기타 도구로 전송하세요.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF 압축 - 온라인에서 파일 크기 줄이기 | PDF Chef",
@@ -1407,7 +1407,6 @@
   "android-parity.end.page.is.out.of.range.1.927fe9": "끝 페이지 {v0}이(가) 범위를 벗어났습니다 (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "시작 페이지는 끝 페이지보다 작거나 같아야 합니다.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "선택한 PDF에 페이지가 없습니다.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "이 페이지에서 입력할 상자를 확인할 수 없습니다. 다른 페이지를 시도하거나, 상자를 직접 그려보세요.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "내보내기 전에 양식 필드를 하나 이상 추가하세요.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "선택한 PDF에 페이지가 없습니다.",
   "image-browser.image.could.not.be.decoded.7984a8": "이미지를 디코딩할 수 없습니다",
@@ -2441,5 +2440,9 @@
   "sentence.makePdf.export": {
     "other": "{count}페이지를 다음 이름으로 내보냅니다: {name}."
   },
-  "sentence.watermark.short": "워터마크: {text} {color}, {size}, {look}."
+  "sentence.watermark.short": "워터마크: {text} {color}, {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 }

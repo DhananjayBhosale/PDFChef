@@ -11,7 +11,9 @@
 #   versions follow the same rules.
 # - The hashed files of the previous deployment stay in assets/. A tab that was open before this
 #   release, and has no complete service-worker cache, can still load its own lazy parts. The
-#   previous site folder defaults to the newest other output/web/deploy-*/site.
+#   previous site folder defaults to the output folder itself when it already holds a deployment
+#   (a second deploy on the same day; it waits in <output>.previous until the run succeeds), else
+#   to the newest other output/web/deploy-*/site.
 # The old build uses today's node_modules, so it needs the same dependencies as that commit.
 set -e
 OUT=$1
@@ -22,12 +24,30 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DIST=${PDF_CHEF_DIST_DIR:-$ROOT/dist}
 [ -f "$DIST/index.html" ] || { echo "run npm run build first" >&2; exit 1; }
 DIST=$(cd "$DIST" && pwd)
+# The output folder is deleted and rebuilt: only a folder inside output/ that is new, empty or a
+# previous site (it has sw.js) is accepted, so a mistyped path cannot remove source files.
+OUT=$(node -e 'console.log(require("node:path").resolve(process.argv[1]))' "$OUT")
+case "$OUT" in "$ROOT"/output/?*) ;; *) echo "refused: $OUT is not inside $ROOT/output/" >&2; exit 1 ;; esac
+[ "$OUT" != "$DIST" ] || { echo "refused: $OUT is the build folder" >&2; exit 1; }
+if [ -d "$OUT" ] && [ -n "$(ls -A "$OUT")" ] && [ ! -f "$OUT/sw.js" ]; then
+  echo "refused: $OUT is not empty and is not a previous site" >&2; exit 1
+fi
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 git -C "$ROOT" archive "$REF" | tar -x -C "$WORK"
 ln -s "$ROOT/node_modules" "$WORK/node_modules"
 cp "$ROOT/public/sw.js" "$WORK/public/sw.js"
 (cd "$WORK" && env -u PDF_CHEF_DIST_DIR npm run build > "$WORK/build.log" 2>&1) || { cat "$WORK/build.log" >&2; exit 1; }
+# A previous site in the same folder moves beside it and is deleted only at the very end, so a
+# failed run keeps it; the next run picks it up again.
+PREVIOUS=$3
+if [ -z "$PREVIOUS" ] && [ -f "$OUT.previous/sw.js" ]; then
+  PREVIOUS=$OUT.previous
+elif [ -z "$PREVIOUS" ] && [ -f "$OUT/sw.js" ]; then
+  rm -rf "$OUT.previous"
+  mv "$OUT" "$OUT.previous"
+  PREVIOUS=$OUT.previous
+fi
 rm -rf "$OUT"
 mkdir -p "$(dirname "$OUT")"
 cp -R "$DIST" "$OUT"
@@ -36,7 +56,7 @@ rsync -a --ignore-existing "$WORK/dist/assets/" "$OUT/assets/"
 mkdir -p "$OUT/__old"
 cp "$WORK/dist/index.html" "$WORK/dist/sw.js" "$OUT/__old/"
 OUT=$(cd "$OUT" && pwd)
-PREVIOUS=${3:-$(ls -d "$ROOT"/output/web/deploy-*/site 2>/dev/null | grep -v -x "$OUT" | sort | tail -1)}
+[ -n "$PREVIOUS" ] || PREVIOUS=$(ls -d "$ROOT"/output/web/deploy-*/site 2>/dev/null | grep -v -x "$OUT" | sort | tail -1)
 if [ -n "$PREVIOUS" ] && [ -f "$PREVIOUS/sw.js" ]; then
   # Only the files the previous deployment's own workers list, so the folder does not grow with every release.
   node -e '
@@ -52,4 +72,5 @@ if [ -n "$PREVIOUS" ] && [ -f "$PREVIOUS/sw.js" ]; then
 else
   echo "no previous deployment folder found: its hashed files are not kept"
 fi
+[ "$PREVIOUS" != "$OUT.previous" ] || rm -rf "$OUT.previous"
 echo "two-version site in $OUT (old: $REF)"

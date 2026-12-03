@@ -297,6 +297,8 @@ export const createIOSWorkspacePlatform = (
     },
 
     async clearDocuments(): Promise<void> {
+      // The list stays, but every file goes, including the old version's copies.
+      await legacySource.delete(await migratedLegacyIds(() => true));
       await bridge.clear();
     },
   };
@@ -563,12 +565,17 @@ export const createIOSWorkspacePlatform = (
         await deleteTransient(document);
       }
     },
-    async keepFresh(result): Promise<void> {
+    async keepFresh(result): Promise<RecentRecord> {
       const document = await bridge.retain(
         result.blob.stream(),
         documentMetadata(result.name, result.mimeType || result.blob.type || null),
       );
-      await recent.save(freshEntry(document, `output-${document.ref}`, document.retainedAt ?? now()));
+      const entry: RecentEntry = {
+        ...freshEntry(document, `output-${document.ref}`, document.retainedAt ?? now()),
+        toolId: result.toolPath || null,
+      };
+      await recent.save(entry);
+      return { entry, document, available: true };
     },
     async shareFresh(result): Promise<void> {
       const document = await retainFresh(result);

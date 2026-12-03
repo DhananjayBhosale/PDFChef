@@ -471,7 +471,10 @@ export const ImageToPDF: React.FC = () => {
   // Initialize with pages if files dropped
   const handleFilesSelected = async (newFiles: File[]) => {
     const images = newFiles.filter(f => f.type.startsWith('image/'));
-    if (images.length === 0) return;
+    if (images.length === 0) {
+      if (newFiles.length) setStatus({ isProcessing: false, progress: 0, message: '', error: t("image-to-pdf.that.file.is.not.a.picture.choose.a.f92482") });
+      return;
+    }
     const currentImageCount = pages.reduce((total, page) => total + page.elements.length, 0);
     const availableSlots = Math.max(0, MAX_IMAGE_TO_PDF_FILES - currentImageCount);
     const acceptedImages = images.slice(0, availableSlots);

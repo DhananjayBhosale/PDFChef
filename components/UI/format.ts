@@ -1,4 +1,4 @@
-import { t, formatNumber, formatDate, getLocale } from '../../services/i18n/core.ts';
+import { t, dateFormat, formatNumber, formatDate, getLocale } from '../../services/i18n/core.ts';
 import type { ByteCount } from '../../services/domain/workspaceModels';
 
 /**
@@ -164,7 +164,7 @@ export const shortDayMonth = (date: Date, locale: string): string => {
     const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
     return `${part('day')} ${part('month')}`;
   }
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(date)
+  return dateFormat(locale, { day: 'numeric', month: 'short' }).format(date)
     .replace(/\./g, '').replace(/\s+/g, ' ').trim();
 };
 

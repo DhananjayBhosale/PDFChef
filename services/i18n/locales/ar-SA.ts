@@ -318,7 +318,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "الموقع الإلكتروني: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "قراءة سياسة الخصوصية",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - أدوات PDF خاصة",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "أدوات PDF خاصة تعمل في متصفحك. دمج ملفات PDF وتقسيمها وتحويلها وتعديلها وحمايتها وتحسينها محلياً.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "ادمج ملفات PDF وقسّمها واضغطها وعدّلها ووقّعها على جهازك. دون رفع أي ملف ودون حساب. على الويب وAndroid وiPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "عرض PDF عبر الإنترنت | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "افتح ملفات PDF واعرضها بخصوصية في PDF Chef، ثم أرسل الملف الحالي إلى أدوات التعديل والتوقيع والضغط وغيرها.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "ضغط PDF - تقليل حجم الملف عبر الإنترنت | PDF Chef",
@@ -1531,7 +1531,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "صفحة النهاية {v0} خارج النطاق (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "يجب أن تكون صفحة البداية أقل من صفحة النهاية أو مساوية لها.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "ملف PDF المحدد لا يحتوي على صفحات.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "تعذر فحص هذه الصفحة للبحث عن حقول للكتابة بداخلها. جرب صفحة أخرى، أو ارسم الحقول بنفسك.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "أضف حقلاً واحداً على الأقل في النموذج قبل التصدير.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "ملف PDF المحدد لا يحتوي على صفحات.",
   "image-browser.image.could.not.be.decoded.7984a8": "تعذر فك ترميز الصورة",
@@ -2932,5 +2931,9 @@ export default {
     "many": "تصدير هذه الصفحات ({count}) باسم {name}.",
     "other": "تصدير هذه الصفحات ({count}) باسم {name}."
   },
-  "sentence.watermark.short": "علامة مائية {text} {color} بحجم {size}، {look}."
+  "sentence.watermark.short": "علامة مائية {text} {color} بحجم {size}، {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

@@ -4,7 +4,16 @@ const WEB_ANALYTICS_CONNECT_ORIGIN = "https://cloudflareinsights.com";
 
 const defaultMeta = {
   title: "PDF Chef - Private PDF Tools",
-  description: "Private PDF tools that run in your browser. Merge, split, convert, edit, secure, and optimize PDFs locally.",
+  description: "Merge, split, compress, edit and sign PDFs on your own device. No uploads, no account. On the web, Android and iPhone.",
+};
+
+// The link-preview image for every page of both builds (the old build's page still names the
+// 1024x500 one). Change ?v= with the image, so apps that cache it by address fetch the new one.
+const SHARE_IMAGE = {
+  url: `${ORIGIN}/og-image.png?v=2`,
+  width: "1200",
+  height: "630",
+  alt: "PDF Chef, made by Dhananjay_tech: the best private PDF tools. Files stay on your device. Merge, Split, Compress, Edit, Sign and Protect",
 };
 
 const routeMeta = {
@@ -276,6 +285,12 @@ const applyRouteMeta = (html, pathname) => {
   nextHtml = replaceTag(nextHtml, /<meta\s+property="twitter:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="twitter:url" content="${canonicalAttr}" />`);
   nextHtml = replaceTag(nextHtml, /<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="twitter:title" content="${titleAttr}" />`);
   nextHtml = replaceTag(nextHtml, /<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="twitter:description" content="${descriptionAttr}" />`);
+  for (const [property, value] of [
+    ["og:image", SHARE_IMAGE.url], ["og:image:width", SHARE_IMAGE.width], ["og:image:height", SHARE_IMAGE.height],
+    ["og:image:alt", SHARE_IMAGE.alt], ["twitter:image", SHARE_IMAGE.url], ["twitter:image:alt", SHARE_IMAGE.alt],
+  ]) {
+    nextHtml = replaceTag(nextHtml, new RegExp(`<meta\\s+property="${property}"\\s+content="[^"]*"\\s*/?>`, "i"), `<meta property="${property}" content="${escapeAttribute(value)}" />`);
+  }
   nextHtml = replaceTag(nextHtml, /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${canonicalAttr}" />`);
   // `follow` rather than `none`: these pages still link onward to the tools.
   if (meta.noindex) {
@@ -288,17 +303,18 @@ const applyRouteMeta = (html, pathname) => {
 /*
  * Old and new version side by side (owner, 25 Nov 2026). The deployment holds the new build at the
  * root and the old build's page and service worker in /__old/ (their hashed /assets/ files sit
- * together in /assets/). A cookie picks the version; without it a visitor gets the old one.
+ * together in /assets/). A cookie picks the version; without it a visitor gets the new one
+ * (owner, 2 Dec 2026: the new version is the default, and the old one is chosen only in Settings).
  * /__version/old and /__version/new set the cookie and go back to the page (`to`). The new
  * build is marked with a meta tag, so its Settings shows the switch; the old build, which cannot be
- * changed, gets a small switch on Home from /__version/switch.js. A deployment without /__old/
- * (a local preview, a plain deploy) serves the root build to everyone.
+ * changed, gets a small switch back to the new one on Home from /__version/switch.js. A deployment
+ * without /__old/ (a local preview, a plain deploy) serves the root build to everyone.
  */
 const VERSION_COOKIE = "pdfchef_version";
 const OLD_SHELL = "/__old/";
 
 const readVersion = (request) =>
-  /(?:^|;\s*)pdfchef_version=new(?:;|$)/.test(request.headers.get("cookie") || "") ? "new" : "old";
+  /(?:^|;\s*)pdfchef_version=old(?:;|$)/.test(request.headers.get("cookie") || "") ? "old" : "new";
 
 const safeReturnPath = (value) =>
   typeof value === "string" && /^\/(?!\/)/.test(value) && !value.startsWith("/__") ? value : "/";

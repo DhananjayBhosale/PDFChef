@@ -113,6 +113,8 @@ try {
   const renamedActions = createPage.getByRole('dialog');
   await renamedActions.getByText(/gallery-export\.pdf/).waitFor();
   await renamedActions.getByRole('button', { name: 'Share', exact: true }).click();
+  // A result kept in Recent is shared from its Recent copy, read from storage first (3 Dec 2026).
+  await createPage.waitForFunction(() => window.__sharedName, null, { timeout: 5000 }).catch(() => {});
   assert.equal(await createPage.evaluate(() => window.__sharedName), 'gallery-export.pdf');
   await renamedActions.getByRole('button', { name: 'Use in another tool', exact: true }).click();
   await createPage.waitForURL(`${origin}/view`);
@@ -175,6 +177,8 @@ try {
   assert.equal(await compressName.inputValue(), 'renamed-before save');
   await compressName.fill('renamed-before save');
   await compressPage.getByRole('button', { name: 'Save name' }).click();
+  // Rename reaches the copy in Recent first, then the sheet comes back (3 Dec 2026).
+  await compressPage.getByRole('dialog').getByText(/renamed-before save\.pdf/).waitFor();
   assert.match(await compressPage.getByRole('dialog').innerText(), /renamed-before save\.pdf/);
   await compressedActions.getByRole('button', { name: 'Rename', exact: true }).click();
   const resultRenameInput = compressPage.getByRole('textbox', { name: 'File name' });
@@ -186,8 +190,10 @@ try {
   await resultRenameInput.fill('renamed after save.bin');
   await compressPage.getByRole('button', { name: 'Save name' }).click();
   const finalCompressedActions = compressPage.getByRole('dialog');
+  await finalCompressedActions.getByText(/renamed after save\.bin\.pdf/).waitFor();
   assert.match(await finalCompressedActions.innerText(), /renamed after save\.bin\.pdf/);
   await finalCompressedActions.getByRole('button', { name: 'Share', exact: true }).click();
+  await compressPage.waitForFunction(() => window.__sharedName === 'renamed after save.bin.pdf', null, { timeout: 5000 }).catch(() => {});
   assert.equal(await compressPage.evaluate(() => window.__sharedName), 'renamed after save.bin.pdf');
 
   // Q1: the sheet still opens by itself whenever the person must act. Automatic download off is

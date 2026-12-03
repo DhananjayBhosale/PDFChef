@@ -309,7 +309,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Site Web : https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Lire la politique de confidentialité",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Outils PDF privés",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Outils PDF privés qui s'exécutent dans votre navigateur. Fusionnez, divisez, convertissez, modifiez, sécurisez et optimisez des PDF localement.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Fusionnez, divisez, compressez, modifiez et signez des PDF sur votre propre appareil. Aucun téléversement, aucun compte. Sur le Web, Android et iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Afficher un PDF en ligne | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Ouvrez et consultez des PDF en toute confidentialité dans PDF Chef, puis envoyez le fichier actif vers les outils de modification, de signature, de compression et autres.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Compresser un PDF - Réduire la taille de fichier en ligne | PDF Chef",
@@ -1459,7 +1459,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "La page de fin {v0} est hors limites (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "La page de début doit être inférieure ou égale à la page de fin.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Le PDF sélectionné ne contient aucune page.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Impossible de vérifier si cette page contient des zones de saisie. Essayez une autre page ou tracez les zones vous-même.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Ajoutez au moins un champ de formulaire avant d'exporter.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Le PDF sélectionné ne contient aucune page.",
   "image-browser.image.could.not.be.decoded.7984a8": "Impossible de décoder l'image",
@@ -2641,5 +2640,9 @@ export default {
     "many": "Exporter ces {count} pages sous {name}.",
     "other": "Exporter ces {count} pages sous {name}."
   },
-  "sentence.watermark.short": "Estampiller {text} {color} en {size}, {look}."
+  "sentence.watermark.short": "Estampiller {text} {color} en {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

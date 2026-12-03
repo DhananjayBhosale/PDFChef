@@ -72,6 +72,9 @@ final class PdfChefDocumentInbox {
                     notPDF = true
                     return
                 }
+                // An empty file has nothing to read; the web app would skip the native reader
+                // and leave the Open-In cover up. Say it did not open instead.
+                guard try Self.hasContent(coordinatedURL) else { return }
                 let store = try storeProvider()
                 let kept = try store.copyIn(
                     url: coordinatedURL,
@@ -102,6 +105,12 @@ final class PdfChefDocumentInbox {
             removeOwnedInboxSourceIfNeeded(url)
         }
         return committed
+    }
+
+    private static func hasContent(_ url: URL) throws -> Bool {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        return try !(handle.read(upToCount: 1) ?? Data()).isEmpty
     }
 
     /// When iOS gives an app a copied Open-In document, that handoff lives in

@@ -218,18 +218,32 @@ export const Pop: React.FC<{
       frame = 0;
       const tool = openerRef.current?.closest('.tk-tool') as HTMLElement | null | undefined;
       const rows = tool ? Array.from(tool.querySelectorAll<HTMLElement>(':scope > .tk-sheet > .tk-actions, :scope > .tk-sheet > .tk-progress-block, :scope > .tk-footbar > .tk-actions, :scope > .tk-footbar > .tk-progress-block')) : [];
-      const actionRow = rows.find((item) => item.getClientRects().length > 0);
+      // An editor draws its foot bar inside its own layout (Image to PDF, Make Fillable): a card
+      // opened from that bar ends above the whole bar (fix round 2 Dec 2026, item 9).
+      const actionRow = rows.find((item) => item.getClientRects().length > 0)
+        ?? (openerRef.current?.closest('.tk-footbar') as HTMLElement | null | undefined) ?? undefined;
       // A sentence in the foot sheet or the foot band sits above the main action: the editor then
       // ends above the sentence, so the next slot stays in view and tappable as well as the main action.
       const sentence = roomyAtLargeText(previewFloor) ? null : openerRef.current?.closest(':is(.tk-sheet, .tk-band-foot) > .tk-sentence-group') as HTMLElement | null | undefined;
-      const row = sentence && sentence.getClientRects().length > 0 ? sentence : actionRow;
-      const top = row?.getBoundingClientRect().top ?? window.innerHeight;
       // An on-screen keyboard that overlays the page (iOS Safari) shrinks only the visual
       // viewport: the editor then ends above the keyboard, so the field being typed in shows.
       const keyboard = Math.max(0, window.innerHeight - visibleBottom());
-      const inset = Math.round(Math.max(window.innerHeight - top + 4, keyboard ? keyboard + 8 : 0));
-      // Only when it leaves the editor a usable height; otherwise the card covers the foot as before.
-      setActionInset(row && top < window.innerHeight && window.innerHeight - inset > 220 ? inset : null);
+      // The part iOS pushed up off the top is not room for the card either.
+      const pushedUp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chef-viewport-offset-top')) || 0;
+      // Above the sentence when that leaves the editor a usable height, else above the main action
+      // (a phone in landscape: Android 2.5.0 review, 3 Dec 2026, Merge's and Split's cards covered
+      // the action's label), else the card covers the foot as before.
+      let inset: number | null = null;
+      for (const row of [sentence, actionRow]) {
+        if (!row || row.getClientRects().length === 0) continue;
+        const top = row.getBoundingClientRect().top;
+        const candidate = Math.round(Math.max(window.innerHeight - top + 4, keyboard ? keyboard + 8 : 0));
+        if (top < window.innerHeight && window.innerHeight - candidate - pushedUp > 220) {
+          inset = candidate;
+          break;
+        }
+      }
+      setActionInset(inset);
       const field = document.activeElement;
       if (keyboard && field instanceof HTMLElement && panel.current?.contains(field)) field.scrollIntoView({ block: 'nearest' });
     };

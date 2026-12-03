@@ -307,7 +307,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Web sitesi: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Gizlilik Politikasını Oku",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Gizliliğinizi Koruyan PDF Araçları",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Tarayıcınızda çalışan, gizliliğinizi koruyan PDF araçları. PDF'leri yerel olarak birleştirin, bölün, dönüştürün, düzenleyin, güvenli hale getirin ve optimize edin.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "PDF'leri kendi cihazınızda birleştirin, bölün, sıkıştırın, düzenleyin ve imzalayın. Dosya yükleme yok, hesap yok. Web'de, Android'de ve iPhone'da.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Çevrim İçi PDF Görüntüleme | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "PDF Chef'te PDF'leri gizliliğinizi koruyarak açıp görüntüleyin, ardından geçerli dosyayı düzenleme, imzalama, sıkıştırma ve diğer araçlara gönderin.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF Sıkıştırma - Çevrim İçi Dosya Boyutunu Küçültün | PDF Chef",
@@ -1435,7 +1435,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Bitiş sayfası {v0} aralık dışında (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Başlangıç sayfası, bitiş sayfasına eşit veya bundan küçük olmalıdır.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Seçilen PDF'te sayfa yok.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Bu sayfa, içine yazı yazılabilecek kutular açısından denetlenemedi. Başka bir sayfa deneyin veya kutuları kendiniz çizin.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Dışa aktarmadan önce en az bir form alanı ekleyin.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Seçilen PDF'te sayfa yok.",
   "image-browser.image.could.not.be.decoded.7984a8": "Görsel okunamadı",
@@ -2544,5 +2543,9 @@ export default {
     "one": "Bu sayfa {name} olarak dışa aktarılır.",
     "other": "Bu {count} sayfa {name} olarak dışa aktarılır."
   },
-  "sentence.watermark.short": "Filigran: {text} {color}, {size}, {look}."
+  "sentence.watermark.short": "Filigran: {text} {color}, {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

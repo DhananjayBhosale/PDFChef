@@ -134,7 +134,10 @@ class MigrationBridge implements IOSDocumentBridge {
     if (!this.allowDeletes || !value) throw new Error('migration must not delete retained documents');
     this.documents.delete(value);
   }
-  async clear() { throw new Error('migration must not clear retained documents'); }
+  async clear() {
+    if (!this.allowDeletes) throw new Error('migration must not clear retained documents');
+    this.documents.clear();
+  }
   async storageInformation(): Promise<StorageInformation> {
     return { retainedBytes: 0, availableBytes: null, capacityBytes: null };
   }
@@ -415,6 +418,25 @@ test('Clear Recent deletes completed legacy originals and keeps pending imports'
     await state.platform.records.clearRecords();
 
     assert.equal(state.recent.entries.size, 0);
+    assert.deepEqual((await state.source.list()).map(output => output.id), [second.id]);
+  } finally {
+    await state.platform.dispose();
+  }
+});
+
+test('Delete files deletes completed legacy originals, keeps the list and pending imports', async () => {
+  const first = legacyOutput();
+  const second = secondLegacyOutput();
+  const state = await migratedPlatform([first, second]);
+  try {
+    const secondEntry = state.journal.entries.get(second.id)!;
+    state.journal.entries.set(second.id, { ...secondEntry, status: 'pending' });
+    const listed = state.recent.entries.size;
+
+    await state.platform.records.clearDocuments();
+
+    assert.equal(state.bridge.documents.size, 0);
+    assert.equal(state.recent.entries.size, listed, 'the list of what was made stays');
     assert.deepEqual((await state.source.list()).map(output => output.id), [second.id]);
   } finally {
     await state.platform.dispose();

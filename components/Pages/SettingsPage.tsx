@@ -1,5 +1,5 @@
 import { localizeError } from '../../services/i18n/errors.ts';
-import { t, getLocale, setLocalePreference } from '../../services/i18n/core.ts';
+import { t, formatDate, setLocalePreference } from '../../services/i18n/core.ts';
 import { locales, type LocalePreference } from '../../services/i18n/locales.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -229,22 +229,29 @@ export const SettingsPage: React.FC = () => {
             {monetization.freeResetDate && !monetization.access?.unlocked && (
               <Row label={t("settings-page.allowance.resets.e4b4bb")}>
                 <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
-                  {new Date(monetization.freeResetDate).toLocaleDateString(getLocale())}
+                  {formatDate(new Date(monetization.freeResetDate), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </span>
               </Row>
             )}
             <Row stacked>
-              <div className="flex flex-wrap gap-2">
-                <Button tone="quiet" onClick={() => {
-                  setNotice('');
-                  setProblem('');
-                  void monetization.restore()
-                    .then(access => setNotice(access.unlocked ? t("settings-page.your.pro.access.has.been.restored.ff4ea5") : t("settings-page.no.previous.pro.purchase.was.found.d53b6c")))
-                    .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.restore.could.not.be.completed.ccc989")));
-                }}>{t("settings-page.restore.purchases.c63999")}</Button>
-                <Button tone="quiet" disabled={!monetization.access?.monthlyActive} onClick={() => void monetization.manageSubscriptions()}>{t("settings-page.manage.subscription.9041c6")}</Button>
-                <Link to="/terms" state={BACK_TO_SETTINGS} className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold text-[var(--accent-text)] underline underline-offset-2">{t("settings-page.terms.ede548")}</Link>
-                <Link to="/privacy" state={BACK_TO_SETTINGS} className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] px-3 text-sm font-semibold text-[var(--accent-text)] underline underline-offset-2">{t("settings-page.privacy.54a57c")}</Link>
+              {/* Two rows, the purchase buttons and then the two links, all with the same side
+                  padding, so their left edges line up and Terms never parts from Privacy
+                  (fix round 2 Dec 2026, item 11). */}
+              <div className="flex flex-col items-start gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button tone="quiet" onClick={() => {
+                    setNotice('');
+                    setProblem('');
+                    void monetization.restore()
+                      .then(access => setNotice(access.unlocked ? t("settings-page.your.pro.access.has.been.restored.ff4ea5") : t("settings-page.no.previous.pro.purchase.was.found.d53b6c")))
+                      .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.restore.could.not.be.completed.ccc989")));
+                  }}>{t("settings-page.restore.purchases.c63999")}</Button>
+                  <Button tone="quiet" disabled={!monetization.access?.monthlyActive} onClick={() => void monetization.manageSubscriptions()}>{t("settings-page.manage.subscription.9041c6")}</Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/terms" state={BACK_TO_SETTINGS} className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] px-4 text-sm font-semibold text-[var(--accent-text)] underline underline-offset-2">{t("settings-page.terms.ede548")}</Link>
+                  <Link to="/privacy" state={BACK_TO_SETTINGS} className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] px-4 text-sm font-semibold text-[var(--accent-text)] underline underline-offset-2">{t("settings-page.privacy.54a57c")}</Link>
+                </div>
               </div>
             </Row>
           </Group>

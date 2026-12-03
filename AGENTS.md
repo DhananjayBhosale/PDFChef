@@ -40,9 +40,9 @@ Node 24 / npm 11 were used to check these. Run from the repo root.
 | Build | `npm run build` | Writes `dist/` (or `$PDF_CHEF_DIST_DIR`) and injects the service-worker manifest. Checked, ~3 s |
 | Preview | `npm run preview -- --port 4173 --strictPort --host 127.0.0.1` | Serves `dist/` (or `$PDF_CHEF_DIST_DIR`). Checked: 200 |
 | Lint | `npm run lint` | `tsc --noEmit`. Checked: pass |
-| Unit tests | `npm run test:unit` | 813 tests. Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier) and synced Android assets: until `npx cap sync android` runs, "offline and Android package verifiers accept the generated artifacts" fails and the other 812 pass. Checked 2026-11-12 |
+| Unit tests | `npm run test:unit` | 997 tests. Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier) and synced Android and iOS assets: until both apps sync the same `dist/`, "offline and Android package verifiers accept the generated artifacts" fails and the other 996 pass. Checked 2026-12-03 |
 | Tool catalog | `npm run test:catalog` | Routes, sitemap, Android mapping. Checked: pass |
-| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked: pass, 2193 keys, 22 languages, 0 missing, 133 pending translation |
+| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-03: pass, 2252 keys, 22 languages, 0 missing, 4 pending translation |
 | English-first sync | `node scripts/sync-locale-fallbacks.mjs` | Writes the English text of every key in `pending.ts` into the other 21 locale files and drafts. `--check` fails if a file would change; `--prune` removes keys no longer in `en-US.ts`. Checked: pass |
 | Token contrast | `node scripts/check-token-contrast.mjs` | WCAG ratios for every text, accent, status and border token in light and dark, and the JSON mirror. `--markdown` prints the table for `design-system/MASTER.md`. Checked: 30 pairs pass |
 | Browser verify | `PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:<name>` | See below. Names are the `test:browser:*` scripts in package.json |
@@ -62,7 +62,7 @@ The new tool kit's scripts, besides the older `test:browser:*` ones:
 
 | Script | What it checks |
 |---|---|
-| `test:browser:ui-controls` | No control removed: every control of today's 38 tools, Home, Recent and Settings (baseline `output/web/ui-redesign/build/inventory/today.json`) is still present at four sizes. `-- --touch` also checks the 48 px touch area, overlap and overflow (316 captures). Allowed differences are in `scripts/lib/ui-control-exceptions.json` |
+| `test:browser:ui-controls` | No control removed: every control of today's 38 tools, Home, Recent and Settings (baseline `tests/fixtures/ui/controls-baseline.json`, the old UI recorded 12 Nov 2026) is still present at four sizes. `-- --touch` also checks the 48 px touch area, overlap and overflow (316 captures). Allowed differences are in `scripts/lib/ui-control-exceptions.json` |
 | `test:browser:save-separately` | Split result: "Save N files separately" on the strip and in the sheet, downloads and status lines |
 | `test:browser:rotate-sentence` | Rotate's two-line sentence and outcome wording |
 | `test:browser:crop-frame` | Crop frame drag, keyboard and field sync |
@@ -84,14 +84,14 @@ The website is the Cloudflare Pages project `pdftools`, production branch `main`
 
 1. Claim `dist/`. Run `npm run build`, then `npm run lint`, `npm run test:unit`, `npm run test:catalog` and `node scripts/check-localization.mjs`. Run the browser scripts that cover the change.
 2. Sign in: `npx wrangler whoami`. If it is not signed in, the user runs `npx wrangler login`, or gives a `CLOUDFLARE_API_TOKEN` through the T3 secret request. Wrangler is not in package.json; `npx` downloads it.
-3. The website serves the old and the new version side by side (owner, 25 Nov 2026): a cookie picks one, and a visitor without it gets the old one (`functions/_middleware.js`). Build the deploy folder with `sh scripts/build-two-version-site.sh output/web/deploy-<date>/site`, which adds the old build (commit b138376) to today's `dist/`. Deploying `dist/` alone drops the old version and the switch. From the repo root, so that Wrangler also uploads the `functions/` middleware: `npx wrangler pages deploy output/web/deploy-<date>/site --project-name pdftools --branch main`. `_headers`, `_redirects` and `_routes.json` come from `public/` through `dist/`.
+3. The website serves the old and the new version side by side (owner, 25 Nov 2026): a cookie picks one, and a visitor without it gets the new one; the old one is chosen only in the new version's Settings (owner, 2 Dec 2026; `functions/_middleware.js`). Build the deploy folder with `sh scripts/build-two-version-site.sh output/web/deploy-<date>/site`, which adds the old build (commit b138376) to today's `dist/`. Deploying `dist/` alone drops the old version and the switch. From the repo root, so that Wrangler also uploads the `functions/` middleware: `npx wrangler pages deploy output/web/deploy-<date>/site --project-name pdftools --branch main`. `_headers`, `_redirects` and `_routes.json` come from `public/` through `dist/`.
 4. Check the deployment URL that Wrangler prints and the live domain: `/`, `/edit` and `/merge` load, each route has its own `<title>` from the middleware, and the entry JS and `sw.js` match `dist/` byte for byte. Open one tool with a QA file and save the result.
 5. Keep the Wrangler output and checks in `output/web/deploy-<date>/`. Release `dist/`, and record the deployment ID in `.team/web/status.md`.
 
 ## Project rules
 
 - Every new UI string gets a key in every locale (22 languages: `services/i18n/en-US.ts` plus `services/i18n/locales/*.ts`), and `node scripts/check-localization.mjs` must pass. A key may carry the English text in the other locales while it is listed in `services/i18n/pending.ts`: write it in `en-US.ts`, list it in `pending.ts`, then run `node scripts/sync-locale-fallbacks.mjs`.
-- No subtitles or helper text under headings, labels or cards unless asked. A tool screen has no line under its title; what a tool does is its sentence or statement above the main action.
+- No subtitles or helper text under headings, labels or cards unless asked. The one exception (owner, 2 Dec 2026): the one-line description under each tool name on Home and Tools stays (design-system/MASTER.md "UI copy"). A tool screen has no line under its title; what a tool does is its sentence or statement above the main action.
 - The user's own PDFs and photos on devices are private: never share screenshots of them or their contents; use the QA test files (`qa-sample.pdf`, `tests/fixtures/`). Never open the Android photo picker.
 - `npx cap sync ios` rewrites `ios/App/CapApp-SPM/Package.swift`: only 🍎 iOS runs it. Only 🤖 Android runs `npx cap sync android`.
 - Browser and native checks fail on a stale `dist/` or stale native assets: rebuild, then sync, before trusting them.

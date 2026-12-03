@@ -116,7 +116,11 @@ export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) 
   if (!numberFormats.has(locale)) numberFormats.set(locale, new Intl.NumberFormat(locale));
   return numberFormats.get(locale)!.format(value);
 };
-export const formatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options).format(value);
+/** Every date uses the Gregorian calendar, in the language's own words and digits (owner,
+ * 2 Dec 2026). Without it, Arabic (Saudi Arabia) shows the Hijri year. */
+export const dateFormat = (target: string, options?: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(target, { ...options, calendar: 'gregory' });
+export const formatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) => dateFormat(locale, options).format(value);
 export const formatCurrency = (value: number, currency: string) => formatNumber(value, { style: 'currency', currency });
 /** UI percentages only. CSS geometry and numeric input values retain their machine format. */
 export const formatPercent = (value: number) => formatNumber(value / 100, { style: 'percent', maximumFractionDigits: 0 });

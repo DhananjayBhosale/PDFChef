@@ -4,6 +4,7 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
+import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { isSRGBProfile } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
 import {
@@ -78,7 +79,7 @@ const renderPageToBlob = async (
   canvas.width = viewport.width;
   canvas.height = viewport.height;
 
-  const context = canvas.getContext('2d');
+  const context = pageCanvasContext(canvas);
   if (!context) {
     throw new LocalizedError("pdf-browser.canvas.context.failed.0fc40a");
   }
@@ -92,6 +93,7 @@ const renderPageToBlob = async (
   try {
     await renderTask.promise;
     signal?.throwIfAborted();
+    whiteBehind(context);
     const width = canvas.width;
     const height = canvas.height;
     const blob = await canvasToBlob(canvas, format, quality);
@@ -378,6 +380,32 @@ export const renderPdfPageToBlob = async (
   };
 };
 
+/** Draws a page and returns its pixels (RGBA, row by row), for code that reads a page instead of showing it. */
+export const renderPdfPagePixels = async (page: any, scale: number) => {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(viewport.width));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
+  const context = pageCanvasContext(canvas);
+  if (!context) throw new LocalizedError("pdf-browser.canvas.context.failed.0fc40a");
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  try {
+    await page.render({ canvasContext: context, viewport }).promise;
+    whiteBehind(context);
+    const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+    return { pixels: data, width, height };
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    try {
+      page.cleanup();
+    } catch {
+      // A page with nothing cached is already where this wants it.
+    }
+  }
+};
+
 export interface EmbeddedPdfImageAsset {
   id: string;
   objectUrl: string;
@@ -586,7 +614,7 @@ export const getPageTextBackgroundPatch = async (
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext('2d');
+  const context = pageCanvasContext(canvas);
   if (!context) throw new LocalizedError("pdf-browser.the.highlight.behind.the.text.could.not.85b523");
 
   let maximumObservedOperationIndex = -1;
@@ -610,6 +638,7 @@ export const getPageTextBackgroundPatch = async (
     throw new LocalizedError("pdf-browser.automatic.text.reconstruction.is.unavailable.for.this.7b828c");
   }
 
+  whiteBehind(context);
   const dataUrl = canvas.toDataURL('image/png');
   releaseCanvas(canvas);
   return dataUrl;

@@ -311,7 +311,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Сайт: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Читать Политику конфиденциальности",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef — приватные инструменты для PDF",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Приватные инструменты для PDF, работающие в браузере. Объединяйте, разделяйте, конвертируйте, редактируйте, защищайте и оптимизируйте PDF локально.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Объединяйте, разделяйте, сжимайте, редактируйте и подписывайте PDF на своём устройстве. Без загрузки файлов и без аккаунта. В браузере, на Android и iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Просмотр PDF онлайн | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Открывайте и просматривайте PDF в PDF Chef приватно, а затем передавайте текущий файл в редактирование, подпись, сжатие и другие инструменты.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Сжать PDF — уменьшить размер файла онлайн | PDF Chef",
@@ -1481,7 +1481,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Конечная страница {v0} вне диапазона (1–{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Начальная страница не должна быть больше конечной.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "В выбранном PDF нет страниц.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Не удалось проверить, есть ли на этой странице поля для ввода. Попробуйте другую страницу или нарисуйте поля сами.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Добавьте хотя бы одно поле формы перед экспортом.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "В выбранном PDF нет страниц.",
   "image-browser.image.could.not.be.decoded.7984a8": "Не удалось декодировать изображение",
@@ -2736,5 +2735,9 @@ export default {
     "many": "Экспортируйте эти {count} страниц как {name}.",
     "other": "Экспортируйте эти {count} страницы как {name}."
   },
-  "sentence.watermark.short": "Нанесите штамп {text} {color} размером {size}, {look}."
+  "sentence.watermark.short": "Нанесите штамп {text} {color} размером {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

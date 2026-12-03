@@ -49,6 +49,7 @@ export const opensWithoutPassword = lazy(browser, 'opensWithoutPassword');
 export const needsOpenPassword = lazy(browser, 'needsOpenPassword');
 export const renderPageAsImage = lazy(browser, 'renderPageAsImage');
 export const renderPdfPageToBlob = lazy(browser, 'renderPdfPageToBlob');
+export const renderPdfPagePixels = lazy(browser, 'renderPdfPagePixels');
 
 export const addHeaderFooterToPDF = lazy(pdfDocument, 'addHeaderFooterToPDF');
 export const addPageNumbersToPDF = lazy(pdfDocument, 'addPageNumbersToPDF');
@@ -103,4 +104,3 @@ export const loadJSZip = () => import('jszip').then((module) => module.default);
 export const convertPDFToDocx = lazy(() => import('./docxExport'), 'convertPDFToDocx');
 export const convertDocxToPdf = lazy(() => import('./officeDocument'), 'convertDocxToPdf');
 export const createFillablePdf = lazy(() => import('./fillableForms'), 'createFillablePdf');
-export const detectVisualFormFields = lazy(() => import('./fillableForms'), 'detectVisualFormFields');

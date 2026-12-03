@@ -35,20 +35,23 @@ test('item 2: the phone foot sheet is capped at 40% of the screen, never under 1
   const css = read('components/Tool/tool.css');
   // Never under 17.5rem, so a short screen keeps the strip, the sentence and the action (fix review, finding 8).
   assert.match(css, /\.tk-tool:not\(\[data-wide\]\) > \.tk-sheet:not\(:has\(> \.tk-notice :is\(\[data-tone=\"error\"\], \[data-tone=\"caution\"\], \[role=\"alert\"\]\)\)\) \{ max-height: min\(80%, max\(40vh, 17\.5rem\)\); max-height: min\(80%, max\(40dvh, 17\.5rem\)\); \}/);
-  // With a result, the outcome line gives way; errors, pending lines and cautions stay.
-  assert.match(css, /\.tk-sheet:has\(> \.tk-result > \*\) > \.tk-notice:not\(:has\(\[data-tone="error"\], \[data-tone="pending"\], \[data-tone="caution"\], \[role="alert"\]\)\) \{ display: none; \}/);
+  // With a result, the outcome line gives way; errors, pending lines, cautions and a live line
+  // (Compress's estimate) stay.
+  assert.match(css, /\.tk-sheet:has\(> \.tk-result > \*\) > \.tk-notice:not\(:has\(\[data-tone="error"\], \[data-tone="pending"\], \[data-tone="caution"\], \[role="alert"\], \[data-live\]\)\) \{ display: none; \}/);
   assert.match(css, /\.tk-chips:empty \{ display: none; \}/);
 });
 
-test('item 3: four or more values on a phone read as labelled rows', () => {
+test('every tool reads as a sentence up to four lines; only a longer one turns into rows (owner, 3 Dec 2026)', () => {
   const sentence = read('components/Tool/Sentence.tsx');
-  // A control drawn inline (Rotate's words, Watermark's colour swatch) is not a value (review 2, Watermark short sentence).
-  assert.match(sentence, /const valueCount = names\.filter\(\(name\) => !slots\[name\]\.static && !slots\[name\]\.inline\)\.length;/);
-  assert.match(sentence, /const many = !wide && valueCount >= 4;/);
-  assert.match(sentence, /form === 'auto' && \(overflow \|\| many\)/);
-  assert.match(sentence, /data-many=\{many \? '' : undefined\}/);
+  // No more "four or more values on a phone" rule (15 Nov): only the sentence's length decides.
+  assert.doesNotMatch(sentence, /valueCount|const many/);
+  assert.match(sentence, /const MAX_SENTENCE_LINES = 4;/);
+  assert.match(sentence, /setOverflow\(lines > MAX_SENTENCE_LINES\);/);
+  assert.match(sentence, /const rows = !statement && form === 'auto' && overflow;/);
+  // PDF to Image stays a sentence however long (owner, 2 Dec 2026).
+  assert.equal((read('components/Tools/PDFToImage.tsx').match(/form="sentence"/g) ?? []).length, 3);
   const css = read('components/Tool/tool.css');
-  assert.match(css, /\.tk-band-foot \.tk-rows\[data-many\] \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.tk-band-foot \.tk-rows \{\s*display: grid;\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
 });
 
 test('item 4: an open card leaves a live preview at least 30% of the screen (40% when it fits)', () => {

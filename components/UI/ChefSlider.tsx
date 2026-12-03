@@ -313,7 +313,8 @@ export const ChefSliderField: React.FC<ChefSliderFieldProps> = ({
       <div className={row || titled ? 'contents' : 'flex min-h-8 items-center justify-between gap-3'}>
         {!titled && <span className="text-[0.8125rem] font-semibold text-[var(--text-secondary)]">{label}</span>}
         {/* Drawn as a field (border-strong, primary text) so it reads as one you can type in (round 5, h2-03). */}
-        <label className="chef-slider-value chef-hit-y flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 text-[var(--text-primary)] focus-within:border-[var(--accent-rest)] focus-within:ring-1 focus-within:ring-[var(--focus-ring)]">
+        {/* A number reads left to right in every language: "-45°", never "° 45 -" in Arabic. */}
+        <label dir="ltr" className="chef-slider-value chef-hit-y flex h-8 items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2 text-[var(--text-primary)] focus-within:border-[var(--accent-rest)] focus-within:ring-1 focus-within:ring-[var(--focus-ring)]">
           <span className="sr-only">{label}</span>
           <input
             type="number"

@@ -109,6 +109,7 @@ import { pdfPageFromScrollBoundary, pdfPageFromSwipe } from '../../services/pdfZ
 import { releaseNativePdfTextDocument } from '../../services/pdfNativeTextEditor';
 import { dismissOutputBanner } from '../../services/workspace';
 import { toolOutputName } from '../UI/format';
+import { pageCanvasContext } from '../../services/pageCanvas';
 
 const elementAction = (kind: EditorElement['type'], action: 'add' | 'choose' | 'properties' | 'selected') => t(`editor.${kind}.${action}`);
 const elementAnnouncement = (kind: EditorElement['type'], selected: boolean, page: number) =>
@@ -351,7 +352,7 @@ const PDFPage: React.FC<{
         setPageUserUnit(page.userUnit || 1);
         
         const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
+        const ctx = pageCanvasContext(canvas);
         if (!ctx) return;
         
         canvas.width = viewport.width;

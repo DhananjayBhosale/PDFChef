@@ -38,6 +38,7 @@ import { planImageNormalization } from '../../services/imageNormalization';
 import { SegmentedControl } from '../UI/Primitives';
 import { StatusToast } from '../UI/StatusToast';
 import { toolOutputName } from '../UI/format';
+import { pageCanvasContext } from '../../services/pageCanvas';
 import { MQ_LG, useWide } from '../../hooks/useMediaQuery';
 
 interface SignatureItem {
@@ -397,7 +398,7 @@ const PDFPageCanvas: React.FC<{
       // The page may have been replaced (a new file dropped) while getPage ran (B-034).
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const context = canvas.getContext('2d');
+      const context = pageCanvasContext(canvas);
       if (!context) return;
 
       canvas.width = viewport.width;

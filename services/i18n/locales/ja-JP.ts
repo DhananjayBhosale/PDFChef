@@ -303,7 +303,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Webサイト: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "プライバシーポリシーを読む",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - プライベートなPDFツール",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "ブラウザ上で動作するプライベートなPDFツール。PDFの結合、分割、変換、編集、保護、最適化をローカルで実行できます。",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "PDFの結合、分割、圧縮、編集、署名をお使いのデバイス上で。アップロード不要、アカウント不要。Web、Android、iPhoneで使えます。",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "オンラインでPDFを表示 | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "PDF ChefでPDFをプライベートに開いて表示し、そのファイルを編集、署名、圧縮などの他のツールに送信できます。",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF圧縮 - オンラインでファイルサイズを縮小 | PDF Chef",
@@ -1444,7 +1444,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "終了ページ {v0} は範囲外です (1-{v1})。",
   "android-parity.start.page.must.be.less.than.or.28c57b": "開始ページは終了ページ以下である必要があります。",
   "docx-export.selected.pdf.has.no.pages.3882f9": "選択したPDFにページがありません。",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "このページで入力フィールドを検出できませんでした。別のページを試すか、ご自身でフィールドを描画してください。",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "エクスポートする前に、少なくとも1つのフォームフィールドを追加してください。",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "選択したPDFにページがありません。",
   "image-browser.image.could.not.be.decoded.7984a8": "画像をデコードできませんでした",
@@ -2447,5 +2446,9 @@ export default {
   "sentence.makePdf.export": {
     "other": "{count}ページを{name}として書き出します。"
   },
-  "sentence.watermark.short": "{text}を{color}の透かしとして{size}、{look}で入れます。"
+  "sentence.watermark.short": "{text}を{color}の透かしとして{size}、{look}で入れます。",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

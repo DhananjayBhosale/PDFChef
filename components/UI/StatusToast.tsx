@@ -3,11 +3,12 @@ import { useI18n } from '../../services/i18n/react';
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorText } from './ErrorText';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { ProcessingStatus } from '../../types';
 import { OUTPUT_EVENT } from '../../services/workspace';
 import { announceOutputNote } from './outputNote';
 import { dropZoneShown, setDropZoneError } from './dropZone';
+import { useAlertSlotTarget } from './alertSlot';
 
 /**
  * Job status while it is running, and failures that need attention.
@@ -17,7 +18,8 @@ import { dropZoneShown, setDropZoneError } from './dropZone';
  * success message goes to the strip instead, as its notice line under "PDF exported"
  * (owner decision 2), so a tool's own line ("Test every field before sharing.") is
  * still read. A success with no result clears itself quickly. A failure stays until
- * it is read.
+ * it is read: on a tool screen it is drawn above the tool's sentence (fix round 2 Dec 2026,
+ * item 2), and it goes when it is swiped aside or its Dismiss button is pressed.
  */
 
 const SUCCESS_CLEAR_MS = 3500;
@@ -25,10 +27,14 @@ const SUCCESS_CLEAR_MS = 3500;
 const OUTPUT_HANDOFF_MS = 1500;
 /** A message set this long before its result (set, then saved) is also handed over. */
 const MESSAGE_BEFORE_OUTPUT_MS = 5000;
+/** A sideways swipe this long removes a failure. */
+const SWIPE_DISMISS_PX = 64;
+/** What keeps a floating message above it: a foot bar, the phone's foot sheet, the desktop band. */
+const FOOT_BARS = '.tk-footbar, .tk-tool > .tk-sheet, .tk-tool > .tk-band';
 
 /**
- * The bottom offset that keeps the toast above a tool's foot bar (B-032): the bar holds
- * the main action, which the toast must not cover. Null when no foot bar is on screen.
+ * The bottom offset that keeps the toast above a tool's foot (B-032): the foot holds the
+ * sentence and the main action, which the toast must not cover. Null when no foot is on screen.
  */
 const useFootbarInset = (active: boolean) => {
   const [inset, setInset] = useState<number | null>(null);
@@ -37,7 +43,7 @@ const useFootbarInset = (active: boolean) => {
       setInset(null);
       return undefined;
     }
-    const bars = () => Array.from(document.querySelectorAll<HTMLElement>('.tk-footbar')).filter((bar) => bar.getClientRects().length > 0);
+    const bars = () => Array.from(document.querySelectorAll<HTMLElement>(FOOT_BARS)).filter((bar) => bar.getClientRects().length > 0);
     const measure = () => {
       const shown = bars();
       const top = Math.min(...shown.map((bar) => bar.getBoundingClientRect().top));
@@ -55,6 +61,78 @@ const useFootbarInset = (active: boolean) => {
   return inset;
 };
 
+/** Moves focus to the first control after `box` in reading order, so closing a message does not
+ *  send a keyboard or screen-reader user back to the top of the page. */
+const focusNextAfter = (box: HTMLElement) => {
+  const controls = document.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+  for (const control of controls) {
+    if (box.contains(control) || !(box.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (control.getClientRects().length === 0) continue;
+    control.focus();
+    return;
+  }
+};
+
+/**
+ * A sideways swipe on a failure removes it (owner, 2 Dec 2026). The box follows the finger; a
+ * swipe shorter than `SWIPE_DISMISS_PX` springs back. Touch and pen only: a mouse drag selects
+ * the text, and the Dismiss button is there for a mouse, a keyboard and a screen reader.
+ */
+const useSwipeAway = (onDismiss: () => void) => {
+  const drag = useRef<{ id: number; x: number; y: number; dx: number; swiping: boolean } | null>(null);
+  const reset = (box: HTMLElement) => {
+    box.style.transition = '';
+    box.style.transform = '';
+    box.style.opacity = '';
+  };
+  const end = (event: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    drag.current = null;
+    if (!current.swiping) return;
+    const box = event.currentTarget;
+    if (cancelled || Math.abs(current.dx) < SWIPE_DISMISS_PX) {
+      reset(box);
+      return;
+    }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      onDismiss();
+      return;
+    }
+    box.style.transition = '';
+    box.style.transform = `translateX(${current.dx < 0 ? '-' : ''}110%)`;
+    box.style.opacity = '0';
+    window.setTimeout(onDismiss, 160);
+  };
+  return {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse' || (event.target as Element).closest('button')) return;
+      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, swiping: false };
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      const current = drag.current;
+      if (!current || current.id !== event.pointerId) return;
+      const dx = event.clientX - current.x;
+      const dy = event.clientY - current.y;
+      if (!current.swiping) {
+        // A mostly vertical move is a scroll of the sheet: let it go.
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { drag.current = null; return; }
+        if (Math.abs(dx) < 10) return;
+        current.swiping = true;
+        // Keep the moves when the finger leaves the box. A pointer the browser no longer tracks throws.
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* moves still arrive while over the box */ }
+      }
+      current.dx = dx;
+      const box = event.currentTarget;
+      box.style.transition = 'none';
+      box.style.transform = `translateX(${dx}px)`;
+      box.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 240));
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLElement>) => end(event, false),
+    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => end(event, true),
+  };
+};
+
 /**
  * True inside a tool screen that draws its own progress line while it works; the
  * floating "working" card then stays away, so there is one progress bar, not two.
@@ -64,7 +142,20 @@ export const ToolProgressShownContext = createContext(false);
 export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) => {
   useI18n();
   const toolShowsProgress = useContext(ToolProgressShownContext);
+  const alertSlot = useAlertSlotTarget();
   const [dismissedSuccess, setDismissedSuccess] = useState(false);
+  /** The status whose failure was swiped aside or dismissed; a new status shows again. */
+  const [dismissedStatus, setDismissedStatus] = useState<ProcessingStatus | null>(null);
+  const swipe = useSwipeAway(() => setDismissedStatus(status));
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  // A new message starts in place: a swipe-out leaves the box moved and see-through for a moment.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    box.style.transition = '';
+    box.style.transform = '';
+    box.style.opacity = '';
+  }, [status]);
   const outputAt = useRef(0);
   /** The success message a result strip took over stays hidden on later renders. */
   const handedOff = useRef<string | null>(null);
@@ -162,6 +253,7 @@ export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) 
   if (!message) return null;
   // A file that did not open: its reason goes inside the drop zone on screen (T-09).
   if (failed && handToDropZone) return null;
+  if (failed && dismissedStatus === status) return null;
   // A result strip has just claimed this corner; do not stack a second one.
   if (!failed && Date.now() - outputAt.current < OUTPUT_HANDOFF_MS) {
     handedOff.current = message;
@@ -170,24 +262,47 @@ export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) 
   if (!failed && handedOff.current === message) return null;
   if (!failed && dismissedSuccess) return null;
 
-  return createPortal(
+  // On a tool screen a failure is drawn above the sentence, in the flow (fix round 2 Dec 2026,
+  // item 2): floating at the tab bar's height, it covered the sentence and the main action.
+  const inSlot = failed && alertSlot !== null;
+  const box = (
     <div
-      role="status"
-      aria-live="polite"
-      className="chef-enter chef-safe-x fixed inset-x-2 bottom-[calc(var(--size-tab-bar-readable)+env(safe-area-inset-bottom)+0.5rem)] z-40 sm:inset-x-auto sm:end-4 sm:max-w-sm md:bottom-4"
-      style={footStyle}
+      ref={boxRef}
+      className={`tk-alert-box flex items-start rounded-[var(--radius-field)] border text-sm font-medium${inSlot ? '' : ' shadow-[var(--elevation-panel)]'}`}
+      style={{
+        borderColor: failed ? 'var(--status-danger-text)' : 'var(--border-strong)',
+        background: failed ? 'var(--status-danger-quiet)' : 'var(--surface-raised)',
+        color: failed ? 'var(--status-danger-text)' : 'var(--text-primary)',
+      }}
+      {...(failed ? swipe : {})}
     >
-      <p
-        className="flex items-start gap-2 rounded-[var(--radius-field)] border px-3 py-2.5 text-sm font-medium shadow-[var(--elevation-panel)]"
-        style={{
-          borderColor: failed ? 'var(--status-danger-text)' : 'var(--border-strong)',
-          background: failed ? 'var(--status-danger-quiet)' : 'var(--surface-raised)',
-          color: failed ? 'var(--status-danger-text)' : 'var(--text-primary)',
-        }}
-      >
+      <p role="status" aria-live="polite" className={`m-0 flex min-w-0 flex-1 items-start gap-2 py-2.5 ps-3 ${failed ? 'pe-1' : 'pe-3'}`}>
         {failed && <AlertTriangle aria-hidden size={16} className="mt-0.5 shrink-0" />}
         <span className="chef-filename">{failed ? <ErrorText text={message} /> : message}</span>
       </p>
+      {failed && (
+        <button
+          type="button"
+          onClick={() => {
+            if (boxRef.current) focusNextAfter(boxRef.current);
+            setDismissedStatus(status);
+          }}
+          aria-label={t('output-center.dismiss.48845b')}
+          className="tk-alert-close chef-pressable"
+        >
+          <X aria-hidden size={16} />
+        </button>
+      )}
+    </div>
+  );
+  if (inSlot) return createPortal(box, alertSlot);
+
+  return createPortal(
+    <div
+      className="chef-enter chef-safe-x fixed inset-x-2 bottom-[calc(var(--size-tab-bar-readable)+env(safe-area-inset-bottom)+0.5rem)] z-40 sm:inset-x-auto sm:end-4 sm:max-w-sm md:bottom-4"
+      style={footStyle}
+    >
+      {box}
     </div>,
     document.body,
   );

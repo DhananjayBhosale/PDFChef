@@ -306,7 +306,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Website: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Privacybeleid lezen",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - Privé PDF-tools",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Privé PDF-tools die in uw browser draaien. Lokaal PDF's samenvoegen, splitsen, converteren, bewerken, beveiligen en optimaliseren.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Voeg PDF's samen, splits, comprimeer, bewerk en onderteken ze op uw eigen apparaat. Geen uploads, geen account. Op het web, Android en iPhone.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "PDF online bekijken | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Open en bekijk PDF's privé in PDF Chef en stuur het huidige bestand vervolgens door naar tools voor bewerken, ondertekenen, comprimeren en meer.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "PDF comprimeren - Bestandsgrootte online verkleinen | PDF Chef",
@@ -1435,7 +1435,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Eindpagina {v0} valt buiten het bereik (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Startpagina moet kleiner zijn dan of gelijk zijn aan eindpagina.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Geselecteerde PDF heeft geen pagina's.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Deze pagina kon niet worden gecontroleerd op invoervakken. Probeer een andere pagina of teken de vakken zelf.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Voeg ten minste één formulierveld toe vóór het exporteren.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Geselecteerde PDF heeft geen pagina's.",
   "image-browser.image.could.not.be.decoded.7984a8": "Afbeelding kon niet worden gedecodeerd",
@@ -2544,5 +2543,9 @@ export default {
     "one": "Exporteer deze pagina als {name}.",
     "other": "Exporteer deze {count} pagina's als {name}."
   },
-  "sentence.watermark.short": "Stempel {text} {color} in {size}, {look}."
+  "sentence.watermark.short": "Stempel {text} {color} in {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

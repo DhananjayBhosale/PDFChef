@@ -620,8 +620,35 @@ export const CompressPDF: React.FC = () => {
       </Notice>
     )
     : cancelled && !status.isProcessing ? <Notice>{t("ocrpdf.operation.cancelled.386cf3")}</Notice>
-    // The estimate is shown once, in the quality section beside its slider (A-019).
+    // Desktop shows the estimate once, in the quality column beside its slider (A-019). A phone keeps
+    // that column in the quality value's card, so the live estimate is also this line, where it can
+    // be seen while the quality changes (fix round 2 Dec, item 3b).
+    : !wide && !keepText && measuredEstimate ? (
+      <Notice>
+        {/* data-live: the line stays with a result on screen, for the next quality (tool.css). */}
+        <span data-live className={`tabular${measuring ? ' opacity-60' : ''}`}>
+          {estimatedReduction > 0
+            ? t('compress-pdf.estimate.line', { size: formatSize(measuredEstimate), change: formatPercent(estimatedReduction) })
+            : t("compress-pdf..24577b", { v0: formatSize(measuredEstimate) })}
+        </span>
+      </Notice>
+    )
     : null;
+
+  // Phone: Preview beside Compress, as Flatten's eye button (fix round 2 Dec, item 3b). Desktop
+  // keeps the chip in the quality column; the phone's quality card keeps its chip too.
+  const previewButton = wide ? undefined : (
+    <button
+      type="button"
+      onClick={openPreview}
+      disabled={!analysis.done || status.isProcessing}
+      title={t("compress-pdf.preview.74b76f").trim()}
+      className="tk-btn chef-pressable"
+    >
+      <Eye aria-hidden size={18} />
+      <span className="sr-only">{t("compress-pdf.preview.74b76f").trim()}</span>
+    </button>
+  );
 
   const runLabel = (
     <>
@@ -661,6 +688,7 @@ export const CompressPDF: React.FC = () => {
       side={wide ? qualityBlock : undefined}
       sentence={sentence}
       notice={notice}
+      secondary={previewButton}
       onRun={() => void executeCompression(false)}
       runDisabled={status.isProcessing || !analysis.done}
       runLabel={runLabel}

@@ -12,7 +12,7 @@ use exact raster exports from this asset pack and must not redraw the logo:
 | `exports/ui/pdf-chef-logo-exact-transparent-1024.png` | In-app web UI, launch artwork and the repository master copy. |
 | `exports/ui/pdf-chef-logo-exact-transparent-1024.webp` | Lossless web delivery of the same transparent artwork. |
 | `exports/play-store/pdf-chef-play-store-icon-exact-512.png` | PWA and iOS app icons. iOS receives a 1024px no-alpha resize of this exact store artwork. |
-| `exports/play-store/pdf-chef-feature-graphic-exact-1024x500.png` | Open Graph and social preview. |
+| `exports/play-store/pdf-chef-feature-graphic-exact-1024x500.png` | Google Play feature graphic. The website's link preview (`public/og-image.png`, 1200x630) is made by `scripts/render-share-image.mjs` from the transparent logo and the tool icons. |
 
 `pdf-chef-logo-exact.png` is a byte-for-byte copy of the canonical transparent
 1024px PNG. Public delivery copies live under `public/`; Xcode-ready PNGs live

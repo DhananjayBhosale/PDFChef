@@ -312,7 +312,7 @@ export default {
   "terms-conditions.website.https.pdfchef.dhananjaytech.app.a7a8b0": "Strona internetowa: https://pdfchef.dhananjaytech.app/",
   "terms-conditions.read.privacy.policy.b916b0": "Przeczytaj Politykę prywatności",
   "route-seo.pdf.chef.private.pdf.tools.8f06d0": "PDF Chef - prywatne narzędzia PDF",
-  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Prywatne narzędzia PDF działające w przeglądarce. Łącz, dziel, konwertuj, edytuj, zabezpieczaj i optymalizuj pliki PDF lokalnie.",
+  "route-seo.private.pdf.tools.that.run.in.your.92337d": "Łącz, dziel, kompresuj, edytuj i podpisuj pliki PDF na własnym urządzeniu. Bez przesyłania plików, bez konta. W przeglądarce, na Androidzie i iPhonie.",
   "route-seo.view.pdf.online.pdf.chef.8d526d": "Przeglądaj PDF online | PDF Chef",
   "route-seo.open.and.view.pdfs.privately.in.pdf.0bdd7c": "Otwieraj i przeglądaj pliki PDF prywatnie w PDF Chef, a następnie przesyłaj bieżący plik do narzędzi edycji, podpisywania, kompresji i innych.",
   "route-seo.compress.pdf.reduce.file.size.online.pdf.45750e": "Kompresuj PDF - zmniejsz rozmiar pliku online | PDF Chef",
@@ -1483,7 +1483,6 @@ export default {
   "android-parity.end.page.is.out.of.range.1.927fe9": "Strona końcowa {v0} jest poza zakresem (1-{v1}).",
   "android-parity.start.page.must.be.less.than.or.28c57b": "Strona początkowa musi być mniejsza lub równa stronie końcowej.",
   "docx-export.selected.pdf.has.no.pages.3882f9": "Wybrany plik PDF nie ma stron.",
-  "fillable-forms.this.page.could.not.be.checked.for.00b0bd": "Nie udało się sprawdzić tej strony pod kątem pól do wpisywania tekstu. Wybierz inną stronę lub narysuj pola samodzielnie.",
   "fillable-forms.add.at.least.one.form.field.before.74ff59": "Dodaj co najmniej jedno pole formularza przed eksportem.",
   "fillable-forms.selected.pdf.has.no.pages.3882f9": "Wybrany plik PDF nie ma stron.",
   "image-browser.image.could.not.be.decoded.7984a8": "Nie udało się zdekodować obrazu",
@@ -2738,5 +2737,9 @@ export default {
     "many": "Wyeksportuj te {count} stron jako {name}.",
     "other": "Wyeksportuj te {count} strony jako {name}."
   },
-  "sentence.watermark.short": "Dodaj znak wodny {text} {color} w rozmiarze {size}, {look}."
+  "sentence.watermark.short": "Dodaj znak wodny {text} {color} w rozmiarze {size}, {look}.",
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
+  "compress-pdf.estimate.line": "About {size}, {change} smaller",
+  "compare-pdf.noPage": "No page {v0}"
 } satisfies Catalog;

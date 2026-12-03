@@ -3,6 +3,7 @@ import { useI18n } from '../../services/i18n/react';
 import { MQ_LG, MQ_MD, useMediaQuery, useWide } from '../../hooks/useMediaQuery';
 import { useShellOwnChrome } from '../Layout/AppShell';
 import { useResultSlotRef } from '../UI/resultSlot';
+import { useAlertSlotRef } from '../UI/alertSlot';
 import { LeaveAskContext, ToolTop, useRouteTool } from './ToolTop';
 import { ActionReasonContext, ActionRow, PageNoticeContext, ToolNoticeContext, ToolTitleContext, ToolVoiceContext, setScreenVoice, useAnnouncer, type ToolVoice } from './parts';
 import { ToolProgressShownContext } from '../UI/StatusToast';
@@ -26,13 +27,13 @@ import { t } from '../../services/i18n/core.ts';
  *
  * Phone (below 768 px):
  *  - grid / list / file / form bodies: header, file line, the body, and a foot sheet
- *    with the result slot, the sentence, chips, one notice line and the main action.
- *  - preview bodies: header, the preview, the sentence as a band under it, and a foot
- *    bar with the result slot and the actions.
+ *    with the result slot, the failure slot, the sentence, chips, one notice line and the main action.
+ *  - preview bodies: header, the preview, the sentence as a band under it (the failure slot
+ *    first), and a foot bar with the result slot and the actions.
  *  - editor bodies: header, then the editor's own layout.
  * Wide (768 px and up, tablets included): header with the file and the change control, the canvas,
  * which fills the viewport down to the band, then one band at the foot: the result, and under it
- * the sentence, chips and notice with the main action at their end.
+ * the failure slot, the sentence, chips and notice with the main action at their end.
  */
 
 export type ToolScreenKind = 'grid' | 'list' | 'file' | 'preview' | 'form' | 'editor';
@@ -286,6 +287,9 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
   const sideFirst = useMediaQuery(MQ_MD);
   const tool = useRouteTool();
   const resultRef = useResultSlotRef(kind !== 'editor');
+  // A failure is drawn above the sentence (fix round 2 Dec 2026, item 2), not floating over it.
+  const alertRef = useAlertSlotRef(kind !== 'editor');
+  const alertSlot = <div ref={alertRef} className="tk-alert" />;
   const preview = kind === 'preview';
   const editor = kind === 'editor';
   // Desktop with a settings column (research r2, desktop-04): the column comes before the main
@@ -465,6 +469,7 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
   const sheet = !wide && !preview && !editor && hasControls && (
     <div className="tk-sheet" {...startProps(startOnControls && !startOnFields)}>
       <div ref={resultRef} className="tk-result" />
+      {alertSlot}
       {lead}
       {sentence}
       {chipRow}
@@ -508,10 +513,14 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
               <div ref={resultRef} className="tk-result tk-band-result" />
             </>
           )}
+          {/* A failure: a row of its own above the sentence, under the result strip, so the main
+              action keeps its place beside the sentence (fix round 2 Dec 2026, item 2). */}
+          {alertSlot}
         </div>
       )}
       {!wide && preview && (sentence || noticeLine) && (
         <div className="tk-band tk-band-foot" {...startProps(startOnControls)}>
+          {alertSlot}
           {sentence}
           {chipRow}
           {noticeLine}

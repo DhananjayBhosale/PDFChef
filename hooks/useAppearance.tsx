@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
 import { followDynamicType } from '../services/platform/capacitor/iosDynamicType.ts';
+import { followTextZoom } from '../services/textZoom.ts';
 import {
   androidThemeModeFor,
   createAndroidThemePersistence,
@@ -463,8 +464,9 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // In the iPhone app the phone's text size scales the app's text as well.
-  useEffect(() => (Capacitor.getPlatform() === 'ios' ? followDynamicType() : undefined), []);
+  // In the iPhone app the phone's text size scales the app's text as well. Elsewhere (the Android
+  // app, a phone browser) the phone draws text larger by itself; the page is only told it is large.
+  useEffect(() => (Capacitor.getPlatform() === 'ios' ? followDynamicType() : followTextZoom()), []);
 
   const setTheme = useCallback(
     (next: ThemePreference) => {
