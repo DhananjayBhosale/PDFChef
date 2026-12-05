@@ -1,0 +1,9 @@
+// Moves every Gradle project's build directory to <repo>/output/android/gradle/<project>,
+// so builds never write into android/*/build or node_modules.
+// Use (from android/): ./gradlew --init-script output-dir.init.gradle \
+//   --project-cache-dir ../output/android/gradle-cache <task>
+gradle.beforeProject { project ->
+    def outRoot = new File(project.rootDir, '../output/android/gradle').canonicalFile
+    def name = project.path == ':' ? 'root' : project.path.substring(1).replace(':', '_')
+    project.layout.buildDirectory.set(new File(outRoot, name))
+}

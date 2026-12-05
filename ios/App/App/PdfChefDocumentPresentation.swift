@@ -124,6 +124,7 @@ final class PdfChefDocumentPresentation: NSObject, UIDocumentPickerDelegate, UIA
         documentURL: URL,
         displayName: String,
         documentSizeBytes: Int64,
+        appearance: UIUserInterfaceStyle = .unspecified,
         from presenter: UIViewController,
         share: @escaping (UIViewController) -> Void,
         canVerifySignatures: Bool,
@@ -156,9 +157,17 @@ final class PdfChefDocumentPresentation: NSObject, UIDocumentPickerDelegate, UIA
         )
         let navigation = UINavigationController(rootViewController: reader)
         followAppLayoutDirection(navigation)
+        // Light or Dark chosen in the app's Settings wins over the iPhone's setting.
+        navigation.overrideUserInterfaceStyle = appearance
         navigation.modalPresentationStyle = .fullScreen
         navigation.isModalInPresentation = true
-        presenter.present(navigation, animated: !UIAccessibility.isReduceMotionEnabled)
+        // A PDF opened from another app: the reader replaces the cover in place, with no slide.
+        let cover = PdfChefOpenInCover.shared
+        cover.follow(appearance)
+        let animated = !cover.isShowing && !UIAccessibility.isReduceMotionEnabled
+        presenter.present(navigation, animated: animated) {
+            cover.hide()
+        }
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {

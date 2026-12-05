@@ -1,12 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const bytes = (path) => readFileSync(resolve(root, path));
-const sha256 = (path) => createHash('sha256').update(bytes(path)).digest('hex');
 const checks = [];
 const check = (description, passed) => checks.push([description, Boolean(passed)]);
 const match = (path, pattern, description) => check(description, pattern.test(read(path)));
@@ -107,19 +105,27 @@ const registrationEntries = [
   'registerPlugin(AndroidStorageStatsPlugin.class)',
   'registerPlugin(AndroidDocumentsPlugin.class)',
   'registerPlugin(AndroidDocumentScannerPlugin.class)',
+  'registerPlugin(AndroidSupportPlugin.class)',
+  'registerPlugin(AndroidLanguagePlugin.class)',
   'super.onCreate(savedInstanceState)',
 ];
+const pluginCount = registrationEntries.length - 1;
 const registrationPositions = registrationEntries.map(entry => activity.indexOf(entry));
-check('six native plugins register once in accepted order before bridge creation',
-  (activity.match(/registerPlugin\(/g) ?? []).length === 6
-  && registrationEntries.slice(0, 6).every(entry => activity.split(entry).length === 2)
+check(`${pluginCount} native plugins register once in accepted order before bridge creation`,
+  (activity.match(/registerPlugin\(/g) ?? []).length === pluginCount
+  && registrationEntries.slice(0, pluginCount).every(entry => activity.split(entry).length === 2)
   && registrationPositions.every((position, index) => position >= 0
     && (index === 0 || position > registrationPositions[index - 1])));
 check('no old scaffold package remains', !treeContains('android/app/src', /com\.getcapacitor\.myapp/));
-absent('android/app/src/main/res/values/styles.xml', /@color\//, 'no unresolved scaffold style colors');
-check('shared dist remains at the final frozen iOS/shared handback',
-  sha256('dist/index.html') === 'd64e2b3c571b49eb935651349859c2c97c1cc240c232952f7d9ba67a0c0a8328'
-  && sha256('dist/sw.js') === '8945563dfe6dc9a562ed4c0d5291d7ef885dd5f4966a4afc31e1504ebade440b');
+// Every @color/ the styles use is defined in the app's own values (no scaffold leftovers).
+const valuesDir = 'android/app/src/main/res/values';
+const definedColors = new Set(readdirSync(resolve(root, valuesDir)).filter(name => name.endsWith('.xml'))
+  .flatMap(name => [...read(`${valuesDir}/${name}`).matchAll(/<color\b[^>]*\bname="([^"]+)"/g)].map(m => m[1])));
+const usedColors = [...read(`${valuesDir}/styles.xml`).matchAll(/@color\/([A-Za-z0-9_]+)/g)].map(m => m[1]);
+check('no unresolved style colors', usedColors.every(name => definedColors.has(name)));
+// The packaged copy is the shared build itself (no pinned hash: dist/ changes with every web round).
+check('packaged sw.js is byte-identical to the shared dist/sw.js',
+  bytes('android/app/src/main/assets/public/sw.js').equals(bytes('dist/sw.js')));
 const packagedIndex = read('android/app/src/main/assets/public/index.html');
 const packagedMain = packagedIndex.match(/src="\/assets\/(index-[A-Za-z0-9_-]+\.js)"/);
 const androidOnlyDispatch = packagedMain !== null

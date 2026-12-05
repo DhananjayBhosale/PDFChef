@@ -220,9 +220,18 @@ public class MainActivity extends BridgeActivity {
             // that native appearance signal instead of the OS theme, which can
             // differ from the app's explicit light/dark preference.
             boolean light = controller.isAppearanceLightStatusBars();
+            int color = android.graphics.Color.parseColor(light ? "#f8f5ef" : "#16140f");
+            // Android 15+ shows the decor view behind the status bar, and Capacitor's
+            // SystemBars paints it with the theme's window background, which follows the
+            // phone. Keep it in the app's colour so the icons stay readable when the
+            // person's theme choice differs from the phone's.
+            android.graphics.drawable.Drawable decorBackground = decor.getBackground();
+            if (!(decorBackground instanceof android.graphics.drawable.ColorDrawable)
+                    || ((android.graphics.drawable.ColorDrawable) decorBackground).getColor() != color) {
+                decor.setBackgroundColor(color);
+            }
             if (lightSystemBars == null || lightSystemBars != light) {
                 lightSystemBars = light;
-                int color = android.graphics.Color.parseColor(light ? "#f8f5ef" : "#16140f");
                 findViewById(android.R.id.content).setBackgroundColor(color);
                 controller.setAppearanceLightNavigationBars(light);
                 if (android.os.Build.VERSION.SDK_INT < 35) {

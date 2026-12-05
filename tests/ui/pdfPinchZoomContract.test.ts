@@ -84,9 +84,13 @@ test('full-screen PDF previews are named modal dialogs with contained focus', ()
     assert.match(source, /role="dialog"/);
     assert.match(source, /aria-modal="true"/);
     assert.match(source, /aria-labelledby=\{titleId\}/);
-    assert.match(source, /event\.key !== 'Tab'/);
-    assert.match(source, /previous\?\.isConnected/);
+    assert.match(source, /useDialogFocus\(panelRef, onClose\);/);
   }
+  // One hook holds the focus for these and for the large page preview.
+  assert.match(read('components/Tool/LargePagePreview.tsx'), /useDialogFocus\(dialogRef, onClose, \{ initial: closeRef, opener, lockScroll: false \}\);/);
+  const dialog = read('hooks/useDialogFocus.ts');
+  assert.match(dialog, /event\.key !== 'Tab'/);
+  assert.match(dialog, /previous\?\.isConnected/);
 });
 
 test('Extract Pages exposes one selection control per page', () => {
@@ -97,4 +101,13 @@ test('Extract Pages exposes one selection control per page', () => {
   assert.match(extract, /disabled=\{status\.isProcessing\}/);
   assert.match(thumbnail, /aria-disabled=\{disabled \|\| undefined\}/);
   assert.doesNotMatch(extract, /<button[\s\S]{0,500}<PageThumbnail/);
+});
+
+test('a plain scroll or one-finger pan after a zoom stops the zoom anchor chasing its offset', () => {
+  // An anchor the page cannot reach is retried for several frames; without this the reader's
+  // first scroll after zooming in near the far edge was undone.
+  const hook = read('hooks/usePdfPinchZoom.ts');
+  assert.match(hook, /if \(!event\.ctrlKey\) \{\n        releaseAnchor\(\);\n        return;\n      \}/);
+  assert.match(hook, /if \(event\.touches\.length === 1\) releaseAnchor\(\);/);
+  assert.match(hook, /const releaseAnchor = \(\) => \{\n      pendingScrollRef\.current = null;/);
 });

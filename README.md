@@ -1,11 +1,5 @@
 <p align="center">
-  <img src=".github/assets/logo.svg" alt="PDF Chef logo" width="120" height="120">
-</p>
-
-<p align="center">
-  <a href="https://pdfchef.dhananjaytech.app/">
-    <img src=".github/assets/repo-hero.svg" alt="PDF Chef - open-source, privacy-first PDF tools that run locally in the browser" width="100%">
-  </a>
+  <img src="assets/brand/pdf-chef-logo-exact.png" alt="PDF Chef logo" width="120" height="120">
 </p>
 
 <h1 align="center">PDF Chef</h1>
@@ -18,6 +12,10 @@
 
 <p align="center">
   <a href="https://pdfchef.dhananjaytech.app/"><strong>Use the app</strong></a>
+  ·
+  <a href="https://play.google.com/store/apps/details?id=com.dhananjaytech.pdfchef">Android app</a>
+  ·
+  <a href="https://apps.apple.com/app/pdf-chef/id6811619417">iPhone app</a>
   ·
   <a href="#privacy-first-by-design">Privacy model</a>
   ·
@@ -40,10 +38,16 @@
   <img alt="Open source" src="https://img.shields.io/badge/open%20source-yes-059669?style=flat-square">
   <img alt="No server uploads" src="https://img.shields.io/badge/PDF%20uploads-none-10b981?style=flat-square">
   <img alt="Browser processing" src="https://img.shields.io/badge/processing-browser%20local-2563eb?style=flat-square">
-  <img alt="Tools" src="https://img.shields.io/badge/tools-34-7c3aed?style=flat-square">
+  <img alt="Tools" src="https://img.shields.io/badge/tools-38-7c3aed?style=flat-square">
   <img alt="React" src="https://img.shields.io/badge/React-18-149eca?style=flat-square&logo=react&logoColor=white">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white">
-  <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646cff?style=flat-square&logo=vite&logoColor=white">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="https://pdfchef.dhananjaytech.app/">
+    <img src="public/og-image.png" alt="PDF Chef: private PDF tools for web, Android and iPhone. Files stay on your device." width="100%">
+  </a>
 </p>
 
 ---
@@ -62,7 +66,7 @@ That matters for contracts, invoices, tax forms, school records, IDs, resumes, i
   </tr>
   <tr>
     <td><strong>No account wall</strong><br>Use the public app without signing in.</td>
-    <td><strong>Practical toolkit</strong><br>34 browser tools, including 26 Android-mapped surfaces.</td>
+    <td><strong>Practical toolkit</strong><br>38 tools, and the same app on Android and iPhone.</td>
     <td><strong>Static deploy</strong><br>Hosted on Cloudflare Pages, portable to static hosts.</td>
   </tr>
 </table>
@@ -91,28 +95,93 @@ PDF Chef is not a cloud conversion pipeline. It is a static web app with client-
 
 ## Toolkit
 
-PDF Chef currently ships 34 browser tools. Twenty-six catalog entries map to Android app
-surfaces (including the Android reader); the remaining tools are browser-only additions.
-The catalog verifier keeps names, routes, and Android mappings aligned.
+PDF Chef has 38 tools. Thirty-seven run in the browser; **Verify PDF signatures** runs only in
+the Android and iPhone apps, and its web page says so. Twenty-six tools map to the Android
+app's own tool list (including the reader). The catalog verifier keeps names, routes, and
+Android mappings aligned. Each icon opens the tool in the live app.
 
-| Edit | Convert | Secure | Optimize |
-| --- | --- | --- | --- |
-| View PDF | Create PDF (camera or photos) | Protect PDF | Compress PDF |
-| Merge PDF | Image to PDF | Unlock PDF | Flatten PDF |
-| Split PDF | PDF to Image (JPG, PNG, WebP) | Metadata | Repair PDF |
-| Edit PDF (beta) | PDF to Word (beta) | Remove metadata | Compare Summary |
-| Make Fillable | Word to PDF (beta) | Remove annotations | Remove blank pages |
-| Sign PDF | PowerPoint to PDF (beta) | Sanitize | Extract images |
-| Watermark PDF | Extract Text (text layer or OCR) |  | Batch Processing |
-| Delete Pages |  |  |  |
-| Page Numbers |  |  |  |
-| Reorder Pages |  |  |  |
-| Rotate Pages |  |  |  |
-| Extract Pages |  |  |  |
-| Crop |  |  |  |
-| Header & Footer |  |  |  |
+### Edit
 
-All 34 tools run in the browser. **Make Fillable** suggests fields from selectable text
+<table>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/view"><img src="public/tool-icons/tool_icon_read_pdf.svg" width="48" height="48" alt=""><br><sub><b>View PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/merge"><img src="public/tool-icons/tool_icon_merge_pdf.png" width="48" height="48" alt=""><br><sub><b>Merge PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/split"><img src="public/tool-icons/tool_icon_split_pdf.png" width="48" height="48" alt=""><br><sub><b>Split PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/edit"><img src="public/tool-icons/tool_icon_edit_pdf.png" width="48" height="48" alt=""><br><sub><b>Edit PDF</b> (beta)</sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/make-fillable"><img src="public/tool-icons/tool_icon_make_fillable.svg" width="48" height="48" alt=""><br><sub><b>Make Fillable</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/sign"><img src="public/tool-icons/tool_icon_sign_pdf.png" width="48" height="48" alt=""><br><sub><b>Sign PDF</b></sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/watermark"><img src="public/tool-icons/tool_icon_watermark_pdf.png" width="48" height="48" alt=""><br><sub><b>Watermark PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/delete-pages"><img src="public/tool-icons/tool_icon_delete_pages.png" width="48" height="48" alt=""><br><sub><b>Delete Pages</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/page-numbers"><img src="public/tool-icons/tool_icon_page_numbers.png" width="48" height="48" alt=""><br><sub><b>Page Numbers</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/reorder"><img src="public/tool-icons/tool_icon_reorder_pages.png" width="48" height="48" alt=""><br><sub><b>Reorder Pages</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/rotate"><img src="public/tool-icons/tool_icon_rotate_pages.png" width="48" height="48" alt=""><br><sub><b>Rotate Pages</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/extract"><img src="public/tool-icons/tool_icon_extract_pages.png" width="48" height="48" alt=""><br><sub><b>Extract Pages</b></sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/crop"><img src="public/tool-icons/tool_icon_crop.svg" width="48" height="48" alt=""><br><sub><b>Crop</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/header-footer"><img src="public/tool-icons/tool_icon_header_footer.svg" width="48" height="48" alt=""><br><sub><b>Header &amp; Footer</b></sub></a></td>
+  </tr>
+</table>
+
+### Convert
+
+<table>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/make-pdf"><img src="public/tool-icons/tool_icon_create_pdf.png" width="48" height="48" alt=""><br><sub><b>Create PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/image-to-pdf"><img src="public/tool-icons/tool_icon_image_to_pdf.png" width="48" height="48" alt=""><br><sub><b>Image to PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/pdf-to-jpg"><img src="public/tool-icons/tool_icon_pdf_to_image.png" width="48" height="48" alt=""><br><sub><b>PDF to Image</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/pdf-to-word"><img src="public/tool-icons/tool_icon_pdf_to_word.png" width="48" height="48" alt=""><br><sub><b>PDF to Word</b> (beta)</sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/word-to-pdf"><img src="public/tool-icons/tool_icon_word_to_pdf.png" width="48" height="48" alt=""><br><sub><b>Word to PDF</b> (beta)</sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/powerpoint-to-pdf"><img src="public/tool-icons/tool_icon_powerpoint_to_pdf.png" width="48" height="48" alt=""><br><sub><b>PowerPoint to PDF</b> (beta)</sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/ocr"><img src="public/tool-icons/tool_icon_extract_text.png" width="48" height="48" alt=""><br><sub><b>Extract Text</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/extract-images"><img src="public/tool-icons/tool_icon_extract_images.svg" width="48" height="48" alt=""><br><sub><b>Extract images</b></sub></a></td>
+  </tr>
+</table>
+
+### Optimize
+
+<table>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/compress"><img src="public/tool-icons/tool_icon_compress_pdf.png" width="48" height="48" alt=""><br><sub><b>Compress PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/flatten"><img src="public/tool-icons/tool_icon_flatten_pdf.png" width="48" height="48" alt=""><br><sub><b>Flatten PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/repair"><img src="public/tool-icons/tool_icon_repair_pdf.png" width="48" height="48" alt=""><br><sub><b>Repair PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/compare"><img src="public/tool-icons/tool_icon_compare_summary.png" width="48" height="48" alt=""><br><sub><b>Compare Summary</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/remove-blank-pages"><img src="public/tool-icons/tool_icon_remove_blank_pages.svg" width="48" height="48" alt=""><br><sub><b>Remove blank pages</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/batch"><img src="public/tool-icons/tool_icon_batch.svg" width="48" height="48" alt=""><br><sub><b>Batch Processing</b></sub></a></td>
+  </tr>
+</table>
+
+### Secure
+
+<table>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/verify-signatures"><img src="public/tool-icons/tool_icon_verify_signatures.svg" width="48" height="48" alt=""><br><sub><b>Verify PDF signatures</b> (apps only)</sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/protect"><img src="public/tool-icons/tool_icon_protect_pdf.png" width="48" height="48" alt=""><br><sub><b>Protect PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/unlock"><img src="public/tool-icons/tool_icon_unlock_pdf.png" width="48" height="48" alt=""><br><sub><b>Unlock PDF</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/metadata"><img src="public/tool-icons/tool_icon_metadata.png" width="48" height="48" alt=""><br><sub><b>Document Info</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/remove-metadata"><img src="public/tool-icons/tool_icon_remove_metadata.svg" width="48" height="48" alt=""><br><sub><b>Remove hidden info</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/remove-annotations"><img src="public/tool-icons/tool_icon_remove_annotations.svg" width="48" height="48" alt=""><br><sub><b>Remove comments</b></sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/sanitize"><img src="public/tool-icons/tool_icon_sanitize.svg" width="48" height="48" alt=""><br><sub><b>Clean Up</b></sub></a></td>
+  </tr>
+</table>
+
+### Create
+
+<table>
+  <tr>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/invoice"><img src="public/tool-icons/tool_icon_invoice.svg" width="48" height="48" alt=""><br><sub><b>Invoice</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/receipt"><img src="public/tool-icons/tool_icon_receipt.svg" width="48" height="48" alt=""><br><sub><b>Receipt</b></sub></a></td>
+    <td align="center" width="130"><a href="https://pdfchef.dhananjaytech.app/quote"><img src="public/tool-icons/tool_icon_quote.svg" width="48" height="48" alt=""><br><sub><b>Quote</b></sub></a></td>
+  </tr>
+</table>
+
+**Make Fillable** suggests fields from selectable text
 labels and visible form geometry, and also lets you draw text, multiline, checkbox, radio,
 and dropdown fields manually. Export creates real AcroForm fields rather than a screenshot
 or flattened overlay. The expanded **Edit PDF** workspace can fill detected form fields and
@@ -169,11 +238,12 @@ Browser workspace
 | PDF runtime | PDF.js, pdf-lib, jsPDF |
 | OCR and assets | Tesseract.js, JSZip, browser-side DOCX/PPTX renderers |
 | Hosting | Cloudflare Pages |
-| Verification | TypeScript, catalog verifier, production build |
+| Mobile apps | Capacitor 8 wraps the same web build for Android and iOS |
+| Verification | TypeScript, unit tests, catalog verifier, Playwright browser checks |
 
 ## Run locally
 
-Prerequisite: Node.js 18 or newer.
+Prerequisite: Node.js 20.19 or newer (Vite 8 needs it).
 
 ```bash
 npm install

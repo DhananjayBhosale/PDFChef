@@ -2,6 +2,7 @@ import Capacitor
 import Foundation
 import UIKit
 import UniformTypeIdentifiers
+import WebKit
 
 @objc(PdfChefDocumentsPlugin)
 final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -314,63 +315,75 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                 )
                 let documentURL = try store.readerURL(ref: ref)
                 DispatchQueue.main.async {
-                    guard let presenter = self.bridge?.viewController else {
-                        self.reject(call, error: PdfChefDocumentPresentationError.presenterUnavailable)
-                        return
-                    }
-                    self.presentation.presentReader(
-                        documentURL: documentURL,
-                        displayName: displayName,
-                        documentSizeBytes: document.sizeBytes,
-                        from: presenter,
-                        share: { [weak self] reader in
-                            self?.shareReaderDocument(
-                                ref: ref,
-                                displayName: displayName,
-                                from: reader
-                            )
-                        },
-                        canVerifySignatures: PdfChefSignatureVerifier.isAvailable,
-                        verifySignatures: { [weak self] reader in
-                            self?.presentation.presentSignatureReport(
-                                documentURL: documentURL,
-                                displayName: displayName,
-                                from: reader,
-                                completion: { _ in }
-                            )
-                        },
-                        prepareLargeDocument: { [weak self] cancellation, progress, completion in
-                            guard let self else {
-                                completion(.failure(PdfChefDocumentPresentationError.presentationFailed))
-                                return
-                            }
-                            self.prepareGeneratedParts(
-                                for: ref,
-                                documentURL: documentURL,
-                                displayName: displayName,
-                                store: store,
-                                cancellation: cancellation,
-                                progress: progress,
-                                completion: completion
-                            )
+                    PdfChefAppearance.refresh(from: self.bridge?.webView) { appearance in
+                        guard let presenter = self.bridge?.viewController else {
+                            self.rejectReader(call, error: PdfChefDocumentPresentationError.presenterUnavailable)
+                            return
                         }
-                    ) { result in
-                        switch result {
-                        case .failure(let error):
-                            self.reject(call, error: error)
-                        case .success(.closed):
-                            call.resolve(["action": "closed"])
-                        case .success(.tool(let toolPath)):
-                            call.resolve(["action": "tool", "toolPath": toolPath])
-                        case .success(.batched(let partCount)):
-                            call.resolve(["action": "batched", "partCount": partCount])
+                        self.presentation.presentReader(
+                            documentURL: documentURL,
+                            displayName: displayName,
+                            documentSizeBytes: document.sizeBytes,
+                            appearance: appearance,
+                            from: presenter,
+                            share: { [weak self] reader in
+                                self?.shareReaderDocument(
+                                    ref: ref,
+                                    displayName: displayName,
+                                    from: reader
+                                )
+                            },
+                            canVerifySignatures: PdfChefSignatureVerifier.isAvailable,
+                            verifySignatures: { [weak self] reader in
+                                self?.presentation.presentSignatureReport(
+                                    documentURL: documentURL,
+                                    displayName: displayName,
+                                    from: reader,
+                                    completion: { _ in }
+                                )
+                            },
+                            prepareLargeDocument: { [weak self] cancellation, progress, completion in
+                                guard let self else {
+                                    completion(.failure(PdfChefDocumentPresentationError.presentationFailed))
+                                    return
+                                }
+                                self.prepareGeneratedParts(
+                                    for: ref,
+                                    documentURL: documentURL,
+                                    displayName: displayName,
+                                    store: store,
+                                    cancellation: cancellation,
+                                    progress: progress,
+                                    completion: completion
+                                )
+                            }
+                        ) { result in
+                            switch result {
+                            case .failure(let error):
+                                self.rejectReader(call, error: error)
+                            case .success(.closed):
+                                call.resolve(["action": "closed"])
+                            case .success(.tool(let toolPath)):
+                                call.resolve(["action": "tool", "toolPath": toolPath])
+                            case .success(.batched(let partCount)):
+                                call.resolve(["action": "batched", "partCount": partCount])
+                            }
                         }
                     }
                 }
             } catch {
-                self.reject(call, error: error)
+                self.rejectReader(call, error: error)
             }
         }
+    }
+
+    /// After this failure the web app opens the PDF in its own reader, which the Open-In cover
+    /// must not hide. While busy, the web app tries the native reader again, so the cover stays.
+    private func rejectReader(_ call: CAPPluginCall, error: Error) {
+        if case .busy? = error as? PdfChefDocumentPresentationError {} else {
+            DispatchQueue.main.async { PdfChefOpenInCover.shared.hide() }
+        }
+        reject(call, error: error)
     }
 
     @objc func documentScannerAvailable(_ call: CAPPluginCall) {

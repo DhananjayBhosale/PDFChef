@@ -308,6 +308,20 @@ test('fresh iOS Save keeps a generated PDF in Recent without exporting it', asyn
   assert.equal((await platform.records.list()).length, 1);
 });
 
+test('Keep in Recent returns the kept copy with its tool, and Rename then renames that copy', async () => {
+  const { bridge, recent, platform } = harness();
+  const kept = await platform.keepFresh!({
+    blob: new Blob(['output']), name: 'compress-qa.pdf', mimeType: 'application/pdf', toolPath: '/compress',
+  });
+  assert.ok(kept);
+  assert.equal(kept.entry.toolId, '/compress');
+  assert.equal((await recent.list())[0].toolId, '/compress');
+
+  await platform.rename!(kept, 'R14.pdf');
+  assert.equal((await recent.list())[0].name, 'R14.pdf');
+  assert.equal((await bridge.stat(bridge.retained.ref)).name, 'R14.pdf');
+});
+
 test('fresh export and share failures still delete transient retained documents', async () => {
   const first = harness();
   first.bridge.exportError = new Error('cancelled');

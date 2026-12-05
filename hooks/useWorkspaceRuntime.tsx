@@ -22,19 +22,19 @@ import type {
 import type {
   ApplicationMetadata,
   ByteCount,
-  DurableDocumentRef,
   RecentEntry,
   StoredCollection,
   StoredDocument,
 } from '../services/domain/workspaceModels';
-import { calculateSpaceSaved, normalizeByteCount, toDurableDocumentRef } from '../services/domain/workspacePolicy';
 import {
   clearOutputDocuments,
   clearOutputs,
   deleteOutput,
   getOutput,
   listOutputs,
+  recentRecordOf,
   recordOutput,
+  renameOutput,
   OUTPUT_EVENT,
   RECORDS_CHANGED_EVENT,
   type OutputRecord,
@@ -106,6 +106,8 @@ export interface FreshResult {
   blob: Blob;
   name: string;
   mimeType: string;
+  /** The tool that made it, so Recent can name the tool (keepFresh). */
+  toolPath?: string;
 }
 
 export interface WorkspacePlatform {
@@ -149,8 +151,8 @@ export interface WorkspacePlatform {
   renameSaved?: (exportRef: string, name: string) => Promise<string>;
   /** Save a just-produced result. Falls back to the browser download. */
   saveFresh(result: FreshResult): Promise<void | SavedCopy>;
-  /** Keep a just-produced result in the app's Recent list. */
-  keepFresh?: (result: FreshResult) => Promise<void>;
+  /** Keep a just-produced result in the app's Recent list; resolves to the kept record where the platform has one. */
+  keepFresh?: (result: FreshResult) => Promise<RecentRecord | void>;
   /** Share a just-produced result, when the platform has a share sheet. */
   shareFresh?: (result: FreshResult) => Promise<void>;
 }
@@ -164,72 +166,6 @@ export const FALLBACK_DOCUMENT_NAME = english["use-workspace-runtime.untitled.do
 export const FALLBACK_MIME_TYPE = 'application/octet-stream';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
-const timestamp = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
-
-/**
- * An opaque token, never a path.
- *
- * `toDurableDocumentRef` rejects anything that looks addressable, so the id is
- * first reduced to the characters that cannot be read as a scheme, a separator,
- * or a traversal. A record whose id survives none of that gets a null ref, which
- * the interface reports as a missing file rather than guessing one.
- */
-const refFor = (id: unknown): DurableDocumentRef | null => {
-  const cleaned = text(id).replace(/[^A-Za-z0-9._-]/g, '');
-  if (!cleaned || cleaned.startsWith('.')) return null;
-  return toDurableDocumentRef(`local-${cleaned}`);
-};
-
-/**
- * IndexedDB hands back whatever was written, including records from older
- * builds with fields this one expects. Everything is therefore checked at this
- * boundary, so no surface downstream has to defend itself against a missing
- * filename or a timestamp that is not a number.
- */
-const toRecord = (output: OutputRecord): RecentRecord => {
-  const ref = refFor(output.id);
-  const outputSize = normalizeByteCount(output.size);
-  const name = text(output.filename) || t("use-workspace-runtime.untitled.document.9f6d7c");
-  const mimeType = text(output.mimeType) || text(output.blob?.type) || FALLBACK_MIME_TYPE;
-  const createdAt = timestamp(output.createdAt);
-
-  // The blob is what makes a record usable. A missing ref costs the record its
-  // durable identity, not its availability, so a browser record that still holds
-  // its bytes stays openable, savable and shareable.
-  const hasBytes = output.blob instanceof Blob;
-
-  const document: StoredDocument | null = ref
-    ? {
-        ref,
-        name,
-        mimeType,
-        sizeBytes: outputSize,
-        contentHash: null,
-        retainedAt: createdAt,
-      }
-    : null;
-
-  return {
-    entry: {
-      id: text(output.id),
-      documentRef: ref,
-      name,
-      mimeType,
-      toolId: text(output.toolPath),
-      createdAt,
-      // The browser store never captured the input size, so the saving is
-      // genuinely unknown. Reporting null is the contract's own answer for that,
-      // and the interface says "unknown" instead of guessing zero.
-      inputSizeBytes: null,
-      outputSizeBytes: outputSize,
-      spaceSavedBytes: calculateSpaceSaved(null, outputSize),
-    },
-    document,
-    available: hasBytes,
-  };
-};
 
 const blobFor = async (record: RecentRecord): Promise<Blob> => {
   const output = record.entry.id ? await getOutput(record.entry.id) : undefined;
@@ -260,13 +196,14 @@ const webShareFile = async (file: File, title: string) => {
  */
 export const browserPlatform: WorkspacePlatform = {
   capabilities: {
-    persistentRename: false,
+    // A kept result's name is stored with it in this browser, so Recent can rename it (r4, mobile-06).
+    persistentRename: true,
     durableDocuments: false,
     separateClearActions: false,
   },
   records: {
     async list() {
-      return (await listOutputs()).map(toRecord);
+      return (await listOutputs()).map(recentRecordOf);
     },
     async delete(id) {
       await deleteOutput(id);
@@ -293,11 +230,16 @@ export const browserPlatform: WorkspacePlatform = {
     const blob = await blobFor(record);
     return fileFrom(blob, record.entry.name, record.entry.mimeType);
   },
+  async rename(record, name) {
+    if (!record.entry.id) throw new Error(t("use-workspace-runtime.that.file.is.no.longer.stored.on.a99d6c"));
+    await renameOutput(record.entry.id, name);
+  },
   async saveFresh(result) {
     triggerBrowserDownload(result.blob, text(result.name) || t("use-workspace-runtime.untitled.document.9f6d7c"));
   },
+  // Returns the kept copy, so a later Rename renames it in Recent too (iOS review I12-08).
   async keepFresh(result) {
-    await recordOutput(result.blob, result.name, result.mimeType, window.location.pathname, true);
+    return recentRecordOf(await recordOutput(result.blob, result.name, result.mimeType, result.toolPath || window.location.pathname, true));
   },
   shareFresh: canWebShare()
     ? async (result) => {
@@ -480,7 +422,8 @@ export const recordAbilities = (platform: WorkspacePlatform, record: RecentRecor
   const answered = platform.recordRecovery?.abilitiesFor(record);
   if (answered) return answered;
   const rename = Boolean(platform.capabilities.persistentRename && platform.rename);
-  return { rename, reversibleDelete: false, limitation: rename ? null : 'session-only' };
+  // A browser keeps its results only in this browser, so deleting one stays permanent, and says so.
+  return { rename, reversibleDelete: false, limitation: rename && platform.capabilities.durableDocuments ? null : 'session-only' };
 };
 
 /** Total actual bytes saved across records that reported both sizes. */

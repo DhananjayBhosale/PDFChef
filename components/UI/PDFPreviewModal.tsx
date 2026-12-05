@@ -5,119 +5,80 @@ import React, { useEffect, useId, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ArrowLeft, ArrowRight, Move } from 'lucide-react';
 import { PDFLoadingProgress } from './PDFLoadingProgress';
-import { loadDisposablePDFDocument, renderPageAsImage } from '../../services/pdfBrowser';
+import { loadDisposablePDFDocument, renderPageAsImage } from '../../services/pdfLazy';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ZoomControls } from './ZoomControls';
-import { useZoom } from '../../hooks/useZoom';
+import { usePanZoom } from '../../hooks/usePanZoom';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { LARGE_PREVIEW_MAX_ZOOM } from '../../hooks/useZoom';
+import { SharpPageLayer, type SharpPdfDocument } from '../Tool/SharpPageLayer';
+
+/** A PDF.js document as `loadDisposablePDFDocument` hands it over: with the `destroy` the app adds. */
+type OpenedPdf = PDFDocumentProxy & { destroy?: () => Promise<void> };
 
 interface PDFPreviewModalProps {
   file: File;
   pageIndex: number; // 0-based index
   pageLabel: string; // e.g., "Page 1"
   onClose: () => void;
+  /** A picture of the one page to show instead of reading `file` (PowerPoint's first slide). */
+  image?: string;
 }
 
-export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageIndex, pageLabel, onClose }) => {
+export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageIndex, pageLabel, onClose, image }) => {
   useI18n();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [pdfDoc, setPdfDoc] = useState<any | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<OpenedPdf | null>(null);
   const [currentPageIndex, setCurrentPageIndex] = useState(pageIndex);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
-  const { zoom, zoomIn, zoomOut, resetZoom } = useZoom(1.0, 0.5, 5.0);
+  // Pinch, Ctrl+wheel, − and + about the top of the page, and a drag or the wheel that moves a page
+  // larger than the frame, never past its edges (pass 5; fable-2 item 1: 100% is the whole page).
+  const { zoom, zoomIn, zoomOut, reset: resetZoom, panning: isPanning, movable, moving, gestureRef, onPointerDown, transform, touchAction } = usePanZoom({ min: 0.5, max: LARGE_PREVIEW_MAX_ZOOM });
   const [error, setError] = useState<string | null>(null);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [isPanning, setIsPanning] = useState(false);
-  const stopPanRef = useRef<(() => void) | null>(null);
   const imageUrlRef = useRef<string | null>(null);
-  const pdfDocRef = useRef<any | null>(null);
+  /** The document and page the picture on screen shows. */
+  const shownPageRef = useRef<{ doc: OpenedPdf; page: number } | null>(null);
+  const pdfDocRef = useRef<OpenedPdf | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
   const renderScale = zoom >= 2 ? 2.6 : 2.0;
 
+  // Focus comes in, Tab stays inside, Escape (and Android Back, which arrives as Escape) closes,
+  // and focus goes back to the thumbnail: the same as every full-screen dialog.
+  useDialogFocus(panelRef, onClose);
+
   useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const selector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    const focusables = (): HTMLElement[] => {
-      const panel = panelRef.current;
-      if (!panel) return [];
-      const items: HTMLElement[] = [];
-      panel.querySelectorAll(selector).forEach((item) => {
-        if (item instanceof HTMLElement && item.getClientRects().length > 0) items.push(item);
-      });
-      return items;
+    const turnPage = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft') setCurrentPageIndex((value) => Math.max(0, value - 1));
+      if (event.key === 'ArrowRight') setCurrentPageIndex((value) => Math.min(Math.max(0, totalPages - 1), value + 1));
     };
-    (focusables()[0] || panelRef.current)?.focus();
-
-    const handleTab = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
-      const items = focusables();
-      if (items.length === 0) {
-        event.preventDefault();
-        panelRef.current?.focus();
-        return;
-      }
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (!panelRef.current?.contains(document.activeElement)) {
-        event.preventDefault();
-        first.focus();
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', handleTab);
-    return () => {
-      document.removeEventListener('keydown', handleTab);
-      document.body.style.overflow = overflow;
-      if (previous?.isConnected) previous.focus();
-    };
-  }, []);
-
-  // Escape closes the preview. Android Back arrives as an Escape sent to the
-  // document, and only a handled one stops it from leaving the tool underneath.
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-      if (e.key === 'ArrowLeft') setCurrentPageIndex((value) => Math.max(0, value - 1));
-      if (e.key === 'ArrowRight') setCurrentPageIndex((value) => Math.min(Math.max(0, totalPages - 1), value + 1));
-    };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
-  }, [onClose, totalPages]);
+    document.addEventListener('keydown', turnPage);
+    return () => document.removeEventListener('keydown', turnPage);
+  }, [totalPages]);
 
   useEffect(() => {
     setCurrentPageIndex(pageIndex);
   }, [pageIndex]);
 
-  useEffect(() => {
-    if (zoom <= 1) {
-      stopPanRef.current?.();
-      setPan({ x: 0, y: 0 });
-    }
-  }, [zoom]);
-
   // Load document once
   useEffect(() => {
     let active = true;
+    if (image) {
+      setImageUrl(image);
+      setTotalPages(1);
+      setLoading(false);
+      return () => { active = false; };
+    }
     setLoading(true);
     setPdfDoc(null);
     setTotalPages(0);
     (async () => {
       try {
         setError(null);
-        const doc = await loadDisposablePDFDocument(file);
+        const doc: OpenedPdf = await loadDisposablePDFDocument(file);
         if (!active) {
           if (doc?.destroy) void doc.destroy();
           return;
@@ -140,15 +101,17 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
       }
       pdfDocRef.current = null;
     };
-  }, [file]);
+  }, [file, image]);
 
-  // Load active page
+  // Load active page. A new scale for the same page keeps the picture on screen until the sharper
+  // one is ready, so the page never leaves the frame in the middle of a pinch (overnight 2026-11-24).
   useEffect(() => {
     let active = true;
     if (!pdfDoc) return undefined;
     (async () => {
       try {
-        setLoading(true);
+        const shown = shownPageRef.current;
+        if (shown?.doc !== pdfDoc || shown.page !== currentPageIndex) setLoading(true);
         setError(null);
         const { objectUrl } = await renderPageAsImage(pdfDoc, currentPageIndex, {
           scale: renderScale,
@@ -163,6 +126,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
           URL.revokeObjectURL(imageUrlRef.current);
         }
         imageUrlRef.current = objectUrl;
+        shownPageRef.current = { doc: pdfDoc, page: currentPageIndex };
         setImageUrl(objectUrl);
       } catch (err) {
         console.error(err);
@@ -178,57 +142,19 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
     };
   }, [pdfDoc, currentPageIndex, renderScale]);
 
+  // Another page starts whole again.
   useEffect(() => {
-    stopPanRef.current?.();
-    setPan({ x: 0, y: 0 });
-  }, [currentPageIndex, file]);
+    resetZoom();
+  }, [currentPageIndex, file, resetZoom]);
 
   useEffect(() => {
     return () => {
-      stopPanRef.current?.();
       if (imageUrlRef.current && imageUrlRef.current.startsWith('blob:')) {
         URL.revokeObjectURL(imageUrlRef.current);
       }
       imageUrlRef.current = null;
     };
   }, []);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (zoom <= 1 || e.button !== 0 || !e.isPrimary) return;
-    stopPanRef.current?.();
-    const target = e.currentTarget;
-    const pointerId = e.pointerId;
-    target.setPointerCapture(pointerId);
-    setIsPanning(true);
-    const startX = e.clientX - pan.x;
-    const startY = e.clientY - pan.y;
-
-    const onMove = (moveEvent: PointerEvent) => {
-      if (moveEvent.pointerId !== pointerId) return;
-      setPan({ x: moveEvent.clientX - startX, y: moveEvent.clientY - startY });
-    };
-
-    const stop = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      window.removeEventListener('blur', stop);
-      target.removeEventListener('lostpointercapture', onUp);
-      stopPanRef.current = null;
-      if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
-      setIsPanning(false);
-    };
-    const onUp = (upEvent: PointerEvent) => {
-      if (upEvent.pointerId === pointerId) stop();
-    };
-
-    stopPanRef.current = stop;
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    window.addEventListener('blur', stop);
-    target.addEventListener('lostpointercapture', onUp);
-  };
 
   return createPortal(
     <motion.div 
@@ -276,7 +202,7 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
             >
               <ArrowRight aria-hidden size={18} className="rtl:rotate-180" />
             </button>
-            <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={5} />
+            <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={LARGE_PREVIEW_MAX_ZOOM} />
             <div className="mx-2 hidden h-6 w-px bg-paper-600 sm:block" />
             <button
               onClick={onClose}
@@ -290,9 +216,11 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
 
         {/* Content Area */}
         <div
-          className={`relative flex flex-1 items-center justify-center overflow-hidden bg-black/50 p-4 ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
-          style={{ touchAction: zoom > 1 ? 'none' : undefined }}
-          onPointerDown={handlePointerDown}
+          ref={gestureRef}
+          data-preview-zoom={zoom}
+          className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black/50 p-4 ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+          style={{ touchAction }}
+          onPointerDown={onPointerDown}
         >
           {loading ? (
             <PDFLoadingProgress pageNumber={pdfDoc ? currentPageIndex + 1 : undefined} />
@@ -303,21 +231,27 @@ export const PDFPreviewModal: React.FC<PDFPreviewModalProps> = ({ file, pageInde
           ) : imageUrl ? (
             <div 
               style={{ 
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transform,
                 transformOrigin: 'center',
-                transition: reduceMotion ? 'none' : 'transform 0.2s ease-out'
+                // The box the sharp layer is placed in.
+                position: 'relative',
+                // No easing while fingers or the mouse move the page: it must stay under them.
+                transition: reduceMotion || moving ? 'none' : 'transform 0.2s ease-out'
               }}
-              className="flex max-h-full max-w-full items-center justify-center shadow-2xl"
+              // The frame's own size, so the page inside fits it whole at 100% (fable-2 item 1).
+              className="flex h-full w-full items-center justify-center"
             >
-              <img 
-                src={imageUrl} 
-                alt={pageLabel} 
-                className="block max-h-full max-w-full object-contain bg-white rounded-sm"
+              <img
+                src={imageUrl}
+                alt={pageLabel}
+                className="block max-h-full max-w-full object-contain bg-white rounded-sm shadow-2xl"
                 draggable={false}
               />
+              {/* The part in sight, drawn again at the screen's resolution once the zoom rests. */}
+              <SharpPageLayer source={{ pdfDoc: image ? null : (pdfDoc as unknown as SharpPdfDocument | null) }} pageIndex={currentPageIndex} zoom={zoom > 1 ? zoom : undefined} transform={transform} fitted />
             </div>
           ) : null}
-          {zoom > 1 && isPanning && (
+          {isPanning && (
             <div className="absolute start-4 top-4 flex items-center gap-1 rounded-full bg-slate-950/80 px-2 py-1 text-xs text-white">
               <Move size={12} />{t("pdfpreview-modal.dragging.26d17c")}</div>
           )}
