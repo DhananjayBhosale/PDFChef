@@ -117,7 +117,8 @@ for (const size of [phone, laptop]) {
 }
 
 // 1b. Split and Extract: the same rejected range keeps the sentence on the committed selection.
-for (const [route, saveName] of [['/split', 'Save the split files'], ['/extract', /^Export/]]) {
+// Extract's main action reads "Choose pages to export" until pages are chosen, then names the export.
+for (const [route, saveName] of [['/split', 'Save the split files'], ['/extract', /export/i]]) {
   for (const size of [phone, laptop]) {
     await check(`range-invalid${route.replace('/', '-')}`, size, async (page) => {
       await loadFixture(page, route, [qaPdf], { origin });
@@ -641,7 +642,8 @@ for (const route of ['/compress', '/rotate']) {
 // focusable, says why, and Ctrl+Enter leaves it alone.
 await check('ctrl-enter-runs', laptop, async (page) => {
   await loadFixture(page, '/flatten', [fixtureFiles.fillable], { origin });
-  await page.mouse.click(700, 140);
+  // Focus nowhere in particular: the title (the page preview is a button that opens a dialog).
+  await page.locator('h1').first().click();
   await page.keyboard.press('Control+Enter');
   await page.locator('.chef-result-face').first().waitFor({ timeout: 20_000 });
   return 'result';
@@ -919,7 +921,8 @@ await check('earlier-compare-files', laptop, async (page) => {
 await check('ctrl-enter-repeat', laptop, async (page) => {
   await ensureFixtures(chromium);
   await loadFixture(page, '/flatten', [fixtureFiles.fillable], { origin });
-  await page.mouse.click(700, 140);
+  // Focus nowhere in particular: the title (the page preview is a button that opens a dialog).
+  await page.locator('h1').first().click();
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, bubbles: true, cancelable: true })));
   await page.waitForTimeout(2500);
   assertThat(!(await page.locator('.chef-result-face').first().isVisible().catch(() => false)), 'a repeated Ctrl+Enter ran the job');
@@ -928,21 +931,25 @@ await check('ctrl-enter-repeat', laptop, async (page) => {
   return 'repeat ignored; one press ran';
 });
 
-// Finding 7. Open PDF from an unsaved result asks before it leaves the tool's files.
-await check('open-pdf-asks', laptop, async (page) => {
+// Finding 7. Open PDF from an unsaved result never loses the tool's files. It used to go to Read
+// PDF and ask first; since pass 5, item 2 it shows the result over the tool, so there is nothing to
+// ask: the files and the result strip are still there when the look is closed.
+await check('open-pdf-stays', laptop, async (page) => {
   await ensureFixtures(chromium);
   await loadFixture(page, '/merge', [qaPdf, fixtureFiles.fillable], { origin });
   await page.getByRole('button', { name: 'Save the combined PDF' }).click();
   const sheet = page.getByRole('dialog').filter({ has: page.locator('[data-result-sheet]') });
   await sheet.waitFor();
   await sheet.getByRole('button', { name: 'Open PDF', exact: true }).click();
-  const ask = page.getByRole('dialog').filter({ hasText: 'Leave this tool and discard your files?' });
-  await ask.waitFor({ timeout: 3000 }).catch(() => {});
-  assertThat(await ask.isVisible(), `Open PDF left with no question (now at ${new URL(page.url()).pathname})`);
-  await ask.getByRole('button', { name: 'Cancel' }).click();
-  await page.waitForTimeout(400);
-  assertThat(new URL(page.url()).pathname === '/merge', 'Cancel left the tool');
-  return 'asked; Cancel stayed on /merge';
+  const look = page.getByRole('dialog').filter({ hasText: /Page 1 of 4/ });
+  await look.locator('img, canvas').first().waitFor({ timeout: 10_000 });
+  assertThat(await page.getByRole('dialog').filter({ hasText: 'Leave this tool and discard your files?' }).count() === 0, 'Open PDF asked to leave');
+  assertThat(new URL(page.url()).pathname === '/merge', `Open PDF left the tool (now at ${new URL(page.url()).pathname})`);
+  await page.keyboard.press('Escape');
+  await look.waitFor({ state: 'hidden', timeout: 3000 });
+  assertThat(await page.getByRole('button', { name: /^Remove / }).count() === 2, 'the two files are gone');
+  assertThat(await page.locator('.chef-result-face').first().isVisible(), 'the result strip is gone');
+  return 'shown over the tool; files and result kept';
 });
 
 // Finding 8. A short screen (landscape phone, 200% zoom): the result strip, the sentence and the

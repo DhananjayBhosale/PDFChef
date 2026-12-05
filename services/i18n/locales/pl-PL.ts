@@ -2738,8 +2738,8 @@ export default {
     "other": "Wyeksportuj te {count} strony jako {name}."
   },
   "sentence.watermark.short": "Dodaj znak wodny {text} {color} w rozmiarze {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Ten plik nie jest obrazem. Wybierz obraz JPG, PNG lub inny.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Nie udało się zachować tego wyniku w zakładce „Ostatnie”. Pobierz go, aby zachować kopię.",
+  "compress-pdf.estimate.line": "Około {size}, mniejszy o {change}",
+  "compare-pdf.noPage": "Brak strony {v0}"
 } satisfies Catalog;

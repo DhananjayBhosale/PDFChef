@@ -9,7 +9,9 @@ const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:3000';
 const projectRoot = process.cwd();
 const outputDir = path.join(projectRoot, 'output', 'android-parity-verification');
 const qaPdfPath = path.join(projectRoot, 'qa-sample.pdf');
-const formPdfPath = path.join(projectRoot, 'output', 'form-fixture.pdf');
+// A PDF with a text field and a checkbox, tracked in the repo (scripts/lib/tool-ui.mjs makes it when
+// missing). It was a hand-made file in output/, which is git-ignored and was lost in a disk clean-up.
+const formPdfPath = path.join(projectRoot, 'tests', 'fixtures', 'ui', 'fillable.pdf');
 const androidPptxPath = process.env.PDF_CHEF_PPTX_FIXTURE
   || '/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/androidTest/assets/pptx/representative-16x9.pptx';
 

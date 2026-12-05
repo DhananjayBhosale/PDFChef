@@ -75,7 +75,9 @@ export const ZoomControls: React.FC<ZoomControlsProps> = ({
           {percent}<span className="sr-only">{`, ${resetLabel ?? t("zoom-controls.reset.zoom.to.100.39cdc8")}`}</span>
         </button>
       ) : (
-        <span className={`tabular ${dense ? 'w-10' : 'w-11'} text-center text-xs font-semibold text-[var(--text-primary)] select-none`}>
+        // A minimum, not a fixed width: Android's large font size grows the text but not the box,
+        // and "100%" ran under the zoom-in icon at font 2.0 (Android, 5 Dec 2026).
+        <span className={`tabular ${dense ? 'min-w-10' : 'min-w-11'} shrink-0 whitespace-nowrap text-center text-xs font-semibold text-[var(--text-primary)] select-none`}>
           {percent}
         </span>
       )}

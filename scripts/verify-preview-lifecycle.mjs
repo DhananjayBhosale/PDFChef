@@ -69,7 +69,20 @@ try {
       await page.getByRole('button', { name: 'Preview page 1', exact: true }).click();
       await page.getByRole('dialog').locator('img').waitFor();
     } else await page.locator('canvas').waitFor();
-    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    // The page moves only once it is larger than its frame (usePanZoom, fable-2 item 1), and only
+    // then does it show the grab cursor: zoom until it does, with room to move (this small page
+    // passes its frame by 1 px at 300% in PDF to Image).
+    const room = () => page.evaluate(() => {
+      const frame = document.querySelector('div.cursor-grab');
+      if (!frame) return 0;
+      const view = frame.getBoundingClientRect();
+      const drawn = [...frame.querySelectorAll('img, canvas')].map((node) => node.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      return drawn ? Math.max(drawn.width - view.width, drawn.height - view.height) : 0;
+    });
+    for (let step = 0; step < 12 && await room() < 60; step += 1) {
+      await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+      await page.waitForTimeout(250);
+    }
     const viewport = page.locator('div.cursor-grab');
     const image = viewport.locator(':scope > div[style]').last();
     const bounds = await viewport.boundingBox();
@@ -96,7 +109,8 @@ try {
     const cdp = await context.newCDPSession(page);
     const beforeTouch = await image.getAttribute('style');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 30, y: y + 25 }] });
+    // Back the other way: the mouse drags above left the page at its edge in this direction.
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 30, y: y - 25 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     assert.notEqual(await image.getAttribute('style'), beforeTouch, `${route}: touch pan moves the page`);
     await checkStopped('touchend');
@@ -164,7 +178,9 @@ try {
         const config = api.getInterpolatedConfig(value, false);
         const preview = await api.generatePreviewPair(file, config);
         const image = new Image(); image.src = preview.compressed; await image.decode();
-        const measurement = await api.measureCompressedSize(file, config, { maxSamples: 1 });
+        // A fresh copy: the preview above already measured this file with two sample pages (the
+        // measurement is cached per file and settings), and this compares one page with page 1.
+        const measurement = await api.measureCompressedSize(new File([file], file.name, { type: file.type }), config, { maxSamples: 1 });
         const exported = await api.compressPDFAdaptive(file, 'recommended', () => {}, false, config, true);
         rows.push({ value, scale: config.scale, dimensions: [image.naturalWidth, image.naturalHeight], jpeg: preview.compressed.split(',')[1], measured: measurement.bytesPerPage, bytes: [...exported.data] });
       }

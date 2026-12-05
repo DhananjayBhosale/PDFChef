@@ -592,6 +592,15 @@
 }
 .tk-pop > .tk-pop-body > * { flex-shrink: 0; }
 .tk-pop-head[data-hidden-title] + .tk-pop-body { padding-top: 12px; padding-inline-end: 56px; }
+/* A phone on its side with the keyboard up leaves a strip of about 100-160 px under the status bar:
+   the card drops its title row (Close stays at its corner, the title stays for screen readers) and
+   its gaps shrink, so the field being typed in fits whole (Android 2.5.0 review, 3 Dec 2026). */
+@media (max-height: 300px) {
+  :root[data-chef-keyboard] .tk-scrim:not([data-wide]) { padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: calc(4px + var(--chef-keyboard-inset, 0px)); }
+  :root[data-chef-keyboard] .tk-scrim:not([data-wide]) .tk-pop-head { position: absolute; top: 0; inset-inline-end: 0; z-index: 1; padding: 4px; }
+  :root[data-chef-keyboard] .tk-scrim:not([data-wide]) .tk-pop-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :root[data-chef-keyboard] .tk-scrim:not([data-wide]) .tk-pop-body { padding-block: 12px; padding-inline-end: 56px; }
+}
 .tk-enter-closes { display: contents; }
 
 /* Batch's Operation select and its option, on the screen at rest (B-013). */

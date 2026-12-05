@@ -2538,8 +2538,8 @@
     "other": "Exportieren Sie diese {count} Seiten als {name}."
   },
   "sentence.watermark.short": "Stempeln Sie {text} {color} in {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Diese Datei ist kein Bild. Wählen Sie ein JPG-, PNG- oder anderes Bild.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Dieses Ergebnis konnte nicht in „Zuletzt verwendet“ behalten werden. Laden Sie es herunter, um eine Kopie zu behalten.",
+  "compress-pdf.estimate.line": "Etwa {size}, {change} kleiner",
+  "compare-pdf.noPage": "Keine Seite {v0}"
 }

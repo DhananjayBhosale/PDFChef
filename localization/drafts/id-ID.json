@@ -2441,8 +2441,8 @@
     "other": "Ekspor {count} halaman sebagai {name}."
   },
   "sentence.watermark.short": "Bubuhkan {text} {color} dengan ukuran {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "File itu bukan gambar. Pilih gambar JPG, PNG, atau lainnya.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Hasil ini tidak dapat disimpan di Terbaru. Unduh untuk menyimpan salinannya.",
+  "compress-pdf.estimate.line": "Sekitar {size}, {change} lebih kecil",
+  "compare-pdf.noPage": "Tidak ada halaman {v0}"
 }

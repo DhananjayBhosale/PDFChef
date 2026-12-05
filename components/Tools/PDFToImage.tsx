@@ -168,7 +168,7 @@ export const PDFToImage: React.FC = () => {
 
   // Two fingers, Ctrl+wheel, − and + (about the top of the page), and a drag that stops at the
   // page's edges: the shared page zoom (pass 5).
-  const { zoom, zoomIn, zoomOut, reset: resetZoom, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
+  const { zoom, zoomIn, zoomOut, reset: resetZoom, movable, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
 
   const replaceEmbeddedImages = useCallback((nextImages: EmbeddedPdfImageAsset[]) => {
     revokeObjectUrls(embeddedImagesRef.current.map((image) => image.objectUrl));
@@ -848,7 +848,7 @@ export const PDFToImage: React.FC = () => {
       <h2 className="sr-only">{title}</h2>
       <div
         ref={gestureRef}
-        className={`tk-imgstage-view ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        className={`tk-imgstage-view ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
         style={{ touchAction }}
         onPointerDown={handlePointerDown}
       >

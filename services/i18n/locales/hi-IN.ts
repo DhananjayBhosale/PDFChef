@@ -2544,8 +2544,8 @@ export default {
     "other": "इन {count} पेजों को {name} के रूप में एक्सपोर्ट करें।"
   },
   "sentence.watermark.short": "वॉटरमार्क लगाएं: {text} {color}, {size}, {look}।",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "यह फ़ाइल तस्वीर नहीं है। JPG, PNG या कोई दूसरी तस्वीर चुनें।",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "यह परिणाम 'हाल ही के' में नहीं रखा जा सका। एक कॉपी रखने के लिए इसे डाउनलोड करें।",
+  "compress-pdf.estimate.line": "लगभग {size}, {change} छोटा",
+  "compare-pdf.noPage": "पेज {v0} नहीं है"
 } satisfies Catalog;

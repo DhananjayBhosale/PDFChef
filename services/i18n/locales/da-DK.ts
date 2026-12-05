@@ -2544,8 +2544,8 @@ export default {
     "other": "Eksportér disse {count} sider som {name}."
   },
   "sentence.watermark.short": "Stempl {text} {color} i {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Filen er ikke et billede. Vælg et JPG-, PNG- eller andet billede.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Resultatet kunne ikke beholdes i Seneste. Download det for at gemme en kopi.",
+  "compress-pdf.estimate.line": "Ca. {size}, {change} mindre",
+  "compare-pdf.noPage": "Ingen side {v0}"
 } satisfies Catalog;

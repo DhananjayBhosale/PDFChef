@@ -2447,8 +2447,8 @@ export default {
     "other": "將 {count} 頁匯出為 {name}。"
   },
   "sentence.watermark.short": "新增浮水印 {text} {color}，{size}，{look}。",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "該檔案不是圖片。請選擇 JPG、PNG 或其他圖片。",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "無法將此結果保留在「最近」中。請下載以保留副本。",
+  "compress-pdf.estimate.line": "約 {size}，縮小 {change}",
+  "compare-pdf.noPage": "沒有第 {v0} 頁"
 } satisfies Catalog;

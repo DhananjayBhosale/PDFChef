@@ -62,7 +62,9 @@ test('item 4: an open card leaves a live preview at least 30% of the screen (40%
   assert.match(pop, /: room\.top \+ window\.innerHeight \* previewFloor;/);
   // With the keyboard up, the card may reach the top of the tool (Android sync, 2026-11-15).
   assert.match(pop, /const typing = document\.documentElement\.hasAttribute\('data-chef-keyboard'\);/);
-  assert.match(pop, /style=\{cardCap !== null \? \{ \.\.\.style, maxHeight: cardCap \} : style\}/);
+  // The cap never makes the card taller than its layer (landscape with the keyboard up, Android
+  // 2.5.0 review): a taller card spilled up under the status bar.
+  assert.match(pop, /style=\{cardCap !== null \? \{ \.\.\.style, maxHeight: `min\(\$\{cardCap\}px, 100%\)` \} : style\}/);
   const css = read('components/Tool/tool.css');
   // Any descendant: on a phone the expand button sits in the position pill's row (pass 3).
   assert.match(css, /\.tk-tool\[data-editor-cover\] \.tk-pframe \.tk-pframe-tools \{ display: none; \}/);

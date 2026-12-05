@@ -2441,8 +2441,8 @@
     "other": "{count}ページを{name}として書き出します。"
   },
   "sentence.watermark.short": "{text}を{color}の透かしとして{size}、{look}で入れます。",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "このファイルは画像ではありません。JPG、PNG などの画像を選んでください。",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "この結果を最近の項目に残せませんでした。コピーを残すにはダウンロードしてください。",
+  "compress-pdf.estimate.line": "約 {size}（{change} 削減）",
+  "compare-pdf.noPage": "ページ {v0} はありません"
 }

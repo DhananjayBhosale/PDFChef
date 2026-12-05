@@ -11,9 +11,4 @@ import type { TranslationKey } from './core.ts';
  *
  * Every entry is a string literal so the localization check can read the list.
  */
-export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<TranslationKey>([
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482",
-  "compress-pdf.estimate.line",
-  "compare-pdf.noPage",
-]);
+export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<TranslationKey>([]);

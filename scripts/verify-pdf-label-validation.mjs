@@ -28,9 +28,15 @@ try {
     await page.goto(`${base}/${route}`);
     await page.locator('input[type=file]').setInputFiles({ name: 'labels.pdf', mimeType: 'application/pdf', buffer });
     await page.locator('img[src^="blob:"]').first().waitFor();
+    // On a phone the text is a sentence slot: its card holds the field.
+    const slot = page.locator('[aria-haspopup="dialog"][aria-controls]:visible').and(page.getByRole('button', { name: route === 'watermark' ? /^Watermark text,/ : /^Format,/ })).first();
+    await slot.click();
     const field = route === 'watermark' ? page.locator('input[placeholder="CONFIDENTIAL"]') : page.locator('#page-numbers-format');
     const save = page.getByRole('button', { name: route === 'watermark' ? /Save stamped PDF/i : /Save numbered PDF/i });
-    for (const text of ['गोपनीय', '保密', '📄']) {
+    // Watermark draws Hindi with its own Devanagari font (tests/ui/watermarkDevanagari.test.ts), so
+    // there Hindi is accepted; Page Numbers still rejects it.
+    const rejected = route === 'watermark' ? { CJK: '保密', emoji: '📄' } : { Hindi: 'गोपनीय', CJK: '保密', emoji: '📄' };
+    for (const text of Object.values(rejected)) {
       await field.fill(text);
       await page.locator('[role=alert]').filter({ hasText: 'This PDF font cannot display' }).waitFor();
       assert.equal(await field.inputValue(), text, 'input must remain editable and intact');
@@ -40,11 +46,12 @@ try {
     await page.screenshot({ path: `${output}/${route}-validation.png`, fullPage: true });
     await field.fill(route === 'watermark' ? 'Résumé' : 'Page {n} of {total}');
     await page.locator('[role=alert]').filter({ hasText: 'This PDF font cannot display' }).waitFor({ state: 'hidden' });
+    await page.keyboard.press('Escape');
     assert.equal(await save.isEnabled(), true);
     await save.click();
     await page.waitForFunction(() => window.__labelOutputs.length === 1);
     assert.deepEqual(errors, []);
-    results.push({ route, rejectedSafely: ['Hindi', 'CJK', 'emoji'], recoveredAndExported: true, errors });
+    results.push({ route, rejectedSafely: Object.keys(rejected), recoveredAndExported: true, errors });
     await context.close();
   }
   await writeFile(`${output}/results.json`, JSON.stringify(results, null, 2));

@@ -42,7 +42,7 @@ Node 24 / npm 11 were used to check these. Run from the repo root.
 | Lint | `npm run lint` | `tsc --noEmit`. Checked: pass |
 | Unit tests | `npm run test:unit` | 997 tests. Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier) and synced Android and iOS assets: until both apps sync the same `dist/`, "offline and Android package verifiers accept the generated artifacts" fails and the other 996 pass. Checked 2026-12-03 |
 | Tool catalog | `npm run test:catalog` | Routes, sitemap, Android mapping. Checked: pass |
-| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-03: pass, 2252 keys, 22 languages, 0 missing, 4 pending translation |
+| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-05: pass, 2252 keys, 22 languages, 0 missing, 0 pending translation (`--no-pending` passes) |
 | English-first sync | `node scripts/sync-locale-fallbacks.mjs` | Writes the English text of every key in `pending.ts` into the other 21 locale files and drafts. `--check` fails if a file would change; `--prune` removes keys no longer in `en-US.ts`. Checked: pass |
 | Token contrast | `node scripts/check-token-contrast.mjs` | WCAG ratios for every text, accent, status and border token in light and dark, and the JSON mirror. `--markdown` prints the table for `design-system/MASTER.md`. Checked: 30 pairs pass |
 | Browser verify | `PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:<name>` | See below. Names are the `test:browser:*` scripts in package.json |

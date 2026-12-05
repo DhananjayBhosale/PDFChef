@@ -2641,8 +2641,8 @@ export default {
     "other": "Exportar estas {count} páginas como {name}."
   },
   "sentence.watermark.short": "Carimbar {text} {color} em {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Esse ficheiro não é uma imagem. Escolha uma imagem JPG, PNG ou outra.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Não foi possível manter este resultado em Recentes. Transfira-o para guardar uma cópia.",
+  "compress-pdf.estimate.line": "Cerca de {size}, {change} mais pequeno",
+  "compare-pdf.noPage": "Não há página {v0}"
 } satisfies Catalog;

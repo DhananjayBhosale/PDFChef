@@ -2544,8 +2544,8 @@ export default {
     "other": "Bu {count} sayfa {name} olarak dışa aktarılır."
   },
   "sentence.watermark.short": "Filigran: {text} {color}, {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Bu dosya bir resim değil. JPG, PNG veya başka bir resim seçin.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Bu sonuç Son Kullanılanlar'da tutulamadı. Bir kopyasını saklamak için indirin.",
+  "compress-pdf.estimate.line": "Yaklaşık {size}, {change} daha küçük",
+  "compare-pdf.noPage": "Sayfa {v0} yok"
 } satisfies Catalog;

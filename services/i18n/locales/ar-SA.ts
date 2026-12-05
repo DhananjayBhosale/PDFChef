@@ -2932,8 +2932,8 @@ export default {
     "other": "تصدير هذه الصفحات ({count}) باسم {name}."
   },
   "sentence.watermark.short": "علامة مائية {text} {color} بحجم {size}، {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "هذا الملف ليس صورة. اختر صورة JPG أو PNG أو صورة أخرى.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "تعذر الاحتفاظ بهذه النتيجة في «الأخيرة». نزّلها للاحتفاظ بنسخة.",
+  "compress-pdf.estimate.line": "حوالي {size}، أصغر بنسبة {change}",
+  "compare-pdf.noPage": "لا توجد صفحة {v0}"
 } satisfies Catalog;

@@ -2538,8 +2538,8 @@
     "other": "Exporteer deze {count} pagina's als {name}."
   },
   "sentence.watermark.short": "Stempel {text} {color} in {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Dat bestand is geen afbeelding. Kies een JPG-, PNG- of andere afbeelding.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Dit resultaat kon niet in Recent worden bewaard. Download het om een kopie te bewaren.",
+  "compress-pdf.estimate.line": "Ongeveer {size}, {change} kleiner",
+  "compare-pdf.noPage": "Geen pagina {v0}"
 }

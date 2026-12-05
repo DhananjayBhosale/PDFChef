@@ -2635,8 +2635,8 @@
     "other": "Exportar estas {count} páginas como {name}."
   },
   "sentence.watermark.short": "Estampar {text} {color} en {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Ese archivo no es una imagen. Elige una imagen JPG, PNG u otra.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "No se pudo conservar este resultado en Recientes. Descárgalo para guardar una copia.",
+  "compress-pdf.estimate.line": "Aprox. {size}, un {change} más pequeño",
+  "compare-pdf.noPage": "No hay página {v0}"
 }

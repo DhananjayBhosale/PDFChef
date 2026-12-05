@@ -458,7 +458,10 @@ export const Pop: React.FC<{
           // and a test looking a field up by its label would find the region as well).
           aria-labelledby={open ? titleId : undefined}
           className={`tk-pop${className ? ` ${className}` : ''}`}
-          style={cardCap !== null ? { ...style, maxHeight: cardCap } : style}
+          // The cap (with its 136 px floor) never makes the card taller than its layer: with the
+          // keyboard up in landscape the layer is the strip between the status bar and the
+          // keyboard, and a taller card spilled up under the clock (Android 2.5.0 review, 3 Dec).
+          style={cardCap !== null ? { ...style, maxHeight: `min(${cardCap}px, 100%)` } : style}
         >
           <div className="tk-pop-head" data-hidden-title={showTitle ? undefined : ''}>
             <h2 id={titleId} className={showTitle ? undefined : 'sr-only'}>{title}</h2>

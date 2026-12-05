@@ -82,7 +82,7 @@ export const ComparePDF: React.FC = () => {
 
   // Both pages zoom and move together: two fingers on either, Ctrl+wheel, or − and + (about the
   // top of the page), with the shared page zoom (pass 5), up to 400% like the other viewers.
-  const { zoom, zoomIn, zoomOut, reset: resetZoom, panning: isPanning, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
+  const { zoom, zoomIn, zoomOut, reset: resetZoom, panning: isPanning, movable, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
   // Each pane's eye opens its own document large, at the page shown (fable-2 item 3).
   const previewA = usePagePreview(file1, file1?.name);
   const previewB = usePagePreview(file2, file2?.name);
@@ -473,7 +473,7 @@ export const ComparePDF: React.FC = () => {
             </figcaption>
             <div
               data-zoom-frame=""
-              className={`tk-compare-page ${zoom > 1 ? 'touch-none cursor-grab active:cursor-grabbing' : ''}`}
+              className={`tk-compare-page ${zoom > 1 ? 'touch-none' : ''} ${movable ? 'cursor-grab active:cursor-grabbing' : ''}`}
               onPointerDown={handlePointerDown}
             >
               {previewLoading && (

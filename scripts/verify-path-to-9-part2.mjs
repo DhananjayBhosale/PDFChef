@@ -69,6 +69,15 @@ const check = async (name, size, settings, run) => {
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const opener = (page, name) => page.locator('[aria-haspopup="dialog"][aria-controls]:visible').and(page.getByRole('button', { name: new RegExp(`^${escape(name)},`) })).first();
+// Batch's operation is a sentence slot whose card holds the list (every tool is a sentence, owner
+// 2026-12-03): open it, pick, and close the card if the pick left it open.
+const chooseOperation = async (page, value) => {
+  const slot = opener(page, 'Operation');
+  await slot.click();
+  await page.locator(`[id="${await slot.getAttribute('aria-controls')}"]`).getByRole('combobox').selectOption(value);
+  if (await slot.getAttribute('aria-expanded') === 'true') await page.keyboard.press('Escape');
+  await page.waitForFunction((el) => el.getAttribute('aria-expanded') !== 'true', await slot.elementHandle(), { timeout: 3000 });
+};
 const said = (page) => page.locator('p.sr-only[role="status"][aria-live="polite"]');
 const saysSoon = async (page, words) => {
   await page.waitForFunction((text) => [...document.querySelectorAll('p.sr-only[role="status"][aria-live="polite"]')]
@@ -100,9 +109,10 @@ await check('1 Remove blank pages marks the blank page before running, and remov
   for (const n of [1, 3, 4]) assert.equal(await tile(n, 'Mark').getAttribute('aria-pressed'), 'false', `page ${n}`);
   await page.getByText('Page 2 will be removed.').waitFor();
   const run = page.getByRole('button', { name: 'Remove blank pages', exact: true });
-  // Unmarked, nothing is removed: the action waits for a mark.
+  // Unmarked, nothing is removed: the action waits for a mark. The line still says a blank page
+  // was found, so it never claims none were (h4).
   await tile(2, 'Restore').click();
-  await page.getByText('No blank pages found.').waitFor();
+  await page.getByText('1 blank page found. 0 will be removed.').waitFor();
   assert.equal(await run.isDisabled(), true);
   await tile(2, 'Mark').click();
   await page.getByText('Page 2 will be removed.').waitFor();
@@ -121,9 +131,10 @@ await check('2 Page Numbers: a format preset sets the format, and positions are 
   await editor.getByRole('button', { name: 'Page 1 of 3', exact: true }).click();
   await editor.waitFor({ state: 'hidden', timeout: 3000 });
   await opener(page, 'Format').filter({ hasText: 'Page 1 of 3' }).waitFor();
+  // The Position chip sits on the preview and hides while its card is open: read its card first.
   const position = page.getByRole('button', { name: /^Position, Bottom center/ }).first();
-  await position.click();
   const where = page.locator(`[id="${await position.getAttribute('aria-controls')}"]`);
+  await position.click();
   for (const name of ['Top left', 'Top center', 'Top right', 'Bottom left', 'Bottom center', 'Bottom right']) await where.getByRole('button', { name, exact: true }).waitFor();
   assert.equal(await where.getByRole('button', { name: 'Bottom center', exact: true }).getAttribute('aria-pressed'), 'true');
   await where.getByRole('button', { name: 'Top right', exact: true }).click();
@@ -194,11 +205,12 @@ await check('4 Home shows recently used tools from local history, and no row wit
 
 // ------------------------------------------------------------------ 5. smaller fixes
 
-await check('5 Sign: resetting the zoom returns to the starting view, not 100%', phone, {}, async (page) => {
+await check('5 Sign: Fit page returns to the starting view', phone, {}, async (page) => {
   await loadFixture(page, '/sign', [qaPdf], { origin });
   const percent = page.locator('span.tabular:visible').filter({ hasText: '%' }).first();
   await percent.waitFor({ timeout: 20_000 });
-  const reset = page.getByRole('button', { name: 'Reset zoom to 100%' }).locator('visible=true').first();
+  // Sign's reset is called "Fit page" (owner 2026-11-15).
+  const reset = page.getByRole('button', { name: 'Fit page' }).locator('visible=true').first();
   const start = (await percent.textContent()).trim();
   assert.equal(await reset.isDisabled(), true, 'at the starting view, reset has nothing to do');
   await page.getByRole('button', { name: 'Zoom in' }).locator('visible=true').first().click();
@@ -206,7 +218,9 @@ await check('5 Sign: resetting the zoom returns to the starting view, not 100%',
   await reset.click();
   await page.waitForFunction(([el, was]) => el.textContent.trim() === was, [await percent.elementHandle(), start], { timeout: 3000 })
     .catch(async () => assert.fail(`reset went to ${await percent.textContent()}, not the starting ${start}`));
-  assert.notEqual(start, '100%', 'a phone starts fitted to the width, so 100% would not be the starting view');
+  // The starting view (fitted to the width on a phone) reads 100%, as fit width does in the other
+  // viewers (fable-2 item 15), so the check is that Reset came back to it, above.
+  assert.equal(start, '100%', 'the starting view reads 100%');
 });
 
 await check('5 Create PDF names the PDF after its first photo', phone, {}, async (page) => {
@@ -216,7 +230,7 @@ await check('5 Create PDF names the PDF after its first photo', phone, {}, async
 
 await check('5 Batch Unlock asks for a password only when a file is locked', phone, {}, async (page) => {
   await loadFixture(page, '/batch', [qaPdf], { origin });
-  await page.getByRole('combobox').first().selectOption('unlock');
+  await chooseOperation(page, 'unlock');
   await page.getByText('No password', { exact: true }).waitFor({ timeout: 10_000 });
   const sentence = page.locator('.tk-sentence:not(.tk-measure)').first();
   await page.waitForFunction((el) => el.textContent.trim() === 'Run Unlock PDF on 1 PDF.', await sentence.elementHandle(), { timeout: 5000 });
@@ -224,7 +238,11 @@ await check('5 Batch Unlock asks for a password only when a file is locked', pho
   await page.locator('input[type=file]').first().setInputFiles(fixtureFiles.locked);
   await page.getByText('Locked', { exact: true }).waitFor({ timeout: 10_000 });
   await page.waitForFunction((el) => el.textContent.trim().endsWith('with no password yet.'), await sentence.elementHandle(), { timeout: 5000 });
-  await page.locator('input[type="password"]').first().fill('pdfchef-qa');
+  // The password is a sentence slot too.
+  const password = opener(page, 'Password');
+  await password.click();
+  await page.locator(`[id="${await password.getAttribute('aria-controls')}"]`).locator('input[type="password"]').fill('pdfchef-qa');
+  await page.keyboard.press('Escape');
   await page.waitForFunction((el) => el.textContent.trim() === 'Run Unlock PDF on 2 PDFs with a password for the 1 locked PDF.', await sentence.elementHandle(), { timeout: 5000 })
     .catch(async () => assert.fail(`sentence: ${await sentence.textContent()}`));
 });
@@ -238,7 +256,7 @@ for (let n = 1; n <= 12; n += 1) {
 // A finished Batch's ZIP is kept in Recent, which is what these two read.
 const startSlowBatch = async (page, context) => {
   await loadFixture(page, '/batch', copies, { origin });
-  await page.getByRole('combobox').first().selectOption('rotate');
+  await chooseOperation(page, 'rotate');
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 12 });
   await page.getByRole('button', { name: /^Process 12 files/ }).click();

@@ -2736,8 +2736,8 @@ export default {
     "other": "Экспортируйте эти {count} страницы как {name}."
   },
   "sentence.watermark.short": "Нанесите штамп {text} {color} размером {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Этот файл не является изображением. Выберите JPG, PNG или другое изображение.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Не удалось оставить этот результат в «Недавних». Скачайте его, чтобы сохранить копию.",
+  "compress-pdf.estimate.line": "Около {size}, меньше на {change}",
+  "compare-pdf.noPage": "Нет страницы {v0}"
 } satisfies Catalog;

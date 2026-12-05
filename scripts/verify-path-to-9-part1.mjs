@@ -1,7 +1,7 @@
 // Path to 9, part 1 (owner decisions of 2026-11-14), checked in the browser:
-//   1. phone setting editors get out of the way (one pick closes, Enter closes, Done, no cover,
+//   1. phone setting editors get out of the way (one pick closes, Enter closes, one Close, no cover,
 //      no keyboard on open, tap choices next to a slider)
-//   2. one or two settings are on the screen under the sentence on a phone
+//   2. Split's settings are in its sentence on a phone (owner 2026-12-03: every tool is a sentence)
 //   3. the result strip's own Download, and "Download automatically" still saves with no click
 //   4. the wide layout from 768 px
 //   5. each tool's last settings come back, never a password
@@ -65,27 +65,30 @@ await check('1 a choice editor closes after one pick (PDF to Image, Format)', ph
   assert.match(await button.textContent(), /PNG/);
 });
 
-await check('1 Enter closes a typing editor, which shows Done (Header & Footer, Header text)', phone, {}, async (page) => {
+// Every card has one way to close it, its Close button (owner 2026-11-15); "Done" is gone.
+await check('1 Enter closes a typing editor, which shows Close (Header & Footer, Header text)', phone, {}, async (page) => {
   await loadFixture(page, '/header-footer', [qaPdf], { origin });
   const button = await openSlot(page, 'Header text');
   const editor = await editorOf(page, button);
-  assert.equal(await editor.getByRole('button', { name: 'Done', exact: true }).isVisible(), true, 'Done is shown');
+  assert.equal(await editor.getByRole('button', { name: 'Close', exact: true }).isVisible(), true, 'Close is shown');
   const field = editor.getByRole('textbox').first();
   await field.click();
   await field.fill('Quarterly report');
   await field.press('Enter');
   await assertOpen(button, false);
   assert.match(await button.textContent(), /Quarterly report/);
-  // Done closes as well.
+  // Close closes as well.
   await openSlot(page, 'Footer text');
   const footer = await editorOf(page, opener(page, 'Footer text'));
-  await footer.getByRole('button', { name: 'Done', exact: true }).click();
+  await footer.getByRole('button', { name: 'Close', exact: true }).click();
   await assertOpen(opener(page, 'Footer text'), false);
 });
 
+// Size is one slider: a tap choice settles it. "Opacity · Rotation" is one card with two sliders
+// (owner 2026-11-24): a tap choice sets its value and the card stays open for the other one.
 await check('1 a slider editor has tap choices, no Done and no keyboard on open (Watermark)', phone, {}, async (page) => {
   await loadFixture(page, '/watermark', [qaPdf], { origin });
-  for (const [slot, choice, shown] of [['Opacity', /^75\s?%$/, /75\s?%/], ['Size', /^72\s?pt$/, /72/], ['Rotation', /^45°$/, /45°/]]) {
+  for (const [slot, picks] of [['Size', [[/^72\s?pt$/, /72/]]], ['Opacity · Rotation', [[/^75\s?%$/, /75\s?%/], [/^45°$/, /45°/]]]]) {
     const button = await openSlot(page, slot);
     const editor = await editorOf(page, button);
     const active = await page.evaluate(() => {
@@ -95,25 +98,33 @@ await check('1 a slider editor has tap choices, no Done and no keyboard on open 
     assert.equal(active, '', `${slot}: no typing field has focus on open`);
     assert.equal(await editor.getByRole('button', { name: 'Done', exact: true }).count(), 0, `${slot}: no Done beside a slider`);
     const taps = editor.getByRole('group').filter({ has: page.locator('[data-tk-preset]') });
-    assert.equal(await taps.count(), 1, `${slot}: one group of tap choices`);
-    await taps.locator('[data-tk-preset]').filter({ hasText: choice }).first().click();
-    await assertOpen(button, false);
-    assert.match(await button.textContent(), shown, `${slot} took the tap choice`);
+    assert.equal(await taps.count(), picks.length, `${slot}: one group of tap choices per slider`);
+    for (const [index, [choice]] of picks.entries()) await taps.nth(index).locator('[data-tk-preset]').filter({ hasText: choice }).first().click();
+    if (picks.length === 1) await assertOpen(button, false);
+    else {
+      await assertOpen(button, true);
+      await page.keyboard.press('Escape');
+      await assertOpen(button, false);
+    }
+    for (const [, shown] of picks) assert.match(await button.textContent(), shown, `${slot} took the tap choice`);
   }
 });
 
 for (const route of ['/pdf-to-jpg', '/page-numbers', '/header-footer', '/watermark']) {
   await check(`1 an open editor covers neither the next slot nor the main action (${route})`, phone, {}, async (page) => {
     await loadFixture(page, route, [qaPdf], { origin });
-    const openers = page.locator('[aria-haspopup="dialog"][aria-controls]:visible');
-    const count = await openers.count();
+    // Taken once: a chip on the preview (Position) hides while a sentence card is open, and a
+    // hidden slot is covered by nothing.
+    const ids = await page.locator('[aria-haspopup="dialog"][aria-controls]:visible').evaluateAll((items) => items.map((item) => item.getAttribute('aria-controls')));
+    const openers = ids.map((id) => page.locator(`[aria-haspopup="dialog"][aria-controls="${id}"]`));
+    const count = openers.length;
     const action = page.locator('.tk-actions .tk-primary:visible').first();
     for (let index = 0; index < count; index += 1) {
-      const button = openers.nth(index);
+      const button = openers[index];
       await button.click();
       await assertOpen(button, true);
       const box = await (await editorOf(page, button)).boundingBox();
-      const next = index + 1 < count ? await openers.nth(index + 1).boundingBox() : null;
+      const next = index + 1 < count && await openers[index + 1].isVisible() ? await openers[index + 1].boundingBox() : null;
       assert.equal(overlap(box, next), false, `editor ${index + 1} covers the next slot`);
       if (await action.count()) assert.equal(overlap(box, await action.boundingBox()), false, `editor ${index + 1} covers the main action`);
       await page.keyboard.press('Escape');
@@ -124,13 +135,16 @@ for (const route of ['/pdf-to-jpg', '/page-numbers', '/header-footer', '/waterma
 
 // ------------------------------------------------------------------ 2. inline settings
 
-await check('2 Split shows its two settings under the sentence on a phone', phone, {}, async (page) => {
+// Split's method and size were rows under the sentence (owner 2026-11-14); since every tool is a
+// sentence (owner 2026-12-03) they are one slot whose card holds both.
+await check('2 Split shows its two settings in its sentence on a phone', phone, {}, async (page) => {
   await loadFixture(page, '/split', [qaPdf], { origin });
-  assert.equal(await page.getByRole('radio', { name: 'Max file size' }).isVisible(), true);
-  assert.equal(await page.getByRole('textbox', { name: /Pages per output PDF/ }).or(page.getByRole('spinbutton', { name: /Pages per output PDF/ })).first().isVisible(), true);
-  // The slot still opens nothing new: it points at the field on screen.
-  await page.getByRole('button', { name: /^Pages per file,/ }).click();
-  assert.equal(await page.getByRole('dialog').count(), 0);
+  const button = await openSlot(page, 'Pages per file');
+  const editor = await editorOf(page, button);
+  assert.equal(await editor.getByRole('radio', { name: 'Max file size' }).isVisible(), true);
+  assert.equal(await editor.getByRole('textbox', { name: /Pages per output PDF/ }).or(editor.getByRole('spinbutton', { name: /Pages per output PDF/ })).or(editor.locator('input')).first().isVisible(), true);
+  await page.keyboard.press('Escape');
+  await assertOpen(button, false);
 });
 
 // ------------------------------------------------------------------ 3. result strip
@@ -177,12 +191,13 @@ for (const width of [767, 768, 820, 1024, 1180]) {
 
 await check('5 a tool\'s last settings come back on the next visit; a password never is kept', phone, {}, async (page) => {
   await loadFixture(page, '/watermark', [qaPdf], { origin });
-  const button = await openSlot(page, 'Opacity');
-  await (await editorOf(page, button)).locator('[data-tk-preset]').filter({ hasText: /^75%$/ }).click();
+  const button = await openSlot(page, 'Opacity · Rotation');
+  await (await editorOf(page, button)).locator('[data-tk-preset]').filter({ hasText: /^75\s?%$/ }).click();
+  await page.keyboard.press('Escape');
   await assertOpen(button, false);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await loadFixture(page, '/watermark', [qaPdf], { origin });
-  assert.match(await opener(page, 'Opacity').textContent(), /75\s?%/, 'opacity came back');
+  assert.match(await opener(page, 'Opacity · Rotation').textContent(), /75\s?%/, 'opacity came back');
   await loadFixture(page, '/protect', [qaPdf], { origin });
   const fields = page.locator('input[type=password]');
   await fields.first().fill('pdfchef-secret-1');

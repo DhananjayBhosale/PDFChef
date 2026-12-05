@@ -2441,8 +2441,8 @@
     "other": "{count}페이지를 다음 이름으로 내보냅니다: {name}."
   },
   "sentence.watermark.short": "워터마크: {text} {color}, {size}, {look}.",
-  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "That file is not a picture. Choose a JPG, PNG or other image.",
-  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "This result could not be kept in Recent. Download it to keep a copy.",
-  "compress-pdf.estimate.line": "About {size}, {change} smaller",
-  "compare-pdf.noPage": "No page {v0}"
+  "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "이 파일은 이미지가 아닙니다. JPG, PNG 또는 다른 이미지를 선택하세요.",
+  "output-center.this.result.could.not.be.kept.in.recent.8569a4": "이 결과를 최근 항목에 보관할 수 없습니다. 사본을 보관하려면 다운로드하세요.",
+  "compress-pdf.estimate.line": "약 {size}, {change} 감소",
+  "compare-pdf.noPage": "{v0}페이지 없음"
 }
