@@ -10,7 +10,15 @@ import type { TranslationKey } from '../i18n/core.ts';
  * at three moments — what you are owed, what you were paid, what you offered —
  * and nobody should have to learn three screens to say the same things.
  */
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb, type Color } from 'pdf-lib';
+// Types only: pdf-lib (about 175 KB compressed) loads when a page is first drawn,
+// so the invoice, receipt and quote forms appear without waiting for it.
+import type { PDFDocument, PDFFont, PDFPage, Color } from 'pdf-lib';
+
+const pdfLib = () => import('pdf-lib');
+
+/** pdf-lib's own `rgb`, without loading pdf-lib for three constants. */
+const rgb = (red: number, green: number, blue: number): Color =>
+  ({ type: 'RGB', red, green, blue }) as Color;
 
 export type BusinessDocumentKind = 'invoice' | 'receipt' | 'quote';
 
@@ -393,8 +401,9 @@ const isDevanagari = (codePoint: number) =>
 
 let helveticaCharacters: Promise<ReadonlySet<number>> | null = null;
 /** WinAnsi, read from a scratch document so a page drawn in other fonts carries no unused Helvetica. */
-const helveticaCoverage = () => helveticaCharacters ??= PDFDocument.create()
-  .then((scratch) => scratch.embedFont(StandardFonts.Helvetica))
+const helveticaCoverage = () => helveticaCharacters ??= pdfLib()
+  .then(({ PDFDocument, StandardFonts }) => PDFDocument.create()
+    .then((scratch) => scratch.embedFont(StandardFonts.Helvetica)))
   .then((font) => new Set(font.getCharacterSet()));
 
 const standardFace = (font: PDFFont, characters: ReadonlySet<number>): Face => ({
@@ -485,8 +494,8 @@ const chooseFonts = async (pdf: PDFDocument, document: BusinessDocument, source:
   const helvetica = await helveticaCoverage();
   if (fields.every((field) => [...field.value].every((character) => helvetica.has(character.codePointAt(0)!)))) {
     return {
-      regular: [standardFace(await pdf.embedFont(StandardFonts.Helvetica), helvetica)],
-      bold: [standardFace(await pdf.embedFont(StandardFonts.HelveticaBold), helvetica)],
+      regular: [standardFace(await pdf.embedFont((await pdfLib()).StandardFonts.Helvetica), helvetica)],
+      bold: [standardFace(await pdf.embedFont((await pdfLib()).StandardFonts.HelveticaBold), helvetica)],
       finish: () => {},
     };
   }
@@ -541,6 +550,7 @@ export const renderBusinessDocument = async (
   document: BusinessDocument,
   fontSource: BusinessFontSource = bundledFonts,
 ): Promise<Uint8Array> => {
+  const { PDFDocument } = await pdfLib();
   const pdf = await PDFDocument.create();
   const { finish, ...fonts }: Fonts & { finish: () => void } = await chooseFonts(pdf, document, fontSource);
   if (document.items.some(item => !Number.isFinite(item.quantity) || !Number.isFinite(item.unitPrice) ||
