@@ -17,7 +17,7 @@ import {
 } from './pdfCompressionConfig';
 import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
 import { getPdfRenderScale } from './pdfPageGeometry';
-import { createWorkerLease } from './sharedWorkerLease';
+import { createWorkerLease, openOnLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
 
@@ -65,11 +65,21 @@ const pdfjsResourceOptions = {
  */
 const pdfjsWorkers = createWorkerLease(() => new pdfjs.PDFWorker(), 30_000);
 
+/**
+ * An open or close still running after this long is treated as stuck: its worker is retired and
+ * later documents start on a fresh one. Opening even a 150-page, 34 MB file takes a few seconds on
+ * a slow phone, and a slow open is not harmed: it finishes on the worker it has.
+ */
+const WORKER_STALL_MS = 15_000;
+
 /** getDocument on the shared worker. `release` must run once, after the task is destroyed. */
 const openDocumentTask = (params: Record<string, unknown>) => {
-  const lease = pdfjsWorkers.acquire();
-  const loadingTask = pdfjs.getDocument({ ...params, worker: lease.worker });
-  return { loadingTask, release: lease.release };
+  const { task, release } = openOnLease(
+    pdfjsWorkers,
+    (worker) => pdfjs.getDocument({ ...params, worker }),
+    WORKER_STALL_MS,
+  );
+  return { loadingTask: task, release };
 };
 
 const pdfDocumentCache = new WeakMap<File, Promise<any>>();

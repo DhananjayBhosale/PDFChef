@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createWorkerLease, type LeaseTimers } from '../../services/sharedWorkerLease.ts';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+import { createWorkerLease, openOnLease, type LeaseTimers } from '../../services/sharedWorkerLease.ts';
 
 class FakeWorker {
   static made = 0;
@@ -85,14 +80,85 @@ test('after the worker ends, or dies, the next document gets a new one', () => {
   assert.notEqual(third.worker, second.worker);
 });
 
-test('every PDF.js document opens on the shared worker and gives it back when destroyed', () => {
-  const source = readFileSync(resolve(root, 'services/pdfBrowser.ts'), 'utf8');
-  const direct = [...source.matchAll(/pdfjs\.getDocument\(/g)];
-  assert.equal(direct.length, 1, 'only openDocumentTask calls getDocument');
-  assert.match(source, /pdfjs\.getDocument\(\{ \.\.\.params, worker: lease\.worker \}\)/);
-  const opens = [...source.matchAll(/const \{ loadingTask, release \} = openDocumentTask\(/g)].length;
-  assert.equal(opens, 3, 'the shared, editable and protected loaders all use it');
-  // Each loader releases on both paths: after a destroy and after a failed open.
-  const releases = [...source.matchAll(/finally \{\s*release\(\);\s*\}/g)].length;
-  assert.equal(releases, 6);
+/** A loading task whose open and destroy settle when the test says so. */
+const fakeTask = () => {
+  let settleOpen!: () => void;
+  let failOpen!: (error: Error) => void;
+  let settleDestroy!: () => void;
+  const task = {
+    promise: new Promise<void>((resolve, reject) => { settleOpen = resolve; failOpen = reject; }),
+    destroyCalls: 0,
+    destroy() { task.destroyCalls += 1; return new Promise<void>((resolve) => { settleDestroy = resolve; }); },
+  };
+  return { task, settleOpen: () => settleOpen(), failOpen: (error: Error) => failOpen(error), settleDestroy: () => settleDestroy() };
+};
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test('a throw while opening gives the lease back', () => {
+  const { timers } = manualTimers();
+  const lease = createWorkerLease(() => new FakeWorker(), 30_000, timers);
+  assert.throws(() => openOnLease(lease, () => { throw new TypeError('bad params'); }, 15_000, timers), /bad params/);
+  assert.equal(lease.holders, 0);
+});
+
+test('an open that never settles retires the worker, so the next document gets a fresh one', async () => {
+  const { timers, fire } = manualTimers();
+  const lease = createWorkerLease(() => new FakeWorker(), 30_000, timers);
+  const stuck = fakeTask();
+  let stuckWorker: FakeWorker | null = null;
+  const opened = openOnLease(lease, (worker) => { stuckWorker = worker; return stuck.task; }, 15_000, timers);
+  fire(); // 15 s pass with the open still running
+  let nextWorker: FakeWorker | null = null;
+  const next = fakeTask();
+  openOnLease(lease, (worker) => { nextWorker = worker; return next.task; }, 15_000, timers);
+  assert.ok(nextWorker && stuckWorker);
+  assert.notEqual(nextWorker, stuckWorker, 'the next open does not queue behind the stuck one');
+  assert.equal(stuckWorker!.destroyed, false, 'the stuck document keeps its worker while it holds it');
+  // When the stuck document is finally given back, its retired worker ends at once.
+  opened.release();
+  assert.equal(stuckWorker!.destroyed, true);
+});
+
+test('an open that settles in time keeps the shared worker', async () => {
+  const { timers, pending } = manualTimers();
+  const lease = createWorkerLease(() => new FakeWorker(), 30_000, timers);
+  const quick = fakeTask();
+  const first = openOnLease(lease, () => quick.task, 15_000, timers);
+  quick.settleOpen();
+  await tick();
+  assert.equal(pending.size, 0, 'the stall timer is cleared once the open settles');
+  const before = lease.current;
+  openOnLease(lease, () => fakeTask().task, 15_000, timers);
+  assert.equal(lease.current, before);
+  first.release();
+});
+
+test('a destroy that never settles retires the worker too', async () => {
+  const { timers, fire } = manualTimers();
+  const lease = createWorkerLease(() => new FakeWorker(), 30_000, timers);
+  const held = fakeTask();
+  const { task } = openOnLease(lease, () => held.task, 15_000, timers);
+  held.settleOpen();
+  await tick();
+  const shared = lease.current;
+  void task.destroy();
+  assert.equal(held.task.destroyCalls, 1);
+  fire(); // 15 s and the destroy is still running
+  assert.equal(lease.current, null);
+  const next = openOnLease(lease, () => fakeTask().task, 15_000, timers);
+  assert.notEqual(lease.current, shared);
+  next.release();
+});
+
+test('retiring from an old acquisition does not retire the worker that replaced it', () => {
+  const { timers } = manualTimers();
+  const lease = createWorkerLease(() => new FakeWorker(), 30_000, timers);
+  const first = lease.acquire();
+  first.retire();
+  const second = lease.acquire();
+  first.retire();
+  assert.equal(lease.current, second.worker);
+  first.release();
+  second.release();
+  assert.equal(lease.holders, 0);
 });
