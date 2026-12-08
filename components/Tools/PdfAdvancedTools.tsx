@@ -225,7 +225,7 @@ const hiddenInfoValue = (item: HiddenInfoItem): string => (
  * What the file holds before the run, and what is gone after it (path to 9, part 2): read from the
  * chosen file, then again from the saved one. `left` is what the saved file still holds.
  */
-const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable?: 'locked' | boolean }> = ({ items, left, unreadable }) => {
+const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable?: 'locked' | boolean; file?: File }> = ({ items, left, unreadable, file }) => {
   useI18n();
   const headingId = useId();
   const saved = left !== null;
@@ -236,7 +236,7 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
       {items === null ? (
         <p className="tk-hidinfo-state">{t('metadata-pdf.reading.this.pdf.s.details.on.your.3b0103')}</p>
       ) : items.length === 0 ? (
-        <p className="tk-hidinfo-state" role={unreadable === 'locked' ? 'alert' : undefined}>{unreadable === 'locked' ? t('error.pdfLocked') : unreadable ? t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c') : t('hiddenInfo.none')}</p>
+        <p className="tk-hidinfo-state" role={unreadable === 'locked' ? 'alert' : undefined}>{unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file} /> : unreadable ? t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c') : t('hiddenInfo.none')}</p>
       ) : (
         <dl className="tk-hidinfo-list">
           {items.map((item) => {
@@ -331,7 +331,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       actionLabel={t('pdf-advanced-tools.remove.hidden.info.fa4793')}
       onAction={run}
       className="tk-hidinfo-tool"
-      side={<HiddenInfoList items={found} left={left} unreadable={unreadable} />}
+      side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
       runDisabled={unreadable === 'locked'}
     />
   );
@@ -825,12 +825,18 @@ export const HeaderFooterPDF: React.FC = () => {
   // The saved lines use Helvetica, as Watermark and Page Numbers do: a character it cannot print
   // keeps Add off and is named, instead of a save that fails with a general message (s3-06).
   // Loaded with the first file, not the empty screen: it brings pdf-lib (about 175 KB compressed).
+  // Add waits for it, so text typed before it arrives is checked too; a font that fails to load
+  // does not hold Add off (the save then reports its own error).
   const [previewFont, setPreviewFont] = useState<PDFFont | null>(null);
+  const [fontSettled, setFontSettled] = useState(false);
   const hasFile = Boolean(file);
   useEffect(() => {
     if (!hasFile || previewFont) return undefined;
     let live = true;
-    getPdfPreviewFont().then((font) => { if (live) setPreviewFont(font); }, () => undefined);
+    getPdfPreviewFont().then(
+      (font) => { if (live) { setPreviewFont(font); setFontSettled(true); } },
+      () => { if (live) setFontSettled(true); },
+    );
     return () => { live = false; };
   }, [hasFile, previewFont]);
 
@@ -1117,7 +1123,7 @@ export const HeaderFooterPDF: React.FC = () => {
       chips={wide ? undefined : numbersCheck}
       notice={notice}
       onRun={() => void handleApply()}
-      runDisabled={!hasContent || Boolean(fontMessage) || status.isProcessing}
+      runDisabled={!hasContent || Boolean(fontMessage) || !fontSettled || status.isProcessing}
       runDescribedBy={hasContent && !fontMessage ? undefined : noticeId}
       runLabel={runLabel}
       progress={progress}

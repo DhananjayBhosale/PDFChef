@@ -1,0 +1,120 @@
+// What the one-file tools say about a file they cannot use: one message, said once, and the main
+// action off when the tool already knows the run would fail. Also: Remove hidden info's locked
+// message links Unlock PDF, and Header & footer keeps Add off until its character check is ready.
+//
+//   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
+//   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:intake-messages
+//
+// QA files only: a text file named .pdf, tests/fixtures/ui/locked.pdf and qa-sample.pdf.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { root } from './lib/tool-ui.mjs';
+
+const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
+const notPdf = { name: 'not-a-pdf.pdf', mimeType: 'application/pdf', buffer: Buffer.from('This is plain text, not a PDF.\n'.repeat(40)) };
+const locked = { name: 'locked.pdf', mimeType: 'application/pdf', buffer: readFileSync(resolve(root, 'tests/fixtures/ui/locked.pdf')) };
+const qa = { name: 'qa-sample.pdf', mimeType: 'application/pdf', buffer: readFileSync(resolve(root, 'qa-sample.pdf')) };
+const NOT_PDF = 'This file is not a PDF. Choose another file.';
+const LOCKED = 'This PDF is password-protected. Unlock it with Unlock PDF first.';
+
+const browser = await chromium.launch();
+const failures = [];
+let passed = 0;
+
+async function screen(width, route, file, { run = false, holdScripts = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, serviceWorkers: 'block' });
+  await context.route('**/*', (r) => (r.request().url().startsWith(origin) ? r.continue() : r.abort()));
+  await context.addInitScript(() => {
+    localStorage.setItem('pdfchef.locale.v1', 'en-US');
+    localStorage.setItem('pdfchef.workspace.settings.v1', JSON.stringify({ onboardingComplete: true, keepLocalHistory: false, autoDownload: false, confirmLargeJobs: false }));
+    sessionStorage.setItem('pdfchef.mobile-app-welcome.dismissed.v1', 'true');
+  });
+  const page = await context.newPage();
+  await page.goto(origin + route, { waitUntil: 'networkidle' });
+  let releaseScripts = () => {};
+  if (holdScripts) {
+    const gate = new Promise((resolve) => { releaseScripts = resolve; });
+    await context.route(/\/assets\/.+\.js$/, async (r) => { await gate; await r.continue().catch(() => {}); });
+  }
+  await page.locator('input[type=file]').first().setInputFiles(file);
+  await page.waitForTimeout(holdScripts ? 800 : 2500);
+  const action = page.locator('button[data-run]').first();
+  if (run && await action.isEnabled()) { await action.click(); await page.waitForTimeout(3000); }
+  return { context, page, action, releaseScripts };
+}
+
+/** How many times a message is visible on screen, wherever it is drawn. */
+const shown = (page, text) => page.evaluate((text) => {
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  return [...document.querySelectorAll('body *')].filter((el) => visible(el) && el.textContent.trim() === text
+    && ![...el.children].some((child) => child.textContent.trim() === text)).length;
+}, text);
+
+async function check(name, run) {
+  try {
+    await run();
+    passed += 1;
+    console.log(`PASS ${name}`);
+  } catch (error) {
+    failures.push(`${name}: ${error.message}`);
+    console.log(`FAIL ${name}: ${error.message}`);
+  }
+}
+const expect = (condition, message) => { if (!condition) throw new Error(message); };
+
+for (const width of [360, 1280]) {
+  for (const [route, file, message] of [
+    ['/page-numbers', locked, LOCKED],
+    ['/remove-metadata', locked, LOCKED],
+    ['/crop', notPdf, NOT_PDF],
+    ['/crop', locked, LOCKED],
+    ['/remove-blank-pages', notPdf, NOT_PDF],
+    ['/remove-annotations', notPdf, NOT_PDF],
+    ['/sanitize', notPdf, NOT_PDF],
+    ['/protect', notPdf, NOT_PDF],
+  ]) {
+    await check(`${route} ${file.name} at ${width}: said once, action off`, async () => {
+      const { context, page, action } = await screen(width, route, file);
+      try {
+        expect(await shown(page, message) === 1, `"${message}" shown ${await shown(page, message)} times`);
+        expect(!(await action.isEnabled()), 'the main action is on');
+        expect(await page.getByText('crop by numbers').count() === 0, 'still offers to crop by numbers');
+        expect(await page.getByText('This file has no hidden info.').count() === 0, 'says the locked file has no hidden info');
+        if (message === LOCKED) {
+          const link = page.getByRole('link', { name: 'Unlock PDF' }).or(page.getByRole('button', { name: 'Unlock PDF' }));
+          expect(await link.count() >= 1, 'Unlock PDF is not a link');
+        }
+      } finally { await context.close(); }
+    });
+  }
+
+  await check(`/header-footer ${notPdf.name} after a run at ${width}: said once`, async () => {
+    const { context, page } = await screen(width, '/header-footer', notPdf, { run: true });
+    try { expect(await shown(page, NOT_PDF) === 1, `shown ${await shown(page, NOT_PDF)} times`); } finally { await context.close(); }
+  });
+
+  await check(`/sanitize with a real PDF at ${width}: no message, action on`, async () => {
+    const { context, page, action } = await screen(width, '/sanitize', qa);
+    try {
+      expect(await page.locator('[role=alert]').count() === 0, 'an alert is shown');
+      expect(await action.isEnabled(), 'the main action is off');
+    } finally { await context.close(); }
+  });
+}
+
+await check('/header-footer: Add waits for the character check, then turns on', async () => {
+  const { context, page, action, releaseScripts } = await screen(1280, '/header-footer', qa, { holdScripts: true });
+  try {
+    expect(!(await action.isEnabled()), 'Add is on before the font that checks the characters has loaded');
+    releaseScripts();
+    await page.waitForFunction(() => !document.querySelector('button[data-run]')?.disabled, null, { timeout: 30_000 });
+  } finally { await context.close(); }
+});
+
+await browser.close();
+if (failures.length) {
+  console.error(`FAIL ${failures.length} of ${failures.length + passed}\n- ${failures.join('\n- ')}`);
+  process.exit(1);
+}
+console.log(`PASS: ${passed} checks`);
