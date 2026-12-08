@@ -122,6 +122,15 @@ try {
     await open(page, '/reorder');
     await completed(page, '/reorder');
     await context.route(/pdf\.worker/i, route => new URL(route.request().url()).searchParams.has('url') ? route.continue() : route.abort());
+    // Documents share one PDF.js worker that is already running, so blocking its script no longer
+    // fails the next open: make the running worker refuse the document request instead.
+    await page.evaluate(() => {
+      const send = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message && message.action === 'GetDocRequest') throw new Error('Simulated worker failure');
+        return send.call(this, message, ...rest);
+      };
+    });
     await page.getByRole('button', { name: /Preview page 1$/ }).click();
     await page.getByRole('dialog').getByText('Failed to load PDF.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(), 0);

@@ -127,7 +127,9 @@ test('PDF services raise the classified problem instead of a count of zero or a 
   assert.match(read('services/qpdfBrowser.ts'), /\.\.\.\(password \? \[`--password=\$\{password\}`\] : \[\]\)/);
   const browser = read('services/pdfBrowser.ts');
   const loader = browser.slice(browser.indexOf('const loadOwnedPDFDocument'), browser.indexOf('export const loadDisposablePDFDocument'));
-  assert.ok(loader.indexOf('hasPdfHeader(data)') < loader.indexOf('pdfjs.getDocument('), 'the header is read before the bytes move to the worker');
+  // The bytes move to the worker when the document is opened (on the shared worker, openDocumentTask).
+  assert.ok(loader.indexOf('openDocumentTask(') > 0, 'the loader opens the document');
+  assert.ok(loader.indexOf('hasPdfHeader(data)') < loader.indexOf('openDocumentTask('), 'the header is read before the bytes move to the worker');
   assert.match(loader, /new LocalizedError\('error\.pdfNotPdf'\)/);
 });
 

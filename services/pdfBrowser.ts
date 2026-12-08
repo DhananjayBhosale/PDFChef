@@ -17,6 +17,7 @@ import {
 } from './pdfCompressionConfig';
 import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
 import { getPdfRenderScale } from './pdfPageGeometry';
+import { createWorkerLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
 
@@ -53,6 +54,22 @@ const pdfjsResourceOptions = {
   // 300 dpi A4 scan is under 9 megapixels, so ordinary scans are untouched; only outsized photos
   // stop costing hundreds of megabytes of pixels on a phone.
   canvasMaxAreaInBytes: 64 * 1024 * 1024,
+};
+
+/**
+ * Every document opens on one shared PDF.js worker. Without `worker`, getDocument starts a new
+ * Web Worker per document and loads the worker script into it again (about 300 ms per open on
+ * a desktop). Handed in explicitly, the worker is not destroyed with the document (PDF.js only
+ * destroys a worker it created), so closing one screen's document never affects another's.
+ * The worker ends 30 s after the last document closes.
+ */
+const pdfjsWorkers = createWorkerLease(() => new pdfjs.PDFWorker(), 30_000);
+
+/** getDocument on the shared worker. `release` must run once, after the task is destroyed. */
+const openDocumentTask = (params: Record<string, unknown>) => {
+  const lease = pdfjsWorkers.acquire();
+  const loadingTask = pdfjs.getDocument({ ...params, worker: lease.worker });
+  return { loadingTask, release: lease.release };
 };
 
 const pdfDocumentCache = new WeakMap<File, Promise<any>>();
@@ -116,7 +133,7 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
   const data = await readPdfBytes(file);
   // Checked before the bytes move to the worker: pdf.js reports a JPEG and a damaged PDF alike.
   const startsLikePdf = hasPdfHeader(data);
-  const loadingTask = pdfjs.getDocument({ data, ...pdfjsResourceOptions });
+  const { loadingTask, release } = openDocumentTask({ data, ...pdfjsResourceOptions });
   try {
     const doc = await loadingTask.promise;
     let destroyed = false;
@@ -126,7 +143,11 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
         if (destroyed) return;
         destroyed = true;
         onDestroy?.();
-        await loadingTask.destroy();
+        try {
+          await loadingTask.destroy();
+        } finally {
+          release();
+        }
       },
     });
     return doc;
@@ -135,6 +156,8 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
       await loadingTask.destroy();
     } catch {
       // Preserve the document-opening error; cleanup failure is secondary.
+    } finally {
+      release();
     }
     if (startsLikePdf || classifyPdfError(error) !== 'unreadable') throw error;
     const notPdf = new LocalizedError('error.pdfNotPdf');
@@ -230,7 +253,7 @@ export const loadEditablePDFDocument = async (file: File) => {
   if (cached) return cached;
 
   const next = (async () => {
-    const loadingTask = pdfjs.getDocument({
+    const { loadingTask, release } = openDocumentTask({
       data: await readPdfBytes(file),
       ...pdfjsResourceOptions,
       fontExtraProperties: true,
@@ -238,7 +261,19 @@ export const loadEditablePDFDocument = async (file: File) => {
       // unable to check whether the face it wants is actually available.
       useSystemFonts: false,
     });
-    const doc = await loadingTask.promise;
+    let doc;
+    try {
+      doc = await loadingTask.promise;
+    } catch (error) {
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // Preserve the opening error; cleanup failure is secondary.
+      } finally {
+        release();
+      }
+      throw error;
+    }
     let destroyed = false;
     Object.defineProperty(doc, 'destroy', {
       configurable: true,
@@ -246,7 +281,11 @@ export const loadEditablePDFDocument = async (file: File) => {
         if (destroyed) return;
         destroyed = true;
         editablePdfDocumentCache.delete(file);
-        await loadingTask.destroy();
+        try {
+          await loadingTask.destroy();
+        } finally {
+          release();
+        }
       },
     });
 
@@ -266,7 +305,7 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
     throw new LocalizedError("pdf-browser.password.is.required.7aeae1");
   }
 
-  const loadingTask = pdfjs.getDocument({
+  const { loadingTask, release } = openDocumentTask({
     data: await readPdfBytes(file),
     ...pdfjsResourceOptions,
     password: exactPassword,
@@ -279,6 +318,8 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
       await loadingTask.destroy();
     } catch {
       // Preserve the password/opening error; cleanup failure is secondary.
+    } finally {
+      release();
     }
     throw error;
   }
@@ -288,7 +329,11 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
     value: async () => {
       if (destroyed) return;
       destroyed = true;
-      await loadingTask.destroy();
+      try {
+        await loadingTask.destroy();
+      } finally {
+        release();
+      }
     },
   });
   return doc;
