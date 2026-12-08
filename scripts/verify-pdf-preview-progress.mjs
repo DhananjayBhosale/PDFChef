@@ -12,7 +12,7 @@ const font = await pdf.embedFont(StandardFonts.Helvetica);
 for (let n = 1; n <= 48; n++) pdf.addPage([300, 420]).drawText(`Preview control page ${n}`, { x: 24, y: 370, size: 16, font });
 const fixture = { name: 'previews-48.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
 const results = [];
-const phases = new Set((process.env.PDF_CHEF_PREVIEW_CASES || 'tools,failure,locales,api,iphone').split(','));
+const phases = new Set((process.env.PDF_CHEF_PREVIEW_CASES || 'tools,drawing,failure,locales,api,iphone').split(','));
 const browser = await chromium.launch();
 const engines = [browser];
 const contexts = [];
@@ -98,6 +98,53 @@ try {
     } else await completed(page, route);
     pass(`${route}: honest opening state, complete previews, mobile layout`);
     await context.close();
+  }
+
+  // Rotate, Split and Delete Pages show a long file's pages as they are drawn. Mid-draw the progress
+  // card stays in view above them, the drawn tiles cannot be pressed, and Rotate's tiles do not look
+  // selected (that would read as a finished screen). 120 pages on a 6x slower CPU keep it mid-draw.
+  if (phases.has('drawing')) {
+    const long = await PDFDocument.create();
+    const longFont = await long.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= 120; n++) {
+      const sheet = long.addPage([595, 842]);
+      sheet.drawText(`Drawing check page ${n}`, { x: 48, y: 760, size: 28, font: longFont });
+      for (let line = 0; line < 30; line++) sheet.drawText(`Running text for the drawing check, line ${line}`, { x: 48, y: 700 - line * 20, size: 11, font: longFont });
+    }
+    const longFile = { name: 'pages-120.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await long.save()) };
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1280, height: 800 }]) for (const route of ['/rotate', '/split', '/delete-pages']) {
+      const { context, page } = await setup({ viewport, deviceScaleFactor: 1 });
+      const cdp = await context.newCDPSession(page);
+      await page.goto(origin + route, { waitUntil: 'networkidle' });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await page.locator('input[type=file]').first().setInputFiles(longFile);
+      const tiles = 'main .tk-peekbox';
+      await page.waitForFunction((tiles) => document.querySelector('[data-pdf-loading-progress]') && document.querySelectorAll(`${tiles} img`).length >= 8, tiles, { timeout: 120_000 });
+      const mid = await page.evaluate((tiles) => {
+        const card = document.querySelector('[data-pdf-loading-progress]').getBoundingClientRect();
+        const boxes = [...document.querySelectorAll(tiles)];
+        const control = (box) => box.querySelector('[role=button], button');
+        return {
+          cardTop: card.top, cardBottom: card.bottom, height: innerHeight,
+          drawn: boxes.length,
+          enabled: boxes.filter((box) => { const c = control(box); return c && !c.disabled && c.getAttribute('aria-disabled') !== 'true'; }).length,
+          pressed: boxes.filter((box) => control(box)?.getAttribute('aria-pressed') === 'true').length,
+        };
+      }, tiles);
+      await page.screenshot({ path: `${output}/drawing-${route.slice(1)}-${viewport.width}.png` });
+      assert(mid.cardTop >= 0 && mid.cardBottom <= mid.height, `${route} ${viewport.width}: the progress card is in view mid-draw (${Math.round(mid.cardTop)}–${Math.round(mid.cardBottom)} of ${mid.height})`);
+      assert(mid.drawn >= 8 && mid.drawn < 120, `${route} ${viewport.width}: tiles shown as they are drawn (${mid.drawn})`);
+      assert.equal(mid.enabled, 0, `${route} ${viewport.width}: no tile can be pressed mid-draw`);
+      if (route === '/rotate') assert.equal(mid.pressed, 0, 'Rotate: tiles do not look selected while drawing');
+      const before = await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed');
+      await page.locator(tiles).first().click({ force: true });
+      assert.equal(await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed'), before, `${route}: a press mid-draw changes nothing`);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await page.waitForFunction(() => !document.querySelector('[data-pdf-loading-progress]'), null, { timeout: 180_000 });
+      assert.equal(await page.locator(`${tiles} img`).count(), 120);
+      pass(`${route} at ${viewport.width}: ${mid.drawn} of 120 pages drawn with the progress card in view, tiles locked until ready`);
+      await context.close();
+    }
   }
 
   // A failed worker is a terminal error, not an endless progress animation.

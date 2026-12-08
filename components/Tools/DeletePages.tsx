@@ -321,8 +321,9 @@ export const DeletePages: React.FC = () => {
         </div>
       ) : (
         <>
-        {/* A long file shows its pages as they are drawn, with the progress card after them;
-            nothing above them moves when the card goes. */}
+        {/* A long file shows its pages as they are drawn, under the progress card, which stays in
+            view for the whole wait. */}
+        {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
         {(!loadingPreviews || drawnSoFar.length > 0) && (
         <PageGrid
           count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}
@@ -354,7 +355,6 @@ export const DeletePages: React.FC = () => {
           })}
         </PageGrid>
         )}
-        {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
         </>
       )}
     </>

@@ -779,8 +779,9 @@ export const SplitPDF: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* A long file shows its pages as they are drawn, dimmed until all are ready, with the
-              progress card after them; nothing above them moves when the card goes. */}
+          {/* A long file shows its pages as they are drawn, dimmed until all are ready, under the
+              progress card, which stays in view for the whole wait. */}
+          {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
           {(loadingPreviews ? drawnSoFar : previews).length > 0 ? (
             <PageGrid
               count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}
@@ -803,7 +804,6 @@ export const SplitPDF: React.FC = () => {
           ) : !loadingPreviews && (
             <p className="tk-grid-state">{t("split-pdf.the.pages.could.not.be.shown.here.a4b115")}</p>
           )}
-          {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
         </>
       )}
     </>
