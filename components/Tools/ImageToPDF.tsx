@@ -453,7 +453,7 @@ export const ImageToPDF: React.FC = () => {
     if (!node) return;
 
     // The room inside the canvas's own padding, read from CSS: a tablet's narrow column keeps the
-    // wide padding, so a guess from the width made the page wider than the column (sprint sweep).
+    // wide padding, so a guess from the width made the page wider than the column.
     const updateWidth = () => {
       const style = getComputedStyle(node);
       setCanvasViewportWidth(node.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));

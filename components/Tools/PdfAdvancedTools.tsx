@@ -148,7 +148,7 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
-  // A file with no PDF header is named as such when chosen, and the action is off (U10), as in Watermark.
+  // A file with no PDF header is named as such when chosen, and the action is off, as in Watermark.
   const [notPdf, setNotPdf] = useState(false);
   const intakeRef = useRef(0);
 

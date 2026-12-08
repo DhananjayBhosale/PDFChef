@@ -61,7 +61,7 @@ test('both tools load and save without pdf-lib adding its own Producer and dates
   assert.match(source, /export const sanitizePDF = [\s\S]{0,200}updateMetadata: false[\s\S]{0,500}clearPDFMetadataAndCatalogActions\(pdfDoc\)/);
 });
 
-// A locked file listed "no hidden info" before its run failed as locked (sprint UI review).
+// A locked file listed "no hidden info" before its run failed as locked.
 test('readHiddenInfo rejects an encrypted file as locked instead of listing nothing', async () => {
   const { classifyPdfError } = await import('../../services/i18n/errors.ts');
   const locked = new Uint8Array(readFileSync(new URL('../fixtures/ui/locked.pdf', import.meta.url)));

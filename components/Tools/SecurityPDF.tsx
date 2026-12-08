@@ -27,7 +27,7 @@ export const SecurityPDF: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [status, setStatus] = useState<ProcessingStatus>(EMPTY_STATUS);
-  // A file with no PDF header is named as such when chosen, and Protect is off (U10).
+  // A file with no PDF header is named as such when chosen, and Protect is off.
   const [notPdf, setNotPdf] = useState(false);
   const intakeRef = useRef(0);
 
