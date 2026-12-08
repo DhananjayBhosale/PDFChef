@@ -219,7 +219,7 @@ try {
       try {
         const controller = new AbortController();
         try {
-          await getPdfPagePreviews(file, { limit: 4, signal: controller.signal, onProgress: value => { progress.push(value); if (value.completed === 2) controller.abort(); } });
+          await getPdfPagePreviews(file, { limit: 6, signal: controller.signal, onProgress: value => { progress.push(value); if (value.completed === 4) controller.abort(); } });
         } catch (error) { aborted = error.name === 'AbortError'; }
         const abortCreated = [...created], abortRevoked = [...revoked];
         let encodedPages = 0;
@@ -236,9 +236,10 @@ try {
       }
     }, fixture.buffer.toString('base64'));
     assert.equal(outcome.aborted, true);
-    assert.deepEqual(outcome.progress, [0, 1, 2].map(completed => ({ completed, total: 4 })));
+    // Progress comes at the paints only (first page, then every fourth), not after every page.
+    assert.deepEqual(outcome.progress, [0, 1, 4].map(completed => ({ completed, total: 6 })));
     assert.deepEqual(outcome.abortRevoked, outcome.abortCreated);
-    assert.equal(outcome.abortCreated.length, 2);
+    assert.equal(outcome.abortCreated.length, 4);
     assert.equal(outcome.failed, true);
     assert.deepEqual(outcome.failureRevoked, outcome.failureCreated);
     assert.equal(outcome.failureCreated.length, 1);
