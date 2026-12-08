@@ -59,6 +59,8 @@ export const RotatePDF: React.FC = () => {
   const [previews, setPreviews] = useState<string[]>([]);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
+  // Pages drawn so far while the rest are drawn (owned by the preview batch, never revoked here).
+  const [drawnSoFar, setDrawnSoFar] = useState<readonly string[]>([]);
   const [previewError, setPreviewError] = useState<{ title: string; detail?: string } | null>(null);
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
   const [pageRotations, setPageRotations] = useState<Record<number, number>>({}); // Map pageIndex -> rotation
@@ -78,6 +80,7 @@ export const RotatePDF: React.FC = () => {
     let cancelled = false;
     const controller = new AbortController();
     setPreviewProgress(null);
+    setDrawnSoFar([]);
 
     if (file) {
       setLoadingPreviews(true);
@@ -88,12 +91,14 @@ export const RotatePDF: React.FC = () => {
         scale: PREVIEW_SCALES[0],
         signal: controller.signal,
         onProgress: (progress) => { if (!cancelled) setPreviewProgress(progress); },
+        onDrawn: (drawn) => { if (!cancelled) setDrawnSoFar(drawn); },
       })
         .then(urls => {
           if (cancelled) {
             revokeObjectUrls(urls);
             return;
           }
+          setDrawnSoFar([]);
           setPreviews(urls);
           setLoadingPreviews(false);
           // Initialize rotations to 0
@@ -106,6 +111,7 @@ export const RotatePDF: React.FC = () => {
         .catch(err => {
           if (cancelled) return;
           console.error(err);
+          setDrawnSoFar([]);
           setPreviewError(pdfFailureNotice(err, t("rotate-pdf.the.pages.could.not.be.shown.choose.9884e4")));
           setLoadingPreviews(false);
         });
@@ -380,28 +386,39 @@ export const RotatePDF: React.FC = () => {
       <p className="sr-only" role="status" aria-live="polite">
         {selectionMessage ?? t("rotate-pdf.of.selected.2d057c", { v0: selectedPages.length, v1: totalPages })}
       </p>
-      {loadingPreviews ? <PDFLoadingProgress progress={previewProgress} /> : previewError ? (
+      {previewError ? (
         <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
           <p className="font-semibold text-[var(--status-danger-text)]"><ErrorText text={previewError.title} file={file?.file} /></p>
           {previewError.detail && <p className="max-w-measure text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
           <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable">{t('tool.chooseAnotherFile')}</button>
         </div>
       ) : (
-        <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
-          {previews.map((url, index) => (
-            <div key={index} className="tk-peekbox" data-peek-page={index}>
-              <PageThumbnail
-                pageIndex={index}
-                imageUrl={url}
-                isSelected={selectedPages.includes(index)}
-                onToggle={() => togglePage(index)}
-                rotation={pageRotations[index] || 0}
-                disabled={status.isProcessing}
-              />
-              {preview.peek(index)}
-            </div>
-          ))}
-        </PageGrid>
+        <>
+          {/* A long file shows its pages as they are drawn, dimmed until all are ready, with the
+              progress card after them; nothing above them moves when the card goes. */}
+          {(!loadingPreviews || drawnSoFar.length > 0) && (
+            <PageGrid
+              count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}
+              onFit={loadingPreviews ? undefined : onGridFit}
+              gestureRef={preview.pinchRef}
+            >
+              {(loadingPreviews ? drawnSoFar : previews).map((url, index) => (
+                <div key={index} className="tk-peekbox" data-peek-page={index}>
+                  <PageThumbnail
+                    pageIndex={index}
+                    imageUrl={url}
+                    isSelected={loadingPreviews || selectedPages.includes(index)}
+                    onToggle={() => togglePage(index)}
+                    rotation={pageRotations[index] || 0}
+                    disabled={loadingPreviews || status.isProcessing}
+                  />
+                  {preview.peek(index)}
+                </div>
+              ))}
+            </PageGrid>
+          )}
+          {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
+        </>
       )}
     </>
   );

@@ -367,7 +367,18 @@ export interface PdfPreviewProgress { completed: number; total: number; }
 
 export const getPdfPagePreviews = async (
   file: File,
-  options?: { limit?: number; scale?: number; signal?: AbortSignal; onProgress?: (progress: PdfPreviewProgress) => void },
+  options?: {
+    limit?: number;
+    scale?: number;
+    signal?: AbortSignal;
+    onProgress?: (progress: PdfPreviewProgress) => void;
+    /**
+     * The previews drawn so far, at each paint (after the first page, then every fourth), so a
+     * grid can show pages while the rest are drawn. The URLs stay owned by this batch: they are
+     * the start of the array it resolves with, and are revoked if it is aborted or fails.
+     */
+    onDrawn?: (previews: readonly string[]) => void;
+  },
 ): Promise<string[]> => {
   options?.signal?.throwIfAborted();
   // A preview batch owns its worker. The shared cache has other consumers whose documents
@@ -388,7 +399,10 @@ export const getPdfPagePreviews = async (
       previews.push(URL.createObjectURL(blob));
       options?.onProgress?.({ completed: index + 1, total: pageLimit });
       // Paint the first completed preview, then keep the existing four-page yield cadence.
-      if (index === 0 || (index + 1) % 4 === 0) await nextFrame();
+      if (index === 0 || (index + 1) % 4 === 0) {
+        if (index + 1 < pageLimit) options?.onDrawn?.(previews.slice());
+        await nextFrame();
+      }
     }
     options?.signal?.throwIfAborted();
     return previews;
