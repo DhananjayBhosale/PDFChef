@@ -1875,7 +1875,9 @@
   .tk-tool[data-kind="file"]:not(.tk-hidinfo-tool) .tk-canvas .tk-filepreview-page { padding: 0; border-radius: 0; background: transparent; }
 }
 .tk-tool[data-kind="form"] .tk-split-main > .tk-cardstage { align-content: start; min-height: 0; padding-block: 0; }
-.tk-tool[data-kind="form"] .tk-split-main > .tk-filepreview .tk-filepreview-page { overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* Remove hidden info too: with an auto row, the page's max-height had nothing to resolve against
+   and a portrait page ran past its panel and under the action bar on a short wide screen. */
+.tk-tool:is([data-kind="form"], .tk-hidinfo-tool) .tk-split-main > .tk-filepreview .tk-filepreview-page { overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
 /* =========================== Phase 10–11: makers, editors and Compare === */
 
