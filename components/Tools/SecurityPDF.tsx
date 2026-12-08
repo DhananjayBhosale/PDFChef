@@ -1,6 +1,7 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { fileHasPdfHeader } from '../../services/i18n/errors.ts';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -26,6 +27,9 @@ export const SecurityPDF: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [status, setStatus] = useState<ProcessingStatus>(EMPTY_STATUS);
+  // A file with no PDF header is named as such when chosen, and Protect is off (U10).
+  const [notPdf, setNotPdf] = useState(false);
+  const intakeRef = useRef(0);
 
   // Match Android's isNotBlank check without normalizing the credential itself.
   const passwordHasText = /\S/.test(password);
@@ -48,6 +52,8 @@ export const SecurityPDF: React.FC = () => {
   };
 
   const reset = () => {
+    intakeRef.current += 1;
+    setNotPdf(false);
     setFile(null);
     setPassword('');
     setConfirmPassword('');
@@ -63,12 +69,16 @@ export const SecurityPDF: React.FC = () => {
       return;
     }
 
+    const read = intakeRef.current + 1;
+    intakeRef.current = read;
+    setNotPdf(false);
     setFile({
       id: uuidv4(),
       file: selected,
       name: selected.name,
       size: selected.size,
     });
+    fileHasPdfHeader(selected).then((ok) => { if (!ok && intakeRef.current === read) setNotPdf(true); }, () => undefined);
     setPassword('');
     setConfirmPassword('');
     setShowPassword(false);
@@ -124,8 +134,10 @@ export const SecurityPDF: React.FC = () => {
   }
 
   const validationId = 'protect-password-validation';
-  // First that applies: the failure, today's validation line, then the limit of a PDF password.
-  const notice = status.error
+  // First that applies: not a PDF, the failure, today's validation line, then the limit of a PDF password.
+  const notice = notPdf
+    ? <Notice tone="error" role="alert">{t('error.pdfNotPdf')}</Notice>
+    : status.error
     // The next tool it names (Unlock PDF, Repair PDF) is a link that takes the file along (r4 desktop-11).
     ? <Notice tone="error" role="alert"><ErrorText text={status.error} file={file?.file ?? null} /></Notice>
     : validationMessage
@@ -230,7 +242,7 @@ export const SecurityPDF: React.FC = () => {
       )}
       notice={notice}
       onRun={() => void handleProtect()}
-      runDisabled={!canProtect || status.isProcessing}
+      runDisabled={!canProtect || status.isProcessing || notPdf}
       runDescribedBy={validationMessage ? validationId : undefined}
       runLabel={(
         <>

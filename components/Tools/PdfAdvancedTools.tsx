@@ -1,5 +1,5 @@
 import { t, formatNumber, formatPercent, type TranslationKey } from '../../services/i18n/core.ts';
-import { classifyPdfError, LocalizedError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, LocalizedError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
@@ -148,6 +148,9 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
+  // A file with no PDF header is named as such when chosen, and the action is off (U10), as in Watermark.
+  const [notPdf, setNotPdf] = useState(false);
+  const intakeRef = useRef(0);
 
   const handleFilesSelected = (files: File[]) => {
     const next = toPdfFile(files);
@@ -155,8 +158,12 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.choose.a.pdf.file.c2a7df") });
       return;
     }
+    const read = intakeRef.current + 1;
+    intakeRef.current = read;
     setStatus(idleStatus());
+    setNotPdf(false);
     setFile(next);
+    fileHasPdfHeader(next.file).then((ok) => { if (!ok && intakeRef.current === read) setNotPdf(true); }, () => undefined);
   };
 
   const handleTransform = async () => {
@@ -182,11 +189,15 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       status={status}
       onFilesSelected={handleFilesSelected}
       onReset={() => {
+        intakeRef.current += 1;
+        setNotPdf(false);
         setFile(null);
         setStatus(idleStatus());
       }}
       actionLabel={actionLabel}
       onAction={handleTransform}
+      notice={notPdf ? <Notice tone="error" role="alert">{t('error.pdfNotPdf')}</Notice> : undefined}
+      runDisabled={notPdf}
     />
   );
 };
