@@ -666,11 +666,14 @@ select {
 }
 
 /* Long filenames: wrap at any character rather than pushing a row wide, and
-   keep the extension readable by never truncating mid-glyph. */
+   keep the extension readable by never truncating mid-glyph. No inserted hyphen:
+   in a name it reads as part of the name, and the status strip's messages use this
+   class too ("Choose an-other file", sprint sweep). */
 .chef-filename {
   overflow-wrap: anywhere;
   word-break: break-word;
-  hyphens: auto;
+  hyphens: manual;
+  -webkit-hyphens: manual;
 }
 
 .chef-clamp-2 {

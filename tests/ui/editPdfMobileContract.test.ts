@@ -399,7 +399,7 @@ test('an edit the document cannot draw is refused while it is being typed', () =
 
 test('a password-protected PDF is explained rather than reported as broken', () => {
   assert.match(editor, /PasswordException/);
-  assert.match(copyText(editor), /password protected/);
+  assert.match(copyText(editor), /password-protected/);
   assert.match(copyText(editor), /Unlock PDF tool/);
   // A damaged file is not a mystery either.
   assert.match(editor, /InvalidPDFException/);
