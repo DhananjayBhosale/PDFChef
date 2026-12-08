@@ -805,12 +805,15 @@ export const HeaderFooterPDF: React.FC = () => {
   const hfStatusNotice = useStatusNotice(status);
   // The saved lines use Helvetica, as Watermark and Page Numbers do: a character it cannot print
   // keeps Add off and is named, instead of a save that fails with a general message (s3-06).
+  // Loaded with the first file, not the empty screen: it brings pdf-lib (about 175 KB compressed).
   const [previewFont, setPreviewFont] = useState<PDFFont | null>(null);
+  const hasFile = Boolean(file);
   useEffect(() => {
+    if (!hasFile || previewFont) return undefined;
     let live = true;
     getPdfPreviewFont().then((font) => { if (live) setPreviewFont(font); }, () => undefined);
     return () => { live = false; };
-  }, []);
+  }, [hasFile, previewFont]);
 
   const clearTerminalStatus = () => {
     if (!status.isProcessing && (status.error || status.progress === 100)) setStatus(idleStatus());
