@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -251,7 +251,7 @@ for (const dir of componentDirs) {
   for (const file of files) {
     const body = readFileSync(file, 'utf8');
     if (/document\.title\s*=/.test(body) || /rel="canonical"/.test(body)) {
-      const relative = file.slice(resolve(root).length + 1);
+      const relative = file.slice(resolve(root).length + 1).split(sep).join('/');
       if (relative !== 'components/SEO/RouteSEO.tsx') offenders.push(relative);
     }
   }
