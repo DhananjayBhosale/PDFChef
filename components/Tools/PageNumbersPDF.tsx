@@ -619,7 +619,8 @@ export const PageNumbersPDF: React.FC = () => {
     >
       <h2 className="sr-only">{title}</h2>
       {previewLoading && !previewUrl && <p role="status" className="tk-crop-state">{t("page-numbers-pdf.rendering.preview.f0a8e2")}</p>}
-      {previewError && !previewUrl && <p role="alert" className="tk-crop-state tk-grid-error"><ErrorText text={previewError} file={file?.file} /></p>}
+      {/* One span: the state is a grid, and the message's words and its link would each take a row. */}
+      {previewError && !previewUrl && <p role="alert" className="tk-crop-state tk-grid-error"><span><ErrorText text={previewError} file={file?.file} /></span></p>}
 
       {previewUrl && (
         <div ref={previewPinchRef} className="tk-pinchbox">
