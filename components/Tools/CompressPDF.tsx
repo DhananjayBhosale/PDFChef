@@ -1,6 +1,6 @@
 import { formatPercent } from '../../services/i18n/core.ts';
 import { datedOutputName, formatBytes as formatSize, sanitizeFilenameStem, splitFilename } from '../UI/format';
-import { classifyPdfError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -53,6 +53,8 @@ export const CompressPDF: React.FC = () => {
   const [files, setFiles] = useState<PDFFile[]>([]);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
   const [uploadWarning, setUploadWarning] = useState<string | null>(null);
+  /** Chosen files with no PDF header: named when chosen, and Compress stays off until they are removed. */
+  const [notPdfNames, setNotPdfNames] = useState<string[]>([]);
 
   /**
    * The last run made nothing smaller, so nothing was written (T-01). The result itself goes
@@ -114,6 +116,10 @@ export const CompressPDF: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
+    setNotPdfNames([]);
+    Promise.all(files.map((selectedFile) => fileHasPdfHeader(selectedFile.file).catch(() => true))).then((ok) => {
+      if (!cancelled) setNotPdfNames(files.filter((_, index) => !ok[index]).map((selectedFile) => selectedFile.name));
+    });
 
     if (files.length > 0) {
       setSkipped(false);
@@ -469,7 +475,7 @@ export const CompressPDF: React.FC = () => {
         <button
           type="button"
           onClick={openPreview}
-          disabled={!analysis.done || status.isProcessing}
+          disabled={!analysis.done || status.isProcessing || notPdfNames.length > 0}
           className="tk-chip chef-pressable"
         >
           <Eye aria-hidden size={16} />{t("compress-pdf.preview.74b76f")}</button>
@@ -593,7 +599,14 @@ export const CompressPDF: React.FC = () => {
 
   // One line (D10): analysing; the estimate lives in the quality section.
   // A file that cannot shrink says so here, and how to make it smaller (T-01).
-  const notice = !analysis.done
+  const notice = notPdfNames.length > 0 ? (
+    <Notice tone="error" role="alert">
+      {files.length === 1
+        ? t('error.pdfNotPdf')
+        : notPdfNames.map((name) => <span key={name} className="block">{t('error.pdfNotPdfNamed', { v0: name })}</span>)}
+    </Notice>
+  )
+    : !analysis.done
     ? <Notice tone="pending">{t("compress-pdf.analysing.095f29")}</Notice>
     : skipped ? (
       <Notice tone="caution" role="status">
@@ -641,7 +654,7 @@ export const CompressPDF: React.FC = () => {
     <button
       type="button"
       onClick={openPreview}
-      disabled={!analysis.done || status.isProcessing}
+      disabled={!analysis.done || status.isProcessing || notPdfNames.length > 0}
       title={t("compress-pdf.preview.74b76f").trim()}
       className="tk-btn chef-pressable"
     >
@@ -690,7 +703,7 @@ export const CompressPDF: React.FC = () => {
       notice={notice}
       secondary={previewButton}
       onRun={() => void executeCompression(false)}
-      runDisabled={status.isProcessing || !analysis.done}
+      runDisabled={status.isProcessing || !analysis.done || notPdfNames.length > 0}
       runLabel={runLabel}
       progress={progress}
       toast={toast}

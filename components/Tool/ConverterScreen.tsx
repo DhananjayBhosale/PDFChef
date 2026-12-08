@@ -33,7 +33,7 @@ export const ConverterScreen: React.FC<{
   caution?: string;
   /** One-tap choices under the sentence (a two-way choice drawn at rest). */
   chips?: React.ReactNode;
-  /** The error's heading ("That did not work", or the refusal's own). */
+  /** The error's heading ("That did not work", or the refusal's own). Empty: the error line stands alone. */
   errorTitle: string;
   /** The error is a refusal: Try again would only fail again, so "Choose another" leads. */
   refused: boolean;
@@ -80,7 +80,7 @@ export const ConverterScreen: React.FC<{
   const notice = status.error
     ? (
       <Notice tone="error" role="alert">
-        <span className="tk-notice-title">{errorTitle}</span>
+        {errorTitle && <span className="tk-notice-title">{errorTitle}</span>}
         <ErrorText text={status.error} />
       </Notice>
     )
