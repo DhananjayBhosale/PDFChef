@@ -75,6 +75,9 @@ async function checks(page) {
       if (out.clipped.length >= 15 && out.offscreen.length >= 15) break;
       if (!(el instanceof HTMLElement) || !visible(el)) continue;
       if (el.closest('.sr-only, [aria-hidden="true"]')) continue;
+      // Visually hidden on purpose (a word kept only as an accessible name, e.g. Tools as an icon).
+      const hidden = getComputedStyle(el);
+      if (hidden.position === 'absolute' && el.offsetWidth <= 1 && el.offsetHeight <= 1) continue;
       const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       const s = getComputedStyle(el);
       if (ownText && (s.overflowX === 'hidden' || s.overflowX === 'clip' || s.overflow === 'hidden')) {
