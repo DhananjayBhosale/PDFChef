@@ -51,6 +51,13 @@
     "bench:browser": "node scripts/run-browser-benchmarks.mjs",
     "bench:build": "node scripts/collect-build-metrics.mjs",
     "bench:report": "node scripts/write-benchmark-report.mjs",
+    "baseline:fixtures": "node scripts/baseline/fixtures.mjs",
+    "baseline:serve": "node scripts/baseline/serve-h2.mjs",
+    "baseline:routes": "node scripts/baseline/routes.mjs",
+    "baseline:ops": "node scripts/baseline/operations.mjs",
+    "baseline:flows": "node scripts/baseline/tool-flows.mjs",
+    "baseline:screens": "node scripts/baseline/screens.mjs",
+    "baseline:chunks": "node scripts/baseline/chunk-composition.mjs",
     "test:unit": "node --experimental-strip-types --test tests/**/*.test.ts",
     "test:browser:edit-pdf:shared-forms": "node scripts/verify-native-text-shared-forms.mjs",
     "test:browser:edit-pdf:trailing-blank": "node scripts/verify-native-text-trailing-blank.mjs",
@@ -104,7 +111,8 @@
     "postcss": "^8.5.26",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.8.2",
-    "vite": "^8.2.2"
+    "vite": "^8.2.2",
+    "web-vitals": "^5.3.0"
   },
   "overrides": {
     "dompurify": "3.4.16"
