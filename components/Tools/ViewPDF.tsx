@@ -533,6 +533,8 @@ export const ViewPDF: React.FC = () => {
   const key = 'tk-rkey chef-pressable chef-hit';
   // A file that could not be opened has nothing to download or zoom (T-09).
   const unreadable = Boolean(status.error && !pdfDoc && !needsPassword);
+  // Zoom has nothing to act on until there are pages: not for an unreadable file, nor behind the password prompt.
+  const noPages = unreadable || (needsPassword && !pdfDoc);
   const zoomCluster = <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={MAX_ZOOM} bare dense className="tk-rzoom" />;
   const gutter = wide ? 64 : 24;
 
@@ -609,8 +611,8 @@ export const ViewPDF: React.FC = () => {
             >
               <Download aria-hidden size={18} />
             </button>}
-            {wide && !unreadable && <span aria-hidden className="tk-rsep" />}
-            {wide && !unreadable && zoomCluster}
+            {wide && !noPages && <span aria-hidden className="tk-rsep" />}
+            {wide && !noPages && zoomCluster}
           </div>
           {/* Tablet and desktop: Recent and Settings before the Tools menu, as on every tool header (research r1, r2). */}
           {links && <span aria-hidden className="tk-rsep" />}
@@ -768,7 +770,7 @@ export const ViewPDF: React.FC = () => {
       </main>
 
       {/* Phone: zoom floats at the bottom centre and steps aside while reading down. */}
-      {!wide && !unreadable && (
+      {!wide && !noPages && (
         <div
           ref={floatRef}
           className="tk-rfloat"
