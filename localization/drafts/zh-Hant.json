@@ -1884,6 +1884,7 @@
   },
   "make-fillable.message.477c22095a": "第 {v0} 頁，共 {v1} 頁",
   "make-fillable.message.c517d2ca8e": "第 {v0} 頁上的欄位",
+  "make-fillable.fieldsChip": "欄位",
   "make-pdf.message.93ad0d32b8": {
     "other": "已掃描 {count} 頁"
   },

@@ -1921,6 +1921,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "ページ {v0} / {v1}",
   "make-fillable.message.c517d2ca8e": "{v0}ページのフィールド",
+  "make-fillable.fieldsChip": "フィールド",
   "make-pdf.message.93ad0d32b8": {
     "other": "{count}ページをスキャンしました"
   },

@@ -1945,6 +1945,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "Page {v0} of {v1}",
   "make-fillable.message.c517d2ca8e": "Fields on page {v0}",
+  "make-fillable.fieldsChip": "Fields",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} page scanned",
     "other": "{count} pages scanned"

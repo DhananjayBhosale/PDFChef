@@ -1921,6 +1921,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "第 {v0} 页，共 {v1} 页",
   "make-fillable.message.c517d2ca8e": "第 {v0} 页上的字段",
+  "make-fillable.fieldsChip": "字段",
   "make-pdf.message.93ad0d32b8": {
     "other": "已扫描 {count} 页"
   },

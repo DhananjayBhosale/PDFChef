@@ -1970,6 +1970,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "{v1} में से पेज {v0}",
   "make-fillable.message.c517d2ca8e": "पेज {v0} पर मौजूद फ़ील्ड",
+  "make-fillable.fieldsChip": "फ़ील्ड",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} पेज स्कैन किया गया",
     "other": "{count} पेज स्कैन किए गए"

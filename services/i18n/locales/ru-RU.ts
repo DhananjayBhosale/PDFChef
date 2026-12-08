@@ -2000,6 +2000,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "Страница {v0} из {v1}",
   "make-fillable.message.c517d2ca8e": "Поля на странице {v0}",
+  "make-fillable.fieldsChip": "Поля",
   "make-pdf.message.93ad0d32b8": {
     "one": "Отсканирована {count} страница",
     "few": "Отсканировано {count} страницы",

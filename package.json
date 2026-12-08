@@ -74,6 +74,7 @@
     "test:browser:reader-zoom": "node scripts/verify-reader-zoom-scroll.mjs",
     "test:browser:worker-lease": "node scripts/verify-pdf-worker-lease.mjs",
     "test:browser:intake-messages": "node scripts/verify-file-intake-messages.mjs",
+    "test:browser:fill-chip": "node scripts/verify-fill-fields-chip.mjs",
     "test:browser:all": "node scripts/run-browser-checks.mjs"
   },
   "dependencies": {

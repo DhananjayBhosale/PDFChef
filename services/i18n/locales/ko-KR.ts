@@ -1888,6 +1888,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "{v1}페이지 중 {v0}페이지",
   "make-fillable.message.c517d2ca8e": "{v0}페이지의 필드",
+  "make-fillable.fieldsChip": "필드",
   "make-pdf.message.93ad0d32b8": {
     "other": "{count}페이지 스캔됨"
   },

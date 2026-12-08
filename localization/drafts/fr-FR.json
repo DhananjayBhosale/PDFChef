@@ -2015,6 +2015,7 @@
   },
   "make-fillable.message.477c22095a": "Page {v0} sur {v1}",
   "make-fillable.message.c517d2ca8e": "Champs sur la page {v0}",
+  "make-fillable.fieldsChip": "Champs",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} page numérisée",
     "many": "{count} pages numérisées",

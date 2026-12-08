@@ -2002,6 +2002,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "Strona {v0} z {v1}",
   "make-fillable.message.c517d2ca8e": "Pola na stronie {v0}",
+  "make-fillable.fieldsChip": "Pola",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} zeskanowana strona",
     "few": "{count} zeskanowane strony",
