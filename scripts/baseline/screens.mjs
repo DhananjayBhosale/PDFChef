@@ -350,7 +350,9 @@ if (pass === 'main' || pass === 'all') {
       if (wanted({ screen: 'recent' })) {
         units.push({ screen: 'recent', route: '/recent', vp, theme, settings: { keepLocalHistory: true }, run: async (ctx) => {
           await attempt(ctx, 'populated', async () => {
-            for (const route of ['/compress', '/rotate']) {
+            // Tools whose main action always makes a copy of the QA file (Compress may keep the
+            // original when it is already small; Rotate waits for a turn).
+            for (const route of ['/page-numbers', '/watermark']) {
               await goto(ctx.page, route);
               await loadFiles(ctx.page, [qaPdf]);
               await settle(ctx.page, 600);

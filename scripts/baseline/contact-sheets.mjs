@@ -10,6 +10,7 @@
 import fs from 'node:fs/promises';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { root } from '../lib/tool-ui.mjs';
 
@@ -50,11 +51,13 @@ for (const [key, list] of [...groups.entries()].sort()) {
       if (c.checks?.overflowX) flags.push('overflow-x');
       if (c.checks?.offscreen?.length) flags.push(`offscreen ${c.checks.offscreen.length}`);
       if (c.checks?.clipped?.some((x) => !x.endsWith('(ellipsis)'))) flags.push('clipped');
-      const src = `file:///${path.join(dir, c.file).replace(/\\/g, '/')}`;
+      const src = pathToFileURL(path.join(dir, c.file)).href;
       return `<figure><div class="n">${start + i + 1}</div><img src="${src}"><figcaption><b>${c.screen}</b> · ${c.state}<br>${c.vp} · ${c.theme}${c.extra ? ` · ${c.extra}` : ''}${flags.length ? `<br><span class="f">${flags.join(', ')}</span>` : ''}</figcaption></figure>`;
     }).join('');
     await page.setViewportSize({ width: cols * (tileWidth + 12) + 12, height: 800 });
-    await page.setContent(`<!doctype html><style>
+    // A file page, not setContent: about:blank may not load file:// images.
+    const sheetHtml = path.join(sheetDir, '_sheet.html');
+    await fs.writeFile(sheetHtml, `<!doctype html><meta charset="utf-8"><style>
       body{margin:0;padding:6px;background:#2b2b2b;font:12px/1.3 system-ui,sans-serif;color:#eee}
       h1{font-size:14px;margin:2px 6px 8px}
       .g{display:grid;grid-template-columns:repeat(${cols},${tileWidth}px);gap:12px;padding:0 6px}
@@ -62,6 +65,7 @@ for (const [key, list] of [...groups.entries()].sort()) {
       img{width:100%;display:block;max-height:${phone ? 520 : 600}px;object-fit:cover;object-position:top}
       figcaption{padding:4px 6px}.f{color:#ff9b7a}.n{position:absolute;top:4px;left:4px;background:#000c;padding:1px 5px;border-radius:3px}
     </style><h1>${run} · ${key} · sheet ${index} (${chunk.length})</h1><div class="g">${tiles}</div>`);
+    await page.goto(pathToFileURL(sheetHtml).href);
     await page.waitForFunction(() => [...document.images].every((img) => img.complete));
     await page.screenshot({ path: path.join(sheetDir, name), fullPage: true, type: 'jpeg', quality: 80 });
     sheets.push({ name, key, ids: chunk.map((c) => c.id) });
