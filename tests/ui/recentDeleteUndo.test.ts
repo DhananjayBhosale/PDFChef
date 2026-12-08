@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test, { after, before } from 'node:test';
 import type { RecentRecord, StoredCollection } from '../../services/domain/workspaceModels.ts';
 
@@ -38,10 +38,10 @@ before(async () => {
       lib: { entry: resolve(root, 'components/Pages/RecentPage.tsx'), formats: ['es'], fileName: 'recent-page' },
       // Bundle this product's own modules, leave every package where it is so
       // the built file resolves React from the repository's node_modules.
-      rollupOptions: { external: (id: string) => !id.startsWith('.') && !id.startsWith('/') },
+      rollupOptions: { external: (id: string) => !id.startsWith('.') && !isAbsolute(id) },
     },
   });
-  page = (await import(resolve(outDir, 'recent-page.js'))) as RecentPageModule;
+  page = (await import(pathToFileURL(resolve(outDir, 'recent-page.js')).href)) as RecentPageModule;
 });
 
 after(() => rmSync(outDir, { recursive: true, force: true }));

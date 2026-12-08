@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test, { after, before } from 'node:test';
 import english from '../../services/i18n/en-US.ts';
 import type {
@@ -42,10 +42,10 @@ before(async () => {
       write: true,
       target: 'node22',
       lib: { entry: resolve(root, 'hooks/useAppearance.tsx'), formats: ['es'], fileName: 'appearance' },
-      rollupOptions: { external: (id: string) => !id.startsWith('.') && !id.startsWith('/') },
+      rollupOptions: { external: (id: string) => !id.startsWith('.') && !isAbsolute(id) },
     },
   });
-  appearance = (await import(resolve(outDir, 'appearance.js'))) as AppearanceModule;
+  appearance = (await import(pathToFileURL(resolve(outDir, 'appearance.js')).href)) as AppearanceModule;
 });
 
 after(() => rmSync(outDir, { recursive: true, force: true }));

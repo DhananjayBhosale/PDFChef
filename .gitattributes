@@ -1,0 +1,8 @@
+# Check text files out with LF on every OS. The Content-Security-Policy hashes of the
+# inline scripts in index.html, and several byte-frozen tests, are computed over LF text.
+# Git for Windows defaults to core.autocrlf=true, and a CRLF checkout silently breaks both
+# (the built page's inline scripts no longer match their hashes).
+* text=auto eol=lf
+
+# The Gradle wrapper for Windows is stored with CRLF; leave it exactly as it is.
+*.bat -text
