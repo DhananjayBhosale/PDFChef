@@ -12,7 +12,7 @@ const font = await pdf.embedFont(StandardFonts.Helvetica);
 for (let n = 1; n <= 48; n++) pdf.addPage([300, 420]).drawText(`Preview control page ${n}`, { x: 24, y: 370, size: 16, font });
 const fixture = { name: 'previews-48.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
 const results = [];
-const phases = new Set((process.env.PDF_CHEF_PREVIEW_CASES || 'tools,failure,locales,api,iphone').split(','));
+const phases = new Set((process.env.PDF_CHEF_PREVIEW_CASES || 'tools,drawing,failure,locales,api,iphone').split(','));
 const browser = await chromium.launch();
 const engines = [browser];
 const contexts = [];
@@ -100,6 +100,53 @@ try {
     await context.close();
   }
 
+  // Rotate, Split and Delete Pages show a long file's pages as they are drawn. Mid-draw the progress
+  // card stays in view above them, the drawn tiles cannot be pressed, and Rotate's tiles do not look
+  // selected (that would read as a finished screen). 120 pages on a 6x slower CPU keep it mid-draw.
+  if (phases.has('drawing')) {
+    const long = await PDFDocument.create();
+    const longFont = await long.embedFont(StandardFonts.Helvetica);
+    for (let n = 1; n <= 120; n++) {
+      const sheet = long.addPage([595, 842]);
+      sheet.drawText(`Drawing check page ${n}`, { x: 48, y: 760, size: 28, font: longFont });
+      for (let line = 0; line < 30; line++) sheet.drawText(`Running text for the drawing check, line ${line}`, { x: 48, y: 700 - line * 20, size: 11, font: longFont });
+    }
+    const longFile = { name: 'pages-120.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await long.save()) };
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1280, height: 800 }]) for (const route of ['/rotate', '/split', '/delete-pages']) {
+      const { context, page } = await setup({ viewport, deviceScaleFactor: 1 });
+      const cdp = await context.newCDPSession(page);
+      await page.goto(origin + route, { waitUntil: 'networkidle' });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await page.locator('input[type=file]').first().setInputFiles(longFile);
+      const tiles = 'main .tk-peekbox';
+      await page.waitForFunction((tiles) => document.querySelector('[data-pdf-loading-progress]') && document.querySelectorAll(`${tiles} img`).length >= 8, tiles, { timeout: 120_000 });
+      const mid = await page.evaluate((tiles) => {
+        const card = document.querySelector('[data-pdf-loading-progress]').getBoundingClientRect();
+        const boxes = [...document.querySelectorAll(tiles)];
+        const control = (box) => box.querySelector('[role=button], button');
+        return {
+          cardTop: card.top, cardBottom: card.bottom, height: innerHeight,
+          drawn: boxes.length,
+          enabled: boxes.filter((box) => { const c = control(box); return c && !c.disabled && c.getAttribute('aria-disabled') !== 'true'; }).length,
+          pressed: boxes.filter((box) => control(box)?.getAttribute('aria-pressed') === 'true').length,
+        };
+      }, tiles);
+      await page.screenshot({ path: `${output}/drawing-${route.slice(1)}-${viewport.width}.png` });
+      assert(mid.cardTop >= 0 && mid.cardBottom <= mid.height, `${route} ${viewport.width}: the progress card is in view mid-draw (${Math.round(mid.cardTop)}–${Math.round(mid.cardBottom)} of ${mid.height})`);
+      assert(mid.drawn >= 8 && mid.drawn < 120, `${route} ${viewport.width}: tiles shown as they are drawn (${mid.drawn})`);
+      assert.equal(mid.enabled, 0, `${route} ${viewport.width}: no tile can be pressed mid-draw`);
+      if (route === '/rotate') assert.equal(mid.pressed, 0, 'Rotate: tiles do not look selected while drawing');
+      const before = await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed');
+      await page.locator(tiles).first().click({ force: true });
+      assert.equal(await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed'), before, `${route}: a press mid-draw changes nothing`);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await page.waitForFunction(() => !document.querySelector('[data-pdf-loading-progress]'), null, { timeout: 180_000 });
+      assert.equal(await page.locator(`${tiles} img`).count(), 120);
+      pass(`${route} at ${viewport.width}: ${mid.drawn} of 120 pages drawn with the progress card in view, tiles locked until ready`);
+      await context.close();
+    }
+  }
+
   // A failed worker is a terminal error, not an endless progress animation.
   if (phases.has('failure')) {
     const { context, page } = await setup();
@@ -122,6 +169,15 @@ try {
     await open(page, '/reorder');
     await completed(page, '/reorder');
     await context.route(/pdf\.worker/i, route => new URL(route.request().url()).searchParams.has('url') ? route.continue() : route.abort());
+    // Documents share one PDF.js worker that is already running, so blocking its script no longer
+    // fails the next open: make the running worker refuse the document request instead.
+    await page.evaluate(() => {
+      const send = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, ...rest) {
+        if (message && message.action === 'GetDocRequest') throw new Error('Simulated worker failure');
+        return send.call(this, message, ...rest);
+      };
+    });
     await page.getByRole('button', { name: /Preview page 1$/ }).click();
     await page.getByRole('dialog').getByText('Failed to load PDF.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('dialog').getByRole('progressbar').count(), 0);
@@ -163,7 +219,7 @@ try {
       try {
         const controller = new AbortController();
         try {
-          await getPdfPagePreviews(file, { limit: 4, signal: controller.signal, onProgress: value => { progress.push(value); if (value.completed === 2) controller.abort(); } });
+          await getPdfPagePreviews(file, { limit: 6, signal: controller.signal, onProgress: value => { progress.push(value); if (value.completed === 4) controller.abort(); } });
         } catch (error) { aborted = error.name === 'AbortError'; }
         const abortCreated = [...created], abortRevoked = [...revoked];
         let encodedPages = 0;
@@ -180,9 +236,10 @@ try {
       }
     }, fixture.buffer.toString('base64'));
     assert.equal(outcome.aborted, true);
-    assert.deepEqual(outcome.progress, [0, 1, 2].map(completed => ({ completed, total: 4 })));
+    // Progress comes at the paints only (first page, then every fourth), not after every page.
+    assert.deepEqual(outcome.progress, [0, 1, 4].map(completed => ({ completed, total: 6 })));
     assert.deepEqual(outcome.abortRevoked, outcome.abortCreated);
-    assert.equal(outcome.abortCreated.length, 2);
+    assert.equal(outcome.abortCreated.length, 4);
     assert.equal(outcome.failed, true);
     assert.deepEqual(outcome.failureRevoked, outcome.failureCreated);
     assert.equal(outcome.failureCreated.length, 1);

@@ -81,6 +81,11 @@ export function namedPdfError(error: unknown, fileName: string): unknown {
   return named;
 }
 
+/** Whether a chosen file starts like a PDF: read on choose, so a tool says "not a PDF" before its run. */
+export async function fileHasPdfHeader(file: Blob): Promise<boolean> {
+  return hasPdfHeader(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+}
+
 /** pdf.js accepts a header anywhere in the first kilobyte. A file with none there was never a PDF. */
 export function hasPdfHeader(bytes: Uint8Array): boolean {
   const last = Math.min(bytes.length, 1024) - 5;

@@ -17,6 +17,7 @@ import {
 } from './pdfCompressionConfig';
 import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
 import { getPdfRenderScale } from './pdfPageGeometry';
+import { createWorkerLease, openOnLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
 
@@ -53,6 +54,32 @@ const pdfjsResourceOptions = {
   // 300 dpi A4 scan is under 9 megapixels, so ordinary scans are untouched; only outsized photos
   // stop costing hundreds of megabytes of pixels on a phone.
   canvasMaxAreaInBytes: 64 * 1024 * 1024,
+};
+
+/**
+ * Every document opens on one shared PDF.js worker. Without `worker`, getDocument starts a new
+ * Web Worker per document and loads the worker script into it again (about 300 ms per open on
+ * a desktop). Handed in explicitly, the worker is not destroyed with the document (PDF.js only
+ * destroys a worker it created), so closing one screen's document never affects another's.
+ * The worker ends 30 s after the last document closes.
+ */
+const pdfjsWorkers = createWorkerLease(() => new pdfjs.PDFWorker(), 30_000);
+
+/**
+ * An open or close still running after this long is treated as stuck: its worker is retired and
+ * later documents start on a fresh one. Opening even a 150-page, 34 MB file takes a few seconds on
+ * a slow phone, and a slow open is not harmed: it finishes on the worker it has.
+ */
+const WORKER_STALL_MS = 15_000;
+
+/** getDocument on the shared worker. `release` must run once, after the task is destroyed. */
+const openDocumentTask = (params: Record<string, unknown>) => {
+  const { task, release } = openOnLease(
+    pdfjsWorkers,
+    (worker) => pdfjs.getDocument({ ...params, worker }),
+    WORKER_STALL_MS,
+  );
+  return { loadingTask: task, release };
 };
 
 const pdfDocumentCache = new WeakMap<File, Promise<any>>();
@@ -116,7 +143,7 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
   const data = await readPdfBytes(file);
   // Checked before the bytes move to the worker: pdf.js reports a JPEG and a damaged PDF alike.
   const startsLikePdf = hasPdfHeader(data);
-  const loadingTask = pdfjs.getDocument({ data, ...pdfjsResourceOptions });
+  const { loadingTask, release } = openDocumentTask({ data, ...pdfjsResourceOptions });
   try {
     const doc = await loadingTask.promise;
     let destroyed = false;
@@ -126,7 +153,11 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
         if (destroyed) return;
         destroyed = true;
         onDestroy?.();
-        await loadingTask.destroy();
+        try {
+          await loadingTask.destroy();
+        } finally {
+          release();
+        }
       },
     });
     return doc;
@@ -135,6 +166,8 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
       await loadingTask.destroy();
     } catch {
       // Preserve the document-opening error; cleanup failure is secondary.
+    } finally {
+      release();
     }
     if (startsLikePdf || classifyPdfError(error) !== 'unreadable') throw error;
     const notPdf = new LocalizedError('error.pdfNotPdf');
@@ -230,7 +263,7 @@ export const loadEditablePDFDocument = async (file: File) => {
   if (cached) return cached;
 
   const next = (async () => {
-    const loadingTask = pdfjs.getDocument({
+    const { loadingTask, release } = openDocumentTask({
       data: await readPdfBytes(file),
       ...pdfjsResourceOptions,
       fontExtraProperties: true,
@@ -238,7 +271,19 @@ export const loadEditablePDFDocument = async (file: File) => {
       // unable to check whether the face it wants is actually available.
       useSystemFonts: false,
     });
-    const doc = await loadingTask.promise;
+    let doc;
+    try {
+      doc = await loadingTask.promise;
+    } catch (error) {
+      try {
+        await loadingTask.destroy();
+      } catch {
+        // Preserve the opening error; cleanup failure is secondary.
+      } finally {
+        release();
+      }
+      throw error;
+    }
     let destroyed = false;
     Object.defineProperty(doc, 'destroy', {
       configurable: true,
@@ -246,7 +291,11 @@ export const loadEditablePDFDocument = async (file: File) => {
         if (destroyed) return;
         destroyed = true;
         editablePdfDocumentCache.delete(file);
-        await loadingTask.destroy();
+        try {
+          await loadingTask.destroy();
+        } finally {
+          release();
+        }
       },
     });
 
@@ -266,7 +315,7 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
     throw new LocalizedError("pdf-browser.password.is.required.7aeae1");
   }
 
-  const loadingTask = pdfjs.getDocument({
+  const { loadingTask, release } = openDocumentTask({
     data: await readPdfBytes(file),
     ...pdfjsResourceOptions,
     password: exactPassword,
@@ -279,6 +328,8 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
       await loadingTask.destroy();
     } catch {
       // Preserve the password/opening error; cleanup failure is secondary.
+    } finally {
+      release();
     }
     throw error;
   }
@@ -288,7 +339,11 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
     value: async () => {
       if (destroyed) return;
       destroyed = true;
-      await loadingTask.destroy();
+      try {
+        await loadingTask.destroy();
+      } finally {
+        release();
+      }
     },
   });
   return doc;
@@ -322,7 +377,20 @@ export interface PdfPreviewProgress { completed: number; total: number; }
 
 export const getPdfPagePreviews = async (
   file: File,
-  options?: { limit?: number; scale?: number; signal?: AbortSignal; onProgress?: (progress: PdfPreviewProgress) => void },
+  options?: {
+    limit?: number;
+    scale?: number;
+    signal?: AbortSignal;
+    onProgress?: (progress: PdfPreviewProgress) => void;
+    /**
+     * The previews drawn so far, so a grid can show pages while the rest are drawn: after 1 and 4
+     * pages, then each time the count doubles (8, 16, 32...). Each call re-renders the whole grid,
+     * so calling it every few pages made a 120-page file 45% slower to finish on a slow phone;
+     * doubling fills the first screens early for a handful of renders. The URLs stay owned by this
+     * batch: they are the start of the array it resolves with, and are revoked if it is aborted or fails.
+     */
+    onDrawn?: (previews: readonly string[]) => void;
+  },
 ): Promise<string[]> => {
   options?.signal?.throwIfAborted();
   // A preview batch owns its worker. The shared cache has other consumers whose documents
@@ -335,14 +403,23 @@ export const getPdfPagePreviews = async (
     const pageLimit = options?.limit ? Math.min(pdf.numPages, options.limit) : pdf.numPages;
     const scale = options?.scale ?? 0.3;
     options?.onProgress?.({ completed: 0, total: pageLimit });
+    let nextDrawn = 1;
     for (let index = 0; index < pageLimit; index += 1) {
       options?.signal?.throwIfAborted();
       const page = await pdf.getPage(index + 1);
       // Never above the page canvas cap: an A0 or larger page asked for more canvas than a phone has (s4-04).
       const { blob } = await renderPageToBlob(page, getPdfRenderScale(page, scale), 'image/jpeg', 0.7, options?.signal);
       previews.push(URL.createObjectURL(blob));
-      options?.onProgress?.({ completed: index + 1, total: pageLimit });
+      // Progress only at the paints (the first page, every fourth, the last): each report
+      // re-renders the screen, and once pages are drawn that means the whole grid.
+      if (index === 0 || (index + 1) % 4 === 0 || index + 1 === pageLimit) {
+        options?.onProgress?.({ completed: index + 1, total: pageLimit });
+      }
       // Paint the first completed preview, then keep the existing four-page yield cadence.
+      if (previews.length === nextDrawn && previews.length < pageLimit) {
+        options?.onDrawn?.(previews.slice());
+        nextDrawn = previews.length < 4 ? 4 : previews.length * 2;
+      }
       if (index === 0 || (index + 1) % 4 === 0) await nextFrame();
     }
     options?.signal?.throwIfAborted();

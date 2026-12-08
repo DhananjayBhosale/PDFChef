@@ -125,7 +125,9 @@ const cutShort = (el: HTMLElement) => (el.scrollWidth > el.clientWidth + 1 || el
 /**
  * Desktop: Recent and Settings show their words while the header row has room. When the words
  * would cut the tool's name or the file name short (1024 px, German, Largest text), they show only
- * their icons (level 1); still cut, Tools too (level 2, as on a phone). Names never change. The
+ * their icons (level 1); still cut, Tools too (level 2, as on a phone); still cut (a tablet in
+ * portrait, 768–834 px, whose touch targets are wider), "Choose another file" shows the phone's
+ * folder icon (level 3). Names never change. The
  * ref goes on the links' own <nav>, a child of the row. A new row width, a new name or the fonts
  * arriving try the words again.
  */
@@ -156,7 +158,7 @@ export const useNavFit = (wide: boolean) => {
       names.current = key;
       if (level) { setLevel(0); return; }
     }
-    if (level < 2 && els.some(cutShort)) setLevel(level + 1);
+    if (level < 3 && els.some(cutShort)) setLevel(level + 1);
   });
   return { ref, level: wide ? level : 0 };
 };
@@ -452,9 +454,15 @@ export const ChangeFile: React.FC<{
       aria-label={wide ? undefined : label}
       title={asText ? undefined : label}
       data-tk-change=""
-      className={wide ? 'tk-change chef-pressable' : asText ? 'tk-change tk-change-text chef-pressable' : 'tk-change tk-change-word chef-pressable'}
+      className={wide ? 'tk-change tk-change-wide chef-pressable' : asText ? 'tk-change tk-change-text chef-pressable' : 'tk-change tk-change-word chef-pressable'}
     >
-      {asText ? (wide ? label : (
+      {asText ? (wide ? (
+        // The words; the phone's icon only when the header is still too long (useNavFit level 3).
+        <>
+          {cancels ? <X aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" /> : <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />}
+          <span>{label}</span>
+        </>
+      ) : (
         // A short word on a phone ("Change", Japanese "別のファイルを選択") still gives way to
         // its icon when the header row is too long, like the longer labels do.
         <>

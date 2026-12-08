@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from 'pdf-lib';
+import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from 'pdf-lib';
 
 // Hidden info: the document information dictionary, XMP packets and catalog actions. Kept apart
 // from pdfDocument.ts (which needs the browser) so the removal is checked by a unit test.
@@ -57,6 +57,9 @@ export interface HiddenInfoItem { key: HiddenInfoKey; value: string | Date | tru
 export const readHiddenInfo = async (source: Blob | Uint8Array): Promise<HiddenInfoItem[]> => {
   const bytes = source instanceof Uint8Array ? source : await source.arrayBuffer();
   const pdfDoc = await PDFDocument.load(bytes, { updateMetadata: false, ignoreEncryption: true });
+  // An encrypted file's strings are ciphertext and its run fails as locked: say so before the run,
+  // not that it has no hidden info.
+  if (pdfDoc.isEncrypted) throw new EncryptedPDFError();
   const text = (value: string | undefined) => (value ?? '').trim();
   const items: HiddenInfoItem[] = [];
   const add = (key: HiddenInfoKey, value: string | Date | true | undefined) => {

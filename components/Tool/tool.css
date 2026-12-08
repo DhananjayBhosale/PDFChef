@@ -97,8 +97,15 @@
 }
 .tk-navlink + .tk-tools { margin-inline-start: 6px; }
 /* Still too long with the links' icons alone: Tools shows only its icon too, as on a phone. */
-.tk-topnav[data-fit="2"] .tk-tools > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.tk-topnav[data-fit="2"] .tk-tools { padding-inline: 12px; min-width: 48px; justify-content: center; }
+.tk-topnav:is([data-fit="2"], [data-fit="3"]) .tk-tools > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.tk-topnav:is([data-fit="2"], [data-fit="3"]) .tk-tools { padding-inline: 12px; min-width: 48px; justify-content: center; }
+/* Still too long after that (a tablet in portrait): "Choose another file" shows the phone's folder
+   icon; its words stay its name. */
+.tk-change-wide { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tk-change-wide > .tk-change-compact { display: none; }
+.tk-top-row:has(> .tk-topnav[data-fit="3"]) .tk-change-wide { min-width: 48px; }
+.tk-top-row:has(> .tk-topnav[data-fit="3"]) .tk-change-wide > .tk-change-compact { display: block; }
+.tk-top-row:has(> .tk-topnav[data-fit="3"]) .tk-change-wide > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (hover: hover) { .tk-navlink:hover { background: var(--surface-sunken); color: var(--text-primary); } }
 
 .tk-back {
@@ -1868,7 +1875,9 @@
   .tk-tool[data-kind="file"]:not(.tk-hidinfo-tool) .tk-canvas .tk-filepreview-page { padding: 0; border-radius: 0; background: transparent; }
 }
 .tk-tool[data-kind="form"] .tk-split-main > .tk-cardstage { align-content: start; min-height: 0; padding-block: 0; }
-.tk-tool[data-kind="form"] .tk-split-main > .tk-filepreview .tk-filepreview-page { overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* Remove hidden info too: with an auto row, the page's max-height had nothing to resolve against
+   and a portrait page ran past its panel and under the action bar on a short wide screen. */
+.tk-tool:is([data-kind="form"], .tk-hidinfo-tool) .tk-split-main > .tk-filepreview .tk-filepreview-page { overflow: hidden; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 
 /* =========================== Phase 10–11: makers, editors and Compare === */
 

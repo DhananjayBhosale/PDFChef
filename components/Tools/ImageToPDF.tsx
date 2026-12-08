@@ -452,8 +452,11 @@ export const ImageToPDF: React.FC = () => {
     const node = canvasViewportRef.current;
     if (!node) return;
 
+    // The room inside the canvas's own padding, read from CSS: a tablet's narrow column keeps the
+    // wide padding, so a guess from the width made the page wider than the column.
     const updateWidth = () => {
-      setCanvasViewportWidth(node.clientWidth);
+      const style = getComputedStyle(node);
+      setCanvasViewportWidth(node.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
     };
 
     updateWidth();
@@ -588,8 +591,8 @@ export const ImageToPDF: React.FC = () => {
   // navigation above it and the tab bar below it.
 
   const activePage = pages.find(p => p.id === activeId);
-  const measuredCanvasWidth = canvasViewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 794);
-  const usableCanvasWidth = Math.max(240, measuredCanvasWidth - (measuredCanvasWidth < 640 ? 32 : 96));
+  const windowWidth = typeof window !== 'undefined' ? window.innerWidth : 794;
+  const usableCanvasWidth = Math.max(240, canvasViewportWidth || windowWidth - (windowWidth < 640 ? 32 : 96));
   const basePageWidth = Math.min(794, usableCanvasWidth);
   const renderedPageWidth = basePageWidth * zoom;
 

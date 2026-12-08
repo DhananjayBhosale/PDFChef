@@ -80,6 +80,8 @@ export const SplitPDF: React.FC = () => {
   const [activeJob, setActiveJob] = useState<ActiveJob>(null);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
+  // Pages drawn so far while the rest are drawn (owned by the preview batch, never revoked here).
+  const [drawnSoFar, setDrawnSoFar] = useState<readonly string[]>([]);
   const [previewError, setPreviewError] = useState('');
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
   // The scale the previews were drawn at, and the scale the grid's tiles ask for (plan 2.4).
@@ -111,6 +113,7 @@ export const SplitPDF: React.FC = () => {
     let cancelled = false;
     const controller = new AbortController();
     setPreviewProgress(null);
+    setDrawnSoFar([]);
 
     setPreviewError('');
     if (!file) {
@@ -130,18 +133,21 @@ export const SplitPDF: React.FC = () => {
       scale: PREVIEW_SCALES[0],
       signal: controller.signal,
       onProgress: (progress) => { if (!cancelled) setPreviewProgress(progress); },
+      onDrawn: (drawn) => { if (!cancelled) setDrawnSoFar(drawn); },
     })
       .then((urls) => {
         if (cancelled) {
           revokeObjectUrls(urls);
           return;
         }
+        setDrawnSoFar([]);
         setPreviews(urls);
         setLoadingPreviews(false);
       })
       .catch((error) => {
         if (cancelled) return;
         console.error('Failed to load previews', error);
+        setDrawnSoFar([]);
         setPreviewError(error instanceof Error && error.message ? localizeError(error) : t("split-pdf.the.pages.could.not.be.shown.you.33159a"));
         setLoadingPreviews(false);
       });
@@ -760,7 +766,7 @@ export const SplitPDF: React.FC = () => {
       <h2 id="split-pages-heading" className="tk-cap">{t("split-pdf.pages.to.include.225127")}</h2>
       {/* The slot shows the choice; this line speaks it when it changes. */}
       <p className="sr-only" role="status" aria-live="polite">{selectionSummary}</p>
-      {loadingPreviews ? <PDFLoadingProgress progress={previewProgress} /> : previewError ? (
+      {previewError && !loadingPreviews ? (
         <div role="status" className="flex flex-col items-center justify-center px-4 py-6 text-center">
           <p className="font-semibold text-[var(--text-primary)]">{t("split-pdf.page.previews.are.unavailable.318997")}</p>
           <p className="mt-1 max-w-measure text-sm text-[var(--text-secondary)]">{t("split-pdf.message.a68d961425", { v0: previewError })}</p>
@@ -771,23 +777,34 @@ export const SplitPDF: React.FC = () => {
           >
             <RefreshCw aria-hidden size={17} />{t("split-pdf.retry.previews.7e9483")}</button>
         </div>
-      ) : previews.length > 0 ? (
-        <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
-          {previews.map((url, index) => (
-            <div key={index} className="tk-peekbox" data-peek-page={index}>
-              <PageThumbnail
-                pageIndex={index}
-                imageUrl={url}
-                isSelected={selectedPageSet.has(index)}
-                onToggle={() => togglePage(index)}
-                disabled={status.isProcessing}
-              />
-              {preview.peek(index)}
-            </div>
-          ))}
-        </PageGrid>
       ) : (
-        <p className="tk-grid-state">{t("split-pdf.the.pages.could.not.be.shown.here.a4b115")}</p>
+        <>
+          {/* A long file shows its pages as they are drawn, dimmed until all are ready, under the
+              progress card, which stays in view for the whole wait. */}
+          {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
+          {(loadingPreviews ? drawnSoFar : previews).length > 0 ? (
+            <PageGrid
+              count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}
+              onFit={loadingPreviews ? undefined : onGridFit}
+              gestureRef={preview.pinchRef}
+            >
+              {(loadingPreviews ? drawnSoFar : previews).map((url, index) => (
+                <div key={index} className="tk-peekbox" data-peek-page={index}>
+                  <PageThumbnail
+                    pageIndex={index}
+                    imageUrl={url}
+                    isSelected={selectedPageSet.has(index)}
+                    onToggle={() => togglePage(index)}
+                    disabled={loadingPreviews || status.isProcessing}
+                  />
+                  {preview.peek(index)}
+                </div>
+              ))}
+            </PageGrid>
+          ) : !loadingPreviews && (
+            <p className="tk-grid-state">{t("split-pdf.the.pages.could.not.be.shown.here.a4b115")}</p>
+          )}
+        </>
       )}
     </>
   );

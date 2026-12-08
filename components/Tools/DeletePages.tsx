@@ -50,6 +50,8 @@ export const DeletePages: React.FC = () => {
   const [pagesToDelete, setPagesToDelete] = useState<number[]>([]);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
+  // Pages drawn so far while the rest are drawn (owned by the preview batch, never revoked here).
+  const [drawnSoFar, setDrawnSoFar] = useState<readonly string[]>([]);
   const [previewError, setPreviewError] = useState<{ title: string; detail?: string } | null>(null);
   const [rangeInput, setRangeInput] = useState('');
   // The typed range was rejected: the slot shows what was typed, in the error tone (A-015).
@@ -70,6 +72,7 @@ export const DeletePages: React.FC = () => {
     let cancelled = false;
     const controller = new AbortController();
     setPreviewProgress(null);
+    setDrawnSoFar([]);
 
     if (file) {
       setLoadingPreviews(true);
@@ -78,18 +81,21 @@ export const DeletePages: React.FC = () => {
         scale: PREVIEW_SCALES[0],
         signal: controller.signal,
         onProgress: (progress) => { if (!cancelled) setPreviewProgress(progress); },
+        onDrawn: (drawn) => { if (!cancelled) setDrawnSoFar(drawn); },
       })
         .then(urls => {
           if (cancelled) {
             revokeObjectUrls(urls);
             return;
           }
+          setDrawnSoFar([]);
           setPreviews(urls);
           setLoadingPreviews(false);
         })
         .catch((error) => {
           if (cancelled) return;
           console.error(error);
+          setDrawnSoFar([]);
           setPreviewError(pdfFailureNotice(error, t("delete-pages.the.pages.could.not.be.shown.choose.9884e4")));
           setLoadingPreviews(false);
         });
@@ -307,21 +313,31 @@ export const DeletePages: React.FC = () => {
       <h2 id="delete-pages-heading" className="sr-only">{title}</h2>
       {/* The sentence shows the choice; this line speaks today's messages when it changes. */}
       <p className="sr-only" role="status" aria-live="polite">{liveLine}</p>
-      {loadingPreviews ? <PDFLoadingProgress progress={previewProgress} /> : previewError ? (
+      {previewError && !loadingPreviews ? (
         <div className="tk-grid-state tk-grid-error">
           <p className="font-semibold"><ErrorText text={previewError.title} file={file?.file} /></p>
           {previewError.detail && <p className="mt-1 text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
           <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable mt-3">{t("delete-pages.choose.another.pdf.9434e3")}</button>
         </div>
       ) : (
-        <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
-          {previews.map((url, index) => {
+        <>
+        {/* A long file shows its pages as they are drawn, under the progress card, which stays in
+            view for the whole wait. */}
+        {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
+        {(!loadingPreviews || drawnSoFar.length > 0) && (
+        <PageGrid
+          count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}
+          onFit={loadingPreviews ? undefined : onGridFit}
+          gestureRef={preview.pinchRef}
+        >
+          {(loadingPreviews ? drawnSoFar : previews).map((url, index) => {
             const isMarked = pagesToDeleteSet.has(index);
             return (
               <div key={index} className="tk-peekbox" data-peek-page={index}>
               <button
                 type="button"
                 onClick={() => togglePage(index)}
+                disabled={loadingPreviews}
                 aria-pressed={isMarked}
                 aria-label={t("delete-pages.page.893387", { v0: isMarked ? t("delete-pages.restore.a76e13") : t("delete-pages.mark.d7cda0"), v1: index + 1 })}
                 data-marked={isMarked ? '' : undefined}
@@ -338,6 +354,8 @@ export const DeletePages: React.FC = () => {
             );
           })}
         </PageGrid>
+        )}
+        </>
       )}
     </>
   );

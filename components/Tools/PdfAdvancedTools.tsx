@@ -1,5 +1,5 @@
 import { t, formatNumber, formatPercent, type TranslationKey } from '../../services/i18n/core.ts';
-import { LocalizedError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, LocalizedError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
@@ -58,12 +58,14 @@ interface FileToolScreenProps {
   /** Beside the page on a wide screen, under it on a phone (Remove hidden info's list). */
   side?: React.ReactNode;
   className?: string;
+  /** The action is off for a file the tool already knows it cannot change (a locked file). */
+  runDisabled?: boolean;
 }
 
 /** The one-action file tools (plan 2.17): the file's first page, a statement, one notice line and the action. */
 const FileToolScreen: React.FC<FileToolScreenProps> = ({
   title, uploadLabel, statement, file, status, onFilesSelected, onReset, actionLabel, onAction, body, outcome, notice,
-  side, className,
+  side, className, runDisabled,
 }) => {
   useI18n();
   const statusNotice = useStatusNotice(status);
@@ -100,7 +102,7 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
       sentence={<Sentence template={statement} groupLabel={t('sentence.groupLabel', { tool: title })} disabled={status.isProcessing} />}
       notice={notice || noticeLine ? <>{notice}{noticeLine}</> : null}
       onRun={onAction}
-      runDisabled={status.isProcessing}
+      runDisabled={status.isProcessing || runDisabled}
       runLabel={(
         <>
           <Download aria-hidden size={18} />
@@ -146,6 +148,9 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
+  // A file with no PDF header is named as such when chosen, and the action is off, as in Watermark.
+  const [notPdf, setNotPdf] = useState(false);
+  const intakeRef = useRef(0);
 
   const handleFilesSelected = (files: File[]) => {
     const next = toPdfFile(files);
@@ -153,8 +158,12 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.choose.a.pdf.file.c2a7df") });
       return;
     }
+    const read = intakeRef.current + 1;
+    intakeRef.current = read;
     setStatus(idleStatus());
+    setNotPdf(false);
     setFile(next);
+    fileHasPdfHeader(next.file).then((ok) => { if (!ok && intakeRef.current === read) setNotPdf(true); }, () => undefined);
   };
 
   const handleTransform = async () => {
@@ -180,11 +189,15 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       status={status}
       onFilesSelected={handleFilesSelected}
       onReset={() => {
+        intakeRef.current += 1;
+        setNotPdf(false);
         setFile(null);
         setStatus(idleStatus());
       }}
       actionLabel={actionLabel}
       onAction={handleTransform}
+      notice={notPdf ? <Notice tone="error" role="alert">{t('error.pdfNotPdf')}</Notice> : undefined}
+      runDisabled={notPdf}
     />
   );
 };
@@ -212,7 +225,7 @@ const hiddenInfoValue = (item: HiddenInfoItem): string => (
  * What the file holds before the run, and what is gone after it (path to 9, part 2): read from the
  * chosen file, then again from the saved one. `left` is what the saved file still holds.
  */
-const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable?: boolean }> = ({ items, left, unreadable }) => {
+const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable?: 'locked' | boolean; file?: File }> = ({ items, left, unreadable, file }) => {
   useI18n();
   const headingId = useId();
   const saved = left !== null;
@@ -223,7 +236,7 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
       {items === null ? (
         <p className="tk-hidinfo-state">{t('metadata-pdf.reading.this.pdf.s.details.on.your.3b0103')}</p>
       ) : items.length === 0 ? (
-        <p className="tk-hidinfo-state">{unreadable ? t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c') : t('hiddenInfo.none')}</p>
+        <p className="tk-hidinfo-state" role={unreadable === 'locked' ? 'alert' : undefined}>{unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file} /> : unreadable ? t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c') : t('hiddenInfo.none')}</p>
       ) : (
         <dl className="tk-hidinfo-list">
           {items.map((item) => {
@@ -257,7 +270,7 @@ export const RemoveMetadataPDF: React.FC = () => {
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
   const [found, setFound] = useState<HiddenInfoItem[] | null>(null);
   const [left, setLeft] = useState<HiddenInfoItem[] | null>(null);
-  const [unreadable, setUnreadable] = useState(false);
+  const [unreadable, setUnreadable] = useState<'locked' | boolean>(false);
   const readRef = useRef(0);
 
   const choose = (files: File[]) => {
@@ -274,10 +287,10 @@ export const RemoveMetadataPDF: React.FC = () => {
     setLeft(null);
     setUnreadable(false);
     // A file pdf-lib cannot read lists nothing and says its details could not be read, never that
-    // it has no hidden info (s5-02). The run says why it cannot be cleaned.
+    // it has no hidden info (s5-02); a locked file says it is locked. The run says why it cannot be cleaned.
     readHiddenInfo(next.file).then(
       (items) => { if (readRef.current === read) setFound(items); },
-      () => { if (readRef.current === read) { setFound([]); setUnreadable(true); } },
+      (error) => { if (readRef.current === read) { setFound([]); setUnreadable(classifyPdfError(error) === 'locked' ? 'locked' : true); } },
     );
   };
 
@@ -318,7 +331,8 @@ export const RemoveMetadataPDF: React.FC = () => {
       actionLabel={t('pdf-advanced-tools.remove.hidden.info.fa4793')}
       onAction={run}
       className="tk-hidinfo-tool"
-      side={<HiddenInfoList items={found} left={left} unreadable={unreadable} />}
+      side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
+      runDisabled={unreadable === 'locked'}
     />
   );
 };
@@ -376,7 +390,9 @@ export const CropPDF: React.FC = () => {
   const [pageCount, setPageCount] = useState(0);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [preview, setPreview] = useState<{ url: string; width: number; height: number } | null>(null);
-  const [previewFailed, setPreviewFailed] = useState(false);
+  // True, or the message for a problem the reader can fix (not a PDF, locked): cropping by numbers
+  // would fail the same way, so the screen says why instead of offering it.
+  const [previewFailed, setPreviewFailed] = useState<boolean | string>(false);
   // Watermark's expand button and two fingers on the page open it large, frame and all (pass 5).
   const [largeCrop, setLargeCrop] = useState(false);
   const largeCropOpener = useRef<HTMLButtonElement>(null);
@@ -413,7 +429,7 @@ export const CropPDF: React.FC = () => {
         setPreview({ url: rendered.objectUrl, width: rendered.width, height: rendered.height });
       } catch (error) {
         console.error(error);
-        if (active) { setPreview(null); setPreviewFailed(true); }
+        if (active) { setPreview(null); setPreviewFailed(pdfProblemMessage(error) ?? true); }
       }
     })();
     return () => {
@@ -648,7 +664,9 @@ export const CropPDF: React.FC = () => {
       foot={previewFailed ? undefined : <PagePager index={previewIndex} total={total} onChange={setPreviewIndex} />}
     >
       {previewFailed ? (
-        <p role="status" className="tk-crop-state">{t('crop.preview.failed')}</p>
+        typeof previewFailed === 'string'
+          ? <p role="alert" className="tk-crop-state tk-grid-error"><span><ErrorText text={previewFailed} file={file?.file} /></span></p>
+          : <p role="status" className="tk-crop-state">{t('crop.preview.failed')}</p>
       ) : preview ? (
         <div ref={cropPinchRef} className="tk-pinchbox">
         <CropFrame
@@ -700,11 +718,12 @@ export const CropPDF: React.FC = () => {
       chips={cropFields}
       notice={notice}
       onRun={() => void handleCrop()}
-      runDisabled={status.isProcessing || allZero}
+      runDisabled={status.isProcessing || allZero || typeof previewFailed === 'string'}
       runDescribedBy={allZero ? noticeId : undefined}
       runLabel={runLabel}
       progress={progress}
-      toast={toast}
+      // A run's error is the notice line's (A-014); the strip would say it a second time.
+      toast={status.error ? undefined : toast}
     />
   );
 };
@@ -805,12 +824,21 @@ export const HeaderFooterPDF: React.FC = () => {
   const hfStatusNotice = useStatusNotice(status);
   // The saved lines use Helvetica, as Watermark and Page Numbers do: a character it cannot print
   // keeps Add off and is named, instead of a save that fails with a general message (s3-06).
+  // Loaded with the first file, not the empty screen: it brings pdf-lib (about 175 KB compressed).
+  // Add waits for it, so text typed before it arrives is checked too; a font that fails to load
+  // does not hold Add off (the save then reports its own error).
   const [previewFont, setPreviewFont] = useState<PDFFont | null>(null);
+  const [fontSettled, setFontSettled] = useState(false);
+  const hasFile = Boolean(file);
   useEffect(() => {
+    if (!hasFile || previewFont) return undefined;
     let live = true;
-    getPdfPreviewFont().then((font) => { if (live) setPreviewFont(font); }, () => undefined);
+    getPdfPreviewFont().then(
+      (font) => { if (live) { setPreviewFont(font); setFontSettled(true); } },
+      () => { if (live) setFontSettled(true); },
+    );
     return () => { live = false; };
-  }, []);
+  }, [hasFile, previewFont]);
 
   const clearTerminalStatus = () => {
     if (!status.isProcessing && (status.error || status.progress === 100)) setStatus(idleStatus());
@@ -1095,11 +1123,12 @@ export const HeaderFooterPDF: React.FC = () => {
       chips={wide ? undefined : numbersCheck}
       notice={notice}
       onRun={() => void handleApply()}
-      runDisabled={!hasContent || Boolean(fontMessage) || status.isProcessing}
+      runDisabled={!hasContent || Boolean(fontMessage) || !fontSettled || status.isProcessing}
       runDescribedBy={hasContent && !fontMessage ? undefined : noticeId}
       runLabel={runLabel}
       progress={progress}
-      toast={toast}
+      // A run's error is the notice line's (A-014); the strip would say it a second time.
+      toast={status.error ? undefined : toast}
     />
   );
 };
@@ -1238,8 +1267,9 @@ export const RemoveBlankPagesPDF: React.FC = () => {
   const allMarked = totalPages > 0 && marked.length >= totalPages;
   const markedPages = marked.map((index) => index + 1);
   // One line, the first that applies: an error, the run's outcome, the scan, then what Save will drop.
-  const notice = status.error || previewError
-    ? <Notice tone="error" role="alert">{status.error || previewError}</Notice>
+  // A preview error is already the page area's message: the line below the sentence stays empty.
+  const notice = previewError
+    ? null
     : removedPages.length > 0 && !status.isProcessing
       ? <Notice tone="caution" role="status">{t('pdf-advanced-tools.message.42c8b18305', { v0: numberList(removedPages) })}</Notice>
       : scanning
@@ -1262,7 +1292,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
       {previews.length === 0 && !previewError ? (
         <p role="status" className="tk-grid-state">{t('pdf-advanced-tools.scanning.pages.0ef4d2')}</p>
       ) : previewError ? (
-        <div className="tk-grid-state tk-grid-error">
+        <div role="alert" className="tk-grid-state tk-grid-error">
           <p className="font-semibold"><ErrorText text={previewError} file={file.file} /></p>
         </div>
       ) : (
