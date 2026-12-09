@@ -42,6 +42,21 @@ const checks = {
       assert.equal(await boxes.nth(1).locator('.tk-drop-error').count(), 0);
     } finally { await context.close(); }
   },
+
+  /** Rotate, Reorder and Delete Pages announce why a file cannot be shown, as the other page grids do. */
+  async 'grid-errors-announced'(browser) {
+    for (const route of ['/rotate', '/reorder', '/delete-pages']) {
+      for (const [file, words] of [['locked-user-aes256', /password-protected/], ['corrupt-truncated', /could not be read|not a PDF/]]) {
+        const { context, page } = await open(browser, route);
+        try {
+          await page.locator('input[type=file]').first().setInputFiles(corpus(file));
+          await page.getByText(words).first().waitFor();
+          const alert = page.getByRole('alert').filter({ hasText: words });
+          assert.equal(await alert.count(), 1, `${route} ${file}: the message is not announced`);
+        } finally { await context.close(); }
+      }
+    }
+  },
 };
 
 const browser = await chromium.launch();

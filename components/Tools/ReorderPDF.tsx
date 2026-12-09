@@ -425,7 +425,7 @@ export const ReorderPDF: React.FC = () => {
   };
 
   const pageError = previewError && (
-    <div className="tk-grid-state tk-grid-error">
+    <div role="alert" className="tk-grid-state tk-grid-error">
       <p className="font-semibold"><ErrorText text={previewError.title} file={file?.file} /></p>
       {previewError.detail && <p className="mt-1 text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
       <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable mt-3">{t("reorder-pdf.choose.another.pdf.9434e3")}</button>
