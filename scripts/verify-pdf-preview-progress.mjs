@@ -147,6 +147,45 @@ try {
       pass(`${route} at ${viewport.width}: ${mid.drawn} of 120 pages drawn with the progress card in view, tiles locked until ready`);
       await context.close();
     }
+
+    // Reorder: the same, with its own tiles. Every control on a drawn tile (drag, preview, move up,
+    // move down) is off, no tile is marked, and a press opens and moves nothing until all are ready.
+    for (const viewport of [{ width: 360, height: 800 }, { width: 1280, height: 800 }]) {
+      const route = '/reorder';
+      const { context, page } = await setup({ viewport, deviceScaleFactor: 1 });
+      const cdp = await context.newCDPSession(page);
+      await page.goto(origin + route, { waitUntil: 'networkidle' });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await page.locator('input[type=file]').first().setInputFiles(longFile);
+      const tiles = 'main .tk-rtile';
+      await page.waitForFunction((tiles) => document.querySelector('[data-pdf-loading-progress]') && document.querySelectorAll(`${tiles} img`).length >= 8, tiles, { timeout: 120_000 });
+      const mid = await page.evaluate((tiles) => {
+        const card = document.querySelector('[data-pdf-loading-progress]').getBoundingClientRect();
+        const boxes = [...document.querySelectorAll(tiles)];
+        return {
+          cardTop: card.top, cardBottom: card.bottom, height: innerHeight,
+          drawn: boxes.length,
+          enabled: boxes.flatMap((box) => [...box.querySelectorAll('button')]).filter((button) => !button.disabled).length,
+          marked: boxes.filter((box) => box.hasAttribute('data-selected')).length,
+          dimmed: boxes.filter((box) => Number(getComputedStyle(box).opacity) < 1).length,
+        };
+      }, tiles);
+      await page.screenshot({ path: `${output}/drawing-reorder-${viewport.width}.png` });
+      assert(mid.cardTop >= 0 && mid.cardBottom <= mid.height, `${route} ${viewport.width}: the progress card is in view mid-draw (${Math.round(mid.cardTop)}–${Math.round(mid.cardBottom)} of ${mid.height})`);
+      assert(mid.drawn >= 8 && mid.drawn < 120, `${route} ${viewport.width}: tiles shown as they are drawn (${mid.drawn})`);
+      assert.equal(mid.enabled, 0, `${route} ${viewport.width}: no control on a drawn tile is on mid-draw`);
+      assert.equal(mid.marked, 0, `${route} ${viewport.width}: no tile is marked mid-draw`);
+      assert.equal(mid.dimmed, mid.drawn, `${route} ${viewport.width}: every drawn tile is dimmed`);
+      await page.locator(`${tiles} img`).first().click({ force: true });
+      assert.equal(await page.locator(`${tiles}[data-selected]`).count(), 0, `${route}: a press mid-draw marks nothing`);
+      assert.equal(await page.locator('[role=dialog]').count(), 0, `${route}: a press mid-draw opens nothing`);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await page.waitForFunction(() => !document.querySelector('[data-pdf-loading-progress]'), null, { timeout: 180_000 });
+      assert.equal(await page.locator(`${tiles} img`).count(), 120);
+      assert(await page.locator(`${tiles} [data-move="down"]:not([disabled])`).count() > 0, `${route}: the move buttons turn on once all pages are ready`);
+      pass(`${route} at ${viewport.width}: ${mid.drawn} of 120 pages drawn with the progress card in view, tiles locked until ready`);
+      await context.close();
+    }
   }
 
   // A failed worker is a terminal error, not an endless progress animation.
