@@ -3,7 +3,7 @@
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   node scripts/pdf-corpus/make-corpus.mjs [--large]
 //   PDF_CHEF_URL=http://127.0.0.1:4173 node scripts/pdf-corpus/run-tools.mjs --label before
-//        [--tools rotate,split] [--files plain-6p,empty] [--workers 3] [--phone]
+//        [--tools rotate,split] [--files plain-6p,empty] [--workers 3] [--phone] [--resume]
 //
 // Outcomes: pass, crash (uncaught error or blank app), hang (no answer in time), wrong (a result
 // that does not hold up: unreadable, wrong page count, lost text, lost or added encryption, or a
@@ -27,6 +27,8 @@ const workers = Number(arg('workers', '3'));
 const phone = args.includes('--phone');
 const onlyTools = arg('tools', '').split(',').filter(Boolean);
 const onlyFiles = arg('files', '').split(',').filter(Boolean);
+// --retry-from <label>: run again only the pairs that did not pass in that run, and keep its passes.
+const retryFrom = arg('retry-from', '');
 const outDir = path.join(root, 'output/corpus', label);
 const corpusDir = path.join(root, 'tests/fixtures/pdf-corpus');
 const largeFile = path.join(root, 'output/corpus/large-220p.pdf');
@@ -45,7 +47,8 @@ const expectations = {
   'rotated-mixed-sizes': RESULT, 'rotated-inherited': RESULT, 'huge-page': RESULT, 'pdfa-1b': RESULT, 'annots-attach-js': RESULT,
   'corrupt-junk-prefix': RESULT, 'corrupt-bad-xref': RESULT, 'large-220p': RESULT,
   'locked-user-aes256': REFUSE, 'locked-user-rc4': REFUSE, 'locked-owner-only': EITHER,
-  'zero-pages': REFUSE, 'corrupt-truncated': EITHER, 'corrupt-no-root': EITHER, 'corrupt-bad-stream': EITHER,
+  // A result is fine only if it still has pages (Merge with another file); checked on the output.
+  'zero-pages': EITHER, 'corrupt-truncated': EITHER, 'corrupt-no-root': EITHER, 'corrupt-bad-stream': EITHER,
   'empty': REFUSE, 'html-named-pdf': REFUSE,
 };
 
@@ -135,12 +138,23 @@ const visibleTexts = (page) => page.evaluate(() => {
     seen.add(text); out.alerts.push(text);
     if (!el.closest('[role="alert"], [role="status"], [aria-live]')) out.unannounced.push(text);
   }
+  // A refusal drawn as ordinary page text (a heading or a line in the tool's area).
+  for (const el of document.querySelectorAll('main h2, main h3, main p')) {
+    const text = el.textContent.trim().replace(/\s+/g, ' ');
+    if (!text || text.length > 240 || !visible(el) || seen.has(text) || [...seen].some((s) => s.includes(text))) continue;
+    if (!/password-protected|not a PDF|could not be read|couldn.t open|has no pages|is empty \(0 bytes\)/i.test(text)) continue;
+    seen.add(text); out.alerts.push(text);
+    if (!el.closest('[role="alert"], [role="status"], [aria-live]')) out.unannounced.push(text);
+  }
   for (const el of document.querySelectorAll('[role="status"]')) {
     const text = el.textContent.trim().replace(/\s+/g, ' ');
-    if (text && visible(el) && !seen.has(text)) { seen.add(text); out.statuses.push(text); }
+    if (!text || !visible(el) || seen.has(text)) continue;
+    seen.add(text);
+    // A failure toast is a status line with a Dismiss button beside it.
+    const failure = [...(el.parentElement?.querySelectorAll('button') ?? [])].some((b) => /dismiss/i.test(b.getAttribute('aria-label') || b.textContent));
+    (failure ? out.alerts : out.statuses).push(text);
   }
-  out.busy = Boolean([...document.querySelectorAll('[role="progressbar"], [aria-busy="true"], [data-pdf-loading-progress], .animate-spin')].some(visible))
-    || document.querySelectorAll('progress').length > 0;
+  out.busy = Boolean([...document.querySelectorAll('[role="progressbar"], [aria-busy="true"], [data-pdf-loading-progress], .animate-spin, progress')].some(visible));
   out.blank = !document.querySelector('#root')?.textContent.trim();
   const run = [...document.querySelectorAll('button[data-run]')].find(visible);
   out.run = run ? { text: run.textContent.trim(), disabled: run.disabled } : null;
@@ -233,7 +247,8 @@ async function runOne(browser, tool, file) {
     note(`intake ${timedOut ? 'TIMED OUT' : 'settled'}`);
     if (state.blank || crashed) throw new Error('app went blank');
     if (!timedOut) {
-      if (tool.before) { await tool.before(page); await page.waitForTimeout(400); }
+      // A refused file has no pages to mark, so the step that marks one is skipped.
+      if (tool.before && !state.alerts?.length) { await tool.before(page); await page.waitForTimeout(400); }
       const acted = await act(page, tool, limits, note, file);
       record.action = acted;
       if (acted.state) remember(acted.state);
@@ -293,6 +308,8 @@ async function act(page, tool, limits, note, file) {
     if (await click(page, 'Detect fields', { exact: true })) {
       note('detect fields');
       await waitQuiet(page, limits.action);
+      // Suggested boxes count only once kept.
+      for (let i = 0; i < 12; i += 1) if (!(await click(page, /^Keep/))) break;
     }
     if (!(await page.getByRole('button', { name: 'Create fillable PDF', exact: true }).isEnabled().catch(() => false))) {
       // Nothing detected: draw one text field on the page by hand.
@@ -373,7 +390,9 @@ const pdfFacts = async (filePath, password) => {
     for (let i = 1; i <= Math.min(doc.numPages, 3); i += 1) {
       const p = await doc.getPage(i);
       facts.rotations.push(p.rotate);
-      if (i === 1) facts.text = (await p.getTextContent()).items.map((item) => item.str).join(' ').replace(/\s+/g, ' ').trim();
+      if (i === 1) {
+        try { facts.text = (await p.getTextContent()).items.map((item) => item.str).join(' ').replace(/\s+/g, ' ').trim(); } catch (error) { facts.textError = String(error.message).slice(0, 80); }
+      }
     }
   } catch (error) { facts.jsError = `${error.name}: ${String(error.message).slice(0, 100)}`; } finally { await task.destroy(); }
   return facts;
@@ -412,9 +431,12 @@ async function checkOutputs(record, tool, file) {
     if (want !== undefined && main.pages !== want) problems.push(`page count ${main.pages}, expected ${want}`);
     if (tool.pages === 'split' && pdfs.length + outputs.filter((o) => o.kind === 'zip').length === 0) problems.push('split saved nothing');
     if (tool.rotates && input.rotations && main.rotations && main.rotations[0] !== (input.rotations[0] + 90) % 360) problems.push(`page 1 rotation ${main.rotations[0]}, expected ${(input.rotations[0] + 90) % 360}`);
-    const probe = (input.text || '').slice(0, 12);
-    const keepsText = ['same', 'plus6', 'minus1', 'one'].includes(tool.pages) && !['flatten'].includes(tool.id);
-    if (keepsText && probe.length >= 6 && tool.pages !== 'minus1' && tool.id !== 'reorder' && !main.text.includes(probe)) problems.push(`page 1 text lost ("${probe}" missing)`);
+    // Page 1's first words must still be on page 1, in any order (Edit PDF redraws an edited line last).
+    const words = (input.text || '').split(/\s+/).filter((w) => w.length >= 3).slice(0, 4);
+    const keepsText = ['same', 'plus6', 'one'].includes(tool.pages) && tool.id !== 'reorder';
+    const missing = words.filter((w) => !(main.text || '').includes(w));
+    if (keepsText && words.length >= 2 && missing.length) problems.push(`page 1 text lost ("${missing.join(' ')}" missing)`);
+    if (main.textError && !input.textError) problems.push(`page 1 can no longer be read: ${main.textError}`);
     if (tool.encrypted && !main.encrypted) problems.push('protect saved a file without encryption');
     if (tool.unlocks && main.encrypted) problems.push('unlock saved a file that is still encrypted');
     if (!tool.encrypted && !tool.unlocks && input.encrypted === false && main.encrypted) problems.push('output became encrypted');
@@ -469,13 +491,44 @@ if (existsSync(largeFile)) files.push({ name: 'large-220p', path: largeFile });
 const chosenFiles = files.filter((f) => !onlyFiles.length || onlyFiles.includes(f.name));
 const chosenTools = TOOLS.filter((t) => !onlyTools.length || onlyTools.includes(t.id));
 const jobs = [];
-for (const tool of chosenTools) for (const file of chosenFiles) jobs.push({ tool, file });
+const kept = [];
+let retrySet = null;
+if (retryFrom) {
+  const previous = JSON.parse(await fs.readFile(path.join(root, 'output/corpus', retryFrom, 'results.json'), 'utf8'));
+  retrySet = new Set(previous.filter((r) => r.outcome !== 'pass').map((r) => `${r.tool}|${r.file}`));
+  kept.push(...previous.filter((r) => r.outcome === 'pass'));
+}
+// --resume: keep every result this label already has and run only the pairs it lacks.
+let doneSet = null;
+if (args.includes('--resume')) {
+  const previous = JSON.parse(await fs.readFile(path.join(outDir, 'results.json'), 'utf8').catch(() => '[]'));
+  doneSet = new Set(previous.map((r) => `${r.tool}|${r.file}`));
+  kept.push(...previous);
+}
+for (const tool of chosenTools) for (const file of chosenFiles) {
+  const key = `${tool.id}|${file.name}`;
+  if ((!retrySet || retrySet.has(key)) && !doneSet?.has(key)) jobs.push({ tool, file });
+}
 // Large-file jobs first, so the slow ones overlap with the rest.
 jobs.sort((a, b) => (b.file.name === 'large-220p') - (a.file.name === 'large-220p'));
 
 await fs.mkdir(outDir, { recursive: true });
-const browser = await chromium.launch();
-const results = [];
+const results = [...kept];
+// --recheck: judge the saved results and outputs of this label again, without a browser.
+const recheck = args.includes('--recheck');
+if (recheck) {
+  results.length = 0;
+  for (const record of JSON.parse(await fs.readFile(path.join(outDir, 'results.json'), 'utf8'))) {
+    const tool = TOOLS.find((t) => t.id === record.tool);
+    const file = files.find((f) => f.name === record.file);
+    if (!tool || !file) continue;
+    record.problems = await checkOutputs(record, tool, file).catch((error) => [`check failed: ${error.message}`]);
+    [record.outcome, record.why] = classify(record, tool, file);
+    results.push(record);
+  }
+  jobs.length = 0;
+}
+const browser = recheck ? null : await chromium.launch();
 let next = 0;
 const worker = async () => {
   while (next < jobs.length) {
@@ -484,14 +537,14 @@ const worker = async () => {
     record.problems = await checkOutputs(record, tool, file).catch((error) => [`check failed: ${error.message}`]);
     [record.outcome, record.why] = classify(record, tool, file);
     results.push(record);
-    console.log(`${String(results.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB  ${record.why.slice(0, 110)}`);
+    console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB  ${record.why.slice(0, 110)}`);
     await fs.writeFile(path.join(outDir, 'results.json'), JSON.stringify(results, null, 2));
   }
 };
 try {
   await Promise.all(Array.from({ length: Math.min(workers, jobs.length) }, worker));
 } finally {
-  await browser.close();
+  await browser?.close();
 }
 
 // Matrix: tools down, files across.
