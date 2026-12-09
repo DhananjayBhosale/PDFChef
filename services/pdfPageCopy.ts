@@ -44,7 +44,10 @@ export const copyPagesWithForms = async (
     }
     // Static XFA repeats every field as a normal form field on real page content. The copy keeps
     // those fields and their values and leaves the XFA layer out, so every reader shows the same
-    // form (Conductor decision, Dec 2026). The source document is not changed.
+    // form (Conductor decision, Dec 2026). The source document is not changed. When a server
+    // filled only the XFA data, the normal field value is kept and the XFA one is dropped: pdf.js,
+    // Chrome and PDF Chef's preview already show the normal value; only Adobe Reader showed the
+    // other (review pdfchef-followups-1, note 1).
     sourceForm = sourceForm.clone();
     sourceForm.delete(name('XFA'));
   }

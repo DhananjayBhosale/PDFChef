@@ -117,6 +117,11 @@ test('page copying refuses dynamic XFA, whose pages only say "Please wait" witho
   field.setText('Only in XFA');
   withXfa(noWidgets);
   await assert.rejects(copyPagesWithForms(await PDFDocument.create(), noWidgets, [0]), /uses XFA forms/);
+
+  // A widget on the page but an empty /Fields list: no reader without XFA fills it in.
+  const noFields = withXfa(await fixture());
+  noFields.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('Fields'), noFields.context.obj([]));
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), noFields, [0]), /uses XFA forms/);
 });
 
 test('page copying keeps static XFA forms as normal form fields and leaves the XFA layer out', async () => {
