@@ -2930,5 +2930,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "هذا الملف ليس صورة. اختر صورة JPG أو PNG أو صورة أخرى.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "تعذر الاحتفاظ بهذه النتيجة في «الأخيرة». نزّلها للاحتفاظ بنسخة.",
   "compress-pdf.estimate.line": "حوالي {size}، أصغر بنسبة {change}",
-  "compare-pdf.noPage": "لا توجد صفحة {v0}"
+  "compare-pdf.noPage": "لا توجد صفحة {v0}",
+  "native-document.storage-full": "لا توجد مساحة خالية كافية على هذا الجهاز. أفرغ بعض المساحة، ثم حاول مرة أخرى.",
+  "native-document.too-large": "هذا الملف كبير جدًا بالنسبة لهذا الجهاز. جرّب ملفًا أصغر.",
+  "native-document.failed": "لم تنجح العملية. حاول مرة أخرى."
 }

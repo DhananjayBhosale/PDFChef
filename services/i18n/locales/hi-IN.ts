@@ -2548,5 +2548,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "यह फ़ाइल तस्वीर नहीं है। JPG, PNG या कोई दूसरी तस्वीर चुनें।",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "यह परिणाम 'हाल ही के' में नहीं रखा जा सका। एक कॉपी रखने के लिए इसे डाउनलोड करें।",
   "compress-pdf.estimate.line": "लगभग {size}, {change} छोटा",
-  "compare-pdf.noPage": "पेज {v0} नहीं है"
+  "compare-pdf.noPage": "पेज {v0} नहीं है",
+  "native-document.storage-full": "इस डिवाइस पर पर्याप्त खाली जगह नहीं है। कुछ जगह खाली करें, फिर दोबारा कोशिश करें।",
+  "native-document.too-large": "यह फ़ाइल इस डिवाइस के लिए बहुत बड़ी है। कोई छोटी फ़ाइल आज़माएँ।",
+  "native-document.failed": "यह काम नहीं हुआ। दोबारा कोशिश करें।"
 } satisfies Catalog;

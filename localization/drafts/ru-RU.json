@@ -2736,5 +2736,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Этот файл не является изображением. Выберите JPG, PNG или другое изображение.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Не удалось оставить этот результат в «Недавних». Скачайте его, чтобы сохранить копию.",
   "compress-pdf.estimate.line": "Около {size}, меньше на {change}",
-  "compare-pdf.noPage": "Нет страницы {v0}"
+  "compare-pdf.noPage": "Нет страницы {v0}",
+  "native-document.storage-full": "На этом устройстве недостаточно свободного места. Освободите место и повторите попытку.",
+  "native-document.too-large": "Этот файл слишком большой для этого устройства. Попробуйте файл поменьше.",
+  "native-document.failed": "Не получилось. Повторите попытку."
 }

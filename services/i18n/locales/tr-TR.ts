@@ -2548,5 +2548,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Bu dosya bir resim değil. JPG, PNG veya başka bir resim seçin.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Bu sonuç Son Kullanılanlar'da tutulamadı. Bir kopyasını saklamak için indirin.",
   "compress-pdf.estimate.line": "Yaklaşık {size}, {change} daha küçük",
-  "compare-pdf.noPage": "Sayfa {v0} yok"
+  "compare-pdf.noPage": "Sayfa {v0} yok",
+  "native-document.storage-full": "Bu cihazda yeterli boş alan yok. Biraz yer açın ve tekrar deneyin.",
+  "native-document.too-large": "Bu dosya bu cihaz için çok büyük. Daha küçük bir dosya deneyin.",
+  "native-document.failed": "İşlem başarısız oldu. Tekrar deneyin."
 } satisfies Catalog;

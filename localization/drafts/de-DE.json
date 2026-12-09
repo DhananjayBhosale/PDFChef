@@ -2542,5 +2542,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Diese Datei ist kein Bild. Wählen Sie ein JPG-, PNG- oder anderes Bild.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Dieses Ergebnis konnte nicht in „Zuletzt verwendet“ behalten werden. Laden Sie es herunter, um eine Kopie zu behalten.",
   "compress-pdf.estimate.line": "Etwa {size}, {change} kleiner",
-  "compare-pdf.noPage": "Keine Seite {v0}"
+  "compare-pdf.noPage": "Keine Seite {v0}",
+  "native-document.storage-full": "Auf diesem Gerät ist nicht genug freier Speicher. Geben Sie etwas Speicher frei und versuchen Sie es dann erneut.",
+  "native-document.too-large": "Diese Datei ist zu groß für dieses Gerät. Versuchen Sie es mit einer kleineren Datei.",
+  "native-document.failed": "Das hat nicht funktioniert. Versuchen Sie es erneut."
 }

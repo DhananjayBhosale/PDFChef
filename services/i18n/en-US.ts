@@ -2545,5 +2545,8 @@ export default {
   "home.recentTools": "Recently used",
   "batch.unlock.locked": "Locked",
   "batch.unlock.noPassword": "No password",
-  "onboarding.you.choose.when.eligible.results.are.kept.e76303": "Results are kept in Recent on this device. You can turn this off in Settings."
+  "onboarding.you.choose.when.eligible.results.are.kept.e76303": "Results are kept in Recent on this device. You can turn this off in Settings.",
+  "native-document.storage-full": "There is not enough free space on this device. Free up some space, then try again.",
+  "native-document.too-large": "This file is too large for this device. Try a smaller file.",
+  "native-document.failed": "That did not work. Try again."
 } as const;

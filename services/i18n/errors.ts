@@ -13,12 +13,36 @@ export class LocalizedError extends Error {
   }
 }
 export function localizeError(error: Error): string {
-  if (!(error instanceof LocalizedError)) return pdfProblemMessage(error) ?? error.message;
+  if (!(error instanceof LocalizedError)) {
+    const native = nativeDocumentMessage(error);
+    if (native) return translateError(native, {});
+    return pdfProblemMessage(error) ?? error.message;
+  }
   const values = { ...error.values };
   for (const [name, key] of Object.entries(error.translatedValues)) {
     if (key) values[name] = translateError(key, {});
   }
   return translateError(error.translationKey, values);
+}
+
+/**
+ * The Android and iOS document plugins reject with a fixed code beside an internal English
+ * message ("There is not enough storage.", "Invalid argument."). That message reached the
+ * screen as it was, in every language. The code picks a translated line instead.
+ */
+const NATIVE_DOCUMENT_CODE = /^(?:DOCUMENT|PRESENTATION)_[A-Z_]+$|^INVALID_(?:ARGUMENT|REFERENCE|SESSION|OFFSET)$|^CHUNK_TOO_LARGE$/;
+const nativeDocumentKeys: Partial<Record<string, TranslationKey>> = {
+  DOCUMENT_STORAGE_FULL: 'native-document.storage-full',
+  DOCUMENT_LIMIT_EXCEEDED: 'native-document.too-large',
+  DOCUMENT_NOT_FOUND: 'use-workspace-runtime.that.file.is.no.longer.stored.on.a99d6c',
+};
+
+/** The translated line for a native document plugin's rejection, or null for any other error. */
+export function nativeDocumentMessage(error: unknown): TranslationKey | null {
+  if (!error || typeof error !== 'object' || error instanceof LocalizedError) return null;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code !== 'string' || !NATIVE_DOCUMENT_CODE.test(code)) return null;
+  return nativeDocumentKeys[code] ?? 'native-document.failed';
 }
 
 /** A PDF problem the reader can fix: a password, a file that is not a PDF, or a file that cannot be read. */

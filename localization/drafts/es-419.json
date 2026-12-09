@@ -2639,5 +2639,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Ese archivo no es una imagen. Elige una imagen JPG, PNG u otra.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "No se pudo conservar este resultado en Recientes. Descárgalo para guardar una copia.",
   "compress-pdf.estimate.line": "Aprox. {size}, un {change} más pequeño",
-  "compare-pdf.noPage": "No hay página {v0}"
+  "compare-pdf.noPage": "No hay página {v0}",
+  "native-document.storage-full": "No hay suficiente espacio libre en este dispositivo. Libera espacio y vuelve a intentarlo.",
+  "native-document.too-large": "Este archivo es demasiado grande para este dispositivo. Prueba con un archivo más pequeño.",
+  "native-document.failed": "No funcionó. Vuelve a intentarlo."
 }

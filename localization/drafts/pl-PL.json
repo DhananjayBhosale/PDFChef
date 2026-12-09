@@ -2736,5 +2736,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Ten plik nie jest obrazem. Wybierz obraz JPG, PNG lub inny.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Nie udało się zachować tego wyniku w zakładce „Ostatnie”. Pobierz go, aby zachować kopię.",
   "compress-pdf.estimate.line": "Około {size}, mniejszy o {change}",
-  "compare-pdf.noPage": "Brak strony {v0}"
+  "compare-pdf.noPage": "Brak strony {v0}",
+  "native-document.storage-full": "Na tym urządzeniu brakuje wolnego miejsca. Zwolnij trochę miejsca i spróbuj ponownie.",
+  "native-document.too-large": "Ten plik jest za duży dla tego urządzenia. Spróbuj z mniejszym plikiem.",
+  "native-document.failed": "Nie udało się. Spróbuj ponownie."
 }

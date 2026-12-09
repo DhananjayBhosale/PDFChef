@@ -2548,5 +2548,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Filen er ikke et billede. Vælg et JPG-, PNG- eller andet billede.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Resultatet kunne ikke beholdes i Seneste. Download det for at gemme en kopi.",
   "compress-pdf.estimate.line": "Ca. {size}, {change} mindre",
-  "compare-pdf.noPage": "Ingen side {v0}"
+  "compare-pdf.noPage": "Ingen side {v0}",
+  "native-document.storage-full": "Der er ikke nok ledig plads på denne enhed. Frigør noget plads, og prøv igen.",
+  "native-document.too-large": "Filen er for stor til denne enhed. Prøv en mindre fil.",
+  "native-document.failed": "Det lykkedes ikke. Prøv igen."
 } satisfies Catalog;

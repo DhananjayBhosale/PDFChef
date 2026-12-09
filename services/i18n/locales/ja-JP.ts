@@ -2451,5 +2451,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "このファイルは画像ではありません。JPG、PNG などの画像を選んでください。",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "この結果を最近の項目に残せませんでした。コピーを残すにはダウンロードしてください。",
   "compress-pdf.estimate.line": "約 {size}（{change} 削減）",
-  "compare-pdf.noPage": "ページ {v0} はありません"
+  "compare-pdf.noPage": "ページ {v0} はありません",
+  "native-document.storage-full": "このデバイスの空き容量が足りません。空き容量を増やしてから、もう一度お試しください。",
+  "native-document.too-large": "このファイルはこのデバイスでは大きすぎます。もっと小さいファイルでお試しください。",
+  "native-document.failed": "うまくいきませんでした。もう一度お試しください。"
 } satisfies Catalog;
