@@ -200,6 +200,27 @@ const checks = {
       assert.equal(await page.getByText(/flate stream/).count(), 0, 'the decoder message is still shown');
     } finally { await context.close(); }
   },
+
+  /** Compare says a PDF with no pages has none, and names the file whose page stream is damaged. */
+  async 'compare-messages'(browser) {
+    const { context, page } = await open(browser, '/compare');
+    try {
+      const inputs = page.locator('input[type=file]');
+      await inputs.nth(0).setInputFiles(corpus('zero-pages'));
+      await page.getByText(/has no pages/).first().waitFor({ timeout: 15_000 });
+    } finally { await context.close(); }
+    const second = await open(browser, '/compare');
+    try {
+      const inputs = second.page.locator('input[type=file]');
+      await inputs.nth(0).setInputFiles(corpus('corrupt-bad-stream'));
+      await inputs.nth(1).setInputFiles(corpus('plain-6p'));
+      const run = second.page.getByRole('button', { name: 'Save the summary' });
+      await run.and(second.page.locator(':enabled')).waitFor({ timeout: 15_000 });
+      await run.click();
+      await second.page.getByText(/corrupt-bad-stream\.pdf could not be read/).first().waitFor({ timeout: 30_000 });
+    } finally { await second.context.close(); }
+  },
+
 };
 
 const browser = await chromium.launch();

@@ -1,5 +1,5 @@
 import { t } from '../../services/i18n/core.ts';
-import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { LocalizedError, namedPdfError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
@@ -167,7 +167,7 @@ export const ComparePDF: React.FC = () => {
     setOpenErrors((errors) => ({ ...errors, [slot]: undefined }));
     try {
       const nextDocument = await loadPDFDocument(file);
-      if (nextDocument.numPages < 1) throw new Error(t("compare-pdf.the.pdf.has.no.pages.264071"));
+      if (nextDocument.numPages < 1) throw new LocalizedError("compare-pdf.the.pdf.has.no.pages.264071");
       if (slot === 'left') {
         setFile1(file);
         setPdf1(nextDocument);
@@ -189,7 +189,7 @@ export const ComparePDF: React.FC = () => {
       setStatus(emptyStatus());
       setOpenErrors((errors) => ({
         ...errors,
-        [slot]: pdfProblemMessage(error) ?? t("compare-pdf.could.not.be.opened.choose.a.readable.159d1d", { v0: label }),
+        [slot]: pdfFailureMessage(error, t("compare-pdf.could.not.be.opened.choose.a.readable.159d1d", { v0: label })),
       }));
     } finally {
       setSelectingSlot(null);
@@ -228,8 +228,9 @@ export const ComparePDF: React.FC = () => {
       const maxPagesCompared = Math.min(commonPages, 50);
 
       const [leftSignatures, rightSignatures] = await Promise.all([
-        getPageTextSignatures(file1, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }),
-        getPageTextSignatures(file2, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }),
+        // A page that cannot be read is named with its file.
+        getPageTextSignatures(file1, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }).catch((error) => { throw namedPdfError(error, file1.name); }),
+        getPageTextSignatures(file2, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }).catch((error) => { throw namedPdfError(error, file2.name); }),
       ]);
 
       const differentPages: number[] = [];
@@ -317,7 +318,7 @@ export const ComparePDF: React.FC = () => {
         isProcessing: false,
         progress: 0,
         message: '',
-        error: t("compare-pdf.unable.to.create.the.comparison.report.check.924d37"),
+        error: pdfProblemMessage(error) ?? t("compare-pdf.unable.to.create.the.comparison.report.check.924d37"),
       });
     } finally {
       setReportLoading(false);
