@@ -79,6 +79,16 @@ const checks = {
       assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).count(), 0, 'the editor opened anyway');
     } finally { await context.close(); }
   },
+
+  /** Compress says a PDF with no pages has none, with Compress off, instead of "Already as small as it gets". */
+  async 'compress-zero-pages'(browser) {
+    const { context, page } = await open(browser, '/compress');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+      await page.getByRole('alert').filter({ hasText: /has no pages/ }).waitFor({ timeout: 15_000 });
+      assert.ok(await page.locator('button[data-run]:visible').first().isDisabled(), 'Compress is still on');
+    } finally { await context.close(); }
+  },
 };
 
 const browser = await chromium.launch();

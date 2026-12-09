@@ -349,7 +349,8 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
   return doc;
 };
 
-export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pageCount: number }> => {
+/** Whether a PDF is mostly text, and its page count (null when the file could not be read). */
+export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pageCount: number | null }> => {
   try {
     const pdf = await loadPDFDocument(file);
     const numPages = pdf.numPages;
@@ -369,7 +370,7 @@ export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pa
     };
   } catch (error) {
     console.error('Analysis failed', error);
-    return { isTextHeavy: false, pageCount: 0 };
+    return { isTextHeavy: false, pageCount: null };
   }
 };
 
