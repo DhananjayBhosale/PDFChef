@@ -1,0 +1,127 @@
+[
+  {
+    "name": "plain-6p.pdf",
+    "bytes": 5833,
+    "what": "Control: six text pages, standard fonts"
+  },
+  {
+    "name": "scanned-2p.pdf",
+    "bytes": 738388,
+    "what": "Two image-only scanned pages (OCR path)"
+  },
+  {
+    "name": "locked-user-aes256.pdf",
+    "bytes": 6997,
+    "what": "User password \"corpus-open\", AES-256"
+  },
+  {
+    "name": "locked-user-rc4.pdf",
+    "bytes": 6196,
+    "what": "User password \"corpus-open\", legacy RC4 40-bit"
+  },
+  {
+    "name": "locked-owner-only.pdf",
+    "bytes": 7000,
+    "what": "Opens without a password; owner password \"corpus-owner\" restricts print, change and copy"
+  },
+  {
+    "name": "form-acroform.pdf",
+    "bytes": 14427,
+    "what": "AcroForm: text, multiline, checkbox, radio, dropdown, list, empty signature field"
+  },
+  {
+    "name": "form-xfa-static.pdf",
+    "bytes": 4203,
+    "what": "AcroForm fields plus an XFA packet (static XFA)"
+  },
+  {
+    "name": "form-xfa-dynamic.pdf",
+    "bytes": 3289,
+    "what": "Dynamic XFA (NeedsRendering): the page itself only says \"Please wait...\""
+  },
+  {
+    "name": "font-type3.pdf",
+    "bytes": 1558,
+    "what": "Type3 font glyphs drawn by content streams"
+  },
+  {
+    "name": "font-cjk-not-embedded.pdf",
+    "bytes": 1807,
+    "what": "Chinese and Japanese text, CID fonts with predefined CMaps, not embedded"
+  },
+  {
+    "name": "font-scripts-embedded.pdf",
+    "bytes": 64781,
+    "what": "Marathi, Hindi and Hebrew (RTL) text, shaped, embedded CID subsets (Identity-H)"
+  },
+  {
+    "name": "font-not-embedded.pdf",
+    "bytes": 2865,
+    "what": "TrueType fonts named but not embedded, plus a symbolic font"
+  },
+  {
+    "name": "rotated-mixed-sizes.pdf",
+    "bytes": 5962,
+    "what": "Nine pages: A4, Letter landscape, Rotate 90/180/270, A3, business card, offset MediaBox with CropBox, Legal"
+  },
+  {
+    "name": "rotated-inherited.pdf",
+    "bytes": 898,
+    "what": "Rotate 90 inherited from the page tree; page 2 overrides it"
+  },
+  {
+    "name": "huge-page.pdf",
+    "bytes": 1188,
+    "what": "One 14400 x 14400 pt page, the largest a PDF allows"
+  },
+  {
+    "name": "pdfa-1b.pdf",
+    "bytes": 11243,
+    "what": "Claims PDF/A-1b: embedded font, XMP pdfaid, sRGB OutputIntent (not checked with a validator)"
+  },
+  {
+    "name": "annots-attach-js.pdf",
+    "bytes": 4926,
+    "what": "Note, highlight, free text, ink, link, square and file-attachment annotations; an embedded file; OpenAction, page and document JavaScript"
+  },
+  {
+    "name": "zero-pages.pdf",
+    "bytes": 620,
+    "what": "A valid PDF with no pages"
+  },
+  {
+    "name": "corrupt-truncated.pdf",
+    "bytes": 3499,
+    "what": "plain-6p.pdf cut at 60%: no xref, no trailer"
+  },
+  {
+    "name": "corrupt-bad-xref.pdf",
+    "bytes": 5833,
+    "what": "plain-6p.pdf with every xref offset wrong by 37 bytes"
+  },
+  {
+    "name": "corrupt-junk-prefix.pdf",
+    "bytes": 6294,
+    "what": "460 bytes of junk before %PDF (allowed in the first 1 KB)"
+  },
+  {
+    "name": "corrupt-bad-stream.pdf",
+    "bytes": 936,
+    "what": "Page 1 content stream is not valid Flate data; page 2 is fine"
+  },
+  {
+    "name": "corrupt-no-root.pdf",
+    "bytes": 5833,
+    "what": "Trailer has no /Root"
+  },
+  {
+    "name": "empty.pdf",
+    "bytes": 0,
+    "what": "Zero bytes"
+  },
+  {
+    "name": "html-named-pdf.pdf",
+    "bytes": 51,
+    "what": "An HTML page saved with a .pdf name"
+  }
+]

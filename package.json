@@ -78,6 +78,8 @@
     "test:browser:fill-chip": "node scripts/verify-fill-fields-chip.mjs",
     "test:browser:korean-wrap": "node scripts/verify-korean-wrap.mjs",
     "test:browser:rtl-values": "node scripts/verify-rtl-values.mjs",
+    "corpus:make": "node scripts/pdf-corpus/make-corpus.mjs",
+    "corpus:run": "node scripts/pdf-corpus/run-tools.mjs",
     "test:browser:all": "node scripts/run-browser-checks.mjs"
   },
   "dependencies": {
