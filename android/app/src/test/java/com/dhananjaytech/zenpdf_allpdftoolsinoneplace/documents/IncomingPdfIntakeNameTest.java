@@ -34,8 +34,14 @@ public final class IncomingPdfIntakeNameTest {
 
     // A long name cut through an emoji used to fail the storage check and fall back to no name.
     @Test public void longEmojiNamesAreShortenedWithoutSplittingACharacter() {
-        String name = IncomingPdfIntake.safeDisplayName("a" + "📄".repeat(200) + ".pdf");
-        assertEquals("a" + "📄".repeat(119) + ".pdf", name);
+        // 87 emoji fill 174 UTF-16 units; one more would pass the 180-unit limit with ".pdf".
+        assertEquals("a" + "📄".repeat(87) + ".pdf",
+                IncomingPdfIntake.safeDisplayName("a" + "📄".repeat(200) + ".pdf"));
+        assertEquals("📄".repeat(88) + ".pdf",
+                IncomingPdfIntake.safeDisplayName("📄".repeat(200) + ".pdf"));
+        String hindi = "रिपोर्ट".repeat(30);
+        assertEquals(hindi.substring(0, hindi.offsetByCodePoints(0, 120)) + ".pdf",
+                IncomingPdfIntake.safeDisplayName(hindi + ".pdf"));
     }
 
     // Cycle-3 QA: after the process was killed, reopening from Recents showed the first
