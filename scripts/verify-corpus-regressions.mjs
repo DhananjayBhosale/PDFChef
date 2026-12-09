@@ -69,6 +69,16 @@ const checks = {
       } finally { await context.close(); }
     }
   },
+
+  /** Edit PDF refuses a PDF with no pages instead of opening an empty editor that saves a blank page. */
+  async 'edit-zero-pages'(browser) {
+    const { context, page } = await open(browser, '/edit');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+      await page.getByText(/has no pages/).first().waitFor({ timeout: 15_000 });
+      assert.equal(await page.getByRole('button', { name: 'Save', exact: true }).count(), 0, 'the editor opened anyway');
+    } finally { await context.close(); }
+  },
 };
 
 const browser = await chromium.launch();
