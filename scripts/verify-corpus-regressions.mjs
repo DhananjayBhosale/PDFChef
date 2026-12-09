@@ -57,6 +57,18 @@ const checks = {
       }
     }
   },
+
+  /** Read PDF announces "Couldn't open PDF" for a damaged file or one that is not a PDF. */
+  async 'reader-error-announced'(browser) {
+    for (const file of ['corrupt-truncated', 'html-named-pdf']) {
+      const { context, page } = await open(browser, '/view');
+      try {
+        await page.locator('input[type=file]').first().setInputFiles(corpus(file));
+        await page.getByRole('heading', { name: /open PDF/ }).waitFor();
+        assert.equal(await page.getByRole('alert').filter({ hasText: /could not be read|not a PDF/ }).count(), 1, `${file}: the message is not announced`);
+      } finally { await context.close(); }
+    }
+  },
 };
 
 const browser = await chromium.launch();
