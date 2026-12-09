@@ -31,7 +31,13 @@ export const PDFLoadingProgress: React.FC<{
       </div>
       <progress className="sr-only" max={100} value={percent} aria-labelledby={`${id}-label`} aria-describedby={`${id}-detail`} aria-valuetext={count} />
       <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-[var(--surface-sunken)]">
-        <div className={`chef-preview-fill h-full rounded-full bg-[var(--accent-rest)]${percent === undefined ? ' chef-preview-indeterminate' : ''}`} style={percent === undefined ? undefined : { width: `${percent}%` }} />
+        {/* A known percentage slides a full-width fill into the track rather than growing its width:
+            the track clips it, and a moved fill needs no layout of the page around the card. */}
+        <div
+          className={`chef-preview-fill h-full rounded-full bg-[var(--accent-rest)]${percent === undefined ? ' chef-preview-indeterminate' : ''}`}
+          data-percent={percent === undefined ? undefined : ''}
+          style={percent === undefined ? undefined : ({ '--fill': `${percent}%` } as React.CSSProperties)}
+        />
       </div>
       <p id={`${id}-detail`} className="mt-2 text-xs text-[var(--text-secondary)]">{count ?? t('preview-progress.hint')}</p>
       {lazy && <p className="mt-1 text-xs text-[var(--text-secondary)]">{t('preview-progress.lazy')}</p>}
