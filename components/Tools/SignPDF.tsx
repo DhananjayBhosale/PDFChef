@@ -704,6 +704,11 @@ export const SignPDF: React.FC = () => {
 
     try {
       const doc = await loadPDFDocument(selected);
+      // There is no page to sign; not a password problem, which the fallback below would say.
+      if (!doc.numPages) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
+        return false;
+      }
       const firstWidth = (await doc.getPage(1)).getViewport({ scale: 1 }).width;
       firstPageWidthRef.current = firstWidth;
       setFile({ id: uuidv4(), file: selected, name: selected.name, size: selected.size });

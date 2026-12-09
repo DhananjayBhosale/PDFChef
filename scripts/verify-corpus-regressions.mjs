@@ -89,6 +89,17 @@ const checks = {
       assert.ok(await page.locator('button[data-run]:visible').first().isDisabled(), 'Compress is still on');
     } finally { await context.close(); }
   },
+
+  /** Sign PDF says a PDF with no pages has none, instead of "Unlock password-protected files first". */
+  async 'sign-zero-pages'(browser) {
+    const { context, page } = await open(browser, '/sign');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+      await page.getByText(/has no pages/).first().waitFor({ timeout: 15_000 });
+      assert.equal(await page.getByText(/password-protected/).count(), 0, 'it still blames a password');
+    } finally { await context.close(); }
+  },
+
 };
 
 const browser = await chromium.launch();
