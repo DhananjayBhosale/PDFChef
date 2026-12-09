@@ -56,7 +56,7 @@ const expectations = {
 const fineNotes = [
   /no pictures stored in it/i, /No blank pages found/i, /already (as )?small/i, /could not be made smaller/i,
   /no (form )?fields/i, /no comments/i, /nothing to (remove|flatten)/i, /no hidden info/i, /isn.t password-protected|not password-protected|has no password/i,
-  /has no pages/i, /no words stored/i, /needs visual comparison/i,
+  /has no pages/i, /no words stored/i, /needs visual comparison/i, /At least one page must remain/i, /is a scan.*Extract Text/i,
 ];
 // Messages that leave a person with nothing to act on.
 const unhelpfulText = [
@@ -433,7 +433,8 @@ async function checkOutputs(record, tool, file) {
     if (tool.rotates && input.rotations && main.rotations && main.rotations[0] !== (input.rotations[0] + 90) % 360) problems.push(`page 1 rotation ${main.rotations[0]}, expected ${(input.rotations[0] + 90) % 360}`);
     // Page 1's first words must still be on page 1, in any order (Edit PDF redraws an edited line last).
     const words = (input.text || '').split(/\s+/).filter((w) => w.length >= 3).slice(0, 4);
-    const keepsText = ['same', 'plus6', 'one'].includes(tool.pages) && tool.id !== 'reorder';
+    // Crop cuts the page edge on purpose, so words there may go.
+    const keepsText = ['same', 'plus6', 'one'].includes(tool.pages) && !['reorder', 'crop'].includes(tool.id);
     const missing = words.filter((w) => !(main.text || '').includes(w));
     if (keepsText && words.length >= 2 && missing.length) problems.push(`page 1 text lost ("${missing.join(' ')}" missing)`);
     if (main.textError && !input.textError) problems.push(`page 1 can no longer be read: ${main.textError}`);
@@ -451,6 +452,10 @@ async function checkOutputs(record, tool, file) {
 
 // ------------------------------------------------------------------ outcome
 
+async function inputPages(file) {
+  try { return (await PDFDocument.load(await fs.readFile(file.path), { ignoreEncryption: true, updateMetadata: false })).getPageCount(); } catch { return null; }
+}
+
 function classify(record, tool, file) {
   const expect = expectations[file.name] ?? RESULT;
   const messages = record.messages;
@@ -464,14 +469,19 @@ function classify(record, tool, file) {
   if (record.intake?.timedOut) return ['hang', 'still working when the intake limit passed'];
   if (record.action?.timedOut) return ['hang', 'no answer after the main action'];
   if (record.harnessError) return ['harness', record.harnessError];
-  const unhelpful = alerts.find((m) => unhelpfulText.some((re) => re.test(m)));
+  // A generic title ("That did not work") followed by the real reason is not unhelpful.
+  const helpful = (m) => unreadableText.test(m) || lockedText.test(m) || /has no pages/i.test(m) || fineNotes.some((re) => re.test(m));
+  const unhelpful = alerts.find((m) => unhelpfulText.some((re) => re.test(m)) && !helpful(m));
   if (unhelpful) return ['unhelpful', unhelpful];
   if (produced) {
+    // Protect and Unlock keep a PDF with no pages as it is, which is faithful.
+    if (record.inputPages === 0 && ['protect', 'unlock'].includes(tool.id) && record.problems.every((p) => /has no pages/.test(p))) return ['pass', 'kept as it is (no pages)'];
     if (record.problems.length) return ['wrong', record.problems.join('; ')];
     if (expect === REFUSE && file.name !== 'locked-user-aes256' && file.name !== 'locked-user-rc4') return ['wrong', 'gave a result for a file it should refuse'];
     return ['pass', record.downloads.length ? `saved ${record.outputs.map((o) => o.target).join(', ').slice(0, 120)}` : 'shown'];
   }
   // No result: was the reason given?
+  if (tool.id === 'reorder' && record.inputPages === 1 && !alerts.length) return ['pass', 'one page: nothing to reorder'];
   if (expect === RESULT) {
     if (messages.some((m) => fineNotes.some((re) => re.test(m)))) return ['pass', `nothing to do: ${messages.find((m) => fineNotes.some((re) => re.test(m)))}`];
     if (alerts.length) return ['wrong', `refused a good file: ${alerts[0]}`];
@@ -479,6 +489,7 @@ function classify(record, tool, file) {
   }
   if (/locked-user/.test(file.name) && (said(lockedText) || record.final?.password)) return ['pass', 'asked for the password / said it is locked'];
   if (/locked-owner/.test(file.name) && said(lockedText)) return ['pass', `said: ${messages.find((m) => lockedText.test(m))}`];
+  if (file.name !== 'zero-pages' && messages.some((m) => fineNotes.some((re) => re.test(m))) && !alerts.length) return ['pass', `nothing to do: ${messages.find((m) => fineNotes.some((re) => re.test(m)))}`];
   if (said(unreadableText) || said(/has no pages/i)) return ['pass', `said: ${messages.find((m) => unreadableText.test(m) || /has no pages/i.test(m))}`];
   if (alerts.length) return ['unhelpful', alerts[0]];
   return ['unhelpful', `no result and no message${record.action?.ran === false ? ' (action stayed off)' : ''}`];
@@ -523,6 +534,7 @@ if (recheck) {
     const file = files.find((f) => f.name === record.file);
     if (!tool || !file) continue;
     record.problems = await checkOutputs(record, tool, file).catch((error) => [`check failed: ${error.message}`]);
+    record.inputPages = await inputPages(file);
     [record.outcome, record.why] = classify(record, tool, file);
     results.push(record);
   }
@@ -535,6 +547,7 @@ const worker = async () => {
     const { tool, file } = jobs[next++];
     const record = await runOne(browser, tool, file);
     record.problems = await checkOutputs(record, tool, file).catch((error) => [`check failed: ${error.message}`]);
+    record.inputPages = await inputPages(file);
     [record.outcome, record.why] = classify(record, tool, file);
     results.push(record);
     console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB  ${record.why.slice(0, 110)}`);
