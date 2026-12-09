@@ -75,7 +75,7 @@ export const CompressPDF: React.FC = () => {
 
   const [analysis, setAnalysis] = useState<{
     byId: Record<string, boolean>;
-    pageCountById: Record<string, number>;
+    pageCountById: Record<string, number | null>;
     isTextHeavy: boolean;
     done: boolean;
   }>({ byId: {}, pageCountById: {}, isTextHeavy: false, done: false });
@@ -108,6 +108,10 @@ export const CompressPDF: React.FC = () => {
     if (pdfBrowser.current) release(pdfBrowser.current);
     else void import('../../services/pdfBrowser').then(release);
   }, []);
+
+  // A valid PDF with no pages has nothing to compress; without this it reported "Already as small as it gets".
+  const noPages = files.length === 1 && analysis.done && analysis.pageCountById[files[0].id] === 0;
+  const blocked = notPdfNames.length > 0 || noPages;
 
   const previewFiles = useMemo(
     () => files.map((selectedFile) => ({ file: selectedFile.file, name: selectedFile.name })),
@@ -475,7 +479,7 @@ export const CompressPDF: React.FC = () => {
         <button
           type="button"
           onClick={openPreview}
-          disabled={!analysis.done || status.isProcessing || notPdfNames.length > 0}
+          disabled={!analysis.done || status.isProcessing || blocked}
           className="tk-chip chef-pressable"
         >
           <Eye aria-hidden size={16} />{t("compress-pdf.preview.74b76f")}</button>
@@ -607,6 +611,8 @@ export const CompressPDF: React.FC = () => {
         : notPdfNames.map((name, index) => <span key={index} className="block">{t('error.pdfNotPdfNamed', { v0: name })}</span>)}
     </Notice>
   )
+    : noPages
+    ? <Notice tone="error" role="alert">{t("extract-pages.this.pdf.has.no.pages.in.it.8c754b")}</Notice>
     : !analysis.done
     ? <Notice tone="pending">{t("compress-pdf.analysing.095f29")}</Notice>
     : skipped ? (
@@ -655,7 +661,7 @@ export const CompressPDF: React.FC = () => {
     <button
       type="button"
       onClick={openPreview}
-      disabled={!analysis.done || status.isProcessing || notPdfNames.length > 0}
+      disabled={!analysis.done || status.isProcessing || blocked}
       title={t("compress-pdf.preview.74b76f").trim()}
       className="tk-btn chef-pressable"
     >
@@ -704,7 +710,7 @@ export const CompressPDF: React.FC = () => {
       notice={notice}
       secondary={previewButton}
       onRun={() => void executeCompression(false)}
-      runDisabled={status.isProcessing || !analysis.done || notPdfNames.length > 0}
+      runDisabled={status.isProcessing || !analysis.done || blocked}
       runLabel={runLabel}
       progress={progress}
       toast={toast}

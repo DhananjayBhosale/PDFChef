@@ -314,7 +314,7 @@ export const DeletePages: React.FC = () => {
       {/* The sentence shows the choice; this line speaks today's messages when it changes. */}
       <p className="sr-only" role="status" aria-live="polite">{liveLine}</p>
       {previewError && !loadingPreviews ? (
-        <div className="tk-grid-state tk-grid-error">
+        <div role="alert" className="tk-grid-state tk-grid-error">
           <p className="font-semibold"><ErrorText text={previewError.title} file={file?.file} /></p>
           {previewError.detail && <p className="mt-1 text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
           <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable mt-3">{t("delete-pages.choose.another.pdf.9434e3")}</button>

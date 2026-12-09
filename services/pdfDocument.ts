@@ -22,7 +22,7 @@ import JSZip from 'jszip';
 import { copyPagesWithForms } from './pdfPageCopy';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
-import { loadPDFDocument } from './pdfBrowser';
+import { loadDisposablePDFDocument, loadPDFDocument } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { clearPDFMetadataAndCatalogActions, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
@@ -602,6 +602,33 @@ export const rotatePDF = async (file: File, rotation: number): Promise<Uint8Arra
   );
 };
 
+/**
+ * qpdf's WebAssembly build stops at damage that pdf-lib and pdf.js read past, such as wrong xref
+ * offsets (corpus run, Dec 2026). When both read the same number of pages, qpdf runs again on
+ * pdf-lib's clean copy. When pdf.js cannot open the file either, its reason (damaged, not a PDF,
+ * locked) is the error, so the screen can say what is wrong. An encrypted file is never rewritten
+ * (pdf-lib refuses it).
+ */
+const runQpdfOnReadableCopy = async (file: File, input: Uint8Array, run: (bytes: Uint8Array) => Promise<Uint8Array>) => {
+  try {
+    return await run(input);
+  } catch (error) {
+    let shownPages = 0;
+    try {
+      const shown = await loadDisposablePDFDocument(file);
+      shownPages = shown.numPages;
+      await shown.destroy();
+    } catch (reason) {
+      throw classifyPdfError(reason) ? reason : error;
+    }
+    const copy = await PDFDocument.load(input.slice(), { updateMetadata: false })
+      .then((pdfDoc) => (shownPages > 0 && pdfDoc.getPageCount() === shownPages ? pdfDoc.save({ useObjectStreams: false }) : null))
+      .catch(() => null);
+    if (!copy) throw error;
+    return run(copy);
+  }
+};
+
 export const protectPDF = async (file: File, password: string): Promise<Uint8Array> => {
   const exactPassword = password;
   if (!exactPassword || !/\S/.test(exactPassword)) {
@@ -614,7 +641,7 @@ export const protectPDF = async (file: File, password: string): Promise<Uint8Arr
   }
 
   const input = new Uint8Array(await readFileAsArrayBuffer(file));
-  return encryptPdfWithAes128(input, exactPassword);
+  return runQpdfOnReadableCopy(file, input, (bytes) => encryptPdfWithAes128(bytes, exactPassword));
 };
 
 export const getPDFMetadata = async (file: File): Promise<PDFMetadata> => {
@@ -978,7 +1005,10 @@ export const removeBlankPagesFromPDF = async (
  */
 export const unlockPDF = async (file: File, password: string): Promise<Uint8Array> => {
   const input = new Uint8Array(await readFileAsArrayBuffer(file));
-  return decryptPdf(input, password).catch(() => {
+  return runQpdfOnReadableCopy(file, input, (bytes) => decryptPdf(bytes, password)).catch((error) => {
+    // A damaged file, or one that is not a PDF, is named as that rather than as a wrong password.
+    const problem = classifyPdfError(error);
+    if (problem && problem !== 'locked') throw error;
     throw new LocalizedError("android-parity.unable.to.unlock.pdf.check.password.and.5aefc8");
   });
 };

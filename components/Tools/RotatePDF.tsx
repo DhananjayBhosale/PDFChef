@@ -387,7 +387,7 @@ export const RotatePDF: React.FC = () => {
         {selectionMessage ?? t("rotate-pdf.of.selected.2d057c", { v0: selectedPages.length, v1: totalPages })}
       </p>
       {previewError ? (
-        <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+        <div role="alert" className="flex flex-col items-center gap-2 px-4 py-6 text-center">
           <p className="font-semibold text-[var(--status-danger-text)]"><ErrorText text={previewError.title} file={file?.file} /></p>
           {previewError.detail && <p className="max-w-measure text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
           <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable">{t('tool.chooseAnotherFile')}</button>

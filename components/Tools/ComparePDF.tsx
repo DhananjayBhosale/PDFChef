@@ -1,5 +1,5 @@
 import { t } from '../../services/i18n/core.ts';
-import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { LocalizedError, namedPdfError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
@@ -76,6 +76,9 @@ export const ComparePDF: React.FC = () => {
   const [selectingSlot, setSelectingSlot] = useState<'left' | 'right' | null>(null);
   const [result, setResult] = useState<ComparisonResult | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>(emptyStatus);
+  // Why a chosen file did not open, kept under the box that took it: the shared status would show it
+  // under both boxes, and choosing the other document would wipe it.
+  const [openErrors, setOpenErrors] = useState<{ left?: string; right?: string }>({});
   const comparisonOperationIdRef = useRef<string | null>(null);
   const comparisonGrantRef = useRef<JobAccessGrant | null>(null);
   const { completeJob, runWithExportAccess } = useMonetization();
@@ -161,9 +164,10 @@ export const ComparePDF: React.FC = () => {
     setSelectingSlot(slot);
     setResult(null);
     setStatus({ isProcessing: true, progress: 10, message: t("compare-pdf.opening.on.this.device.c5898b", { v0: label }) });
+    setOpenErrors((errors) => ({ ...errors, [slot]: undefined }));
     try {
       const nextDocument = await loadPDFDocument(file);
-      if (nextDocument.numPages < 1) throw new Error(t("compare-pdf.the.pdf.has.no.pages.264071"));
+      if (nextDocument.numPages < 1) throw new LocalizedError("compare-pdf.the.pdf.has.no.pages.264071");
       if (slot === 'left') {
         setFile1(file);
         setPdf1(nextDocument);
@@ -182,12 +186,11 @@ export const ComparePDF: React.FC = () => {
       });
     } catch (error) {
       console.error(error);
-      setStatus({
-        isProcessing: false,
-        progress: 0,
-        message: '',
-        error: pdfProblemMessage(error) ?? t("compare-pdf.could.not.be.opened.choose.a.readable.159d1d", { v0: label }),
-      });
+      setStatus(emptyStatus());
+      setOpenErrors((errors) => ({
+        ...errors,
+        [slot]: pdfFailureMessage(error, t("compare-pdf.could.not.be.opened.choose.a.readable.159d1d", { v0: label })),
+      }));
     } finally {
       setSelectingSlot(null);
     }
@@ -208,6 +211,7 @@ export const ComparePDF: React.FC = () => {
     comparisonOperationIdRef.current = null;
     comparisonGrantRef.current = null;
     setStatus(emptyStatus());
+    setOpenErrors({});
     resetZoom();
   };
 
@@ -224,8 +228,9 @@ export const ComparePDF: React.FC = () => {
       const maxPagesCompared = Math.min(commonPages, 50);
 
       const [leftSignatures, rightSignatures] = await Promise.all([
-        getPageTextSignatures(file1, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }),
-        getPageTextSignatures(file2, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }),
+        // A page that cannot be read is named with its file.
+        getPageTextSignatures(file1, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }).catch((error) => { throw namedPdfError(error, file1.name); }),
+        getPageTextSignatures(file2, { maxPages: maxPagesCompared, maxCharsPerPage: Infinity }).catch((error) => { throw namedPdfError(error, file2.name); }),
       ]);
 
       const differentPages: number[] = [];
@@ -313,7 +318,7 @@ export const ComparePDF: React.FC = () => {
         isProcessing: false,
         progress: 0,
         message: '',
-        error: t("compare-pdf.unable.to.create.the.comparison.report.check.924d37"),
+        error: pdfProblemMessage(error) ?? t("compare-pdf.unable.to.create.the.comparison.report.check.924d37"),
       });
     } finally {
       setReportLoading(false);
@@ -354,6 +359,7 @@ export const ComparePDF: React.FC = () => {
                   accept=".pdf"
                   dropsAll
                   label={file1 ? file1.name : t("compare-pdf.choose.first.pdf.0434be")}
+                  error={openErrors.left}
                 />
               </section>
               <section>
@@ -364,6 +370,7 @@ export const ComparePDF: React.FC = () => {
                   dropsAll
                   label={file2 ? file2.name : t("compare-pdf.choose.second.pdf.479128")}
                   allowOpenedPdf={false}
+                  error={openErrors.right}
                 />
               </section>
             </div>

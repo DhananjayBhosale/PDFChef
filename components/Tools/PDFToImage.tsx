@@ -224,6 +224,10 @@ export const PDFToImage: React.FC = () => {
 
     try {
       const doc = await loadPDFDocument(selectedFile);
+      if (!doc.numPages) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
+        return;
+      }
       setExportCancelled(false);
       setFile({
         id: uuidv4(),

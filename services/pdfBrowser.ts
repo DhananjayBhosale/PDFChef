@@ -349,7 +349,8 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
   return doc;
 };
 
-export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pageCount: number }> => {
+/** Whether a PDF is mostly text, and its page count (null when the file could not be read). */
+export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pageCount: number | null }> => {
   try {
     const pdf = await loadPDFDocument(file);
     const numPages = pdf.numPages;
@@ -369,7 +370,7 @@ export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pa
     };
   } catch (error) {
     console.error('Analysis failed', error);
-    return { isTextHeavy: false, pageCount: 0 };
+    return { isTextHeavy: false, pageCount: null };
   }
 };
 
@@ -400,6 +401,8 @@ export const getPdfPagePreviews = async (
 
   try {
     options?.signal?.throwIfAborted();
+    // A valid PDF with no pages otherwise drew an empty grid with no word of why.
+    if (!pdf.numPages) throw new LocalizedError('extract-pages.this.pdf.has.no.pages.in.it.8c754b');
     const pageLimit = options?.limit ? Math.min(pdf.numPages, options.limit) : pdf.numPages;
     const scale = options?.scale ?? 0.3;
     options?.onProgress?.({ completed: 0, total: pageLimit });

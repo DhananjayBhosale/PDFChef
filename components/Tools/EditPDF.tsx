@@ -1583,6 +1583,8 @@ export const EditPDF: React.FC = () => {
         void doc.destroy();
         return;
       }
+      // A PDF with no pages would open as an empty editor whose Save writes a blank page.
+      if (!doc.numPages) throw new Error(t("extract-pages.this.pdf.has.no.pages.in.it.8c754b"));
       setPdfDoc(doc);
       setSavedSnapshot(serializeEditorState([], {}));
       setFile({ id: uuidv4(), file: nextFile, name: nextFile.name, size: nextFile.size });

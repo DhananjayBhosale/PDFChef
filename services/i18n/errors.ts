@@ -46,7 +46,8 @@ export function classifyPdfError(error: unknown): PdfProblem | null {
   const text = typeof message === 'string' ? message : '';
   if (name === 'PasswordException' || /\bis encrypted\b|No password given|Incorrect Password/i.test(text)) return 'locked';
   if (/No PDF header found|PDF file is empty/.test(text)) return 'notPdf';
-  if (name === 'InvalidPDFException' || /Failed to parse PDF document|Invalid PDF structure/.test(text)) return 'unreadable';
+  // pdf.js names a damaged page stream by its codec (corpus run, Dec 2026).
+  if (name === 'InvalidPDFException' || /Failed to parse PDF document|Invalid PDF structure|(Unknown|Invalid) block type in flate stream|Bad FCHECK in flate stream/.test(text)) return 'unreadable';
   return null;
 }
 
