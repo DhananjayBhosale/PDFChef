@@ -13,3 +13,10 @@ test('only qpdf stopping on the file is retried on a clean copy', () => {
     assert.equal(qpdfStoppedOnFile(other), false, String(other));
   }
 });
+
+test('qpdf running out of memory is not treated as a damaged file', () => {
+  for (const message of ['Aborted(OOM). Build with -sASSERTIONS for more info.', 'Aborted(Cannot enlarge memory arrays to size 2147483648 bytes)', 'out of memory']) {
+    assert.equal(qpdfStoppedOnFile(qpdfError('QPDF_EXEC_FAILED', message)), false, message);
+  }
+  assert.equal(qpdfStoppedOnFile(qpdfError('QPDF_EXEC_FAILED', 'qpdf exited with status 2')), true);
+});

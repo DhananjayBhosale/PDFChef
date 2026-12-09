@@ -32,6 +32,7 @@ import { getPdfPageVisualGeometry } from './pdfPageGeometry';
 import { layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
 import { decryptPdf, encryptPdfWithAes128 } from './qpdfBrowser';
 import { qpdfStoppedOnFile } from './qpdfRetry';
+import { pageDrawingsMatch } from './pageDrawingMatch';
 import {
   getVisualPageSize,
   normalizePageRotation,
@@ -603,60 +604,70 @@ export const rotatePDF = async (file: File, rotation: number): Promise<Uint8Arra
   );
 };
 
-/** A short fingerprint of a page's drawn pixels (FNV-1a), so two drawings compare without keeping them. */
-const pixelHash = (pixels: Uint8ClampedArray): string => {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < pixels.length; index += 1) {
-    hash = Math.imul(hash ^ pixels[index], 0x01000193);
-  }
-  return (hash >>> 0).toString(16);
-};
-
 /** The long side of the small drawing each page is compared by. */
 const SHOWN_PAGE_SIZE = 256;
+/** A small drawing of a page, with its form fields and comments drawn. */
+const drawShownPage = async (page: any): Promise<Uint8ClampedArray> => {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: SHOWN_PAGE_SIZE / Math.max(width, height, 1) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(viewport.width));
+  canvas.height = Math.max(1, Math.ceil(viewport.height));
+  const context = pageCanvasContext(canvas);
+  if (!context) throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: context, viewport }).promise;
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  canvas.width = 0;
+  canvas.height = 0;
+  return pixels;
+};
+
+/** What a reader reads on a page besides its drawing: size, rotation, words, comment and widget values. */
+const shownPageFacts = async (page: any): Promise<string> => {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const words = (await page.getTextContent()).items.map((item: { str?: string }) => item.str ?? '').join('|');
+  const notes = (await page.getAnnotations()).map((note: any) => [
+    note.subtype, (note.rect ?? []).map((value: number) => Math.round(value)), note.fieldName ?? null,
+    note.fieldValue ?? null, note.contentsObj?.str ?? null, note.url ?? null, note.exportValue ?? null,
+    note.buttonValue ?? null,
+  ]);
+  return JSON.stringify([Math.round(width), Math.round(height), page.rotate, words, notes]);
+};
+
+/** Every form field's value, including fields on no page. */
+const shownFieldValues = async (doc: any): Promise<string> => JSON.stringify(
+  Object.entries((await doc.getFieldObjects()) ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([fieldName, widgets]) => [fieldName, (widgets as any[]).map((field) => [field.type ?? null, field.value ?? null])]),
+);
 
 /**
- * What a reader shows on each page: its size and rotation, its words, a small drawing of it (with
- * its form fields and comments drawn), and the values of its form fields and comments. A page
- * whose words are the same but whose drawing or a field value is not, or a scan, still differs.
+ * Whether two documents show the same pages: on every page the same size, rotation, words,
+ * comment and widget values and a matching drawing (with form fields and comments drawn), and the
+ * same form-field values. A page whose words are the same but whose drawing or a field value is
+ * not, or a scan, still differs. Pages are compared one at a time, so only one page's drawings
+ * are held.
  */
-const shownPages = async (doc: any): Promise<string[]> => {
-  const pages: string[] = [];
-  for (let number = 1; number <= doc.numPages; number += 1) {
-    const page = await doc.getPage(number);
-    const { width, height } = page.getViewport({ scale: 1 });
-    const words = (await page.getTextContent()).items.map((item: { str?: string }) => item.str ?? '').join('|');
-    const viewport = page.getViewport({ scale: SHOWN_PAGE_SIZE / Math.max(width, height, 1) });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.ceil(viewport.width));
-    canvas.height = Math.max(1, Math.ceil(viewport.height));
-    const context = pageCanvasContext(canvas);
-    if (!context) throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: context, viewport }).promise;
-    const drawn = pixelHash(context.getImageData(0, 0, canvas.width, canvas.height).data);
-    canvas.width = 0;
-    canvas.height = 0;
-    const notes = (await page.getAnnotations()).map((note: any) => [
-      note.subtype, (note.rect ?? []).map((value: number) => Math.round(value)), note.fieldName ?? null,
-      note.fieldValue ?? null, note.contentsObj?.str ?? null, note.url ?? null, note.exportValue ?? null,
-      note.buttonValue ?? null,
-    ]);
-    page.cleanup();
-    pages.push(JSON.stringify([Math.round(width), Math.round(height), page.rotate, words, drawn, notes]));
+const showSamePages = async (one: any, other: any): Promise<boolean> => {
+  if (one.numPages !== other.numPages) return false;
+  for (let number = 1; number <= one.numPages; number += 1) {
+    const [page, otherPage] = [await one.getPage(number), await other.getPage(number)];
+    try {
+      if (await shownPageFacts(page) !== await shownPageFacts(otherPage)) return false;
+      if (!(await pageDrawingsMatch(() => drawShownPage(page), () => drawShownPage(otherPage)))) return false;
+    } finally {
+      page.cleanup();
+      otherPage.cleanup();
+    }
   }
-  // Field values that live in the form and on no page are compared once, as the last entry.
-  const fields = await doc.getFieldObjects();
-  pages.push(JSON.stringify(Object.entries(fields ?? {}).sort(([a], [b]) => a.localeCompare(b))
-    .map(([fieldName, widgets]) => [fieldName, (widgets as any[]).map((field) => [field.type ?? null, field.value ?? null])])));
-  return pages;
+  return await shownFieldValues(one) === await shownFieldValues(other);
 };
 
 /**
  * qpdf's WebAssembly build stops at damage that pdf-lib and pdf.js read past, such as wrong xref
  * offsets (corpus run, Dec 2026). When pdf-lib's clean copy shows the same pages as pdf.js (see
- * shownPages: size, rotation, words, a small drawing, field and comment values), qpdf runs again
+ * showSamePages: size, rotation, words, a small drawing, field and comment values), qpdf runs again
  * on that copy. A copy that differs was read from another version of the file, so the file is
  * refused instead (reviews pdfchef-correctness-1 finding 1, pdfchef-followups-1 must-fix 1). When pdf.js cannot open the file either, its reason (damaged, not a PDF, locked) is
  * the error, so the screen can say what is wrong. An encrypted file is never rewritten (pdf-lib
@@ -690,8 +701,7 @@ const runQpdfOnReadableCopy = async (
         copy = await pdfDoc.save({ useObjectStreams: false });
         const copied = await loadDisposablePDFDocument(new File([copy], file.name, { type: 'application/pdf' }));
         try {
-          const [before, after] = [await shownPages(shown), await shownPages(copied)];
-          if (before.length !== after.length || before.some((page, index) => page !== after[index])) copy = null;
+          if (!(await showSamePages(shown, copied))) copy = null;
         } finally {
           await copied.destroy();
         }
