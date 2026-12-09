@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { setTemporaryLocale, t } from '../../services/i18n/core.ts';
 import { LocalizedError, localizeError, nativeDocumentMessage } from '../../services/i18n/errors.ts';
@@ -46,4 +47,11 @@ test('errors that are not native document rejections keep their own handling', (
   assert.equal(localizeError(new Error('Plain diagnostic')), 'Plain diagnostic');
   assert.equal(localizeError(Object.assign(new Error('No password given'), { name: 'PasswordException' })),
     t('error.pdfLocked'));
+});
+
+// Verify Signatures said "PDF > 64 MB" in English on every screen language.
+test('Verify Signatures says a PDF is too large with the translated line', () => {
+  const source = readFileSync(new URL('../../components/Tools/VerifySignaturesPDF.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /`PDF >/);
+  assert.match(source, /failure === 'too-large'\s*\?\s*t\("native-document\.too-large"\)/);
 });

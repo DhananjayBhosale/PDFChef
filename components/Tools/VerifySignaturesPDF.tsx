@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import {
-  IOS_MAXIMUM_SIGNATURE_VERIFICATION_BYTES,
   IOSSignatureVerificationSizeError,
 } from '../../services/platform/capacitor/iosPdfReader';
 import { Button, EmptyState } from '../UI/Primitives';
@@ -90,7 +89,7 @@ export const VerifySignaturesPDF: React.FC = () => {
           {failure && (
             <Notice tone="error" role="alert">
               {failure === 'too-large'
-                ? `PDF > ${IOS_MAXIMUM_SIGNATURE_VERIFICATION_BYTES / (1024 * 1024)} MB`
+                ? t("native-document.too-large")
                 : t("view-pdf.signature.details.could.not.be.opened.for.2e56bb")}
             </Notice>
           )}
