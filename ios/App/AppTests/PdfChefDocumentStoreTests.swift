@@ -501,12 +501,14 @@ final class PdfChefDocumentStoreTests: XCTestCase {
     }
 
     // A backslash in a kept name made Save and Share fail with "Invalid argument".
-    func testPresentationCopyTurnsPathSeparatorsIntoDashes() throws {
+    func testPresentationCopyCleansSeparatorsOnlyInAStoredName() throws {
         let retained = try retain(Data("%PDF-1.7 slash".utf8), name: "Q1\\Q2 report.pdf")
         let copy = try store.makePresentationCopy(ref: retained.ref, name: nil)
         XCTAssertEqual(copy.lastPathComponent, "Q1-Q2 report.pdf")
         try store.removePresentationCopy(at: copy)
         XCTAssertThrowsError(try store.makePresentationCopy(ref: retained.ref, name: ".."))
+        // A name the page passes is still refused, not cleaned.
+        XCTAssertThrowsError(try store.makePresentationCopy(ref: retained.ref, name: "../escape.pdf"))
     }
 
     func testAFullDiskIsRecognisedThroughWrappedErrors() {

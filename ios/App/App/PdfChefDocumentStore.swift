@@ -321,7 +321,12 @@ final class PdfChefDocumentStore {
     func makePresentationCopy(ref: String, name: String?) throws -> URL {
         try queue.sync {
             let document = try statUnlocked(ref: ref)
-            var filename = try presentationFilename(name ?? document.name, fallback: ref)
+            // A name kept from another app can hold a backslash, and sharing it then failed.
+            // Only that stored name is cleaned; a name the page passes is still checked.
+            let storedName = document.name?
+                .replacingOccurrences(of: "/", with: "-")
+                .replacingOccurrences(of: "\\", with: "-")
+            var filename = try presentationFilename(name ?? storedName, fallback: ref)
             // Older records and untyped outputs can lack a PDF MIME type. Without the
             // extension the share sheet offers generic data, which WhatsApp sends as .bin.
             // Only untyped files are sniffed: a stored ZIP of PDFs (Split) also holds
@@ -544,14 +549,12 @@ final class PdfChefDocumentStore {
     }
 
     private func presentationFilename(_ value: String?, fallback: String) throws -> String {
-        // A name kept from another app can hold a backslash; saving it failed with
-        // "Invalid argument". Separators become dashes, as on Android.
-        let candidate = (value ?? fallback)
-            .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: "\\", with: "-")
+        let candidate = value ?? fallback
         guard !candidate.isEmpty,
               candidate != ".",
               candidate != "..",
+              !candidate.contains("/"),
+              !candidate.contains("\\"),
               !candidate.contains("\0") else {
             throw PdfChefDocumentStoreError.invalidPresentationName
         }
