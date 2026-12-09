@@ -1377,6 +1377,11 @@ export const ExtractImagesPDF: React.FC = () => {
       // A document of its own (B-022): the shared one is also drawing the page preview, whose
       // cleanup drops page 1's decoded pictures while this scan still waits for them.
       const pdfDoc = await loadDisposablePDFDocument(selected.file);
+      if (!pdfDoc.numPages) {
+        await pdfDoc.destroy();
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
+        return;
+      }
       let extracted: EmbeddedPdfImageAsset[];
       try {
         extracted = await extractEmbeddedImagesFromPDF(pdfDoc, {

@@ -221,6 +221,16 @@ const checks = {
     } finally { await second.context.close(); }
   },
 
+  /** Extract Images says a PDF with no pages has none, not that it has no pictures. */
+  async 'extract-images-zero-pages'(browser) {
+    const { context, page } = await open(browser, '/extract-images');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+      const run = page.locator('button[data-run]:visible').first();
+      await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 }).then(() => run.click()).catch(() => {});
+      await page.getByText(/has no pages/).first().waitFor({ timeout: 20_000 });
+    } finally { await context.close(); }
+  },
 };
 
 const browser = await chromium.launch();
