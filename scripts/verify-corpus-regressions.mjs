@@ -14,6 +14,7 @@ import { root, newContext } from './lib/tool-ui.mjs';
 const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const corpus = (name) => path.join(root, 'tests/fixtures/pdf-corpus', `${name}.pdf`);
 const repair = (name) => path.join(root, 'tests/fixtures/pdf-repair', `${name}.pdf`);
+const VARYING_RUNS = Number(process.env.VARYING_RUNS || 4);
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : [];
 const desktop = { width: 1280, height: 800, phone: false };
@@ -375,7 +376,8 @@ const checks = {
    * The Protect and Unlock repair saves pdf-lib's clean copy of a file qpdf stops on only when it
    * shows the same pages. Each "stale-" file hides an old copy of one object that pdf-lib reads:
    * other words, the same words with another drawing, an old form-field value. All three are
-   * refused; the two honest files with the same damage still save (reviews pdfchef-correctness-1
+   * refused; the honest files with the same damage still save, including one whose drawing varies
+   * between drawings, run several times (reviews pdfchef-correctness-1
    * finding 1, pdfchef-followups-1 must-fix 1). Fixtures: scripts/pdf-corpus/make-repair-fixtures.mjs.
    */
   async 'qpdf-repair-guard'(browser) {
@@ -384,6 +386,12 @@ const checks = {
       for (const name of ['honest-plain', 'honest-form']) {
         const { saved, alert } = await runQpdfTool(browser, route, repair(name));
         if (!saved) problems.push(`${route} ${name}: not saved ("${alert}")`);
+      }
+      // pdf.js draws this honest page a few pixels differently from one time to the next, so it
+      // runs several times: an exact comparison refused it in some runs (review pdfchef-followups-2).
+      for (let run = 1; run <= VARYING_RUNS; run += 1) {
+        const { saved, alert } = await runQpdfTool(browser, route, repair('honest-varying'));
+        if (!saved) problems.push(`${route} honest-varying run ${run}: not saved ("${alert}")`);
       }
       for (const name of ['stale-words', 'stale-drawing', 'stale-field']) {
         const { saved, alert } = await runQpdfTool(browser, route, repair(name));

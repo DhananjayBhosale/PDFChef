@@ -88,6 +88,12 @@ const files = {};
   stale.set(PDFName.of('V'), PDFString.of('Stale Value'));
   files['stale-field.pdf'] = wrongLength(staleCopy(text, field.ref.objectNumber, stale.toString()), 'MARKER-TWO');
 }
+// An honest file whose page pdf.js draws a few pixels differently from one drawing to the next
+// (review pdfchef-followups-2): page 79 of the IRS's 1040 instructions (i1040gi.pdf, a US
+// government work in the public domain), copied alone with pdf-lib into source/. startxref
+// points 11 bytes too far, which stops qpdf. The repair must save it, every time.
+files['honest-varying.pdf'] = latin(await fs.readFile(path.join(outDir, 'source/irs-i1040gi-p79.pdf')))
+  .replace(/startxref\s+(\d+)\s+%%EOF\s*$/, (_, n) => `startxref\n${Number(n) + 11}\n%%EOF\n`);
 // Locked files with wrong xref offsets: user password corpus-open, and owner-only.
 files['locked-bad-xref.pdf'] = shiftXref(latin(await fs.readFile(path.join(corpusDir, 'locked-user-aes256.pdf'))));
 files['owner-only-bad-xref.pdf'] = shiftXref(latin(await fs.readFile(path.join(corpusDir, 'locked-owner-only.pdf'))));
