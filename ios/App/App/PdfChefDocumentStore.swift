@@ -562,7 +562,7 @@ final class PdfChefDocumentStore {
     }
 
     /// PDF readers accept the header anywhere in the first 1024 bytes.
-    static func hasPDFHeader(_ url: URL) -> Bool {
+    private static func hasPDFHeader(_ url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         guard let prefix = try? handle.read(upToCount: 1024) else { return false }

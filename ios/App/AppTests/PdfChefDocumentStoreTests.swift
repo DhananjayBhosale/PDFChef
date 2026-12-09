@@ -464,6 +464,13 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: text))
         XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: noHeader))
         XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: zip))
+        // Review 1: "%PDF-" later in an untyped file is not a PDF header.
+        let mention = rootURL.appendingPathComponent("mention")
+        try Data("hello %PDF-1.7".utf8).write(to: mention)
+        XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: mention))
+        let bom = rootURL.appendingPathComponent("bom")
+        try Data([0xEF, 0xBB, 0xBF] + Array("\n%PDF-1.7".utf8)).write(to: bom)
+        XCTAssertEqual(PdfChefDocumentInbox.keptPDFName(for: bom), "bom.pdf")
         XCTAssertEqual(PdfChefDocumentInbox.keptPDFName(for: rootURL.appendingPathComponent("a.pdf")), "a.pdf")
     }
 

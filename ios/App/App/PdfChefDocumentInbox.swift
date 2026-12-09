@@ -114,8 +114,20 @@ final class PdfChefDocumentInbox {
         let type = url.pathExtension.isEmpty ? nil : UTType(filenameExtension: url.pathExtension)
         if type?.conforms(to: .pdf) == true { return name }
         guard type == nil || type?.isDeclared == false,
-              PdfChefDocumentStore.hasPDFHeader(url) else { return nil }
+              startsWithPDFHeader(url) else { return nil }
         return name + ".pdf"
+    }
+
+    /// An untyped file is kept as a PDF only when it starts with "%PDF-", after an optional
+    /// UTF-8 byte-order mark or whitespace, as on Android. The 1 KB search the store uses for
+    /// files already kept let a text or HTML file that mentions "%PDF-" in through.
+    static func startsWithPDFHeader(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard var bytes = try? handle.read(upToCount: 64).map({ [UInt8]($0) }) else { return false }
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
+        let header = bytes.drop(while: { $0 == 0x20 || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D })
+        return header.starts(with: Array("%PDF-".utf8))
     }
 
     private static func hasContent(_ url: URL) throws -> Bool {
