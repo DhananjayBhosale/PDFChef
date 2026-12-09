@@ -329,7 +329,7 @@ final class PdfChefDocumentStore {
             let mimeType = document.mimeType?.lowercased()
             let isUntyped = mimeType == nil || mimeType == "" || mimeType == "application/octet-stream"
             let isPDF = mimeType == "application/pdf"
-                || (isUntyped && hasPDFHeader(contentURL(for: ref)))
+                || (isUntyped && Self.hasPDFHeader(contentURL(for: ref)))
             if isPDF && !filename.lowercased().hasSuffix(".pdf") {
                 filename += ".pdf"
             }
@@ -544,12 +544,14 @@ final class PdfChefDocumentStore {
     }
 
     private func presentationFilename(_ value: String?, fallback: String) throws -> String {
-        let candidate = value ?? fallback
+        // A name kept from another app can hold a backslash; saving it failed with
+        // "Invalid argument". Separators become dashes, as on Android.
+        let candidate = (value ?? fallback)
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
         guard !candidate.isEmpty,
               candidate != ".",
               candidate != "..",
-              !candidate.contains("/"),
-              !candidate.contains("\\"),
               !candidate.contains("\0") else {
             throw PdfChefDocumentStoreError.invalidPresentationName
         }
@@ -557,7 +559,7 @@ final class PdfChefDocumentStore {
     }
 
     /// PDF readers accept the header anywhere in the first 1024 bytes.
-    private func hasPDFHeader(_ url: URL) -> Bool {
+    static func hasPDFHeader(_ url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
         guard let prefix = try? handle.read(upToCount: 1024) else { return false }
@@ -566,14 +568,15 @@ final class PdfChefDocumentStore {
         return prefix.range(of: Data("%PDF-".utf8)) != nil
     }
 
-    /// iOS file names hold at most 255 characters. Shorten the stem and keep the extension.
+    /// iOS file names hold at most 255 bytes of UTF-8. Shorten the stem and keep the extension.
+    /// Counting UTF-16 let a long Hindi or emoji name through, and the copy then failed.
     private func fittingFileNameLimit(_ filename: String) -> String {
         let limit = 255
-        guard filename.utf16.count > limit else { return filename }
+        guard filename.utf8.count > limit else { return filename }
         let pathExtension = (filename as NSString).pathExtension
-        let suffix = pathExtension.isEmpty || pathExtension.utf16.count > 16 ? "" : "." + pathExtension
+        let suffix = pathExtension.isEmpty || pathExtension.utf8.count > 16 ? "" : "." + pathExtension
         var stem = suffix.isEmpty ? filename : String(filename.dropLast(suffix.count))
-        while stem.utf16.count + suffix.utf16.count > limit {
+        while stem.utf8.count + suffix.utf8.count > limit {
             stem.removeLast()
         }
         return stem.trimmingCharacters(in: .whitespaces) + suffix
