@@ -481,6 +481,8 @@ function classify(record, tool, file) {
     return ['pass', record.downloads.length ? `saved ${record.outputs.map((o) => o.target).join(', ').slice(0, 120)}` : 'shown'];
   }
   // No result: was the reason given?
+  // Make Fillable asks for every suggestion to be reviewed, on every page; the runner keeps only those on page 1.
+  if (tool.id === 'make-fillable' && record.steps.some((step) => /field drawn/.test(step)) && !alerts.length) return ['harness', 'a suggestion off page 1 was left unreviewed, so Create stayed off'];
   if (tool.id === 'reorder' && record.inputPages === 1 && !alerts.length) return ['pass', 'one page: nothing to reorder'];
   if (expect === RESULT) {
     if (messages.some((m) => fineNotes.some((re) => re.test(m)))) return ['pass', `nothing to do: ${messages.find((m) => fineNotes.some((re) => re.test(m)))}`];
