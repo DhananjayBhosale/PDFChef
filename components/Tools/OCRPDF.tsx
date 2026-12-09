@@ -813,11 +813,9 @@ export const OCRPDF: React.FC = () => {
       title={title}
       file={{ name: file.name, meta: modeLabel }}
       change={(
-        <ChangeFile
-          label={status.isProcessing ? t("ocrpdf.cancel.extraction.8f2c87") : t('tool.chooseAnotherFile')}
-          onClick={status.isProcessing ? cancelExtraction : clearExtraction}
-          cancels={status.isProcessing}
-        />
+        // While the text is read, Cancel is on the progress line only (U13); the header control
+        // waits, as in the other tools.
+        <ChangeFile label={t('tool.chooseAnotherFile')} onClick={clearExtraction} disabled={status.isProcessing} />
       )}
       kind="file"
       bodyLabelledBy="ocr-results-heading"

@@ -106,14 +106,6 @@ export const useToolAnnounce = (): ((words: string) => void) => {
   const voice = useContext(ToolVoiceContext);
   return useCallback((words: string) => (voice ?? screenVoice)?.announce(words), [voice]);
 };
-/** Marks that the person asked the running job to stop (a Cancel outside the running line). */
-export const useNoteCancel = (): (() => void) => {
-  const voice = useContext(ToolVoiceContext);
-  return useCallback(() => {
-    const current = voice ?? screenVoice;
-    if (current) current.cancelAsked.current = true;
-  }, [voice]);
-};
 
 /**
  * The running state of the action row: today's message, the percent and Cancel. The bar
