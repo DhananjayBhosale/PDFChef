@@ -54,8 +54,9 @@ async function setup() {
 
 async function expectNoPdfWorkers(page) {
   const workers = page.workers().filter(worker => worker.url().includes('pdf.worker'));
-  // PDF.js destroy can resolve before Playwright receives the worker-close event.
-  await Promise.all(workers.map(worker => worker.waitForEvent('close', { timeout: 5000 })));
+  // Documents share one PDF.js worker, kept 30 s after the last one closes so the next document
+  // reuses it (services/pdfBrowser.ts, createWorkerLease): it must end by then, not at once.
+  await Promise.all(workers.map(worker => worker.waitForEvent('close', { timeout: 40_000 })));
   assert.equal(page.workers().filter(worker => worker.url().includes('pdf.worker')).length, 0);
 }
 
