@@ -13,6 +13,7 @@ import { root, newContext } from './lib/tool-ui.mjs';
 
 const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const corpus = (name) => path.join(root, 'tests/fixtures/pdf-corpus', `${name}.pdf`);
+const repair = (name) => path.join(root, 'tests/fixtures/pdf-repair', `${name}.pdf`);
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : [];
 const desktop = { width: 1280, height: 800, phone: false };
@@ -97,6 +98,35 @@ const drawPages = async (browser, pdfs) => {
       }
       return out;
     }, { files: pdfs.map((bytes) => Buffer.from(bytes).toString('base64')), fonts: new URL('/vendor/pdfjs/standard_fonts/', baseUrl).toString() });
+  } finally { await context.close(); }
+};
+
+/**
+ * Protect (new password "corpus-new") or Unlock (the given password, when the screen asks for one)
+ * on one file: whether it saved, and the alert it showed.
+ */
+const runQpdfTool = async (browser, route, file, password = 'corpus-open') => {
+  const { context, page } = await open(browser, route);
+  try {
+    await page.locator('input[type=file]').first().setInputFiles(file);
+    if (route === '/protect') {
+      await page.getByRole('textbox', { name: 'Set password', exact: true }).fill('corpus-new');
+      await page.getByRole('textbox', { name: 'Confirm Password', exact: true }).fill('corpus-new');
+    }
+    const run = page.locator('button[data-run]:visible').first();
+    const alert = page.getByRole('alert');
+    await Promise.race([run.and(page.locator(':enabled')).waitFor({ timeout: 20_000 }), alert.first().waitFor({ timeout: 20_000 })]);
+    if (route === '/unlock') {
+      // The password box shows once the screen has checked the lock.
+      const box = page.locator('input[type=password]:visible').first();
+      await box.waitFor({ timeout: 3000 }).catch(() => {});
+      if (await box.count()) await box.fill(password);
+    }
+    if (!(await run.isEnabled())) return { saved: false, alert: await alert.first().innerText().catch(() => '') };
+    const download = page.waitForEvent('download', { timeout: 45_000 }).then(() => true).catch(() => false);
+    await run.click();
+    const saved = await Promise.race([download, alert.first().waitFor({ timeout: 45_000 }).then(() => false)]);
+    return { saved, alert: saved ? '' : await alert.first().innerText().catch(() => '') };
   } finally { await context.close(); }
 };
 
@@ -339,6 +369,46 @@ const checks = {
       const { alert, pdfs } = await runPageTool(browser, tool, 'form-xfa-dynamic');
       assert.equal(pdfs.length, 0, `${tool.route}: saved a dynamic XFA form`);
       assert.match(alert ?? '', /uses XFA forms\. Export a standard PDF copy/, `${tool.route}: no XFA message`);
+    }
+  },
+  /**
+   * The Protect and Unlock repair saves pdf-lib's clean copy of a file qpdf stops on only when it
+   * shows the same pages. Each "stale-" file hides an old copy of one object that pdf-lib reads:
+   * other words, the same words with another drawing, an old form-field value. All three are
+   * refused; the two honest files with the same damage still save (reviews pdfchef-correctness-1
+   * finding 1, pdfchef-followups-1 must-fix 1). Fixtures: scripts/pdf-corpus/make-repair-fixtures.mjs.
+   */
+  async 'qpdf-repair-guard'(browser) {
+    const problems = [];
+    for (const route of ['/protect', '/unlock']) {
+      for (const name of ['honest-plain', 'honest-form']) {
+        const { saved, alert } = await runQpdfTool(browser, route, repair(name));
+        if (!saved) problems.push(`${route} ${name}: not saved ("${alert}")`);
+      }
+      for (const name of ['stale-words', 'stale-drawing', 'stale-field']) {
+        const { saved, alert } = await runQpdfTool(browser, route, repair(name));
+        if (saved) problems.push(`${route} ${name}: saved the stale copy`);
+        else if (!/could not be read/.test(alert)) problems.push(`${route} ${name}: "${alert}"`);
+      }
+    }
+    assert.ok(!problems.length, problems.join('; '));
+  },
+
+  /**
+   * A damaged locked file: the right password gives "could not be read", a wrong one "Check
+   * password". A damaged owner-only file is "could not be read" in Unlock and Protect, not a
+   * password problem that sends the reader in a circle (review pdfchef-correctness-1, finding 3).
+   */
+  async 'qpdf-damaged-locked-messages'(browser) {
+    for (const [route, name, password, words] of [
+      ['/unlock', 'locked-bad-xref', 'corpus-open', /could not be read/],
+      ['/unlock', 'locked-bad-xref', 'not-the-password', /Check password/],
+      ['/unlock', 'owner-only-bad-xref', 'corpus-open', /could not be read/],
+      ['/protect', 'owner-only-bad-xref', '', /could not be read/],
+    ]) {
+      const { saved, alert } = await runQpdfTool(browser, route, repair(name), password);
+      assert.equal(saved, false, `${route} ${name}: saved`);
+      assert.match(alert, words, `${route} ${name} ${password}`);
     }
   },
 };
