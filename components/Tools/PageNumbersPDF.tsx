@@ -1,4 +1,4 @@
-import { localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { LocalizedError, localizeError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -132,6 +132,8 @@ export const PageNumbersPDF: React.FC = () => {
     setPreviewLoading(true);
     try {
       const pdf = await loadPDFDocument(sourceFile);
+      // Not "you can still add page numbers": there is no page to number.
+      if (!pdf.numPages) throw new LocalizedError('extract-pages.this.pdf.has.no.pages.in.it.8c754b');
       const count = Math.max(1, pdf.numPages || 1);
       const clampedPage = clamp(requestedPageIndex, 0, count - 1);
       const preview = await renderPageAsImage(pdf, clampedPage, {
@@ -161,7 +163,7 @@ export const PageNumbersPDF: React.FC = () => {
     } catch (error) {
       if (requestId !== previewRequestRef.current) return;
       console.error(error);
-      setPreviewError(pdfProblemMessage(error) ?? t("page-numbers-pdf.the.preview.could.not.be.shown.you.e766b7"));
+      setPreviewError(pdfFailureMessage(error, t("page-numbers-pdf.the.preview.could.not.be.shown.you.e766b7")));
     } finally {
       if (requestId === previewRequestRef.current) setPreviewLoading(false);
     }

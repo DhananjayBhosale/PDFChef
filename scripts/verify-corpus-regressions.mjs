@@ -179,6 +179,15 @@ const checks = {
     }
   },
 
+  /** Page Numbers says a PDF with no pages has none, not "you can still add page numbers". */
+  async 'page-numbers-zero-pages'(browser) {
+    const { context, page } = await open(browser, '/page-numbers');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+      await page.getByRole('alert').filter({ hasText: /has no pages/ }).waitFor({ timeout: 15_000 });
+    } finally { await context.close(); }
+  },
+
 };
 
 const browser = await chromium.launch();
