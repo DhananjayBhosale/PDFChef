@@ -188,6 +188,18 @@ const checks = {
     } finally { await context.close(); }
   },
 
+  /** PDF to Word names a page whose stream is damaged as a file that could not be read, not with the decoder's words. */
+  async 'word-damaged-stream'(browser) {
+    const { context, page } = await open(browser, '/pdf-to-word');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('corrupt-bad-stream'));
+      const run = page.locator('button[data-run]:visible').first();
+      await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 });
+      await run.click();
+      await page.getByText(/could not be read/).first().waitFor({ timeout: 30_000 });
+      assert.equal(await page.getByText(/flate stream/).count(), 0, 'the decoder message is still shown');
+    } finally { await context.close(); }
+  },
 };
 
 const browser = await chromium.launch();
