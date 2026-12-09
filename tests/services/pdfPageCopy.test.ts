@@ -100,10 +100,40 @@ test('merged forms keep colliding field names and default fonts independent', as
   assert.equal(first.getText(), 'First answer');
 });
 
-test('page copying refuses unsupported XFA rather than returning broken form controls', async () => {
-  const source = await fixture();
+const withXfa = (source: PDFDocument) => {
   source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('XFA'), PDFString.of('fixture'));
-  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), source, [0]), /uses XFA forms/);
+  return source;
+};
+
+test('page copying refuses dynamic XFA, whose pages only say "Please wait" without it', async () => {
+  const drawnFromXfa = withXfa(await fixture());
+  drawnFromXfa.catalog.set(PDFName.of('NeedsRendering'), drawnFromXfa.context.obj(true));
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), drawnFromXfa, [0]), /uses XFA forms/);
+
+  // No page shows a form field, so the form lives only in the XFA layer.
+  const noWidgets = await PDFDocument.create();
+  noWidgets.addPage();
+  const field = noWidgets.getForm().createTextField('form1[0].Name[0]');
+  field.setText('Only in XFA');
+  withXfa(noWidgets);
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), noWidgets, [0]), /uses XFA forms/);
+});
+
+test('page copying keeps static XFA forms as normal form fields and leaves the XFA layer out', async () => {
+  const source = withXfa(await fixture('Static answer'));
+  const output = await PDFDocument.create();
+  await append(output, source, [0, 1, 2]);
+  const reloaded = await PDFDocument.load(await output.save());
+  assert.equal(reloaded.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), false);
+  assert.equal(reloaded.catalog.has(PDFName.of('NeedsRendering')), false);
+  const form = reloaded.getForm();
+  assert.equal(form.getTextField('group.Customer').getText(), 'Static answer');
+  assert.equal(form.getTextField('OnlyOnMiddlePage').getText(), 'Private middle-page answer');
+  assert.equal(form.getCheckBox('Accepted').isChecked(), true);
+  assert.equal(form.getRadioGroup('Choice').getSelected(), 'A');
+  assert.deepEqual(form.getDropdown('Priority').getSelected(), ['High']);
+  // A Split copies the same source several times, so the source keeps its XFA layer.
+  assert.equal(source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), true);
 });
 
 test('indirect widget subtypes and field names survive partial copies and merges', async () => {

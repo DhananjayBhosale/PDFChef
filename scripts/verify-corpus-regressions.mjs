@@ -4,7 +4,10 @@
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:corpus-regressions [-- --only compare-open-errors]
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import path from 'node:path';
+import JSZip from 'jszip';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { chromium } from 'playwright';
 import { root, newContext } from './lib/tool-ui.mjs';
 
@@ -22,6 +25,79 @@ const open = async (browser, route, size = desktop) => {
   await page.goto(new URL(route, baseUrl).toString());
   await page.locator('input[type=file]').first().waitFor({ state: 'attached' });
   return { context, page, errors };
+};
+
+/** Runs a page tool on one corpus file (and its extra files) and returns the PDFs it saved, or the alert it showed. */
+const runPageTool = async (browser, tool, file) => {
+  const { context, page } = await open(browser, tool.route);
+  try {
+    const files = [corpus(file), ...(tool.also ?? []).map(corpus)];
+    const input = page.locator('input[type=file]').first();
+    await input.setInputFiles(await input.evaluate((element) => element.multiple) ? files : files.slice(0, 1));
+    const refused = page.getByText(/uses XFA forms/);
+    if (tool.before) await Promise.race([tool.before(page), refused.waitFor({ timeout: 30_000 })]);
+    const run = page.locator('button[data-run]:visible').first();
+    await Promise.race([run.and(page.locator(':enabled')).waitFor({ timeout: 30_000 }), refused.waitFor({ timeout: 30_000 })]);
+    if (await refused.count()) return { alert: await refused.first().innerText(), pdfs: [] };
+    const download = page.waitForEvent('download', { timeout: 30_000 }).catch(() => null);
+    await run.click();
+    const saved = await Promise.race([download, refused.waitFor({ timeout: 30_000 }).then(() => null)]);
+    if (!saved) return { alert: await refused.first().innerText().catch(() => ''), pdfs: [] };
+    const bytes = await fs.readFile(await saved.path());
+    if (!saved.suggestedFilename().endsWith('.zip')) return { pdfs: [bytes] };
+    const zip = await JSZip.loadAsync(bytes);
+    const names = Object.keys(zip.files).filter((name) => name.endsWith('.pdf')).sort();
+    return { pdfs: await Promise.all(names.map((name) => zip.file(name).async('nodebuffer'))) };
+  } finally { await context.close(); }
+};
+
+const xfaTools = [
+  { route: '/merge', also: ['plain-6p'] },
+  // A one-page file has no "One ZIP" choice: Split saves its page as one PDF.
+  { route: '/split', before: (page) => page.getByRole('radio', { name: 'One ZIP', exact: true }).check({ timeout: 3000 }).catch(() => {}) },
+  { route: '/extract', before: (page) => page.getByRole('button', { name: 'Page 1', exact: true }).click({ timeout: 30_000 }) },
+];
+
+/** Each page as pdf.js draws it (form fields included) and its words, in a page with the pdf.js build. */
+const drawPages = async (browser, pdfs) => {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const build = path.join(root, 'node_modules/pdfjs-dist/build');
+    await page.route('**/__pdfjs/*', (route) => {
+      const file = path.basename(new URL(route.request().url()).pathname);
+      return file.endsWith('.mjs')
+        ? route.fulfill({ path: path.join(build, file), contentType: 'text/javascript' })
+        : route.fulfill({ body: '<!doctype html><title>draw</title>', contentType: 'text/html' });
+    });
+    await page.goto(new URL('/__pdfjs/draw', baseUrl).toString());
+    return await page.evaluate(async ({ files, fonts }) => {
+      const pdfjs = await import('/__pdfjs/pdf.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = '/__pdfjs/pdf.worker.mjs';
+      const hex = async (data) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const out = [];
+      for (const b64 of files) {
+        const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const task = pdfjs.getDocument({ data, standardFontDataUrl: fonts });
+        const doc = await task.promise;
+        const pages = [];
+        for (let number = 1; number <= doc.numPages; number += 1) {
+          const pdfPage = await doc.getPage(number);
+          const viewport = pdfPage.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          await pdfPage.render({ canvasContext: context, viewport }).promise;
+          const words = (await pdfPage.getTextContent()).items.map((item) => item.str).join(' ');
+          pages.push({ pixels: await hex(context.getImageData(0, 0, canvas.width, canvas.height).data), words });
+        }
+        out.push(pages);
+        await task.destroy();
+      }
+      return out;
+    }, { files: pdfs.map((bytes) => Buffer.from(bytes).toString('base64')), fonts: new URL('/vendor/pdfjs/standard_fonts/', baseUrl).toString() });
+  } finally { await context.close(); }
 };
 
 const checks = {
@@ -230,6 +306,40 @@ const checks = {
       await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 }).then(() => run.click()).catch(() => {});
       await page.getByText(/has no pages/).first().waitFor({ timeout: 20_000 });
     } finally { await context.close(); }
+  },
+  /**
+   * Static XFA (Conductor decision, Dec 2026): Merge, Split and Extract keep the form's normal fields
+   * and their values and leave the XFA layer out, and every page draws as it did. They refused it before.
+   */
+  async 'xfa-static-kept'(browser) {
+    const source = await fs.readFile(corpus('form-xfa-static'));
+    const [[original], [plain]] = await Promise.all([drawPages(browser, [source]), drawPages(browser, [await fs.readFile(corpus('plain-6p'))])]);
+    for (const tool of xfaTools) {
+      const { alert, pdfs } = await runPageTool(browser, tool, 'form-xfa-static');
+      assert.equal(alert, undefined, `${tool.route}: refused with "${alert}"`);
+      assert.ok(pdfs.length, `${tool.route}: nothing saved`);
+      const drawn = (await drawPages(browser, pdfs)).flat();
+      const expected = tool.route === '/merge' ? [...original, ...plain] : original;
+      assert.equal(drawn.length, expected.length, `${tool.route}: ${drawn.length} pages saved`);
+      drawn.forEach((page, index) => {
+        assert.equal(page.words, expected[index].words, `${tool.route}: page ${index + 1} words changed: ${JSON.stringify(page.words)} vs ${JSON.stringify(expected[index].words)}`);
+        assert.equal(page.pixels, expected[index].pixels, `${tool.route}: page ${index + 1} draws differently`);
+      });
+      const saved = await PDFDocument.load(pdfs[0]);
+      const form = saved.catalog.lookup(PDFName.of('AcroForm'), PDFDict);
+      assert.equal(form.has(PDFName.of('XFA')), false, `${tool.route}: the XFA layer is still there`);
+      assert.equal(saved.catalog.has(PDFName.of('NeedsRendering')), false);
+      assert.equal(saved.getForm().getTextField('form1[0].Page1[0].Name[0]').getText(), 'Ravi Kulkarni', `${tool.route}: the field value changed`);
+    }
+  },
+
+  /** Dynamic XFA, whose pages only say "Please wait..." without it, is still refused with the same message. */
+  async 'xfa-dynamic-refused'(browser) {
+    for (const tool of xfaTools) {
+      const { alert, pdfs } = await runPageTool(browser, tool, 'form-xfa-dynamic');
+      assert.equal(pdfs.length, 0, `${tool.route}: saved a dynamic XFA form`);
+      assert.match(alert ?? '', /uses XFA forms\. Export a standard PDF copy/, `${tool.route}: no XFA message`);
+    }
   },
 };
 
