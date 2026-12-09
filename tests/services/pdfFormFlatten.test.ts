@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PDFArray, PDFDocument, PDFName, PDFRef } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFRef, PDFString } from 'pdf-lib';
 import { flattenFormFields } from '../../services/pdfFormFlatten.ts';
 
 // Cycle-3 QA: flattened forms kept /Annots entries for deleted widgets, so pdfinfo printed
@@ -21,4 +21,25 @@ test('a flattened form keeps no page annotation that points at a deleted widget'
   assert.equal(refs.length, 1, 'only the link annotation stays');
   assert.ok(refs.every((ref) => ref instanceof PDFRef && doc.context.lookup(ref) !== undefined));
   assert.equal(doc.getForm().getFields().length, 0);
+});
+
+// Review pdfchef-correctness-1, finding 5: a signature widget with /AP but no /N still failed
+// with "Unexpected N type"; one with no /AP at all was fixed in the corpus run.
+test('signature fields with no appearance, or an /AP without /N, are flattened', async () => {
+  for (const appearance of [undefined, {}]) {
+    const source = await PDFDocument.create();
+    const page = source.addPage();
+    source.getForm().createTextField('name').addToPage(page, { x: 50, y: 700 });
+    const widget = source.context.register(source.context.obj({
+      Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFString.of('signature'),
+      Rect: [50, 600, 250, 640], F: 4, P: page.ref, ...(appearance ? { AP: appearance } : {}),
+    }));
+    page.node.addAnnot(widget);
+    source.getForm().acroForm.addField(widget);
+
+    const doc = await PDFDocument.load(await source.save());
+    flattenFormFields(doc);
+    const saved = await PDFDocument.load(await doc.save());
+    assert.equal(saved.getForm().getFields().length, 0, `AP ${JSON.stringify(appearance)}`);
+  }
 });
