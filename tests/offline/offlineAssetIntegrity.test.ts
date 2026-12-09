@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -46,9 +46,20 @@ test('a byte change at a stable cached path changes the cache identity', () => {
   assert.notEqual(cacheVersion(before), cacheVersion(after));
 });
 
-test('offline and Android package verifiers accept the generated artifacts', () => {
-  for (const script of ['scripts/verify-offline-assets.mjs', 'scripts/verify-android-packaged-assets.mjs']) {
-    const output = execFileSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
-    assert.match(output, /verification passed/i);
-  }
+const verifierPasses = (script: string) => {
+  const output = execFileSync(process.execPath, [script], { cwd: root, encoding: 'utf8' });
+  assert.match(output, /verification passed/i);
+};
+
+test('offline verifier accepts the generated artifacts', () => {
+  verifierPasses('scripts/verify-offline-assets.mjs');
+});
+
+// android/app/src/main/assets/public is git-ignored and only `npm run android:sync` creates it,
+// so a fresh clone has nothing to compare. When it exists it must match dist byte for byte.
+const androidPackaged = resolve(root, 'android/app/src/main/assets/public');
+test('Android package verifier accepts the synced assets', {
+  skip: existsSync(androidPackaged) ? false : 'no Android sync in this checkout (run npm run android:sync)',
+}, () => {
+  verifierPasses('scripts/verify-android-packaged-assets.mjs');
 });
