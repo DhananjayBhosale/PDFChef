@@ -1922,6 +1922,7 @@
   },
   "make-fillable.message.477c22095a": "Sayfa {v0} / {v1}",
   "make-fillable.message.c517d2ca8e": "{v0}. sayfadaki alanlar",
+  "make-fillable.fieldsChip": "Alanlar",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} sayfa tarandı",
     "other": "{count} sayfa tarandı"

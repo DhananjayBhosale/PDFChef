@@ -566,8 +566,10 @@ export const MakeFillable: React.FC = () => {
       </div>
       <div className="tk-fill-toolbar">
         {pager}
-        <button {...openerProps(fieldsPop, 'fillable-fields', 'fields')} className="tk-chip chef-pressable">
-          <ListChecks aria-hidden size={16} className="shrink-0" /><span className="truncate">{fieldsHeading}</span>
+        {/* The pager beside it names the page, so the chip says "Fields": "Fields on page 1" was cut
+            on phones in 21 of 22 languages. Its name and its sheet's title keep the page. */}
+        <button {...openerProps(fieldsPop, 'fillable-fields', 'fields')} aria-label={fieldsOnPage.length > 0 ? `${fieldsHeading} · ${formatNumber(fieldsOnPage.length)}` : fieldsHeading} className="tk-chip chef-pressable">
+          <ListChecks aria-hidden size={16} className="shrink-0" /><span className="truncate">{t("make-fillable.fieldsChip")}</span>
           {fieldsOnPage.length > 0 && <span className="tabular shrink-0">{` · ${formatNumber(fieldsOnPage.length)}`}</span>}
         </button>
       </div>

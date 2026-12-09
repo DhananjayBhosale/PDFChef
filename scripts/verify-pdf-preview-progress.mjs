@@ -101,8 +101,8 @@ try {
   }
 
   // Rotate, Split and Delete Pages show a long file's pages as they are drawn. Mid-draw the progress
-  // card stays in view above them, the drawn tiles cannot be pressed, and Rotate's tiles do not look
-  // selected (that would read as a finished screen). 120 pages on a 6x slower CPU keep it mid-draw.
+  // card stays in view above them, the drawn tiles cannot be pressed, and no tile looks selected
+  // (that would read as a finished screen; Split selects every page by default). 120 pages on a 6x slower CPU keep it mid-draw.
   if (phases.has('drawing')) {
     const long = await PDFDocument.create();
     const longFont = await long.embedFont(StandardFonts.Helvetica);
@@ -135,13 +135,15 @@ try {
       assert(mid.cardTop >= 0 && mid.cardBottom <= mid.height, `${route} ${viewport.width}: the progress card is in view mid-draw (${Math.round(mid.cardTop)}–${Math.round(mid.cardBottom)} of ${mid.height})`);
       assert(mid.drawn >= 8 && mid.drawn < 120, `${route} ${viewport.width}: tiles shown as they are drawn (${mid.drawn})`);
       assert.equal(mid.enabled, 0, `${route} ${viewport.width}: no tile can be pressed mid-draw`);
-      if (route === '/rotate') assert.equal(mid.pressed, 0, 'Rotate: tiles do not look selected while drawing');
+      assert.equal(mid.pressed, 0, `${route} ${viewport.width}: no tile looks selected while drawing`);
       const before = await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed');
       await page.locator(tiles).first().click({ force: true });
       assert.equal(await page.locator(tiles).first().locator('[role=button], button').first().getAttribute('aria-pressed'), before, `${route}: a press mid-draw changes nothing`);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       await page.waitForFunction(() => !document.querySelector('[data-pdf-loading-progress]'), null, { timeout: 180_000 });
       assert.equal(await page.locator(`${tiles} img`).count(), 120);
+      // Split's default selection (every page) shows once the pages are ready.
+      if (route === '/split') assert.equal(await page.locator(`${tiles} [aria-pressed=true]`).count(), 120, 'Split: every page selected once ready');
       pass(`${route} at ${viewport.width}: ${mid.drawn} of 120 pages drawn with the progress card in view, tiles locked until ready`);
       await context.close();
     }

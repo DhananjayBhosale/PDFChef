@@ -2078,6 +2078,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "الصفحة {v0} من أصل {v1}",
   "make-fillable.message.c517d2ca8e": "الحقول في الصفحة {v0}",
+  "make-fillable.fieldsChip": "الحقول",
   "make-pdf.message.93ad0d32b8": {
     "zero": "تم مسح {count} صفحة ضوئياً",
     "one": "تم مسح {count} صفحة ضوئياً",

@@ -1922,6 +1922,7 @@
   },
   "make-fillable.message.477c22095a": "Pagina {v0} van {v1}",
   "make-fillable.message.c517d2ca8e": "Velden op pagina {v0}",
+  "make-fillable.fieldsChip": "Velden",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} pagina gescand",
     "other": "{count} pagina's gescand"

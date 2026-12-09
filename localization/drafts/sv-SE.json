@@ -1922,6 +1922,7 @@
   },
   "make-fillable.message.477c22095a": "Sida {v0} av {v1}",
   "make-fillable.message.c517d2ca8e": "Fält på sida {v0}",
+  "make-fillable.fieldsChip": "Fält",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} sida skannad",
     "other": "{count} sidor skannade"

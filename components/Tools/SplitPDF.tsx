@@ -793,7 +793,8 @@ export const SplitPDF: React.FC = () => {
                   <PageThumbnail
                     pageIndex={index}
                     imageUrl={url}
-                    isSelected={selectedPageSet.has(index)}
+                    // Drawn pages show no selection until every page is ready, as on Rotate.
+                    isSelected={!loadingPreviews && selectedPageSet.has(index)}
                     onToggle={() => togglePage(index)}
                     disabled={loadingPreviews || status.isProcessing}
                   />

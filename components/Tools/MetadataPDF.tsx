@@ -166,13 +166,18 @@ export const MetadataPDF: React.FC = () => {
 
   const form = (
     <div className="tk-form tk-form-grid" role="group" aria-label={t("metadata-pdf.document.properties.7115a7")}>
-      {METADATA_FIELDS.map(({ key, label, hint }) => (
+      {METADATA_FIELDS.map(({ key, label, hint }) => {
+        const value = typeof metadata[key] === 'string' ? metadata[key] : '';
+        return (
         <div key={key} className="tk-field">
           <label htmlFor={`metadata-${key}`}>{label}</label>
           <input
             id={`metadata-${key}`}
             type="text"
-            value={typeof metadata[key] === 'string' ? metadata[key] : ''}
+            value={value}
+            // A value takes its own direction ("pdf-lib (https://...)" in an Arabic screen reads from
+            // its start); an empty box keeps the screen's, so its placeholder sits where it did.
+            dir={value ? 'auto' : undefined}
             onChange={(event) => updateMetadataField(key, event.target.value)}
             placeholder={placeholderOf(hint)}
             // The hint is the box's description too (B-021): a box filled from the PDF never shows its placeholder.
@@ -183,7 +188,8 @@ export const MetadataPDF: React.FC = () => {
           />
           <span id={`metadata-hint-${key}`} className="sr-only">{hint}</span>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 

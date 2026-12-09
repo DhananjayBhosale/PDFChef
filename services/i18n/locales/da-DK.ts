@@ -1926,6 +1926,7 @@ export default {
   },
   "make-fillable.message.477c22095a": "Side {v0} af {v1}",
   "make-fillable.message.c517d2ca8e": "Felter på side {v0}",
+  "make-fillable.fieldsChip": "Felter",
   "make-pdf.message.93ad0d32b8": {
     "one": "{count} side scannet",
     "other": "{count} sider scannet"

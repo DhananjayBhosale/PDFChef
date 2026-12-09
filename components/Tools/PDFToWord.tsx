@@ -1,4 +1,4 @@
-import { localizeError } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -22,6 +22,10 @@ export const PDFToWord: React.FC = () => {
   useReleasePdfDocument(file?.file);
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
   const activeRun = useRef(0);
+  // A file with no PDF header is refused when chosen: one line, and Choose another file in place of
+  // Convert, rather than "That did not work" and Try again after a run.
+  const [notPdf, setNotPdf] = useState(false);
+  const intake = useRef(0);
 
   useEffect(() => () => {
     activeRun.current += 1;
@@ -38,6 +42,10 @@ export const PDFToWord: React.FC = () => {
     activeRun.current += 1;
     setFile({ id: uuidv4(), file: selected, name: selected.name, size: selected.size });
     setStatus(idleStatus());
+    const read = intake.current + 1;
+    intake.current = read;
+    setNotPdf(false);
+    fileHasPdfHeader(selected).then((ok) => { if (!ok && intake.current === read) setNotPdf(true); }, () => undefined);
   };
 
   const handleConvert = async () => {
@@ -75,6 +83,8 @@ export const PDFToWord: React.FC = () => {
 
   const chooseAnother = () => {
     activeRun.current += 1;
+    intake.current += 1;
+    setNotPdf(false);
     setFile(null);
     setStatus(idleStatus());
   };
@@ -92,7 +102,7 @@ export const PDFToWord: React.FC = () => {
       file={file?.file ?? null}
       drawable
       icon={<FileType2 aria-hidden size={18} />}
-      status={status}
+      status={notPdf ? { ...idleStatus(), error: t('error.pdfNotPdf') } : status}
       // The fidelity limits are stated once, at the button: a beta text export.
       sentence={(
         <Sentence
@@ -101,8 +111,8 @@ export const PDFToWord: React.FC = () => {
           disabled={status.isProcessing}
         />
       )}
-      errorTitle={refusal ? t("pdfto-word.there.are.no.words.to.convert.689a27") : t("pdfto-word.that.did.not.work.93a203")}
-      refused={false}
+      errorTitle={notPdf ? '' : refusal ? t("pdfto-word.there.are.no.words.to.convert.689a27") : t("pdfto-word.that.did.not.work.93a203")}
+      refused={notPdf}
       actionLabel={t("pdfto-word.save.word.file.document.c3f319")}
       tryAgainLabel={t("pdfto-word.try.again.d8b839")}
       cancelLabel={t("pdfto-word.cancel.19766e")}

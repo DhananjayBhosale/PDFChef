@@ -1,6 +1,7 @@
 // What the one-file tools say about a file they cannot use: one message, said once, and the main
 // action off when the tool already knows the run would fail. Also: Remove hidden info's locked
 // message links Unlock PDF, and Header & footer keeps Add off until its character check is ready.
+// Compress names each chosen file that is not a PDF; PDF to Word refuses one when it is chosen.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:intake-messages
@@ -73,6 +74,7 @@ for (const width of [360, 1280]) {
     ['/remove-annotations', notPdf, NOT_PDF],
     ['/sanitize', notPdf, NOT_PDF],
     ['/protect', notPdf, NOT_PDF],
+    ['/compress', notPdf, NOT_PDF],
   ]) {
     await check(`${route} ${file.name} at ${width}: said once, action off`, async () => {
       const { context, page, action } = await screen(width, route, file);
@@ -92,6 +94,38 @@ for (const width of [360, 1280]) {
   await check(`/header-footer ${notPdf.name} after a run at ${width}: said once`, async () => {
     const { context, page } = await screen(width, '/header-footer', notPdf, { run: true });
     try { expect(await shown(page, NOT_PDF) === 1, `shown ${await shown(page, NOT_PDF)} times`); } finally { await context.close(); }
+  });
+
+  await check(`/compress with a PDF and a non-PDF at ${width}: the non-PDF named, Compress off until it is removed`, async () => {
+    const { context, page, action } = await screen(width, '/compress', [qa, notPdf]);
+    try {
+      const named = `${notPdf.name} is not a PDF. Remove it.`;
+      expect(await shown(page, named) === 1, `"${named}" shown ${await shown(page, named)} times`);
+      expect(!(await action.isEnabled()), 'Compress is on');
+      await page.getByRole('button', { name: `Remove ${notPdf.name}` }).click();
+      await page.waitForFunction(() => !document.querySelector('button[data-run]')?.disabled, null, { timeout: 30_000 });
+      expect(await shown(page, named) === 0, 'the message stays after the file is removed');
+    } finally { await context.close(); }
+  });
+
+  await check(`/pdf-to-word ${notPdf.name} at ${width}: refused on choose, no "That did not work" or Try again`, async () => {
+    const { context, page, action } = await screen(width, '/pdf-to-word', notPdf);
+    try {
+      expect(await shown(page, NOT_PDF) === 1, `"${NOT_PDF}" shown ${await shown(page, NOT_PDF)} times`);
+      expect(await page.getByText('That did not work').count() === 0, 'titled "That did not work"');
+      expect((await action.innerText()).trim() === 'Choose another file', `the action reads "${(await action.innerText()).trim()}"`);
+      await action.click();
+      await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 10_000 });
+      expect(await shown(page, NOT_PDF) === 0, 'the message stays after choosing another file');
+    } finally { await context.close(); }
+  });
+
+  await check(`/pdf-to-word with a real PDF at ${width}: no message, Convert on`, async () => {
+    const { context, page, action } = await screen(width, '/pdf-to-word', qa);
+    try {
+      expect(await page.locator('[role=alert]').count() === 0, 'an alert is shown');
+      expect(await action.isEnabled(), 'the main action is off');
+    } finally { await context.close(); }
   });
 
   await check(`/sanitize with a real PDF at ${width}: no message, action on`, async () => {

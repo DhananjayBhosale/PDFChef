@@ -665,6 +665,15 @@ select {
   -webkit-hyphens: none;
 }
 
+/* Korean puts spaces between words, but browsers break it between any two syllables
+   ("작|게"). Wrap it at the spaces, as Korean is set; a word longer than its line still breaks.
+   Set on the root and inherited, so a filename's own break-anywhere rule still wins. */
+:root:lang(ko),
+.chef-wrap-words:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 /* Long filenames: wrap at any character rather than pushing a row wide, and
    keep the extension readable by never truncating mid-glyph. No inserted hyphen:
    in a name it reads as part of the name, and the status strip's messages use this
