@@ -603,7 +603,8 @@ export const CompressPDF: React.FC = () => {
     <Notice tone="error" role="alert">
       {files.length === 1
         ? t('error.pdfNotPdf')
-        : notPdfNames.map((name) => <span key={name} className="block">{t('error.pdfNotPdfNamed', { v0: name })}</span>)}
+        // Keyed by place: two chosen files can share a name.
+        : notPdfNames.map((name, index) => <span key={index} className="block">{t('error.pdfNotPdfNamed', { v0: name })}</span>)}
     </Notice>
   )
     : !analysis.done
