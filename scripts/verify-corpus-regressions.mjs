@@ -152,6 +152,20 @@ const checks = {
       } finally { await context.close(); }
     }
   },
+
+  /** Flatten saves a form with an empty signature field instead of "answers could not be locked". */
+  async 'flatten-empty-signature'(browser) {
+    const { context, page } = await open(browser, '/flatten');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(corpus('form-acroform'));
+      const run = page.locator('button[data-run]:visible').first();
+      await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 });
+      const download = page.waitForEvent('download', { timeout: 30_000 });
+      await run.click();
+      await download;
+    } finally { await context.close(); }
+  },
+
 };
 
 const browser = await chromium.launch();
