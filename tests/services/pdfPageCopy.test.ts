@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFTextField, StandardFonts } from 'pdf-lib';
 import { copyPagesWithForms } from '../../services/pdfPageCopy.ts';
@@ -313,4 +314,25 @@ test('excluded targets in chained and additional actions do not keep deleted pag
   assert.equal(next.lookup(0, PDFDict).lookup(PDFName.of('S')), PDFName.of('URI'));
   assert.equal(saved.getPage(0).node.lookup(PDFName.of('AA'), PDFDict).has(PDFName.of('O')), false);
   assert.deepEqual(reachablePageRefs(saved), [saved.getPage(0).ref.toString()]);
+});
+
+// Review pdfchef-followups-2, should-fix 2: a real static XFA form, not only the generated one.
+test('a real static XFA form (IRS W-9) keeps every field and its value and loses the XFA layer', async () => {
+  const bytes = await readFile(new URL('../fixtures/xfa/irs-fw9-static.pdf', import.meta.url));
+  // pdf-lib's getForm() drops the XFA layer of the document it is called on, so the names and
+  // field references come from a second copy and the copied document is left as it was read.
+  const listed = (await PDFDocument.load(bytes)).getForm().getFields();
+  const source = await PDFDocument.load(bytes);
+  assert.equal(source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), true);
+  const name = listed.find(field => field instanceof PDFTextField)!.getName();
+  const reference = listed.find(field => field.getName() === name)!.ref;
+  source.context.lookup(reference, PDFDict).set(PDFName.of('V'), PDFString.of('Asha Patil'));
+
+  const output = await PDFDocument.create();
+  await append(output, source, source.getPageIndices());
+  const saved = await PDFDocument.load(await output.save());
+  assert.equal(saved.getPageCount(), 6);
+  assert.equal(saved.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), false);
+  assert.deepEqual(saved.getForm().getFields().map(field => field.getName()).sort(), listed.map(field => field.getName()).sort());
+  assert.equal(saved.getForm().getTextField(name).getText(), 'Asha Patil');
 });
