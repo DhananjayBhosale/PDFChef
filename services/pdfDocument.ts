@@ -22,7 +22,7 @@ import JSZip from 'jszip';
 import { copyPagesWithForms } from './pdfPageCopy';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
-import { loadDisposablePDFDocument, loadPDFDocument } from './pdfBrowser';
+import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { clearPDFMetadataAndCatalogActions, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
@@ -602,29 +602,69 @@ export const rotatePDF = async (file: File, rotation: number): Promise<Uint8Arra
   );
 };
 
+/** What a reader shows on each page: its size, rotation and words. */
+const shownPages = async (doc: any): Promise<string[]> => {
+  const pages: string[] = [];
+  for (let number = 1; number <= doc.numPages; number += 1) {
+    const page = await doc.getPage(number);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const words = (await page.getTextContent()).items.map((item: { str?: string }) => item.str ?? '').join('|');
+    pages.push(`${Math.round(width)}x${Math.round(height)} ${page.rotate} ${words}`);
+  }
+  return pages;
+};
+
 /**
  * qpdf's WebAssembly build stops at damage that pdf-lib and pdf.js read past, such as wrong xref
- * offsets (corpus run, Dec 2026). When both read the same number of pages, qpdf runs again on
- * pdf-lib's clean copy. When pdf.js cannot open the file either, its reason (damaged, not a PDF,
- * locked) is the error, so the screen can say what is wrong. An encrypted file is never rewritten
- * (pdf-lib refuses it).
+ * offsets (corpus run, Dec 2026). When pdf-lib's clean copy shows the same pages as pdf.js (size,
+ * rotation and words on every page), qpdf runs again on that copy. A copy that differs was read
+ * from another version of the file, so the file is refused instead (review pdfchef-correctness-1,
+ * finding 1). When pdf.js cannot open the file either, its reason (damaged, not a PDF, locked) is
+ * the error, so the screen can say what is wrong. An encrypted file is never rewritten (pdf-lib
+ * refuses it): when pdf.js opened it, it is damaged, not a password problem (finding 3).
  */
-const runQpdfOnReadableCopy = async (file: File, input: Uint8Array, run: (bytes: Uint8Array) => Promise<Uint8Array>) => {
+const runQpdfOnReadableCopy = async (
+  file: File,
+  input: Uint8Array,
+  run: (bytes: Uint8Array) => Promise<Uint8Array>,
+  password = '',
+) => {
   try {
     return await run(input);
   } catch (error) {
-    let shownPages = 0;
+    // Only qpdf stopping on the file is retried. A timeout would only time out again, twice as
+    // slowly and with two more copies in memory (finding 2).
+    if ((error as { code?: unknown } | null)?.code !== 'QPDF_EXEC_FAILED') throw error;
+    let shown: any;
     try {
-      const shown = await loadDisposablePDFDocument(file);
-      shownPages = shown.numPages;
-      await shown.destroy();
+      // The password is tried only on a file that asks for one, so a file that is not a PDF is
+      // still named as that.
+      shown = await loadDisposablePDFDocument(file).catch((reason) => {
+        if (!password || classifyPdfError(reason) !== 'locked') throw reason;
+        return loadProtectedPDFDocument(file, password);
+      });
     } catch (reason) {
       throw classifyPdfError(reason) ? reason : error;
     }
-    const copy = await PDFDocument.load(input.slice(), { updateMetadata: false })
-      .then((pdfDoc) => (shownPages > 0 && pdfDoc.getPageCount() === shownPages ? pdfDoc.save({ useObjectStreams: false }) : null))
-      .catch(() => null);
-    if (!copy) throw error;
+    let copy: Uint8Array | null = null;
+    try {
+      const pdfDoc = await PDFDocument.load(input.slice(), { updateMetadata: false }).catch(() => null);
+      if (pdfDoc && shown.numPages > 0 && pdfDoc.getPageCount() === shown.numPages) {
+        copy = await pdfDoc.save({ useObjectStreams: false });
+        const copied = await loadDisposablePDFDocument(new File([copy], file.name, { type: 'application/pdf' }));
+        try {
+          const [before, after] = [await shownPages(shown), await shownPages(copied)];
+          if (before.some((page, index) => page !== after[index])) copy = null;
+        } finally {
+          await copied.destroy();
+        }
+      }
+    } catch {
+      copy = null;
+    } finally {
+      await shown.destroy();
+    }
+    if (!copy) throw unreadablePdfError(error);
     return run(copy);
   }
 };
@@ -1005,7 +1045,7 @@ export const removeBlankPagesFromPDF = async (
  */
 export const unlockPDF = async (file: File, password: string): Promise<Uint8Array> => {
   const input = new Uint8Array(await readFileAsArrayBuffer(file));
-  return runQpdfOnReadableCopy(file, input, (bytes) => decryptPdf(bytes, password)).catch((error) => {
+  return runQpdfOnReadableCopy(file, input, (bytes) => decryptPdf(bytes, password), password).catch((error) => {
     // A damaged file, or one that is not a PDF, is named as that rather than as a wrong password.
     const problem = classifyPdfError(error);
     if (problem && problem !== 'locked') throw error;
