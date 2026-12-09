@@ -33,7 +33,8 @@ export function localizeError(error: Error): string {
 const NATIVE_DOCUMENT_CODE = /^(?:DOCUMENT|PRESENTATION)_[A-Z_]+$|^INVALID_(?:ARGUMENT|REFERENCE|SESSION|OFFSET)$|^CHUNK_TOO_LARGE$/;
 const nativeDocumentKeys: Partial<Record<string, TranslationKey>> = {
   DOCUMENT_STORAGE_FULL: 'native-document.storage-full',
-  DOCUMENT_LIMIT_EXCEEDED: 'native-document.too-large',
+  // DOCUMENT_LIMIT_EXCEEDED is not mapped: Android also sends it for a share already in
+  // progress and for count limits, where "too large" would be wrong advice.
   DOCUMENT_NOT_FOUND: 'use-workspace-runtime.that.file.is.no.longer.stored.on.a99d6c',
 };
 

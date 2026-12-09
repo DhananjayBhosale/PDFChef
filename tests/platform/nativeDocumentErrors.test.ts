@@ -21,9 +21,7 @@ test('a full disk on Android or iOS reads as a translated storage line, not the 
   }
 });
 
-test('size and missing-file codes have their own lines; every other plugin code gets one plain line', () => {
-  assert.equal(localizeError(rejection('The document limit was exceeded.', 'DOCUMENT_LIMIT_EXCEEDED')),
-    t('native-document.too-large'));
+test('the missing-file code has its own line; every other plugin code gets one plain line', () => {
   assert.equal(localizeError(rejection('The retained document is unavailable.', 'DOCUMENT_NOT_FOUND')),
     t('use-workspace-runtime.that.file.is.no.longer.stored.on.a99d6c'));
   for (const [message, code] of [
@@ -33,6 +31,9 @@ test('size and missing-file codes have their own lines; every other plugin code 
     ['Invalid argument.', 'INVALID_ARGUMENT'],
     ['The write session is invalid or expired.', 'INVALID_SESSION'],
     ['Operation failed.', 'PRESENTATION_FAILED'],
+    // Android sends this for a share already in progress and for count limits too, so
+    // "This file is too large" would be wrong advice.
+    ['A share preparation is already active.', 'DOCUMENT_LIMIT_EXCEEDED'],
   ]) {
     assert.equal(localizeError(rejection(message, code)), t('native-document.failed'), code);
   }
