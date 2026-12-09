@@ -351,8 +351,12 @@ async function act(page, tool, limits, note, file) {
   }
   if (tool.action === 'compare') {
     if (!(await click(page, 'Save the summary', { exact: true }))) return { kind: 'compare', ran: false, state: await visibleTexts(page) };
-    const done = await page.getByRole('heading', { name: 'Comparison summary ready' }).waitFor({ timeout: limits.action }).then(() => true).catch(() => false);
-    return { kind: 'compare', ran: true, timedOut: !done, done, state: await visibleTexts(page) };
+    // Done on the summary, or answered with an error line.
+    const summary = page.getByRole('heading', { name: 'Comparison summary ready' });
+    await summary.or(page.getByRole('alert')).first().waitFor({ timeout: limits.action }).catch(() => {});
+    const done = await summary.isVisible();
+    const state = await visibleTexts(page);
+    return { kind: 'compare', ran: true, timedOut: !done && !state.alerts.length, done, state };
   }
   const run = page.locator('button[data-run]:visible').first();
   // The action may wait for the file to be read (Compress analyses it first); an error line ends the wait.
