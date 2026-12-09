@@ -138,7 +138,11 @@ public final class IncomingPdfIntake {
             name = name.substring(0, name.length() - 4);
         }
         name = name.replaceAll("[\\s.]+$", "");
-        if (name.length() > 120) name = name.substring(0, 120).trim();
+        // Cut by code points: a cut through an emoji's surrogate pair left a name that is not
+        // valid UTF-16, which failed the storage check and lost the whole name.
+        if (name.codePointCount(0, name.length()) > 120) {
+            name = name.substring(0, name.offsetByCodePoints(0, 120)).trim();
+        }
         if (name.isEmpty()) return null;
         name = name + ".pdf";
         return OwnedDocumentWritePolicy.isValidDisplayName(name) ? name : null;

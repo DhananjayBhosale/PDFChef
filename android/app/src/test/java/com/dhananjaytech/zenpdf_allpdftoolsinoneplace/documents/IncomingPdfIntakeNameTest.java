@@ -32,6 +32,12 @@ public final class IncomingPdfIntakeNameTest {
         assertEquals(".pdf", name.substring(120));
     }
 
+    // A long name cut through an emoji used to fail the storage check and fall back to no name.
+    @Test public void longEmojiNamesAreShortenedWithoutSplittingACharacter() {
+        String name = IncomingPdfIntake.safeDisplayName("a" + "📄".repeat(200) + ".pdf");
+        assertEquals("a" + "📄".repeat(119) + ".pdf", name);
+    }
+
     // Cycle-3 QA: after the process was killed, reopening from Recents showed the first
     // outside PDF again because Android replays the task's VIEW intent.
     @Test public void aRecentsRelaunchIsNotANewHandover() {
