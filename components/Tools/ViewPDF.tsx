@@ -332,6 +332,12 @@ export const ViewPDF: React.FC = () => {
           if (doc?.destroy) void doc.destroy();
           return;
         }
+        // A valid PDF with no pages would open as an empty "Page 1 of 0" reader.
+        if (!doc?.numPages) {
+          if (doc?.destroy) void doc.destroy();
+          setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
+          return;
+        }
         replacePdfDoc(doc);
         setStatus({ isProcessing: false, progress: 100, message: '' });
       })

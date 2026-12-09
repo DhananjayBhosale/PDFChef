@@ -58,14 +58,14 @@ const checks = {
     }
   },
 
-  /** Read PDF announces "Couldn't open PDF" for a damaged file or one that is not a PDF. */
+  /** Read PDF announces "Couldn't open PDF" for a damaged file, one that is not a PDF, and one with no pages. */
   async 'reader-error-announced'(browser) {
-    for (const file of ['corrupt-truncated', 'html-named-pdf']) {
+    for (const [file, words] of [['corrupt-truncated', /could not be read/], ['html-named-pdf', /not a PDF/], ['zero-pages', /has no pages/]]) {
       const { context, page } = await open(browser, '/view');
       try {
         await page.locator('input[type=file]').first().setInputFiles(corpus(file));
-        await page.getByRole('heading', { name: /open PDF/ }).waitFor();
-        assert.equal(await page.getByRole('alert').filter({ hasText: /could not be read|not a PDF/ }).count(), 1, `${file}: the message is not announced`);
+        await page.getByRole('heading', { name: /open PDF/ }).waitFor({ timeout: 15_000 });
+        assert.equal(await page.getByRole('alert').filter({ hasText: words }).count(), 1, `${file}: the message is not announced`);
       } finally { await context.close(); }
     }
   },
