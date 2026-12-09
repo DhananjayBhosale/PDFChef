@@ -1143,13 +1143,18 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
 
 /* A little paper bob and moving ink show activity without inventing completion. */
 .chef-preview-indeterminate { width: 35%; }
+/* A known percentage: the full-width fill slides in from the inline start, so the bar's growth is
+   a transform. Growing its width re-laid the page under the card on every frame of the ease: with
+   a long file's drawn pages on screen, a 120-page Reorder finished 4 s later on a slow phone. */
+.chef-preview-fill[data-percent] { width: 100%; transform: translateX(calc(var(--fill) - 100%)); }
+[dir="rtl"] .chef-preview-fill[data-percent] { transform: translateX(calc(100% - var(--fill))); }
 @media (prefers-reduced-motion: no-preference) {
   .chef-preview-paper { animation: chef-preview-paper 2.4s ease-in-out infinite; }
   .chef-preview-fill {
     background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 22%) 50%, transparent 65%);
     background-size: 200% 100%;
     animation: chef-preview-ink 2s linear infinite;
-    transition: width 180ms ease-out;
+    transition: transform 180ms ease-out;
   }
   .chef-preview-indeterminate { animation: chef-preview-travel 1.6s ease-in-out infinite; }
 }

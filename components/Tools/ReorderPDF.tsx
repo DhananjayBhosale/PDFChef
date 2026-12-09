@@ -27,6 +27,23 @@ import { useSharpPreviews, PREVIEW_SCALES } from '../Tool/useSharpPreviews';
 import { useCanvasScroller } from '../Tool/useCanvasScroller';
 import { usePinchToOpen } from '../Tool/PagePeek';
 
+/**
+ * The preview progress, read by the progress card alone. A report re-rendered the whole screen,
+ * and with the drawn pages on it each one redrew every tile: a 120-page file finished 4.5 s later
+ * on a slow phone than with no pages shown (24.9 s against 20 s).
+ */
+type ProgressFeed = { value: PdfPreviewProgress | null; listener?: (value: PdfPreviewProgress | null) => void };
+
+const FedLoadingProgress: React.FC<{ feed: ProgressFeed }> = ({ feed }) => {
+  const [progress, setProgress] = useState(feed.value);
+  useEffect(() => {
+    feed.listener = setProgress;
+    setProgress(feed.value);
+    return () => { if (feed.listener === setProgress) feed.listener = undefined; };
+  }, [feed]);
+  return <PDFLoadingProgress progress={progress} />;
+};
+
 interface PageItem {
   id: string;
   index: number;
@@ -41,7 +58,15 @@ export const ReorderPDF: React.FC = () => {
   const [history, setHistory] = useState<PageItem[][]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
-  const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
+  const progressFeed = useRef<ProgressFeed>({ value: null }).current;
+  const publishProgress = useCallback((value: PdfPreviewProgress | null) => {
+    progressFeed.value = value;
+    progressFeed.listener?.(value);
+  }, [progressFeed]);
+  // The page count the grid lays out while drawing: set once, from the first report.
+  const [previewTotal, setPreviewTotal] = useState(0);
+  // A long file's pages as they are drawn, shown dimmed and locked until all are ready (as Rotate).
+  const [drawnSoFar, setDrawnSoFar] = useState<readonly string[]>([]);
   const [previewError, setPreviewError] = useState<{ title: string; detail?: string } | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
 
@@ -53,7 +78,9 @@ export const ReorderPDF: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    setPreviewProgress(null);
+    publishProgress(null);
+    setPreviewTotal(0);
+    setDrawnSoFar([]);
 
     if (file) {
       setLoadingPreviews(true);
@@ -61,7 +88,13 @@ export const ReorderPDF: React.FC = () => {
       getPdfPagePreviews(file.file, {
         scale: PREVIEW_SCALES[0],
         signal: controller.signal,
-        onProgress: (progress) => { if (!cancelled) setPreviewProgress(progress); },
+        onProgress: (progress) => {
+          if (cancelled) return;
+          // Only when it changes: a same-value update can still render the screen once.
+          if (progress.total !== progressFeed.value?.total) setPreviewTotal(progress.total);
+          publishProgress(progress);
+        },
+        onDrawn: (drawn) => { if (!cancelled) setDrawnSoFar(drawn); },
       })
         .then(urls => {
           if (cancelled) {
@@ -74,6 +107,7 @@ export const ReorderPDF: React.FC = () => {
             index: i,
             originalIndex: i,
           }));
+          setDrawnSoFar([]);
           setPreviewUrls(urls);
           setItems(initialPages);
           setHistory([initialPages]);
@@ -98,7 +132,7 @@ export const ReorderPDF: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [file]);
+  }, [file, publishProgress]);
 
   useEffect(() => {
     return () => {
@@ -158,6 +192,7 @@ export const ReorderPDF: React.FC = () => {
 
   // While it saves, the order is locked: the saved PDF is the order on the screen (s3-07).
   const saving = status.isProcessing;
+  const locked = saving || loadingPreviews;
 
   const handleUndo = () => {
     if (saving) return;
@@ -251,7 +286,11 @@ export const ReorderPDF: React.FC = () => {
 
   const activeItem = items.find(i => i.id === activeId);
   const hasOrderChanges = items.some((item, index) => item.originalIndex !== index);
-  const urlOf = (item: PageItem) => previewUrls[item.originalIndex] ?? '';
+  const shown: PageItem[] = loadingPreviews
+    ? drawnSoFar.map((_, index) => ({ id: `page-${index}`, index, originalIndex: index }))
+    : items;
+  const urlOf = (item: PageItem) => (loadingPreviews ? drawnSoFar : previewUrls)[item.originalIndex] ?? '';
+  const tileClass = loadingPreviews ? 'tk-rtile cursor-not-allowed opacity-70' : 'tk-rtile';
 
   const title = t("reorder-pdf.reorder.pages.522c7c");
   const toast = <StatusToast status={status} />;
@@ -312,7 +351,7 @@ export const ReorderPDF: React.FC = () => {
     <button
       type="button"
       // No drag starts while it saves (s3-07).
-      onPointerDownCapture={(e) => { if (saving) e.stopPropagation(); }}
+      onPointerDownCapture={(e) => { if (locked) e.stopPropagation(); }}
       onPointerDown={(e) => { setSelectedId(item.id); dragHandlers.onPointerDown(e, item.id); }}
       onKeyDown={(e) => {
         const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
@@ -323,7 +362,7 @@ export const ReorderPDF: React.FC = () => {
         moveAndMark(item, i, back ? i - 1 : i + 1, 'grip');
       }}
       data-grip=""
-      disabled={saving}
+      disabled={locked}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
       className="tk-drag chef-pressable"
       style={{ touchAction: 'none' }}
@@ -338,6 +377,7 @@ export const ReorderPDF: React.FC = () => {
       type="button"
       onPointerDown={(e) => e.stopPropagation()} // CRITICAL: Prevent Drag
       onClick={() => setPreviewTarget({ index: item.originalIndex, label: t("reorder-pdf.page.c140ba", { v0: item.originalIndex + 1 }) })}
+      disabled={loadingPreviews}
       aria-label={t("reorder-pdf.preview.page.ffb7e0", { v0: item.originalIndex + 1 })}
       className={className}
     >
@@ -363,7 +403,7 @@ export const ReorderPDF: React.FC = () => {
         key="up"
         type="button"
         onClick={() => moveAndMark(item, i, i - 1, 'up')}
-        disabled={i === 0 || saving}
+        disabled={i === 0 || locked}
         data-move="up"
         className="tk-move chef-pressable"
         aria-label={t("reorder-pdf.move.page.up.79624d", { v0: item.originalIndex + 1 })}
@@ -374,7 +414,7 @@ export const ReorderPDF: React.FC = () => {
         key="down"
         type="button"
         onClick={() => moveAndMark(item, i, i + 1, 'down')}
-        disabled={i === items.length - 1 || saving}
+        disabled={i === shown.length - 1 || locked}
         data-move="down"
         className="tk-move chef-pressable"
         aria-label={t("reorder-pdf.move.page.down.9e61e2", { v0: item.originalIndex + 1 })}
@@ -394,13 +434,18 @@ export const ReorderPDF: React.FC = () => {
 
   // Desktop: a grid that fills the canvas.
   const list = wide ? (
-    <PageGrid count={items.length} onFit={onGridFit} className="tk-reorder-grid" role="list">
-      {items.map((item, i) => (
+    <PageGrid
+      count={loadingPreviews ? Math.max(previewTotal, drawnSoFar.length) : items.length}
+      onFit={loadingPreviews ? undefined : onGridFit}
+      className="tk-reorder-grid"
+      role="list"
+    >
+      {shown.map((item, i) => (
           <div
             key={item.id}
             ref={(element) => registerItem(item.id, element)}
             role="listitem"
-            className="tk-rtile"
+            className={tileClass}
             data-page-item={item.id}
             data-peek-page={item.originalIndex}
             data-dragging={activeId === item.id ? '' : undefined}
@@ -436,21 +481,21 @@ export const ReorderPDF: React.FC = () => {
       data-fit={phoneFit?.fits ? 'fill' : undefined}
       style={phoneFit?.fits ? ({ '--grid-cols': String(phoneFit.columns), '--tile-w': `${phoneFit.tile}px`, '--grid-gap': `${phoneFit.gap}px` } as React.CSSProperties) : undefined}
     >
-      {items.map((item, i) => {
-        const selected = selectedId === item.id;
+      {shown.map((item, i) => {
+        const selected = !loadingPreviews && selectedId === item.id;
         return (
           <div
             key={item.id}
             ref={(element) => registerItem(item.id, element)}
             role="listitem"
-            className="tk-rtile"
+            className={tileClass}
             data-page-item={item.id}
             data-peek-page={item.originalIndex}
             data-selected={selected ? '' : undefined}
             data-dragging={activeId === item.id ? '' : undefined}
             style={{ touchAction: 'pan-y' }}
           >
-            <div className="tk-rtile-page" onClick={() => setSelectedId(selected ? null : item.id)}>
+            <div className="tk-rtile-page" onClick={() => { if (!loadingPreviews) setSelectedId(selected ? null : item.id); }}>
               <img src={urlOf(item)} alt="" draggable={false} className="tk-rtile-img" />
               {previewButton(item, 'tk-rtile-eyebtn chef-pressable', <Eye aria-hidden size={14} />)}
               {gripButton(item, i)}
@@ -468,7 +513,10 @@ export const ReorderPDF: React.FC = () => {
       <h2 id="reorder-pages-heading" className="sr-only">{title}</h2>
       {/* The sentence shows the state; this line speaks today's count when it changes. */}
       <p className="sr-only" role="status" aria-live="polite">{moved || t(hasOrderChanges ? 'reorder.changed' : 'reorder.original', { count: items.length })}</p>
-      {loadingPreviews ? <PDFLoadingProgress progress={previewProgress} /> : previewError ? pageError : list}
+      {/* A long file shows its pages as they are drawn, dimmed and locked until all are ready,
+          under the progress card, which stays in view for the whole wait (as Rotate). */}
+      {loadingPreviews && <FedLoadingProgress feed={progressFeed} />}
+      {previewError && !loadingPreviews ? pageError : (!loadingPreviews || drawnSoFar.length > 0) ? list : null}
     </div>
   );
 
