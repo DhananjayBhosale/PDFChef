@@ -62,8 +62,11 @@ test('item 6: focus never drops to the page, and Cancel says "Canceled."', () =>
   for (const tool of ['CompressPDF', 'PDFToImage']) {
     assert.match(read(`components/Tools/${tool}.tsx`), /<ProgressLine[\s\S]*?quietCancel/, tool);
   }
-  // Extract Text's Cancel sits in the header.
-  assert.match(read('components/Tool/ToolTop.tsx'), /if \(cancels\) noteCancel\(\);/);
+  // Extract Text's one Cancel is the progress line's (U13): its header control waits, as in the other tools.
+  const ocr = read('components/Tools/OCRPDF.tsx');
+  assert.match(ocr, /<ChangeFile label=\{t\('tool\.chooseAnotherFile'\)\} onClick=\{clearExtraction\} disabled=\{status\.isProcessing\} \/>/);
+  assert.match(ocr, /<ProgressLine[\s\S]*?cancel=\{\(\s*<button type="button" onClick=\{cancelExtraction\}/);
+  assert.doesNotMatch(read('components/Tool/ToolTop.tsx'), /cancels/);
   // A removed row says what went.
   assert.match(read('components/Tool/QueueRow.tsx'), /announce\(t\('tool\.removed', \{ v0: name \}\)\)/);
   assert.equal(english['tool.canceled'], 'Canceled.');

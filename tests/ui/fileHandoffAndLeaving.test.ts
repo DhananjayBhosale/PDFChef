@@ -20,7 +20,7 @@ test('a locked-file error links to Unlock PDF and hands the file on (mobile-06)'
 
 test('a file dropped on a loaded tool stays in that tool (desktop-01, desktop-05, desktop-06)', () => {
   // Single-file tools: the drop takes the Change path, and the zone it brings back takes the file.
-  assert.match(read('components/Tool/ToolTop.tsx'), /useReplaceOnDrop\(\{ onReplace: onClick, busy: disabled \|\| cancels \}\)/);
+  assert.match(read('components/Tool/ToolTop.tsx'), /useReplaceOnDrop\(\{ onReplace: onClick, busy: disabled \}\)/);
   assert.match(read('components/UI/FileUpload.tsx'), /const handed = takeHandedDrop\(window\.location\.pathname\);/);
   // Read PDF opens a dropped PDF only where no tool accepts it.
   assert.match(read('hooks/useFileDrop.tsx'), /if \(pdf && \(dropZoneShown\(\) \|\| !candidates\.some\(\(candidate\) => candidate\.accept\)\)\)/);

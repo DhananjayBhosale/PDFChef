@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, FolderOpen, LayoutGrid, X } from 'lucide-react';
+import { ChevronLeft, FolderOpen, LayoutGrid } from 'lucide-react';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import { useHeaderLinks, useWide } from '../../hooks/useMediaQuery';
@@ -9,7 +9,6 @@ import { pathBehind, returnToTools } from '../Layout/navigationHistory';
 import { ToolIdentity } from '../Tools/ToolIdentity';
 import { tools, type ToolCardData } from '../Tools/toolCatalog';
 import { BetaBadge } from '../UI/Primitives';
-import { useNoteCancel } from './parts';
 import { useReplaceOnDrop } from '../../hooks/useFileDrop';
 import './tool.css';
 
@@ -435,21 +434,15 @@ export const ChangeFile: React.FC<{
   label: string;
   onClick: () => void;
   disabled?: boolean;
-  /** The control cancels the running job instead (Extract Text): the phone word is "Cancel". */
-  cancels?: boolean;
-}> = ({ label, onClick, disabled, cancels }) => {
+}> = ({ label, onClick, disabled }) => {
   useI18n();
   const wide = useWide();
-  useReplaceOnDrop({ onReplace: onClick, busy: disabled || cancels });
-  const noteCancel = useNoteCancel();
+  useReplaceOnDrop({ onReplace: onClick, busy: disabled });
   const asText = wide || label.length <= SHORT_LABEL;
   return (
     <button
       type="button"
-      onClick={() => {
-        if (cancels) noteCancel();
-        onClick();
-      }}
+      onClick={onClick}
       disabled={disabled}
       aria-label={wide ? undefined : label}
       title={asText ? undefined : label}
@@ -459,22 +452,22 @@ export const ChangeFile: React.FC<{
       {asText ? (wide ? (
         // The words; the phone's icon only when the header is still too long (useNavFit level 3).
         <>
-          {cancels ? <X aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" /> : <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />}
+          <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
           <span>{label}</span>
         </>
       ) : (
         // A short word on a phone ("Change", Japanese "別のファイルを選択") still gives way to
         // its icon when the header row is too long, like the longer labels do.
         <>
-          {cancels ? <X aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" /> : <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />}
+          <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
           <span>{label}</span>
         </>
       )) : (
         // Phone (B-007): the icon and a short word, so the button says what it does;
         // the full label stays its name. The key is the tools' shared "Change".
         <>
-          {cancels ? <X aria-hidden size={18} strokeWidth={1.75} /> : <FolderOpen aria-hidden size={18} strokeWidth={1.75} />}
-          <span aria-hidden>{cancels ? t('ocrpdf.cancel.19766e') : t('pdf-advanced-tools.change.c0bf75')}</span>
+          <FolderOpen aria-hidden size={18} strokeWidth={1.75} />
+          <span aria-hidden>{t('pdf-advanced-tools.change.c0bf75')}</span>
         </>
       )}
     </button>
