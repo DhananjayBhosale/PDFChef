@@ -16,13 +16,13 @@ const frozen = new Map([
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStore.java', '2a880d7090315dc2adae26feeb5adea6f815a8d0b6edd7fe77d1f9532e6338f6'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportBatch.java', '363b55b5feb5f53dc785d549984d52409e395f1f744ceacace2ee38c7398ad16'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportRecord.java', '78739adf5462f6899ca39f0efa4038db2d51268487f7e38ee27beee8050ce0a1'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerController.java', '5a4f8f0bb590d9f7dcf4d064975368379e8a995db0822ca8a4ff0922718e53b3'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerController.java', '14de3f42797f697cf420c5ed80541a29a0b3fa662c6114de72cb6116f7ce06a0'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicy.java', '3a8ae90c005fff0c702ca05b9c4c4a06d7bae19a82f3fafa1d47c07582c87a52'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReader.java', 'a17bc32bbb030994fc2e6468a045bd23053b0e5060340f59fd8a25948da3a1e4'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStoreTest.java', 'b2ec483873ea45a3903cace6297ac8217c532d42a102828a76033d9ff68cf185'],
-  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerTest.java', '0443504db1d4cb9bfb0be724fe53f4fd087158233813f9d23e52b8fd10e1f5dd'],
+  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerTest.java', '31c0e49e5c510629e36f7d0b74367d082df3d8c8e8060ec041bde59ad5d45fed'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicyTest.java', 'c7af51502fc20906a5c51207063bbb1622914a6e00f76daeb2f9abb064e01ac5'],
-  ['android/app/src/androidTest/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerInstrumentedTest.java', '66c90f2136f99c5ffb85a3ee545c072a7f1b0ba668d2f1ee60d734ca703b40aa'],
+  ['android/app/src/androidTest/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerInstrumentedTest.java', 'c5be2fa0f1b27f8292f7e1949c7bf9d535b70e0936e76156f555ece8a69aef8c'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReaderTest.java', 'ca2c7c44b2bad374bbe44cd4d1b36339c441d754ccc1b1482a479b25fca28187'],
 ]);
 for (const [path, expected] of frozen) {

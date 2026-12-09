@@ -83,21 +83,10 @@ public final class AndroidDocumentPickerController {
         for (Uri uri : uris) {
             checkCancelled(cancellation);
             if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) throw invalid();
-            String mimeType;
-            long sizeBytes;
-            byte[] prefix;
-            try {
-                mimeType = resolver.mimeType(uri);
-                sizeBytes = resolver.sizeBytes(uri);
-                prefix = readPrefix(uri);
-            } catch (IOException | SecurityException failure) {
-                throw unavailable();
-            }
-            mimeType = effectiveMimeType(mimeType, prefix);
-            if (!request.acceptsMimeType(mimeType)) throw invalid();
+            Inspected item = inspect(resolver, uri, request);
             candidates.add(new AndroidDocumentIngressPolicy.Candidate(
-                    uri.toString(), uri.getScheme(), mimeType, sizeBytes,
-                    true, true, prefix));
+                    uri.toString(), uri.getScheme(), item.mimeType, item.sizeBytes,
+                    true, true, item.prefix));
         }
 
         AndroidDocumentIngressPolicy.ValidatedBatch validated;
@@ -166,7 +155,55 @@ public final class AndroidDocumentPickerController {
         }
     }
 
-    private byte[] readPrefix(Uri uri) throws IOException {
+    /** One picked or shared item's type, size and first bytes. */
+    static final class Inspected {
+        final String mimeType;
+        final long sizeBytes;
+        final byte[] prefix;
+        Inspected(String mimeType, long sizeBytes, byte[] prefix) {
+            this.mimeType = mimeType;
+            this.sizeBytes = sizeBytes;
+            this.prefix = prefix;
+        }
+    }
+
+    /**
+     * Reads what one item is and refuses a type the request does not take. An untyped item
+     * that starts like a PDF is judged as one (see {@link #effectiveMimeType}).
+     */
+    static Inspected inspect(Resolver resolver, Uri uri, PickerRequestPolicy.Request request)
+            throws Failure {
+        String mimeType;
+        long sizeBytes;
+        byte[] prefix;
+        try {
+            mimeType = resolver.mimeType(uri);
+            sizeBytes = sizeBytes(resolver, uri);
+            prefix = readPrefix(resolver, uri);
+        } catch (IOException | SecurityException failure) {
+            throw unavailable();
+        }
+        mimeType = effectiveMimeType(mimeType, prefix);
+        if (!request.acceptsMimeType(mimeType)) throw invalid();
+        return new Inspected(mimeType, sizeBytes, prefix);
+    }
+
+    /**
+     * The provider's size, else the descriptor's length, else a count of the bytes up to the
+     * item limit. Some senders (mail and chat apps that stream an attachment) give no size
+     * column, and such a share used to be refused as "unavailable".
+     */
+    static long sizeBytes(Resolver resolver, Uri uri) throws IOException {
+        long provided = resolver.providerSize(uri);
+        if (provided > 0) return provided;
+        long described = resolver.descriptorLength(uri);
+        if (described > 0) return described;
+        try (InputStream input = resolver.open(uri)) {
+            return countBytes(input, AndroidDocumentIngressPolicy.MAX_ITEM_BYTES);
+        }
+    }
+
+    private static byte[] readPrefix(Resolver resolver, Uri uri) throws IOException {
         try (InputStream input = resolver.open(uri)) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(MAGIC_PREFIX_BYTES);
             byte[] buffer = new byte[MAGIC_PREFIX_BYTES];
@@ -291,7 +328,10 @@ public final class AndroidDocumentPickerController {
 
     interface Resolver {
         String mimeType(Uri uri) throws IOException;
-        long sizeBytes(Uri uri) throws IOException;
+        /** The provider's size column, or -1 when it gives none. */
+        long providerSize(Uri uri) throws IOException;
+        /** The file descriptor's length, or -1 when it is unknown. */
+        long descriptorLength(Uri uri);
         InputStream open(Uri uri) throws IOException;
         void takePersistableReadPermission(Uri uri) throws SecurityException;
     }
@@ -302,35 +342,24 @@ public final class AndroidDocumentPickerController {
 
         @Override public String mimeType(Uri uri) { return resolver.getType(uri); }
 
-        /**
-         * The provider's size, else the descriptor's length, else a count of the bytes. Some
-         * senders (mail and chat apps that stream an attachment) give no size column, and such
-         * a share used to be refused as "unavailable".
-         */
-        @Override public long sizeBytes(Uri uri) throws IOException {
+        @Override public long providerSize(Uri uri) {
             try (Cursor cursor = resolver.query(
                     uri, new String[] {OpenableColumns.SIZE}, null, null, null)) {
-                if (cursor != null && cursor.moveToFirst()) {
-                    int column = cursor.getColumnIndex(OpenableColumns.SIZE);
-                    if (column >= 0 && !cursor.isNull(column) && cursor.getLong(column) > 0) {
-                        return cursor.getLong(column);
-                    }
-                }
+                if (cursor == null || !cursor.moveToFirst()) return -1;
+                int column = cursor.getColumnIndex(OpenableColumns.SIZE);
+                return column < 0 || cursor.isNull(column) ? -1 : cursor.getLong(column);
             } catch (RuntimeException unsupportedQuery) {
-                // Fall through to the descriptor and the count.
+                return -1;
             }
+        }
+
+        @Override public long descriptorLength(Uri uri) {
             try (android.content.res.AssetFileDescriptor descriptor =
                     resolver.openAssetFileDescriptor(uri, "r")) {
-                if (descriptor != null
-                        && descriptor.getLength() != android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH
-                        && descriptor.getLength() > 0) {
-                    return descriptor.getLength();
-                }
+                return descriptor == null ? -1 : descriptor.getLength();
             } catch (IOException | RuntimeException noDescriptor) {
-                // A pipe-backed stream has no descriptor length; count it instead.
-            }
-            try (InputStream input = open(uri)) {
-                return countBytes(input, AndroidDocumentIngressPolicy.MAX_ITEM_BYTES);
+                // A pipe-backed stream has no descriptor length.
+                return -1;
             }
         }
 
