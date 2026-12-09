@@ -100,6 +100,58 @@ const checks = {
     } finally { await context.close(); }
   },
 
+  /**
+   * Protect and Unlock save a file with wrong xref offsets, which every reader opens, instead of
+   * refusing it; a file with no /Root, which Read PDF cannot open either, is called damaged with
+   * the way to Repair PDF, not a password problem.
+   */
+  async 'qpdf-damaged-files'(browser) {
+    for (const route of ['/protect', '/unlock']) {
+      for (const file of ['corrupt-bad-xref', 'corrupt-no-root']) {
+        const { context, page } = await open(browser, route);
+        try {
+          await page.locator('input[type=file]').first().setInputFiles(corpus(file));
+          if (route === '/protect') {
+            await page.getByRole('textbox', { name: 'Set password', exact: true }).fill('corpus-new');
+            await page.getByRole('textbox', { name: 'Confirm Password', exact: true }).fill('corpus-new');
+          } else {
+            await page.waitForTimeout(1500);
+            const box = page.locator('input[type=password]:visible').first();
+            if (await box.count()) await box.fill('corpus-open');
+          }
+          const run = page.locator('button[data-run]:visible').first();
+          await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 });
+          if (file === 'corrupt-bad-xref') {
+            const download = page.waitForEvent('download', { timeout: 30_000 });
+            await run.click();
+            await download;
+          } else {
+            await run.click();
+            await page.getByRole('alert').filter({ hasText: /could not be read.*Repair PDF/ }).waitFor({ timeout: 30_000 });
+          }
+        } catch (error) {
+          throw new Error(`${route} ${file}: ${error.message.split('\n')[0]}`);
+        } finally { await context.close(); }
+      }
+    }
+  },
+
+  /** Unlock says a damaged file or one that is not a PDF is that, instead of "Check password and try again". */
+  async 'unlock-damaged-message'(browser) {
+    for (const [file, words] of [['corrupt-truncated', /could not be read/], ['html-named-pdf', /not a PDF/]]) {
+      const { context, page } = await open(browser, '/unlock');
+      try {
+        await page.locator('input[type=file]').first().setInputFiles(corpus(file));
+        const box = page.locator('input[type=password]:visible').first();
+        await box.waitFor({ timeout: 15_000 });
+        await box.fill('corpus-open');
+        await page.locator('button[data-run]:visible').first().click();
+        await page.getByRole('alert').filter({ hasText: words }).waitFor({ timeout: 15_000 });
+      } catch (error) {
+        throw new Error(`${file}: ${error.message.split('\n')[0]}`);
+      } finally { await context.close(); }
+    }
+  },
 };
 
 const browser = await chromium.launch();

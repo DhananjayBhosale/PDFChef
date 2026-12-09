@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Unlock, UnlockKeyhole } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { opensWithoutPassword, unlockPDF } from '../../services/pdfLazy';
+import { pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { FileUpload } from '../UI/FileUpload';
@@ -72,9 +73,10 @@ export const UnlockPDF: React.FC = () => {
         progress: 100,
         message: t("unlock-pdf.unlocked.copy.ready.85550a", { v0: outputName }),
       });
-    } catch {
+    } catch (error) {
       // Keep the Android wording and never surface an error that could include the credential.
-      setStatus({ ...EMPTY_STATUS, error: t("android-parity.unable.to.unlock.pdf.check.password.and.5aefc8") });
+      // A damaged file, or one that is not a PDF, says so instead of blaming the password.
+      setStatus({ ...EMPTY_STATUS, error: pdfProblemMessage(error) ?? t("android-parity.unable.to.unlock.pdf.check.password.and.5aefc8") });
     }
   };
 
