@@ -21,6 +21,11 @@ import java.util.Set;
 /** Inactive picker mechanics. No Activity, plugin, manifest, or visible route registers this class. */
 public final class AndroidDocumentPickerController {
     private static final int MAGIC_PREFIX_BYTES = 16;
+    private static final Set<String> UNTYPED_MIME_TYPES = Set.of(
+            "application/octet-stream", "binary/octet-stream", "application/binary",
+            "application/unknown", "application/force-download", "*/*");
+    private static final Set<String> PDF_ALIASES = Set.of(
+            "application/x-pdf", "application/acrobat", "text/pdf", "text/x-pdf");
     private final Resolver resolver;
     private final OwnedPendingImportStore store;
     private final PickerRequestPolicy requestPolicy;
@@ -88,6 +93,7 @@ public final class AndroidDocumentPickerController {
             } catch (IOException | SecurityException failure) {
                 throw unavailable();
             }
+            mimeType = effectiveMimeType(mimeType, prefix);
             if (!request.acceptsMimeType(mimeType)) throw invalid();
             candidates.add(new AndroidDocumentIngressPolicy.Candidate(
                     uri.toString(), uri.getScheme(), mimeType, sizeBytes,
@@ -174,6 +180,45 @@ public final class AndroidDocumentPickerController {
         }
     }
 
+    /**
+     * The type to judge a document by. Apps that share through a plain FileProvider report a
+     * PDF saved without ".pdf" (or sent as an attachment) as untyped bytes, and the share was
+     * refused as "not supported". Bytes that start like a PDF are judged as one; the ingress
+     * policy still checks that header before anything is kept.
+     */
+    static String effectiveMimeType(String reported, byte[] prefix) {
+        boolean untyped = reported == null || reported.isBlank()
+                || UNTYPED_MIME_TYPES.contains(reported.toLowerCase(java.util.Locale.ROOT));
+        boolean pdfAlias = reported != null
+                && PDF_ALIASES.contains(reported.toLowerCase(java.util.Locale.ROOT));
+        if ((untyped || pdfAlias) && startsLikePdf(prefix)) return AndroidDocumentIngressPolicy.MIME_PDF;
+        return reported;
+    }
+
+    private static boolean startsLikePdf(byte[] prefix) {
+        byte[] header = {0x25, 0x50, 0x44, 0x46, 0x2d}; // %PDF-
+        if (prefix == null || prefix.length < header.length) return false;
+        for (int index = 0; index < header.length; index++) {
+            if (prefix[index] != header[index]) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Counts a stream's bytes, stopping once it passes {@code cap}. For a provider that gives
+     * no size, so the size limit and the exact-length copy still have a number to check.
+     */
+    static long countBytes(InputStream input, long cap) throws IOException {
+        byte[] buffer = new byte[64 * 1024];
+        long total = 0;
+        while (total <= cap) {
+            int read = input.read(buffer);
+            if (read < 0) break;
+            total += read;
+        }
+        return Math.min(total, cap + 1);
+    }
+
     private static List<Uri> orderedUris(Intent intent, int maximumItems) throws Failure {
         ArrayList<Uri> result = new ArrayList<>();
         ClipData clipData = intent.getClipData();
@@ -257,13 +302,35 @@ public final class AndroidDocumentPickerController {
 
         @Override public String mimeType(Uri uri) { return resolver.getType(uri); }
 
+        /**
+         * The provider's size, else the descriptor's length, else a count of the bytes. Some
+         * senders (mail and chat apps that stream an attachment) give no size column, and such
+         * a share used to be refused as "unavailable".
+         */
         @Override public long sizeBytes(Uri uri) throws IOException {
             try (Cursor cursor = resolver.query(
                     uri, new String[] {OpenableColumns.SIZE}, null, null, null)) {
-                if (cursor == null || !cursor.moveToFirst() || cursor.isNull(0)) {
-                    throw new IOException("Size unavailable");
+                if (cursor != null && cursor.moveToFirst()) {
+                    int column = cursor.getColumnIndex(OpenableColumns.SIZE);
+                    if (column >= 0 && !cursor.isNull(column) && cursor.getLong(column) > 0) {
+                        return cursor.getLong(column);
+                    }
                 }
-                return cursor.getLong(0);
+            } catch (RuntimeException unsupportedQuery) {
+                // Fall through to the descriptor and the count.
+            }
+            try (android.content.res.AssetFileDescriptor descriptor =
+                    resolver.openAssetFileDescriptor(uri, "r")) {
+                if (descriptor != null
+                        && descriptor.getLength() != android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH
+                        && descriptor.getLength() > 0) {
+                    return descriptor.getLength();
+                }
+            } catch (IOException | RuntimeException noDescriptor) {
+                // A pipe-backed stream has no descriptor length; count it instead.
+            }
+            try (InputStream input = open(uri)) {
+                return countBytes(input, AndroidDocumentIngressPolicy.MAX_ITEM_BYTES);
             }
         }
 
