@@ -166,6 +166,19 @@ const checks = {
     } finally { await context.close(); }
   },
 
+  /** The page-grid tools and PDF to Image say a PDF with no pages has none, instead of an empty grid. */
+  async 'grids-zero-pages'(browser) {
+    for (const route of ['/rotate', '/reorder', '/delete-pages', '/remove-blank-pages', '/pdf-to-jpg']) {
+      const { context, page } = await open(browser, route);
+      try {
+        await page.locator('input[type=file]').first().setInputFiles(corpus('zero-pages'));
+        await page.getByText(/has no pages/).first().waitFor({ timeout: 15_000 });
+      } catch (error) {
+        throw new Error(`${route}: ${error.message.split('\n')[0]}`);
+      } finally { await context.close(); }
+    }
+  },
+
 };
 
 const browser = await chromium.launch();

@@ -401,6 +401,8 @@ export const getPdfPagePreviews = async (
 
   try {
     options?.signal?.throwIfAborted();
+    // A valid PDF with no pages otherwise drew an empty grid with no word of why.
+    if (!pdf.numPages) throw new LocalizedError('extract-pages.this.pdf.has.no.pages.in.it.8c754b');
     const pageLimit = options?.limit ? Math.min(pdf.numPages, options.limit) : pdf.numPages;
     const scale = options?.scale ?? 0.3;
     options?.onProgress?.({ completed: 0, total: pageLimit });
