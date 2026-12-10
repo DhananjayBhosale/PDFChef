@@ -25,6 +25,9 @@ const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const label = arg('label', 'run');
 const workers = Number(arg('workers', '3'));
 const phone = args.includes('--phone');
+// --big: the 500-page files of make-fuzz-corpus.mjs --big (in <corpus>/big/), with long limits and a
+// record of the longest stall of the page's event loop (a frozen screen).
+const big = args.includes('--big');
 const onlyTools = arg('tools', '').split(',').filter(Boolean);
 const onlyFiles = arg('files', '').split(',').filter(Boolean);
 // --retry-from <label>: run again only the pairs that did not pass in that run, and keep its passes.
@@ -190,11 +193,17 @@ async function waitQuiet(page, limit, { quiet = 1500, until, idle = 10_000, orQu
 }
 
 async function runOne(browser, tool, file) {
-  const large = file.name === 'large-220p';
-  const limits = { intake: large ? 240_000 : 45_000, action: large ? 420_000 : 90_000 };
+  const large = file.name === 'large-220p' || big;
+  const limits = { intake: big ? 600_000 : large ? 240_000 : 45_000, action: big ? 900_000 : large ? 420_000 : 90_000 };
   const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, acceptDownloads: true, locale: 'en-US', serviceWorkers: 'block',
+  });
+  await context.addInitScript(() => {
+    // The longest gap between 100 ms ticks: how long the screen could not answer a tap.
+    const stall = { max: 0, last: performance.now() };
+    Object.defineProperty(window, '__stall', { value: stall });
+    setInterval(() => { const now = performance.now(); stall.max = Math.max(stall.max, now - stall.last - 100); stall.last = now; }, 100);
   });
   await context.addInitScript((key) => {
     localStorage.setItem(key, JSON.stringify({ onboardingComplete: true, keepLocalHistory: false, autoDownload: true, confirmLargeJobs: false }));
@@ -271,6 +280,7 @@ async function runOne(browser, tool, file) {
   } finally {
     clearInterval(sampler);
     record.crashed = crashed;
+    record.maxStallMs = Math.round(await page.evaluate(() => window.__stall?.max ?? 0).catch(() => -1));
     record.ms = Date.now() - started;
     await fs.mkdir(path.join(outDir, 'shots'), { recursive: true });
     await page.screenshot({ path: path.join(outDir, 'shots', `${tool.id}__${file.name}.jpg`), type: 'jpeg', quality: 60 }).catch(() => {});
@@ -511,7 +521,9 @@ function classify(record, tool, file) {
 
 // ------------------------------------------------------------------ main
 
-const files = (await fs.readdir(corpusDir)).filter((f) => f.endsWith('.pdf')).map((f) => ({ name: f.replace(/\.pdf$/, ''), path: path.join(corpusDir, f) }));
+const files = big
+  ? JSON.parse(await fs.readFile(path.join(corpusDir, 'manifest.json'), 'utf8')).filter((f) => f.big).map((f) => ({ name: f.name, path: path.join(corpusDir, 'big', `${f.name}.pdf`) }))
+  : (await fs.readdir(corpusDir)).filter((f) => f.endsWith('.pdf')).map((f) => ({ name: f.replace(/\.pdf$/, ''), path: path.join(corpusDir, f) }));
 if (existsSync(largeFile)) files.push({ name: 'large-220p', path: largeFile });
 const chosenFiles = files.filter((f) => !onlyFiles.length || onlyFiles.includes(f.name));
 const chosenTools = TOOLS.filter((t) => !onlyTools.length || onlyTools.includes(t.id));
@@ -564,7 +576,7 @@ const worker = async () => {
     record.inputPages = await inputPages(file);
     [record.outcome, record.why] = classify(record, tool, file);
     results.push(record);
-    console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB  ${record.why.slice(0, 110)}`);
+    console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB stall ${record.maxStallMs}ms  ${record.why.slice(0, 110)}`);
     await fs.writeFile(path.join(outDir, 'results.json'), JSON.stringify(results, null, 2));
   }
 };
