@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream } from 'pdf-lib';
 import { LocalizedError } from './i18n/errors.ts';
 
 type LoadInput = Parameters<typeof PDFDocument.load>[0];
@@ -83,6 +83,27 @@ export const prunePageTree = (pdfDoc: PDFDocument): number => {
   return changes;
 };
 
+/**
+ * A page whose /Contents is neither a stream nor an array (a dictionary, a number, null) draws nothing
+ * in PDF.js, but pdf-lib failed with "Contents.push is not a function" as soon as a tool drew on it
+ * (Header and footer, Watermark, Page numbers, Sign, Edit; corpus run, Dec 2026). The entry is
+ * removed, so the page is empty to both and a tool's drawing becomes its content.
+ * Returns the number of pages changed.
+ */
+export const dropUnusableContents = (pdfDoc: PDFDocument): number => {
+  let changed = 0;
+  for (const page of pdfDoc.getPages()) {
+    const entry = page.node.get(PDFName.of('Contents'));
+    // A reference to a missing object is already read as no content.
+    if (entry === undefined || (entry instanceof PDFRef && pdfDoc.context.lookup(entry) === undefined)) continue;
+    const contents = pdfDoc.context.lookup(entry);
+    if (contents instanceof PDFStream || contents instanceof PDFArray) continue;
+    page.node.delete(PDFName.of('Contents'));
+    changed += 1;
+  }
+  return changed;
+};
+
 /** `PDFDocument.load` for a document a tool will change and save: its page tree is put right first. */
 export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promise<PDFDocument> => {
   const pdfDoc = await PDFDocument.load(input, options);
@@ -102,6 +123,7 @@ export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promi
   if (!(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) throw new LocalizedError('error.pdfUnreadable');
   try {
     prunePageTree(pdfDoc);
+    dropUnusableContents(pdfDoc);
   } catch {
     // A tree too damaged to walk is left as it was; the tool meets the damage and says so.
   }

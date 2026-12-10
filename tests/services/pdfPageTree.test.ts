@@ -189,3 +189,18 @@ test('a file with no catalog or no page tree is refused as unreadable; an untype
     assert.deepEqual(await pdfJsTexts(saved), ['Page 1 Stamp 1'], `${name}: the page is kept and edited`);
   }
 });
+
+// Corpus run, Dec 2026 (page-contents-not-stream): Header and footer, Watermark, Page numbers, Sign and
+// Edit failed with "Contents.push is not a function" on a page whose /Contents is a dictionary.
+test('a page whose /Contents is not a stream or an array can be drawn on, as PDF.js shows it empty', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([300, 300]);
+  source.addPage([300, 300]).drawText('Kept', { x: 20, y: 20 });
+  for (const value of [source.context.obj({ Not: 'AStream' }), PDFNumber.of(7)]) {
+    source.getPage(0).node.set(PDFName.of('Contents'), source.context.register(value));
+    const bytes = await source.save();
+    const doc = await loadPdfLib(bytes);
+    for (const page of doc.getPages()) page.drawText('Added', { x: 20, y: 200 });
+    assert.deepEqual(await pdfJsTexts(await doc.save()), ['Added', 'Kept Added']);
+  }
+});
