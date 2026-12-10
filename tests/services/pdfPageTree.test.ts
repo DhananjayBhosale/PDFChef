@@ -83,6 +83,46 @@ test('kids that are not pages, cycles and nested counts are put right; a sound t
   assert.deepEqual(saved, { count: 3, opened: [true, true, true] });
 });
 
+// Review, Dec 2026: pdf-lib knows a page only by an exact /Type /Page, and PDF.js takes any dictionary
+// without /Kids as a page. The page-tree repair dropped an untyped page (or an untyped node with all
+// its pages) that the preview showed, so Metadata, Compress, Watermark and the other in-place tools
+// saved the file with those pages silently gone; with every page untyped, one blank page was saved.
+test('untyped pages and nodes that PDF.js opens are kept and edited', async () => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 3; i += 1) doc.addPage([200, 200]).drawText(`Page ${i + 1}`, { x: 20, y: 100 });
+  const sound = latin(await doc.save({ useObjectStreams: false }));
+  const kidNumbers = Array.from(/\/Kids \[ ([^\]]*)\]/.exec(sound)![1].matchAll(/(\d+) 0 R/g), (m) => m[1]);
+  assert.equal(kidNumbers.length, 3);
+  // Same length, so the cross-reference offsets stay right.
+  const untype = (text: string, number: string) =>
+    text.replace(new RegExp(`(\\n${number} 0 obj[\\s\\S]*?)/Type /Page\\b`), '$1/Tipe /Page');
+  const cases = [
+    ['one untyped page', bytesOf(untype(sound, kidNumbers[1]))],
+    ['every page untyped', bytesOf(kidNumbers.reduce(untype, sound))],
+  ] as const;
+  for (const [name, bytes] of cases) {
+    // PDF.js takes over the buffer it is given, so it gets a copy.
+    assert.equal((await pdfJsPages(bytes.slice())).count, 3, `${name}: the preview shows three pages`);
+    const edited = await loadPdfLib(bytes, { updateMetadata: false });
+    assert.equal(edited.getPageCount(), 3, `${name}: pdf-lib lists every page`);
+    edited.setTitle('Edited');
+    assert.deepEqual(await pdfJsPages(await edited.save()), { count: 3, opened: [true, true, true] }, name);
+  }
+
+  // An untyped node (it has /Kids but no /Type) holding page 3.
+  const nodeDoc = await PDFDocument.load(bytesOf(sound), { updateMetadata: false });
+  const rootRef = nodeDoc.catalog.get(PDFName.of('Pages'))!;
+  const kids = nodeDoc.catalog.lookup(PDFName.of('Pages'), PDFPageTree).lookup(PDFName.of('Kids'), PDFArray);
+  const nodeRef = nodeDoc.context.register(nodeDoc.context.obj({ Kids: [kids.get(2)], Count: 1, Parent: rootRef }));
+  kids.set(2, nodeRef);
+  const nested = await nodeDoc.save({ useObjectStreams: false });
+  assert.equal((await pdfJsPages(nested.slice())).count, 3, 'the preview shows three pages');
+  const editedNested = await loadPdfLib(nested, { updateMetadata: false });
+  assert.equal(editedNested.getPageCount(), 3);
+  editedNested.setTitle('Edited');
+  assert.deepEqual(await pdfJsPages(await editedNested.save()), { count: 3, opened: [true, true, true] });
+});
+
 test('every service that saves a PDF it loaded with pdf-lib loads it through the page-tree check', () => {
   for (const file of ['services/pdfDocument.ts', 'services/fillableForms.ts']) {
     assert.ok(!/PDFDocument\.load\(/.test(read(file)), `${file} loads with PDFDocument.load`);
