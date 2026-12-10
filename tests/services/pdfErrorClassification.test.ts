@@ -238,3 +238,28 @@ test('damage that pdf-lib or pdf.js meets past the header is named as a file tha
   // Not every failure is the file's: an app error keeps its own words.
   assert.equal(classifyPdfError(new TypeError('Cannot read properties of undefined (reading \'width\')')), null);
 });
+
+// Corpus run, Dec 2026: Read, PDF to JPG, Extract Text, Remove Blank Pages and Protect showed their
+// generic line for these pdf.js errors (messages as pdf.js 6 words them).
+test('pdf.js parser errors and an unknown security handler are named as a file that could not be read', async () => {
+  for (const message of ['Illegal character: 41', 'Bad (uncompressed) XRef entry: 7R', 'unknown encryption method']) {
+    assert.equal(classifyPdfError({ name: 'UnknownErrorException', message }), 'unreadable', message);
+    assert.equal(pdfFailureMessage({ name: 'UnknownErrorException', message }, 'generic'), localizeError(new LocalizedError('error.pdfUnreadable')));
+  }
+  // The text alone must match: a longer sentence that only contains the words is not this error.
+  assert.equal(classifyPdfError(new Error('Bad character in a name')), null);
+  // A real password error stays a password error.
+  assert.equal(classifyPdfError({ name: 'PasswordException', message: 'No password given' }), 'locked');
+
+  // A file locked by a handler other than /Standard, as pdf.js really reports it.
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+  const locked = text.replace(/trailer\s*<</, `trailer\n<< /Encrypt << /Filter /AcmeSecure /V 1 /R 2 /Length 40 /P -4 /O <${'00'.repeat(32)}> /U <${'00'.repeat(32)}> >> /ID [<${'00'.repeat(16)}> <${'00'.repeat(16)}>]`);
+  assert.notEqual(locked, text);
+  const task = pdfjs.getDocument({ data: new Uint8Array(Buffer.from(locked, 'latin1')), verbosity: 0 });
+  const error = await task.promise.then(() => null, (reason) => reason);
+  await task.destroy();
+  assert.ok(error, 'pdf.js refuses the file');
+  assert.equal(classifyPdfError(error), 'unreadable', `${error.name}: ${error.message}`);
+});

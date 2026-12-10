@@ -134,6 +134,26 @@ const runQpdfTool = async (browser, route, file, password = 'corpus-open') => {
 
 const checks = {
   /**
+   * A file locked by a security handler other than the standard password one (enc-unknown-filter):
+   * no password opens it, and Protect showed its generic line. It is now a file that could not be read.
+   */
+  async 'unknown-security-handler'(browser) {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    const locked = text.replace(/trailer\s*<</, `trailer\n<< /Encrypt << /Filter /AcmeSecure /V 1 /R 2 /Length 40 /P -4 /O <${'00'.repeat(32)}> /U <${'00'.repeat(32)}> >> /ID [<${'00'.repeat(16)}> <${'00'.repeat(16)}>]`);
+    const file = path.join(os.tmpdir(), `pdfchef-acme-lock-${process.pid}.pdf`);
+    await fs.writeFile(file, Buffer.from(locked, 'latin1'));
+    try {
+      const { saved, alert } = await runQpdfTool(browser, '/protect', file);
+      assert.equal(saved, false, 'saved');
+      assert.match(alert, /could not be read/, `Protect said "${alert}"`);
+    } finally {
+      await fs.rm(file, { force: true });
+    }
+  },
+
+  /**
    * PDF to Word called every file with no readable words a scan, in English in every language:
    * also damaged files whose pages PDF.js could not read (delobj-*-page). A damaged file now gets
    * the damaged-file message the other tools use; a scan keeps its refusal.
