@@ -4,6 +4,15 @@ import { LocalizedError } from './i18n/errors.ts';
 type LoadInput = Parameters<typeof PDFDocument.load>[0];
 type LoadOptions = Parameters<typeof PDFDocument.load>[1];
 
+/** The same entries as a page (or a page node) with the exact /Type pdf-lib's parser looks for. */
+const typedCopy = (pdfDoc: PDFDocument, dict: PDFDict, asNode: boolean): PDFDict => {
+  const map = new Map(dict.entries());
+  map.set(PDFName.of('Type'), PDFName.of(asNode ? 'Pages' : 'Page'));
+  return asNode
+    ? PDFPageTree.fromMapWithContext(map, pdfDoc.context)
+    : PDFPageLeaf.fromMapWithContext(map, pdfDoc.context);
+};
+
 /**
  * Puts a damaged page tree right, in memory: drops every kid that is not a page or a page node (a
  * missing object, a number, a dictionary typed as something else, a node listed inside itself) and
@@ -24,11 +33,7 @@ export const prunePageTree = (pdfDoc: PDFDocument): number => {
   const open = new Set<PDFDict>();
   /** Gives an untyped page or node its /Type in place, so pdf-lib treats it as PDF.js does. */
   const retype = (kids: PDFArray, index: number, kid: PDFDict, asNode: boolean): PDFDict => {
-    const map = new Map(kid.entries());
-    map.set(PDFName.of('Type'), PDFName.of(asNode ? 'Pages' : 'Page'));
-    const typed = asNode
-      ? PDFPageTree.fromMapWithContext(map, pdfDoc.context)
-      : PDFPageLeaf.fromMapWithContext(map, pdfDoc.context);
+    const typed = typedCopy(pdfDoc, kid, asNode);
     const entry = kids.get(index);
     if (entry instanceof PDFRef) pdfDoc.context.assign(entry, typed);
     else kids.set(index, typed);
@@ -84,9 +89,17 @@ export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promi
   // With no catalog, or a /Pages that is not a page tree, pdf-lib still loads the file and then fails
   // inside its page listing as a bare TypeError that names no cause.
   const catalog: unknown = pdfDoc.catalog;
-  if (!(catalog instanceof PDFDict) || !(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) {
-    throw new LocalizedError('error.pdfUnreadable');
+  if (!(catalog instanceof PDFDict)) throw new LocalizedError('error.pdfUnreadable');
+  // A root /Pages with /Kids but no /Type, or a misspelt one, is a page tree to PDF.js (the preview
+  // shows the file), so it is given its /Type rather than the file being called unreadable.
+  const root = catalog.lookup(PDFName.of('Pages'));
+  if (!(root instanceof PDFPageTree) && root instanceof PDFDict && root.lookup(PDFName.of('Kids')) instanceof PDFArray) {
+    const typed = typedCopy(pdfDoc, root, true);
+    const entry = catalog.get(PDFName.of('Pages'));
+    if (entry instanceof PDFRef) pdfDoc.context.assign(entry, typed);
+    else catalog.set(PDFName.of('Pages'), typed);
   }
+  if (!(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) throw new LocalizedError('error.pdfUnreadable');
   try {
     prunePageTree(pdfDoc);
   } catch {

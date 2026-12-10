@@ -161,18 +161,31 @@ test('every service that saves a PDF it loaded with pdf-lib loads it through the
 // /Type, loaded in pdf-lib and then failed inside its page listing as a bare TypeError ("Cannot read
 // properties of undefined (reading 'Pages')", "traverse is not a function"). Split, Rotate, Compress
 // and every other pdf-lib tool showed only its own generic line instead of saying the file is damaged.
-test('a file with no catalog or no page tree is refused as unreadable when it loads', async () => {
+// Review, Dec 2026: the preview (PDF.js) opens the file whose /Pages lost its /Type, so calling it
+// unreadable was untrue; it is now read as PDF.js reads it, and only a file with no page tree is refused.
+test('a file with no catalog or no page tree is refused as unreadable; an untyped /Pages is read', async () => {
   const doc = await PDFDocument.create();
   doc.addPage([200, 200]).drawText('Page 1', { x: 20, y: 100 });
   const sound = latin(await doc.save({ useObjectStreams: false }));
   const catalogNumber = /\/Root (\d+) 0 R/.exec(sound)![1];
+  const catalogObject = new RegExp(`(\\n${catalogNumber} 0 obj[\\s\\S]*?)/Pages `);
   const noCatalog = bytesOf(sound.replace(new RegExp(`\\n${catalogNumber} 0 obj[\\s\\S]*?endobj`), '\n'));
-  const untypedTree = bytesOf(sound.replace('/Type /Pages', '/Tipe /Pages'));
-  for (const [name, bytes] of [['no catalog', noCatalog], ['/Pages with no /Type', untypedTree]] as const) {
+  const noTree = bytesOf(sound.replace(catalogObject, '$1/Pagez '));
+  for (const [name, bytes] of [['no catalog', noCatalog], ['no /Pages in the catalog', noTree]] as const) {
     await assert.rejects(loadPdfLib(bytes), (error: unknown) => {
       assert.equal((error as { translationKey?: string }).translationKey, 'error.pdfUnreadable', name);
       return true;
     });
   }
   assert.equal((await loadPdfLib(bytesOf(sound))).getPageCount(), 1);
+
+  for (const [name, type] of [['no /Type', '/Tipe /Pages'], ['a misspelt /Type', '/Type /pages']] as const) {
+    const untypedTree = bytesOf(sound.replace('/Type /Pages', type));
+    assert.equal((await pdfJsPages(untypedTree.slice())).count, 1, `${name}: the preview shows the page`);
+    const edited = await loadPdfLib(untypedTree, { updateMetadata: false });
+    assert.equal(edited.getPageCount(), 1, `${name}: pdf-lib lists the page`);
+    edited.getPage(0).drawText('Stamp 1', { x: 20, y: 40 });
+    const saved = await edited.save();
+    assert.deepEqual(await pdfJsTexts(saved), ['Page 1 Stamp 1'], `${name}: the page is kept and edited`);
+  }
 });
