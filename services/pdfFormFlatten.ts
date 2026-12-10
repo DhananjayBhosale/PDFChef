@@ -19,6 +19,20 @@ export const flattenFormFields = (pdfDoc: PDFDocument): void => {
       widget.setNormalAppearance(pdfDoc.context.register(pdfDoc.context.formXObject([], { BBox: [0, 0, width, height] })));
     }
   }
+  // A widget on no page (its page was removed, or it is listed on none) has nowhere to be baked, and
+  // pdf-lib's flatten failed on it with "Could not find page for PDFRef" (corpus run, Dec 2026). It
+  // shows nowhere, so it is taken out of its field; a field left with no widget is then removed.
+  const pages = pdfDoc.getPages();
+  for (const field of form.getFields()) {
+    const widgets = field.acroField.getWidgets();
+    for (let index = widgets.length - 1; index >= 0; index -= 1) {
+      const pageRef = widgets[index].P();
+      if (pageRef && pages.some((page) => page.ref === pageRef)) continue;
+      const widgetRef = pdfDoc.context.getObjectRef(widgets[index].dict);
+      if (widgetRef && pdfDoc.findPageForAnnotationRef(widgetRef)) continue;
+      field.acroField.removeWidget(index);
+    }
+  }
   form.flatten();
   for (const page of pdfDoc.getPages()) {
     const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
