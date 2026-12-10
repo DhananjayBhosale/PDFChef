@@ -120,7 +120,7 @@ test('PDF services raise the classified problem instead of a count of zero or a 
   assert.doesNotMatch(pageCount, /return 0;/);
   assert.match(pageCount, /if \(pdfDoc\.isEncrypted\) throw new LocalizedError\('error\.pdfLocked'\)/);
   assert.match(pageCount, /new LocalizedError\('error\.pdfUnreadable'\)/);
-  assert.match(documentService, /PDFDocument\.load\(arrayBuffer\)\.catch\(\(error\) => \{ throw namedPdfError\(error, file\.name\); \}\)/);
+  assert.match(documentService, /loadPdfLib\(arrayBuffer\)\.catch\(\(error\) => \{ throw namedPdfError\(error, file\.name\); \}\)/);
   // An owner-only file is refused by every pdf-lib tool and sent to Unlock PDF, which must take it.
   const unlock = documentService.slice(documentService.indexOf('export const unlockPDF'), documentService.indexOf('export interface EditorElement'));
   assert.doesNotMatch(unlock, /password\.is\.required/);
