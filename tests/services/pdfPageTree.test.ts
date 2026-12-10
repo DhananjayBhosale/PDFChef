@@ -90,3 +90,23 @@ test('every service that saves a PDF it loaded with pdf-lib loads it through the
   assert.ok(/export const removeHiddenInfo[^}]*?loadPdfLib\(bytes/.test(read('services/pdfHiddenInfo.ts')), 'Remove hidden info');
   assert.ok(/if \(!flatten\) \{\s*const arrayBuffer = await readFileAsArrayBuffer\(file\);\s*const pdfDoc = await loadPdfLib\(arrayBuffer\)/.test(read('services/pdfBrowser.ts')), 'Compress');
 });
+
+// Fuzz corpus, Dec 2026: a file whose catalog object was cut out, and one whose /Pages lost its
+// /Type, loaded in pdf-lib and then failed inside its page listing as a bare TypeError ("Cannot read
+// properties of undefined (reading 'Pages')", "traverse is not a function"). Split, Rotate, Compress
+// and every other pdf-lib tool showed only its own generic line instead of saying the file is damaged.
+test('a file with no catalog or no page tree is refused as unreadable when it loads', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]).drawText('Page 1', { x: 20, y: 100 });
+  const sound = latin(await doc.save({ useObjectStreams: false }));
+  const catalogNumber = /\/Root (\d+) 0 R/.exec(sound)![1];
+  const noCatalog = bytesOf(sound.replace(new RegExp(`\\n${catalogNumber} 0 obj[\\s\\S]*?endobj`), '\n'));
+  const untypedTree = bytesOf(sound.replace('/Type /Pages', '/Tipe /Pages'));
+  for (const [name, bytes] of [['no catalog', noCatalog], ['/Pages with no /Type', untypedTree]] as const) {
+    await assert.rejects(loadPdfLib(bytes), (error: unknown) => {
+      assert.equal((error as { translationKey?: string }).translationKey, 'error.pdfUnreadable', name);
+      return true;
+    });
+  }
+  assert.equal((await loadPdfLib(bytesOf(sound))).getPageCount(), 1);
+});

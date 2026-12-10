@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree } from 'pdf-lib';
+import { LocalizedError } from './i18n/errors.ts';
 
 type LoadInput = Parameters<typeof PDFDocument.load>[0];
 type LoadOptions = Parameters<typeof PDFDocument.load>[1];
@@ -44,6 +45,12 @@ export const prunePageTree = (pdfDoc: PDFDocument): number => {
 /** `PDFDocument.load` for a document a tool will change and save: its page tree is put right first. */
 export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promise<PDFDocument> => {
   const pdfDoc = await PDFDocument.load(input, options);
+  // With no catalog, or a /Pages that is not a page tree, pdf-lib still loads the file and then fails
+  // inside its page listing as a bare TypeError that names no cause.
+  const catalog: unknown = pdfDoc.catalog;
+  if (!(catalog instanceof PDFDict) || !(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) {
+    throw new LocalizedError('error.pdfUnreadable');
+  }
   try {
     prunePageTree(pdfDoc);
   } catch {
