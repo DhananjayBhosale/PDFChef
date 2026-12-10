@@ -1,6 +1,6 @@
 import { LocalizedError } from './i18n/errors.ts';
 import {
-  PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectCopier,
+  PDFArray, PDFBool, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectCopier,
   PDFObject, PDFPage, PDFPageLeaf, PDFRef, PDFStream, PDFString,
 } from 'pdf-lib';
 
@@ -19,13 +19,37 @@ const namesUnder = (field: PDFDict, prefix = '', visited = new Set<PDFDict>()): 
     : full ? [full] : [];
 };
 
+/**
+ * True when the XFA layer, not the pages, holds the form: the file asks to be drawn from XFA
+ * (/NeedsRendering), or no page has a form field for a reader without XFA to show.
+ */
+const isDynamicXfa = (source: PDFDocument, form: PDFDict): boolean => {
+  if (source.catalog.lookup(name('NeedsRendering')) === PDFBool.True) return true;
+  if (!form.lookupMaybe(name('Fields'), PDFArray)?.size()) return true;
+  return !source.getPages().some(page => (page.node.Annots()?.asArray() ?? []).some(reference => {
+    const annotation = source.context.lookup(reference);
+    return annotation instanceof PDFDict && annotation.lookup(name('Subtype')) === name('Widget');
+  }));
+};
+
 /** Copy the page and its field tree with one reference map, including widget page pointers. */
 export const copyPagesWithForms = async (
   destination: PDFDocument, source: PDFDocument, indices: number[],
 ): Promise<PDFPage[]> => {
-  const sourceForm = source.catalog.lookupMaybe(name('AcroForm'), PDFDict);
+  let sourceForm = source.catalog.lookupMaybe(name('AcroForm'), PDFDict);
   if (sourceForm?.has(name('XFA'))) {
-    throw new LocalizedError("pdf-page-copy.this.pdf.uses.xfa.forms.export.a.f940e0");
+    // Dynamic XFA draws its pages from the XFA layer, so copied pages would only say "Please wait".
+    if (isDynamicXfa(source, sourceForm)) {
+      throw new LocalizedError("pdf-page-copy.this.pdf.uses.xfa.forms.export.a.f940e0");
+    }
+    // Static XFA repeats every field as a normal form field on real page content. The copy keeps
+    // those fields and their values and leaves the XFA layer out, so every reader shows the same
+    // form (Conductor decision, Dec 2026). The source document is not changed. When a server
+    // filled only the XFA data, the normal field value is kept and the XFA one is dropped: pdf.js,
+    // Chrome and PDF Chef's preview already show the normal value; only Adobe Reader showed the
+    // other (review pdfchef-followups-1, note 1).
+    sourceForm = sourceForm.clone();
+    sourceForm.delete(name('XFA'));
   }
 
   await source.flush();

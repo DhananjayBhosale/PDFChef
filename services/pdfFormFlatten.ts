@@ -1,4 +1,4 @@
-import { PDFArray, PDFName, PDFRef, PDFSignature, type PDFDocument } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRef, PDFSignature, PDFStream, type PDFDocument } from 'pdf-lib';
 
 /**
  * Bake form fields into the page. pdf-lib deletes the widgets but can leave them listed in
@@ -6,12 +6,15 @@ import { PDFArray, PDFName, PDFRef, PDFSignature, type PDFDocument } from 'pdf-l
  */
 export const flattenFormFields = (pdfDoc: PDFDocument): void => {
   const form = pdfDoc.getForm();
-  // An unsigned signature field usually has no appearance, which pdf-lib cannot bake ("Unexpected
-  // N type", corpus run Dec 2026). It draws nothing, so it gets an empty one.
+  // A signature field with no appearance, or an /AP with no /N, draws nothing, and pdf-lib cannot
+  // bake it ("Unexpected N type", corpus run Dec 2026). That is an unsigned field, or a digital
+  // signature without a visible mark. Either gets an empty appearance, and Flatten then removes
+  // the field, as it removes a visible signature.
   for (const field of form.getFields()) {
     if (!(field instanceof PDFSignature)) continue;
     for (const widget of field.acroField.getWidgets()) {
-      if (widget.getAppearances()?.normal) continue;
+      const normal = widget.dict.lookupMaybe(PDFName.of('AP'), PDFDict)?.lookup(PDFName.of('N'));
+      if (normal instanceof PDFStream || normal instanceof PDFDict) continue;
       const { width, height } = widget.getRectangle();
       widget.setNormalAppearance(pdfDoc.context.register(pdfDoc.context.formXObject([], { BBox: [0, 0, width, height] })));
     }

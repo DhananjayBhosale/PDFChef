@@ -22,7 +22,7 @@ import JSZip from 'jszip';
 import { copyPagesWithForms } from './pdfPageCopy';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
-import { loadDisposablePDFDocument, loadPDFDocument } from './pdfBrowser';
+import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument, opensWithoutPassword } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { clearPDFMetadataAndCatalogActions, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
@@ -31,6 +31,8 @@ import { headerFooterFontSize, headerFooterLines, type HeaderFooterOptions } fro
 import { getPdfPageVisualGeometry } from './pdfPageGeometry';
 import { layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
 import { decryptPdf, encryptPdfWithAes128 } from './qpdfBrowser';
+import { qpdfStoppedOnFile } from './qpdfRetry';
+import { type LoadedPageDrawers, pageDrawingsMatchInLoads } from './pageDrawingMatch';
 import {
   getVisualPageSize,
   normalizePageRotation,
@@ -602,29 +604,154 @@ export const rotatePDF = async (file: File, rotation: number): Promise<Uint8Arra
   );
 };
 
+/** The long side of the small drawing each page is compared by. */
+const SHOWN_PAGE_SIZE = 256;
+/** A small drawing of a page, with its form fields and comments drawn. */
+const drawShownPage = async (page: any): Promise<Uint8ClampedArray> => {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: SHOWN_PAGE_SIZE / Math.max(width, height, 1) });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil(viewport.width));
+  canvas.height = Math.max(1, Math.ceil(viewport.height));
+  const context = pageCanvasContext(canvas);
+  if (!context) throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: context, viewport }).promise;
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  canvas.width = 0;
+  canvas.height = 0;
+  return pixels;
+};
+
+/** What a reader reads on a page besides its drawing: size, rotation, words, comment and widget values. */
+const shownPageFacts = async (page: any): Promise<string> => {
+  const { width, height } = page.getViewport({ scale: 1 });
+  const words = (await page.getTextContent()).items.map((item: { str?: string }) => item.str ?? '').join('|');
+  const notes = (await page.getAnnotations()).map((note: any) => [
+    note.subtype, (note.rect ?? []).map((value: number) => Math.round(value)), note.fieldName ?? null,
+    note.fieldValue ?? null, note.contentsObj?.str ?? null, note.url ?? null, note.exportValue ?? null,
+    note.buttonValue ?? null,
+  ]);
+  return JSON.stringify([Math.round(width), Math.round(height), page.rotate, words, notes]);
+};
+
+/** Every form field's value, including fields on no page. */
+const shownFieldValues = async (doc: any): Promise<string> => JSON.stringify(
+  Object.entries((await doc.getFieldObjects()) ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([fieldName, widgets]) => [fieldName, (widgets as any[]).map((field) => [field.type ?? null, field.value ?? null])]),
+);
+
+/**
+ * Page `number` of a fresh load of both documents, ready to draw (pageDrawingsMatchInLoads).
+ * Closing it destroys both documents.
+ */
+const loadPageDrawers = async (
+  openOne: () => Promise<any>,
+  openOther: () => Promise<any>,
+  number: number,
+): Promise<LoadedPageDrawers> => {
+  const one = await openOne();
+  let other: any = null;
+  const close = async () => {
+    await Promise.all([one.destroy(), other?.destroy()]);
+  };
+  try {
+    other = await openOther();
+    const [page, otherPage] = [await one.getPage(number), await other.getPage(number)];
+    return { drawOne: () => drawShownPage(page), drawOther: () => drawShownPage(otherPage), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+};
+
+/**
+ * Whether two documents show the same pages: on every page the same size, rotation, words,
+ * comment and widget values and the same drawing, pixel for pixel (with form fields and comments
+ * drawn), and the same form-field values. A page whose words are the same but whose drawing or a
+ * field value is not, or a scan, still differs. A page whose drawings differ is drawn again, and
+ * then compared in fresh loads of both documents (`openOne`, `openOther`), because pdf.js's noise
+ * can last for one load (services/pageDrawingMatch.ts). Pages are compared one at a time, so only
+ * one page's drawings are held.
+ */
+const showSamePages = async (
+  one: any,
+  other: any,
+  openOne: () => Promise<any>,
+  openOther: () => Promise<any>,
+): Promise<boolean> => {
+  if (one.numPages !== other.numPages) return false;
+  for (let number = 1; number <= one.numPages; number += 1) {
+    const [page, otherPage] = [await one.getPage(number), await other.getPage(number)];
+    try {
+      if (await shownPageFacts(page) !== await shownPageFacts(otherPage)) return false;
+      if (!(await pageDrawingsMatchInLoads(
+        () => drawShownPage(page),
+        () => drawShownPage(otherPage),
+        () => loadPageDrawers(openOne, openOther, number),
+      ))) return false;
+    } finally {
+      page.cleanup();
+      otherPage.cleanup();
+    }
+  }
+  return await shownFieldValues(one) === await shownFieldValues(other);
+};
+
 /**
  * qpdf's WebAssembly build stops at damage that pdf-lib and pdf.js read past, such as wrong xref
- * offsets (corpus run, Dec 2026). When both read the same number of pages, qpdf runs again on
- * pdf-lib's clean copy. When pdf.js cannot open the file either, its reason (damaged, not a PDF,
- * locked) is the error, so the screen can say what is wrong. An encrypted file is never rewritten
- * (pdf-lib refuses it).
+ * offsets (corpus run, Dec 2026). When pdf-lib's clean copy shows the same pages as pdf.js (see
+ * showSamePages: size, rotation, words, a small drawing, field and comment values), qpdf runs again
+ * on that copy. A copy that differs was read from another version of the file, so the file is
+ * refused instead (reviews pdfchef-correctness-1 finding 1, pdfchef-followups-1 must-fix 1). When pdf.js cannot open the file either, its reason (damaged, not a PDF, locked) is
+ * the error, so the screen can say what is wrong. An encrypted file is never rewritten (pdf-lib
+ * refuses it): when pdf.js opened it, it is damaged, not a password problem (finding 3).
  */
-const runQpdfOnReadableCopy = async (file: File, input: Uint8Array, run: (bytes: Uint8Array) => Promise<Uint8Array>) => {
+const runQpdfOnReadableCopy = async (
+  file: File,
+  input: Uint8Array,
+  run: (bytes: Uint8Array) => Promise<Uint8Array>,
+  password = '',
+) => {
   try {
     return await run(input);
   } catch (error) {
-    let shownPages = 0;
+    if (!qpdfStoppedOnFile(error)) throw error;
+    // The password is tried only on a file that asks for one, so a file that is not a PDF is
+    // still named as that. Both documents draw text as paths, so the comparison does not depend on
+    // the browser's font loading (services/pageDrawingMatch.ts).
+    const compared = { glyphsAsPaths: true };
+    const openShown = () => loadDisposablePDFDocument(file, compared).catch((reason) => {
+      if (!password || classifyPdfError(reason) !== 'locked') throw reason;
+      return loadProtectedPDFDocument(file, password, compared);
+    });
+    let shown: any;
     try {
-      const shown = await loadDisposablePDFDocument(file);
-      shownPages = shown.numPages;
-      await shown.destroy();
+      shown = await openShown();
     } catch (reason) {
       throw classifyPdfError(reason) ? reason : error;
     }
-    const copy = await PDFDocument.load(input.slice(), { updateMetadata: false })
-      .then((pdfDoc) => (shownPages > 0 && pdfDoc.getPageCount() === shownPages ? pdfDoc.save({ useObjectStreams: false }) : null))
-      .catch(() => null);
-    if (!copy) throw error;
+    let copy: Uint8Array | null = null;
+    try {
+      const pdfDoc = await PDFDocument.load(input.slice(), { updateMetadata: false }).catch(() => null);
+      if (pdfDoc && shown.numPages > 0 && pdfDoc.getPageCount() === shown.numPages) {
+        const saved = await pdfDoc.save({ useObjectStreams: false });
+        copy = saved;
+        const openCopy = () => loadDisposablePDFDocument(new File([saved], file.name, { type: 'application/pdf' }), compared);
+        const copied = await openCopy();
+        try {
+          if (!(await showSamePages(shown, copied, openShown, openCopy))) copy = null;
+        } finally {
+          await copied.destroy();
+        }
+      }
+    } catch {
+      copy = null;
+    } finally {
+      await shown.destroy();
+    }
+    if (!copy) throw unreadablePdfError(error);
     return run(copy);
   }
 };
@@ -1005,7 +1132,14 @@ export const removeBlankPagesFromPDF = async (
  */
 export const unlockPDF = async (file: File, password: string): Promise<Uint8Array> => {
   const input = new Uint8Array(await readFileAsArrayBuffer(file));
-  return runQpdfOnReadableCopy(file, input, (bytes) => decryptPdf(bytes, password)).catch((error) => {
+  // An owner-only file opens with no password, which is what Unlock sends for it. A typed password
+  // that is wrong for it is not needed, so qpdf runs once more without it (review
+  // pdfchef-followups-1, should-fix 1; Batch Unlock can send one before its lock check answers).
+  const decrypt = (bytes: Uint8Array) => decryptPdf(bytes, password).catch(async (error) => {
+    if (!password || !(await opensWithoutPassword(file))) throw error;
+    return decryptPdf(bytes, '');
+  });
+  return runQpdfOnReadableCopy(file, input, decrypt, password).catch((error) => {
     // A damaged file, or one that is not a PDF, is named as that rather than as a wrong password.
     const problem = classifyPdfError(error);
     if (problem && problem !== 'locked') throw error;

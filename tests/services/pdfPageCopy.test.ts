@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFString, PDFTextField, StandardFonts } from 'pdf-lib';
 import { copyPagesWithForms } from '../../services/pdfPageCopy.ts';
@@ -100,10 +101,45 @@ test('merged forms keep colliding field names and default fonts independent', as
   assert.equal(first.getText(), 'First answer');
 });
 
-test('page copying refuses unsupported XFA rather than returning broken form controls', async () => {
-  const source = await fixture();
+const withXfa = (source: PDFDocument) => {
   source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('XFA'), PDFString.of('fixture'));
-  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), source, [0]), /uses XFA forms/);
+  return source;
+};
+
+test('page copying refuses dynamic XFA, whose pages only say "Please wait" without it', async () => {
+  const drawnFromXfa = withXfa(await fixture());
+  drawnFromXfa.catalog.set(PDFName.of('NeedsRendering'), drawnFromXfa.context.obj(true));
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), drawnFromXfa, [0]), /uses XFA forms/);
+
+  // No page shows a form field, so the form lives only in the XFA layer.
+  const noWidgets = await PDFDocument.create();
+  noWidgets.addPage();
+  const field = noWidgets.getForm().createTextField('form1[0].Name[0]');
+  field.setText('Only in XFA');
+  withXfa(noWidgets);
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), noWidgets, [0]), /uses XFA forms/);
+
+  // A widget on the page but an empty /Fields list: no reader without XFA fills it in.
+  const noFields = withXfa(await fixture());
+  noFields.catalog.lookup(PDFName.of('AcroForm'), PDFDict).set(PDFName.of('Fields'), noFields.context.obj([]));
+  await assert.rejects(copyPagesWithForms(await PDFDocument.create(), noFields, [0]), /uses XFA forms/);
+});
+
+test('page copying keeps static XFA forms as normal form fields and leaves the XFA layer out', async () => {
+  const source = withXfa(await fixture('Static answer'));
+  const output = await PDFDocument.create();
+  await append(output, source, [0, 1, 2]);
+  const reloaded = await PDFDocument.load(await output.save());
+  assert.equal(reloaded.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), false);
+  assert.equal(reloaded.catalog.has(PDFName.of('NeedsRendering')), false);
+  const form = reloaded.getForm();
+  assert.equal(form.getTextField('group.Customer').getText(), 'Static answer');
+  assert.equal(form.getTextField('OnlyOnMiddlePage').getText(), 'Private middle-page answer');
+  assert.equal(form.getCheckBox('Accepted').isChecked(), true);
+  assert.equal(form.getRadioGroup('Choice').getSelected(), 'A');
+  assert.deepEqual(form.getDropdown('Priority').getSelected(), ['High']);
+  // A Split copies the same source several times, so the source keeps its XFA layer.
+  assert.equal(source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), true);
 });
 
 test('indirect widget subtypes and field names survive partial copies and merges', async () => {
@@ -278,4 +314,25 @@ test('excluded targets in chained and additional actions do not keep deleted pag
   assert.equal(next.lookup(0, PDFDict).lookup(PDFName.of('S')), PDFName.of('URI'));
   assert.equal(saved.getPage(0).node.lookup(PDFName.of('AA'), PDFDict).has(PDFName.of('O')), false);
   assert.deepEqual(reachablePageRefs(saved), [saved.getPage(0).ref.toString()]);
+});
+
+// Review pdfchef-followups-2, should-fix 2: a real static XFA form, not only the generated one.
+test('a real static XFA form (IRS W-9) keeps every field and its value and loses the XFA layer', async () => {
+  const bytes = await readFile(new URL('../fixtures/xfa/irs-fw9-static.pdf', import.meta.url));
+  // pdf-lib's getForm() drops the XFA layer of the document it is called on, so the names and
+  // field references come from a second copy and the copied document is left as it was read.
+  const listed = (await PDFDocument.load(bytes)).getForm().getFields();
+  const source = await PDFDocument.load(bytes);
+  assert.equal(source.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), true);
+  const name = listed.find(field => field instanceof PDFTextField)!.getName();
+  const reference = listed.find(field => field.getName() === name)!.ref;
+  source.context.lookup(reference, PDFDict).set(PDFName.of('V'), PDFString.of('Asha Patil'));
+
+  const output = await PDFDocument.create();
+  await append(output, source, source.getPageIndices());
+  const saved = await PDFDocument.load(await output.save());
+  assert.equal(saved.getPageCount(), 6);
+  assert.equal(saved.catalog.lookup(PDFName.of('AcroForm'), PDFDict).has(PDFName.of('XFA')), false);
+  assert.deepEqual(saved.getForm().getFields().map(field => field.getName()).sort(), listed.map(field => field.getName()).sort());
+  assert.equal(saved.getForm().getTextField(name).getText(), 'Asha Patil');
 });
