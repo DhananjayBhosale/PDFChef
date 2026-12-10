@@ -6,6 +6,7 @@ import test from 'node:test';
 import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createOriginalJpegReader, originalJpegBytes } from '../../services/embeddedJpeg.ts';
+import { DISPLAY_P3, SRGB, gamma, profile } from './iccProfileFixtures.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -96,11 +97,31 @@ test('only a JPEG a viewer shows as the PDF does is kept as it is', async () => 
   refused(set('Filter', doc.context.obj([PDFName.of('FlateDecode'), PDFName.of('DCTDecode')])), set('Filter', PDFName.of('DCTDecode')), 'compressed again');
   refused(set('Width', PDFNumber.of(999)), set('Width', image.dict.get(PDFName.of('Width'))), 'a size that is not the JPEG\'s');
   refused(set('DecodeParms', doc.context.obj({ ColorTransform: 0 })), drop('DecodeParms'), 'colour transform changed');
-  // ICC profiles with one or three channels are shown like grey and RGB.
-  const profile = doc.context.register(doc.context.stream(new Uint8Array(4), { N: 3 }));
-  image.dict.set(PDFName.of('ColorSpace'), doc.context.obj([PDFName.of('ICCBased'), profile]));
-  assert.deepEqual(originalJpegBytes(doc, ref), wide);
+  // Review, Dec 2026: a viewer shows a JPEG's pixels as sRGB, so an ICC profile is kept only when it is sRGB.
+  const iccSpace = (bytes: Uint8Array) =>
+    doc.context.obj([PDFName.of('ICCBased'), doc.context.register(doc.context.stream(bytes, { N: 3 }))]);
+  refused(set('ColorSpace', iccSpace(profile(DISPLAY_P3, gamma(2.2)))), set('ColorSpace', colourSpace), 'a Display P3 profile');
+  refused(set('ColorSpace', iccSpace(new Uint8Array(4))), set('ColorSpace', colourSpace), 'a profile that cannot be read');
+  image.dict.set(PDFName.of('ColorSpace'), iccSpace(profile(SRGB, gamma(2.2))));
+  assert.deepEqual(originalJpegBytes(doc, ref), wide, 'an sRGB profile');
   assert.ok(image.dict.lookup(PDFName.of('ColorSpace')) instanceof PDFArray);
+  image.dict.set(PDFName.of('ColorSpace'), colourSpace!);
+
+  // Review, Dec 2026: a viewer turns a JPEG by its EXIF orientation (6: a quarter turn), and most
+  // viewers cannot open a 12-bit JPEG; the PDF shows the stored pixels.
+  const withBytes = (bytes: Uint8Array) => () => doc.context.assign(photo.ref, PDFRawStream.of(image.dict, bytes));
+  const exif = new Uint8Array([0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8,
+    0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+  const turned = new Uint8Array(wide.length + exif.length);
+  turned.set(wide.subarray(0, 2));
+  turned.set(exif, 2);
+  turned.set(wide.subarray(2), 2 + exif.length);
+  refused(withBytes(turned), withBytes(wide), 'a JPEG a viewer would turn');
+  let frameAt = 2;
+  while (wide[frameAt + 1] < 0xc0 || wide[frameAt + 1] > 0xc2) frameAt += 2 + ((wide[frameAt + 2] << 8) | wide[frameAt + 3]);
+  const twelveBit = wide.slice();
+  twelveBit[frameAt + 4] = 12;
+  refused(withBytes(twelveBit), withBytes(wide), 'a 12-bit JPEG');
   assert.equal(originalJpegBytes(doc, 'not-a-ref'), null);
   assert.equal(originalJpegBytes(doc, '99999R'), null);
 });

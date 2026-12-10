@@ -7,7 +7,7 @@ import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
 import { loadPdfLib } from './pdfPageTree';
 import { createOriginalJpegReader } from './embeddedJpeg';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
-import { isSRGBProfile } from './iccProfile';
+import { pdfColourChannels } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
 import {
   getAdaptiveConfig,
@@ -1148,37 +1148,8 @@ export const generatePreviewPair = async (
   };
 };
 
-const srgbProfiles = new WeakMap<PDFRawStream, boolean>();
-
-/**
- * Gray or RGB, including RGB tagged with an embedded sRGB profile, the form most phones and
- * PDF writers use. The canvas works in sRGB, so any other profile (Display P3, Adobe RGB,
- * gray) would shift its colours; those, CMYK, indexed and Lab are left alone.
- */
-const imageChannels = (dictionary: PDFDict): 1 | 3 | null => {
-  const colorSpace = dictionary.lookup(PDFName.of('ColorSpace'));
-  if (colorSpace instanceof PDFName) {
-    const value = colorSpace.toString();
-    return value === '/DeviceGray' ? 1 : value === '/DeviceRGB' ? 3 : null;
-  }
-  if (!(colorSpace instanceof PDFArray) || colorSpace.size() !== 2
-    || colorSpace.lookup(0)?.toString() !== '/ICCBased') return null;
-  const profile = colorSpace.lookup(1);
-  if (!(profile instanceof PDFRawStream)) return null;
-  // Read N first: CMYK profiles can be megabytes and are never used here.
-  const components = profile.dict.lookup(PDFName.of('N'));
-  if (!(components instanceof PDFNumber) || components.asNumber() !== 3) return null;
-  let srgb = srgbProfiles.get(profile);
-  if (srgb === undefined) {
-    try {
-      srgb = isSRGBProfile(decodePDFRawStream(profile).decode());
-    } catch {
-      srgb = false;
-    }
-    srgbProfiles.set(profile, srgb);
-  }
-  return srgb ? 3 : null;
-};
+/** Gray or RGB (see `pdfColourChannels`): the canvas re-encodes those without shifting colours. */
+const imageChannels = (dictionary: PDFDict): 1 | 3 | null => pdfColourChannels(dictionary.lookup(PDFName.of('ColorSpace')));
 
 /** Re-encode ordinary opaque image objects without touching text, forms, or drawings. */
 const recompressSelectableImages = async (

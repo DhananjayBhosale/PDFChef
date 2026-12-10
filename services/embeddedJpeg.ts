@@ -1,5 +1,7 @@
 import { PDFArray, PDFName, PDFNumber, PDFRawStream, PDFRef, type PDFDocument } from 'pdf-lib';
+import { pdfColourChannels } from './iccProfile.ts';
 import { readJpegFrame } from './imageIntake.ts';
+import { jpegExifOrientation } from './jpegOrientation.ts';
 
 /**
  * Extract Images used to decode every embedded picture and encode it again as PNG. A photo PDF
@@ -7,30 +9,21 @@ import { readJpegFrame } from './imageIntake.ts';
  * before zipping. A JPEG that any viewer shows as the PDF does is saved as its original bytes instead.
  */
 
-/** Colour spaces a JPEG viewer shows the same way the PDF does, with the JPEG channel count they need. */
-const channelsOf = (colourSpace: unknown): number | null | undefined => {
-  if (colourSpace === undefined) return null; // The JPEG's own channels decide, as in PDF.js.
-  if (colourSpace instanceof PDFName) {
-    if (colourSpace.asString() === '/DeviceRGB') return 3;
-    if (colourSpace.asString() === '/DeviceGray') return 1;
-    return undefined;
-  }
-  if (colourSpace instanceof PDFArray && colourSpace.size() === 2) {
-    const family = colourSpace.lookup(0);
-    const profile = colourSpace.lookup(1);
-    if (!(family instanceof PDFName) || family.asString() !== '/ICCBased' || !(profile instanceof PDFRawStream)) return undefined;
-    const channels = profile.dict.lookup(PDFName.of('N'));
-    if (channels instanceof PDFNumber && (channels.asNumber() === 1 || channels.asNumber() === 3)) return channels.asNumber();
-  }
-  return undefined;
-};
+/**
+ * The JPEG channel count a colour space needs for a viewer to show the picture as the PDF does:
+ * null when there is none (the JPEG's own channels decide, as in PDF.js), undefined when no plain
+ * JPEG shows it the same (CMYK, indexed, an ICC profile other than sRGB).
+ */
+const channelsOf = (colourSpace: unknown): number | null | undefined =>
+  colourSpace === undefined ? null : pdfColourChannels(colourSpace) ?? undefined;
 
 /** Anything here changes how the picture looks in the PDF compared with the JPEG on its own. */
 const ALTERING_KEYS = ['SMask', 'Mask', 'ImageMask', 'Decode', 'DecodeParms', 'SMaskInData'];
 
 /**
  * The stored bytes of the image object PDF.js names `ref` ("12R", or "12R3" for generation 3),
- * when they are a plain baseline or progressive JPEG, grey or colour, of the size the PDF says.
+ * when they are a plain 8-bit baseline or progressive JPEG, grey or colour, upright, of the size the
+ * PDF says, in a colour space a viewer shows as the PDF does.
  * Null for anything else; the caller then encodes PDF.js's pixels as PNG.
  */
 /** pdf-lib's reference for PDF.js's "12R" (generation 0) or "12R3". */
@@ -57,8 +50,10 @@ export const originalJpegBytes = (doc: PDFDocument, ref: string): Uint8Array | n
 
   const bytes = image.getContents();
   const frame = readJpegFrame(bytes);
-  if (!frame || frame.marker > 0xc2 || (frame.components !== 1 && frame.components !== 3)) return null;
+  if (!frame || frame.marker > 0xc2 || frame.precision !== 8 || (frame.components !== 1 && frame.components !== 3)) return null;
   if (channels !== null && frame.components !== channels) return null;
+  // A viewer turns or flips a JPEG by its EXIF orientation; the PDF shows the stored pixels.
+  if (jpegExifOrientation(bytes) !== 1) return null;
   const width = dict.lookup(PDFName.of('Width'));
   const height = dict.lookup(PDFName.of('Height'));
   if (!(width instanceof PDFNumber) || !(height instanceof PDFNumber)) return null;
