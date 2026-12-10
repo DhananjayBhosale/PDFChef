@@ -11,4 +11,6 @@ import type { TranslationKey } from './core.ts';
  *
  * Every entry is a string literal so the localization check can read the list.
  */
-export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<TranslationKey>([]);
+export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<TranslationKey>([
+  'error.pdfTooLargeForQpdf',
+]);

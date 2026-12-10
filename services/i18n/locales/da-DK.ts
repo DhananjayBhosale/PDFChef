@@ -2551,5 +2551,6 @@ export default {
   "compare-pdf.noPage": "Ingen side {v0}",
   "native-document.storage-full": "Der er ikke nok ledig plads på denne enhed. Frigør noget plads, og prøv igen.",
   "native-document.too-large": "Filen er for stor til denne enhed. Prøv en mindre fil.",
-  "native-document.failed": "Det lykkedes ikke. Prøv igen."
+  "native-document.failed": "Det lykkedes ikke. Prøv igen.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;

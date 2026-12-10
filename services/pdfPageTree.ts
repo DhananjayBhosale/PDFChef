@@ -1,0 +1,92 @@
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef } from 'pdf-lib';
+import { LocalizedError } from './i18n/errors.ts';
+
+type LoadInput = Parameters<typeof PDFDocument.load>[0];
+type LoadOptions = Parameters<typeof PDFDocument.load>[1];
+
+/**
+ * Puts a damaged page tree right, in memory: drops every kid that is not a page or a page node (a
+ * missing object, a number, a dictionary typed as something else, a node listed inside itself) and
+ * writes each node's /Count as the pages under it. Pages and nodes are told apart the way PDF.js does
+ * (a dictionary with /Kids is a node, any other one is a page), because pdf-lib only knows a page by an
+ * exact `/Type /Page`: an untyped page that PDF.js shows is given its /Type, so pdf-lib keeps, lists
+ * and edits it instead of dropping it (or, with no typed page left, saving one blank page instead).
+ * pdf-lib already skips dead kids when it lists the pages, but it saved them as they were, so a file
+ * it edited still listed a dead page and PDF.js counted a page that would not open.
+ * Returns the number of kids dropped, kids typed and counts corrected; a sound tree is left untouched (0).
+ */
+export const prunePageTree = (pdfDoc: PDFDocument): number => {
+  const rootNode = pdfDoc.catalog.lookupMaybe(PDFName.of('Pages'), PDFDict);
+  if (!(rootNode instanceof PDFPageTree)) return 0;
+  let changes = 0;
+  const open = new Set<PDFDict>();
+  /** Gives an untyped page or node its /Type in place, so pdf-lib treats it as PDF.js does. */
+  const retype = (kids: PDFArray, index: number, kid: PDFDict, asNode: boolean): PDFDict => {
+    const map = new Map(kid.entries());
+    map.set(PDFName.of('Type'), PDFName.of(asNode ? 'Pages' : 'Page'));
+    const typed = asNode
+      ? PDFPageTree.fromMapWithContext(map, pdfDoc.context)
+      : PDFPageLeaf.fromMapWithContext(map, pdfDoc.context);
+    const entry = kids.get(index);
+    if (entry instanceof PDFRef) pdfDoc.context.assign(entry, typed);
+    else kids.set(index, typed);
+    changes += 1;
+    return typed;
+  };
+  /** How many pages the kid at this index holds, or null when it is not a page or a page node. */
+  const pagesAt = (kids: PDFArray, index: number): number | null => {
+    const kid = pdfDoc.context.lookup(kids.get(index));
+    if (kid instanceof PDFPageLeaf) return 1;
+    if (!(kid instanceof PDFDict) || open.has(kid)) return null;
+    // pdf-lib names are interned, so a /Type is compared by identity (an indirect one is resolved).
+    const type = kid.lookup(PDFName.of('Type'));
+    const typed = type instanceof PDFName;
+    if (kid.has(PDFName.of('Kids'))) {
+      if (typed && type !== PDFName.of('Pages')) return null;
+      return visit(kid instanceof PDFPageTree ? kid : retype(kids, index, kid, true));
+    }
+    if (typed && type !== PDFName.of('Page')) return null;
+    retype(kids, index, kid, false);
+    return 1;
+  };
+  /** The pages under this node, or null when it cannot hold any (no /Kids array). */
+  const visit = (node: PDFDict): number | null => {
+    const kids = node.lookup(PDFName.of('Kids'));
+    if (!(kids instanceof PDFArray)) return null;
+    open.add(node);
+    let count = 0;
+    for (let index = kids.size() - 1; index >= 0; index -= 1) {
+      const pages = pagesAt(kids, index);
+      if (pages === null) {
+        kids.remove(index);
+        changes += 1;
+      } else count += pages;
+    }
+    open.delete(node);
+    const said = node.lookupMaybe(PDFName.of('Count'), PDFNumber)?.asNumber();
+    if (said !== count) {
+      node.set(PDFName.of('Count'), PDFNumber.of(count));
+      changes += 1;
+    }
+    return count;
+  };
+  visit(rootNode);
+  return changes;
+};
+
+/** `PDFDocument.load` for a document a tool will change and save: its page tree is put right first. */
+export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promise<PDFDocument> => {
+  const pdfDoc = await PDFDocument.load(input, options);
+  // With no catalog, or a /Pages that is not a page tree, pdf-lib still loads the file and then fails
+  // inside its page listing as a bare TypeError that names no cause.
+  const catalog: unknown = pdfDoc.catalog;
+  if (!(catalog instanceof PDFDict) || !(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) {
+    throw new LocalizedError('error.pdfUnreadable');
+  }
+  try {
+    prunePageTree(pdfDoc);
+  } catch {
+    // A tree too damaged to walk is left as it was; the tool meets the damage and says so.
+  }
+  return pdfDoc;
+};

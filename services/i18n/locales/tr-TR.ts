@@ -2551,5 +2551,6 @@ export default {
   "compare-pdf.noPage": "Sayfa {v0} yok",
   "native-document.storage-full": "Bu cihazda yeterli boş alan yok. Biraz yer açın ve tekrar deneyin.",
   "native-document.too-large": "Bu dosya bu cihaz için çok büyük. Daha küçük bir dosya deneyin.",
-  "native-document.failed": "İşlem başarısız oldu. Tekrar deneyin."
+  "native-document.failed": "İşlem başarısız oldu. Tekrar deneyin.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;

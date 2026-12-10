@@ -228,17 +228,8 @@ public final class AndroidDocumentPickerController {
                 || UNTYPED_MIME_TYPES.contains(reported.toLowerCase(java.util.Locale.ROOT));
         boolean pdfAlias = reported != null
                 && PDF_ALIASES.contains(reported.toLowerCase(java.util.Locale.ROOT));
-        if ((untyped || pdfAlias) && startsLikePdf(prefix)) return AndroidDocumentIngressPolicy.MIME_PDF;
+        if ((untyped || pdfAlias) && AndroidDocumentIngressPolicy.startsLikePdf(prefix)) return AndroidDocumentIngressPolicy.MIME_PDF;
         return reported;
-    }
-
-    private static boolean startsLikePdf(byte[] prefix) {
-        byte[] header = {0x25, 0x50, 0x44, 0x46, 0x2d}; // %PDF-
-        if (prefix == null || prefix.length < header.length) return false;
-        for (int index = 0; index < header.length; index++) {
-            if (prefix[index] != header[index]) return false;
-        }
-        return true;
     }
 
     /**

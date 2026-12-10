@@ -74,7 +74,7 @@ public final class AndroidDocumentIngressPolicy {
         boolean valid;
         switch (mimeType) {
             case MIME_PDF:
-                valid = begins(prefix, 0x25, 0x50, 0x44, 0x46, 0x2d); // %PDF-
+                valid = startsLikePdf(prefix);
                 break;
             case MIME_JPEG:
                 valid = begins(prefix, 0xff, 0xd8, 0xff);
@@ -97,6 +97,21 @@ public final class AndroidDocumentIngressPolicy {
 
     public static boolean isSupportedMimeType(String mimeType) {
         return CLOSED_MIME_TYPES.contains(mimeType);
+    }
+
+    /**
+     * "%PDF-" at the start, after an optional UTF-8 byte-order mark and whitespace, as on iOS
+     * (PdfChefDocumentInbox.startsWithPDFHeader). A PDF written by a script that printed a newline
+     * first opens on the web and on iOS, and Android refused it as damaged.
+     */
+    public static boolean startsLikePdf(byte[] prefix) {
+        if (prefix == null) return false;
+        int at = beginsAt(prefix, 0, 0xef, 0xbb, 0xbf) ? 3 : 0;
+        while (at < prefix.length && (prefix[at] == ' ' || prefix[at] == '\t'
+                || prefix[at] == '\n' || prefix[at] == '\r')) {
+            at++;
+        }
+        return beginsAt(prefix, at, 0x25, 0x50, 0x44, 0x46, 0x2d); // %PDF-
     }
 
     private static boolean isAction(String action) {

@@ -949,6 +949,12 @@
 .tk-peek:disabled { opacity: 0.55; }
 /* On a grid tile the eye sits on the page's bottom corner, above the tile's label. */
 .tk-pagegrid .tk-peekbox > .tk-peek { inset-block-end: 34px; inset-inline-start: 5px; }
+/* Placed from the top of the page (3:4, the tile's width) rather than from the tile's bottom: the
+   label grows with the text size and wraps ("Page 1 ↻ 90°" at Largest), and ran under the eye. */
+@supports (width: 1cqw) {
+  .tk-pagegrid .tk-peekbox { container-type: inline-size; }
+  .tk-pagegrid .tk-peekbox > .tk-peek { inset-block-end: auto; inset-block-start: calc(100cqw * 4 / 3 - 41px); }
+}
 .tk-peekbox > .tk-tile { width: 100%; height: 100%; }
 .tk-filestand { display: grid; place-items: center; height: min(100%, 24rem); max-width: 100%; aspect-ratio: 210 / 297; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); color: var(--accent-text); }
 .tk-filestand svg { width: 44px; height: 44px; }

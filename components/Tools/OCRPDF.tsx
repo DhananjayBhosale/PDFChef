@@ -76,6 +76,11 @@ const OCR_RENDER_CONFIG = {
 
 const LOCAL_OCR_ROOT = '/vendor/tesseract';
 
+// Page cards drawn at a time. Each card holds a preview image and one element per line of text, so
+// drawing all 500 cards of a long PDF at once froze a phone's WebView for minutes. More are drawn
+// as soon as the last one drawn comes into view.
+const PAGE_CARD_BATCH = 12;
+
 const revokePageResults = (results: OCRPageResult[]) => {
   results.forEach((result) => {
     if (result.previewUrl) revokeObjectUrl(result.previewUrl);
@@ -512,6 +517,21 @@ export const OCRPDF: React.FC = () => {
     return pageResults.filter((page) => String(page.pageNumber) === pageFilter);
   }, [pageFilter, pageResults]);
 
+  const [shownCards, setShownCards] = useState(PAGE_CARD_BATCH);
+  const [moreCardsMarker, setMoreCardsMarker] = useState<HTMLElement | null>(null);
+  const canDrawMoreLater = typeof IntersectionObserver !== 'undefined';
+  const drawnPageResults = canDrawMoreLater ? visiblePageResults.slice(0, shownCards) : visiblePageResults;
+  useEffect(() => { setShownCards(PAGE_CARD_BATCH); }, [visiblePageResults]);
+  useEffect(() => {
+    const marker = moreCardsMarker;
+    if (!marker || !canDrawMoreLater || shownCards >= visiblePageResults.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setShownCards((count) => count + PAGE_CARD_BATCH);
+    }, { rootMargin: '1500px 0px' });
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [canDrawMoreLater, moreCardsMarker, shownCards, visiblePageResults.length]);
+
   const exportText = useMemo(
     () => pageResults
       .map((page) => (pageHasExtractedText(page) ? page.text.trimEnd() : ''))
@@ -726,9 +746,10 @@ export const OCRPDF: React.FC = () => {
 
           {pagePreview.modal}
           <div ref={pagePreview.pinchRef} className="grid gap-3">
-            {visiblePageResults.map((page) => (
+            {drawnPageResults.map((page, index) => (
               <motion.article
                 key={page.pageNumber}
+                ref={index === drawnPageResults.length - 1 && drawnPageResults.length < visiblePageResults.length ? setMoreCardsMarker : undefined}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"

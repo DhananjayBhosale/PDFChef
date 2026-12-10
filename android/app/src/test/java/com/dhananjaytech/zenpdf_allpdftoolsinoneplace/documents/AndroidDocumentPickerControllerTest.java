@@ -51,6 +51,13 @@ public final class AndroidDocumentPickerControllerTest {
         }
     }
 
+    @Test public void anUntypedPdfAfterAByteOrderMarkOrNewlineIsJudgedAsAPdf() {
+        for (String start : new String[] {"\n%PDF-1.7\n", "\u00ef\u00bb\u00bf%PDF-1.4"}) {
+            assertEquals(start, "application/pdf", AndroidDocumentPickerController.effectiveMimeType(
+                    "application/octet-stream", start.getBytes(StandardCharsets.ISO_8859_1)));
+        }
+    }
+
     @Test public void anyOtherTypeOrHeaderIsLeftForThePolicyToRefuse() {
         assertEquals("application/octet-stream",
                 AndroidDocumentPickerController.effectiveMimeType("application/octet-stream", ZIP_START));

@@ -25,12 +25,18 @@ const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const label = arg('label', 'run');
 const workers = Number(arg('workers', '3'));
 const phone = args.includes('--phone');
+// --big: the 500-page files of make-fuzz-corpus.mjs --big (in <corpus>/big/), with long limits and a
+// record of the longest stall of the page's event loop (a frozen screen).
+const big = args.includes('--big');
 const onlyTools = arg('tools', '').split(',').filter(Boolean);
 const onlyFiles = arg('files', '').split(',').filter(Boolean);
 // --retry-from <label>: run again only the pairs that did not pass in that run, and keep its passes.
 const retryFrom = arg('retry-from', '');
 const outDir = path.join(root, 'output/corpus', label);
-const corpusDir = path.join(root, 'tests/fixtures/pdf-corpus');
+const fixtureDir = path.join(root, 'tests/fixtures/pdf-corpus');
+// --corpus <dir>: another corpus with a manifest.json (scripts/pdf-corpus/make-fuzz-corpus.mjs), whose
+// `expect` per file sets what a tool should give.
+const corpusDir = arg('corpus', '') ? path.resolve(root, arg('corpus', '')) : fixtureDir;
 const largeFile = path.join(root, 'output/corpus/large-220p.pdf');
 const PASSWORD = 'corpus-open';
 const NEW_PASSWORD = 'corpus-new-pw';
@@ -51,6 +57,11 @@ const expectations = {
   'zero-pages': EITHER, 'corrupt-truncated': EITHER, 'corrupt-no-root': EITHER, 'corrupt-bad-stream': EITHER,
   'empty': REFUSE, 'html-named-pdf': REFUSE,
 };
+
+if (corpusDir !== fixtureDir) {
+  const fromManifest = { ok: RESULT, locked: REFUSE, notPdf: REFUSE, damaged: EITHER, owner: EITHER, zero: EITHER };
+  for (const f of JSON.parse(await fs.readFile(path.join(corpusDir, 'manifest.json'), 'utf8'))) expectations[f.name] = fromManifest[f.expect] ?? EITHER;
+}
 
 // A specific message that is the right answer for a file the tool has nothing to do with.
 const fineNotes = [
@@ -182,11 +193,17 @@ async function waitQuiet(page, limit, { quiet = 1500, until, idle = 10_000, orQu
 }
 
 async function runOne(browser, tool, file) {
-  const large = file.name === 'large-220p';
-  const limits = { intake: large ? 240_000 : 45_000, action: large ? 420_000 : 90_000 };
+  const large = file.name === 'large-220p' || big;
+  const limits = { intake: big ? 600_000 : large ? 240_000 : 45_000, action: big ? 900_000 : large ? 420_000 : 90_000 };
   const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, acceptDownloads: true, locale: 'en-US', serviceWorkers: 'block',
+  });
+  await context.addInitScript(() => {
+    // The longest gap between 100 ms ticks: how long the screen could not answer a tap.
+    const stall = { max: 0, last: performance.now() };
+    Object.defineProperty(window, '__stall', { value: stall });
+    setInterval(() => { const now = performance.now(); stall.max = Math.max(stall.max, now - stall.last - 100); stall.last = now; }, 100);
   });
   await context.addInitScript((key) => {
     localStorage.setItem(key, JSON.stringify({ onboardingComplete: true, keepLocalHistory: false, autoDownload: true, confirmLargeJobs: false }));
@@ -224,7 +241,7 @@ async function runOne(browser, tool, file) {
     await page.goto(new URL(tool.route, baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 20_000 });
     await page.waitForLoadState('networkidle').catch(() => {});
-    const files = [file.path, ...(tool.also ? [path.join(corpusDir, `${tool.also}.pdf`)] : [])];
+    const files = [file.path, ...(tool.also ? [path.join(fixtureDir, `${tool.also}.pdf`)] : [])];
     const inputs = page.locator('input[type=file]');
     if (tool.perInput) {
       await inputs.nth(0).setInputFiles(files[0]);
@@ -263,6 +280,7 @@ async function runOne(browser, tool, file) {
   } finally {
     clearInterval(sampler);
     record.crashed = crashed;
+    record.maxStallMs = Math.round(await page.evaluate(() => window.__stall?.max ?? 0).catch(() => -1));
     record.ms = Date.now() - started;
     await fs.mkdir(path.join(outDir, 'shots'), { recursive: true });
     await page.screenshot({ path: path.join(outDir, 'shots', `${tool.id}__${file.name}.jpg`), type: 'jpeg', quality: 60 }).catch(() => {});
@@ -481,7 +499,7 @@ function classify(record, tool, file) {
     // Protect and Unlock keep a PDF with no pages as it is, which is faithful.
     if (record.inputPages === 0 && ['protect', 'unlock'].includes(tool.id) && record.problems.every((p) => /has no pages/.test(p))) return ['pass', 'kept as it is (no pages)'];
     if (record.problems.length) return ['wrong', record.problems.join('; ')];
-    if (expect === REFUSE && file.name !== 'locked-user-aes256' && file.name !== 'locked-user-rc4') return ['wrong', 'gave a result for a file it should refuse'];
+    if (expect === REFUSE && !/^(locked-user|enc-user)/.test(file.name)) return ['wrong', 'gave a result for a file it should refuse'];
     return ['pass', record.downloads.length ? `saved ${record.outputs.map((o) => o.target).join(', ').slice(0, 120)}` : 'shown'];
   }
   // No result: was the reason given?
@@ -493,8 +511,8 @@ function classify(record, tool, file) {
     if (alerts.length) return ['wrong', `refused a good file: ${alerts[0]}`];
     return ['unhelpful', `no result and no message${record.action?.ran === false ? ' (action stayed off)' : ''}`];
   }
-  if (/locked-user/.test(file.name) && (said(lockedText) || record.final?.password)) return ['pass', 'asked for the password / said it is locked'];
-  if (/locked-owner/.test(file.name) && said(lockedText)) return ['pass', `said: ${messages.find((m) => lockedText.test(m))}`];
+  if (/locked-user|enc-user/.test(file.name) && (said(lockedText) || record.final?.password)) return ['pass', 'asked for the password / said it is locked'];
+  if (/locked-owner|enc-owner/.test(file.name) && said(lockedText)) return ['pass', `said: ${messages.find((m) => lockedText.test(m))}`];
   if (file.name !== 'zero-pages' && messages.some((m) => fineNotes.some((re) => re.test(m))) && !alerts.length) return ['pass', `nothing to do: ${messages.find((m) => fineNotes.some((re) => re.test(m)))}`];
   if (said(unreadableText) || said(/has no pages/i)) return ['pass', `said: ${messages.find((m) => unreadableText.test(m) || /has no pages/i.test(m))}`];
   if (alerts.length) return ['unhelpful', alerts[0]];
@@ -503,7 +521,9 @@ function classify(record, tool, file) {
 
 // ------------------------------------------------------------------ main
 
-const files = (await fs.readdir(corpusDir)).filter((f) => f.endsWith('.pdf')).map((f) => ({ name: f.replace(/\.pdf$/, ''), path: path.join(corpusDir, f) }));
+const files = big
+  ? JSON.parse(await fs.readFile(path.join(corpusDir, 'manifest.json'), 'utf8')).filter((f) => f.big).map((f) => ({ name: f.name, path: path.join(corpusDir, 'big', `${f.name}.pdf`) }))
+  : (await fs.readdir(corpusDir)).filter((f) => f.endsWith('.pdf')).map((f) => ({ name: f.replace(/\.pdf$/, ''), path: path.join(corpusDir, f) }));
 if (existsSync(largeFile)) files.push({ name: 'large-220p', path: largeFile });
 const chosenFiles = files.filter((f) => !onlyFiles.length || onlyFiles.includes(f.name));
 const chosenTools = TOOLS.filter((t) => !onlyTools.length || onlyTools.includes(t.id));
@@ -556,7 +576,7 @@ const worker = async () => {
     record.inputPages = await inputPages(file);
     [record.outcome, record.why] = classify(record, tool, file);
     results.push(record);
-    console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB  ${record.why.slice(0, 110)}`);
+    console.log(`${String(results.length - kept.length).padStart(4)}/${jobs.length} ${record.outcome.padEnd(9)} ${tool.id.padEnd(18)} ${file.name.padEnd(24)} ${(record.ms / 1000).toFixed(1).padStart(6)}s ${record.peakHeapMB}MB stall ${record.maxStallMs}ms  ${record.why.slice(0, 110)}`);
     await fs.writeFile(path.join(outDir, 'results.json'), JSON.stringify(results, null, 2));
   }
 };

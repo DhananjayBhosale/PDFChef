@@ -2454,5 +2454,6 @@ export default {
   "compare-pdf.noPage": "{v0}페이지 없음",
   "native-document.storage-full": "이 기기에 여유 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
   "native-document.too-large": "이 파일은 이 기기에서 처리하기에 너무 큽니다. 더 작은 파일로 시도하세요.",
-  "native-document.failed": "작업을 완료하지 못했습니다. 다시 시도하세요."
+  "native-document.failed": "작업을 완료하지 못했습니다. 다시 시도하세요.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;

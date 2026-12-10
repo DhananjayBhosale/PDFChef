@@ -2642,5 +2642,6 @@
   "compare-pdf.noPage": "No hay página {v0}",
   "native-document.storage-full": "No hay suficiente espacio libre en este dispositivo. Libera espacio e inténtalo de nuevo.",
   "native-document.too-large": "Este archivo es demasiado grande para este dispositivo. Prueba con un archivo más pequeño.",
-  "native-document.failed": "No ha funcionado. Inténtalo de nuevo."
+  "native-document.failed": "No ha funcionado. Inténtalo de nuevo.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 }

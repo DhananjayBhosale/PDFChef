@@ -2745,5 +2745,6 @@ export default {
   "compare-pdf.noPage": "Brak strony {v0}",
   "native-document.storage-full": "Na tym urządzeniu brakuje wolnego miejsca. Zwolnij trochę miejsca i spróbuj ponownie.",
   "native-document.too-large": "Ten plik jest za duży dla tego urządzenia. Spróbuj z mniejszym plikiem.",
-  "native-document.failed": "Nie udało się. Spróbuj ponownie."
+  "native-document.failed": "Nie udało się. Spróbuj ponownie.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;
