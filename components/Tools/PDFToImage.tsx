@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
+import { storedZip } from '../../services/storedZip';
 import { extractEmbeddedImagesFromPDF, loadJSZip, loadPDFDocument, renderPageAsImage, renderPdfPageToBlob, type EmbeddedPdfImageAsset, type ImageExportConfig } from '../../services/pdfLazy';
 import { deliverBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
 import { parseBoundedPageRange } from '../../services/pageRange';
@@ -454,21 +455,16 @@ export const PDFToImage: React.FC = () => {
       }
 
       setStatus({ isProcessing: true, progress: 10, message: t("pdfto-image.getting.the.pictures.ready.13eef3") });
-      const zip = new (await loadJSZip())();
-      for (let index = 0; index < images.length; index += 1) {
-        const image = images[index];
+      const content = await storedZip(images.map((image, index) => ({
+        name: `embedded-image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`,
+        blob: image.blob,
+      })), (done, total) => {
         setStatus({
           isProcessing: true,
-          progress: ((index + 1) / images.length) * 100,
-          message: t("pdfto-image.packing.image.33f98f", { v0: index + 1, v1: images.length }),
+          progress: (done / total) * 100,
+          message: t("pdfto-image.packing.image.33f98f", { v0: done, v1: total }),
         });
-        zip.file(
-          `embedded-image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`,
-          image.blob,
-        );
-      }
-
-      const content = await zip.generateAsync({ type: 'blob' });
+      });
       await saveResult(content, toolOutputName('images', file.name, 'zip'));
     } catch (error) {
       console.error(error);

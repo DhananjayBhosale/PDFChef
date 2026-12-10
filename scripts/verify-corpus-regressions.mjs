@@ -203,7 +203,7 @@ const checks = {
       await run.and(page.locator(':enabled')).waitFor({ timeout: 30_000 });
       const download = page.waitForEvent('download', { timeout: 30_000 });
       await run.click();
-      const zip = await JSZip.loadAsync(await fs.readFile(await (await download).path()));
+      const zip = await JSZip.loadAsync(await fs.readFile(await (await download).path()), { checkCRC32: true });
       const names = Object.keys(zip.files).sort();
       assert.deepEqual(names, ['image-01-pages-1.jpg', 'image-02-pages-2.jpg'], `saved ${names.join(', ')}`);
       const saved = await Promise.all(names.map((name) => zip.file(name).async('nodebuffer')));

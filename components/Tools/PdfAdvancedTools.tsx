@@ -6,7 +6,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { addHeaderFooterToPDF, cropPDFMargins, extractEmbeddedImagesFromPDF, findBlankPages, getPdfPagePreviews, loadDisposablePDFDocument, loadJSZip, loadPDFDocument, readHiddenInfo, removeBlankPagesFromPDF, removePDFAnnotations, removePDFMetadata, renderPageAsImage, sanitizePDF, type EmbeddedPdfImageAsset, type HeaderFooterOptions } from '../../services/pdfLazy';
+import { storedZip } from '../../services/storedZip';
+import { addHeaderFooterToPDF, cropPDFMargins, extractEmbeddedImagesFromPDF, findBlankPages, getPdfPagePreviews, loadDisposablePDFDocument, loadPDFDocument, readHiddenInfo, removeBlankPagesFromPDF, removePDFAnnotations, removePDFMetadata, renderPageAsImage, sanitizePDF, type EmbeddedPdfImageAsset, type HeaderFooterOptions } from '../../services/pdfLazy';
 import { headerFooterFontSize, headerFooterLines, interpolateHeaderFooterText } from '../../services/headerFooterText';
 import { PAGE_NUMBER_FORMAT_PRESETS } from '../../services/androidParity';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
@@ -1433,14 +1434,13 @@ export const ExtractImagesPDF: React.FC = () => {
     if (!operationId) return;
     setStatus({ isProcessing: true, progress: 90, message: t("pdf-advanced-tools.packing.images.e1a3a2") });
     try {
-      const zip = new (await loadJSZip())();
-      images.forEach((image, index) => {
-        zip.file(`image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`, image.blob);
-      });
-      const blob = await zip.generateAsync({ type: 'blob' }, (metadata) => {
+      const blob = await storedZip(images.map((image, index) => ({
+        name: `image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`,
+        blob: image.blob,
+      })), (done, total) => {
         setStatus({
           isProcessing: true,
-          progress: 90 + Math.round(metadata.percent / 10),
+          progress: 90 + Math.round((done / total) * 10),
           message: t("pdf-advanced-tools.packing.images.e1a3a2"),
         });
       });
