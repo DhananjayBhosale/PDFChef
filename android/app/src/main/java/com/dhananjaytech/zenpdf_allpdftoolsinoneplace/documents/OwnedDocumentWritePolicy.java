@@ -44,7 +44,7 @@ final class OwnedDocumentWritePolicy {
     static boolean hasValidMagic(String mimeType, byte[] prefix) {
         if (!isSupportedMimeType(mimeType) || prefix == null) return false;
         if (MIME_TEXT.equals(mimeType)) return true;
-        if (MIME_PDF.equals(mimeType)) return begins(prefix, 0, 0x25, 0x50, 0x44, 0x46, 0x2d);
+        if (MIME_PDF.equals(mimeType)) return AndroidDocumentIngressPolicy.startsLikePdf(prefix);
         if (MIME_ZIP.equals(mimeType) || MIME_DOCX.equals(mimeType) || MIME_PPTX.equals(mimeType)) {
             return begins(prefix, 0, 0x50, 0x4b, 0x03, 0x04);
         }

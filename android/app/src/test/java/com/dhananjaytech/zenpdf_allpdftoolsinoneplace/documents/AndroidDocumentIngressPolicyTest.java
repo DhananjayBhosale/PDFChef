@@ -1,6 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -122,6 +123,26 @@ public final class AndroidDocumentIngressPolicyTest {
                         new byte[] {0x50, 0x4b, 0x03, 0x04}));
         assertFailure("DOCUMENT_INVALID_ARGUMENT", () ->
                 policy.validateMagic("text/plain", new byte[] {1, 2, 3, 4}));
+    }
+
+    // A PDF that a script wrote after a stray newline or a UTF-8 byte-order mark opens on the web
+    // and on iOS; Android refused it as damaged (night QA, Dec 2026). 16 bytes are read.
+    @Test public void aPdfHeaderAfterAByteOrderMarkOrWhitespaceIsAPdf() throws Exception {
+        for (String start : new String[] {"\n%PDF-1.7", "\r\n%PDF-1.4", "  \t%PDF-1.7",
+                "\u00ef\u00bb\u00bf%PDF-1.7", "\u00ef\u00bb\u00bf\r\n%PDF-1.7\n%"}) {
+            byte[] bytes = start.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+            assertMagic(AndroidDocumentIngressPolicy.MIME_PDF, bytes);
+            assertTrue(start, AndroidDocumentIngressPolicy.startsLikePdf(bytes));
+        }
+        // Only a mark and whitespace: other bytes first, a mark later, or a cut header are refused.
+        for (String start : new String[] {"x%PDF-1.7", "\n\u00ef\u00bb\u00bf%PDF-1.7",
+                "<html>%PDF-", "\n%PDF", "%PDF1.7", "", "\n\n\n"}) {
+            byte[] bytes = start.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+            assertFalse(start, AndroidDocumentIngressPolicy.startsLikePdf(bytes));
+            assertFailure("DOCUMENT_CORRUPT", () ->
+                    policy.validateMagic(AndroidDocumentIngressPolicy.MIME_PDF, bytes));
+        }
+        assertFalse(AndroidDocumentIngressPolicy.startsLikePdf(null));
     }
 
     private void assertMagic(String mimeType, byte[] bytes) throws Exception {
