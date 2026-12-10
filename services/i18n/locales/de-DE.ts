@@ -372,7 +372,6 @@ export default {
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "Leere Seiten aus PDF entfernen | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Weitgehend leere PDF-Seiten erkennen und durch lokale Verarbeitung eine bereinigte Kopie exportieren.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "Bilder aus PDF extrahieren | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "Eingebettete Bilder in PDF-Dateien finden und als PNG-Dateien in einem ZIP-Archiv herunterladen.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "PDF bereinigen - Versteckte Daten entfernen | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Metadaten und Anmerkungen in einem datenschutzorientierten Browser-Durchgang aus PDFs entfernen.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "PDF-Stapelverarbeitung - Private Massen-Tools | PDF Chef",
@@ -949,7 +948,6 @@ export default {
     "other": "{v0} mit {count} Bildern erstellt."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Bilder extrahieren",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "Eingebettete Bilder werden als PNG exportiert.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Bildvorschau bereit. Freischalten, um dieses Bild herunterzuladen.",
   "pdf-advanced-tools.extracted.image.a40163": "Extrahiertes Bild {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Suchen und ersetzen",
@@ -2552,5 +2550,10 @@ export default {
   "native-document.storage-full": "Auf diesem Gerät ist nicht genug freier Speicher. Geben Sie etwas Speicher frei und versuchen Sie es dann erneut.",
   "native-document.too-large": "Diese Datei ist zu groß für dieses Gerät. Versuchen Sie es mit einer kleineren Datei.",
   "native-document.failed": "Das hat nicht funktioniert. Versuchen Sie es erneut.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files."
 } satisfies Catalog;

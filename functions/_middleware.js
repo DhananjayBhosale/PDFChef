@@ -149,7 +149,7 @@ const routeMeta = {
   },
   "/extract-images": {
     title: "Extract Images from PDF | PDF Chef",
-    description: "Find embedded images in PDF files and download them as PNG files in a ZIP archive.",
+    description: "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
   },
   "/sanitize": {
     title: "Sanitize PDF - Clean Hidden Data | PDF Chef",

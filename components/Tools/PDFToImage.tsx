@@ -188,12 +188,12 @@ export const PDFToImage: React.FC = () => {
     };
   }, [pdfDoc]);
 
-  const scanEmbeddedImages = useCallback(async (doc: any) => {
+  const scanEmbeddedImages = useCallback(async (doc: any, source: File) => {
     const runId = ++scanRunIdRef.current;
     setIsScanningImages(true);
 
     try {
-      const images = await extractEmbeddedImagesFromPDF(doc);
+      const images = await extractEmbeddedImagesFromPDF(doc, { file: source });
       if (runId !== scanRunIdRef.current) {
         revokeObjectUrls(images.map((image) => image.objectUrl));
         return;
@@ -240,7 +240,7 @@ export const PDFToImage: React.FC = () => {
       setExportMode('pages');
       replaceEmbeddedImages([]);
       setSelectedEmbeddedIds([]);
-      void scanEmbeddedImages(doc);
+      void scanEmbeddedImages(doc, selectedFile);
     } catch (error) {
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t("pdfto-image.this.pdf.could.not.be.opened.choose.2b90a7") });
@@ -449,7 +449,7 @@ export const PDFToImage: React.FC = () => {
 
     try {
       if (images.length === 1) {
-        await saveResult(images[0].blob, toolOutputName('image', file.name, 'png'), 'image/png');
+        await saveResult(images[0].blob, toolOutputName('image', file.name, images[0].extension), images[0].blob.type);
         return;
       }
 
@@ -463,7 +463,7 @@ export const PDFToImage: React.FC = () => {
           message: t("pdfto-image.packing.image.33f98f", { v0: index + 1, v1: images.length }),
         });
         zip.file(
-          `embedded-image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.png`,
+          `embedded-image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`,
           image.blob,
         );
       }
@@ -701,9 +701,12 @@ export const PDFToImage: React.FC = () => {
 
   const sentence = embeddedMode ? (
     <Sentence
-      // One picture is "a PNG file" (pass 5, item 6).
-      template={selectedEmbeddedImages.length === 1 ? 'sentence.pdfToImage.embeddedOne'
-        : selectedEmbeddedImages.length > 0 ? 'sentence.pdfToImage.embedded' : 'sentence.pdfToImage.embeddedNone'}
+      // One picture is "a PNG file" (pass 5, item 6); a photo kept as its original JPEG is "a JPEG file".
+      template={selectedEmbeddedImages.length === 1
+        ? (selectedEmbeddedImages[0].extension === 'jpg' ? 'sentence.pdfToImage.embeddedOneJpeg' : 'sentence.pdfToImage.embeddedOne')
+        : selectedEmbeddedImages.length > 0
+          ? (selectedEmbeddedImages.some((image) => image.extension === 'jpg') ? 'sentence.pdfToImage.embeddedJpegOrPng' : 'sentence.pdfToImage.embedded')
+          : embeddedImages.some((image) => image.extension === 'jpg') ? 'sentence.pdfToImage.embeddedNoneJpegOrPng' : 'sentence.pdfToImage.embeddedNone'}
       groupLabel={t('sentence.groupLabel', { tool: title })}
       disabled={status.isProcessing}
       form="sentence"

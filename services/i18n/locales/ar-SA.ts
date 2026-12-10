@@ -384,7 +384,6 @@ export default {
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "إزالة الصفحات الفارغة من PDF | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "اكتشاف صفحات PDF شبه الفارغة وتصدير نسخة نظيفة مع معالجة محلية.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "استخراج الصور من PDF | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "العثور على الصور المضمنة في ملفات PDF وتنزيلها كملفات PNG في أرشيف ZIP.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "تطهير PDF - مسح البيانات المخفية | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "مسح البيانات الوصفية والتعليقات التوضيحية من ملفات PDF في خطوة واحدة تركز على الخصوصية داخل المتصفح.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "معالجة PDF دفعة واحدة - أدوات مجمعة خاصة | PDF Chef",
@@ -1021,7 +1020,6 @@ export default {
     "other": "تم إنشاء {v0} يتضمن {count} صورة."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "استخراج الصور",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "يتم تصدير الصور المضمنة بتنسيق PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "معاينة الصورة جاهزة. ألغِ القفل لتنزيل هذه الصورة.",
   "pdf-advanced-tools.extracted.image.a40163": "الصورة المستخرجة {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "البحث والاستبدال",
@@ -2940,5 +2938,10 @@ export default {
   "native-document.storage-full": "لا توجد مساحة خالية كافية على هذا الجهاز. أفرغ بعض المساحة، ثم حاول مرة أخرى.",
   "native-document.too-large": "هذا الملف كبير جدًا بالنسبة لهذا الجهاز. جرّب ملفًا أصغر.",
   "native-document.failed": "لم تنجح العملية. حاول مرة أخرى.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files."
 } satisfies Catalog;

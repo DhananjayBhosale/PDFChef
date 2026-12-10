@@ -372,7 +372,7 @@ export default {
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "Remove Blank Pages from PDF | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Detect mostly empty PDF pages and export a cleaned copy with local processing.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "Extract Images from PDF | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "Find embedded images in PDF files and download them as PNG files in a ZIP archive.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "Sanitize PDF - Clean Hidden Data | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Clean metadata and annotations from PDFs in one privacy-focused browser pass.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "Batch PDF Processing - Private Bulk Tools | PDF Chef",
@@ -972,7 +972,7 @@ export default {
     "other": "Created {v0} with {count} images."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Extract Images",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "Embedded images are exported as PNG.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Image preview ready. Unlock to download this image.",
   "pdf-advanced-tools.extracted.image.a40163": "Extracted image {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Find and replace",
@@ -2479,6 +2479,9 @@ export default {
   "sentence.pdfToImage.embedded": "Save {what} as PNG files.",
   "sentence.pdfToImage.embeddedOne": "Save {what} as a PNG file.",
   "sentence.pdfToImage.embeddedNone": "Choose {what} to save as PNG files.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
   "sentence.pdfToImage.images.some": {
     "one": "{count} of {total} stored pictures",
     "other": "{count} of {total} stored pictures"

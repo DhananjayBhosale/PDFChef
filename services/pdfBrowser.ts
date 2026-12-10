@@ -5,6 +5,7 @@ import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
 import { loadPdfLib } from './pdfPageTree';
+import { createOriginalJpegReader } from './embeddedJpeg';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { isSRGBProfile } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
@@ -509,6 +510,8 @@ export interface EmbeddedPdfImageAsset {
   byteSize: number;
   pageNumbers: number[];
   source: 'xobject' | 'inline';
+  /** 'jpg' for a photo saved as its original JPEG bytes, 'png' for a picture PDF.js decoded. */
+  extension: 'jpg' | 'png';
 }
 
 export { getPdfFormFields } from './pdfFormFields';
@@ -871,12 +874,20 @@ const exportEmbeddedImageAsPng = async (image: any) => {
   };
 };
 
+/**
+ * Every picture the pages draw, once each. With `file` (the PDF that `pdfDoc` was opened from), a
+ * photo stored as a plain JPEG is kept as its original bytes instead of being encoded again as PNG.
+ */
 export const extractEmbeddedImagesFromPDF = async (
   pdfDoc: any,
-  options?: { onProgress?: (currentPage: number, totalPages: number) => void },
+  options?: { onProgress?: (currentPage: number, totalPages: number) => void; file?: Blob },
 ): Promise<EmbeddedPdfImageAsset[]> => {
   const imagesByHash = new Map<string, EmbeddedPdfImageAsset>();
   const totalPages = pdfDoc.numPages || 0;
+  const file = options?.file;
+  const originalJpeg = file
+    ? createOriginalJpegReader(async () => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }))
+    : null;
 
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     options?.onProgress?.(pageIndex + 1, totalPages);
@@ -925,8 +936,11 @@ export const extractEmbeddedImagesFromPDF = async (
       }
 
       try {
-        const { blob, width, height } = await exportEmbeddedImageAsPng(imageObject);
-        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const jpeg = originalJpeg && typeof imageObject.ref === 'string' ? await originalJpeg(imageObject.ref) : null;
+        const { blob, width, height } = jpeg
+          ? { blob: new Blob([jpeg], { type: 'image/jpeg' }), width: imageObject.width, height: imageObject.height }
+          : await exportEmbeddedImageAsPng(imageObject);
+        const bytes = jpeg ?? new Uint8Array(await blob.arrayBuffer());
         const imageHash = `${width}x${height}-${hashUint8(bytes)}`;
         const existing = imagesByHash.get(imageHash);
 
@@ -948,10 +962,19 @@ export const extractEmbeddedImagesFromPDF = async (
           byteSize: blob.size,
           pageNumbers: [pageIndex + 1],
           source,
+          extension: jpeg ? 'jpg' : 'png',
         });
       } catch (error) {
         console.error('Failed to export embedded image', error);
       }
+    }
+
+    // The page's decoded pictures are no longer needed once each is a file; without this, every
+    // picture of the PDF stayed decoded in memory until the end.
+    try {
+      page.cleanup();
+    } catch {
+      // A page with nothing cached is already where this wants it.
     }
 
     if ((pageIndex + 1) % 2 === 0) {

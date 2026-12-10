@@ -368,7 +368,6 @@
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "Blanco pagina's verwijderen uit PDF | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Detecteer grotendeels lege PDF-pagina's en exporteer een opgeschoond exemplaar met lokale verwerking.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "Afbeeldingen extraheren uit PDF | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "Vind ingesloten afbeeldingen in PDF-bestanden en download ze als PNG-bestanden in een ZIP-archief.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "PDF opschonen - Verborgen gegevens wissen | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Wis metadata en annotaties uit PDF's in één privacygerichte browsersessie.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "PDF-batchverwerking - Privé-bulktools | PDF Chef",
@@ -945,7 +944,6 @@
     "other": "{v0} gemaakt met {count} afbeeldingen."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Afbeeldingen extraheren",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "Ingebedde afbeeldingen worden geëxporteerd als PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Afbeeldingsvoorbeeld gereed. Ontgrendel om deze afbeelding te downloaden.",
   "pdf-advanced-tools.extracted.image.a40163": "Geëxtraheerde afbeelding {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Zoeken en vervangen",
@@ -2546,5 +2544,10 @@
   "native-document.storage-full": "Er is niet genoeg vrije ruimte op dit apparaat. Maak wat ruimte vrij en probeer het opnieuw.",
   "native-document.too-large": "Dit bestand is te groot voor dit apparaat. Probeer een kleiner bestand.",
   "native-document.failed": "Dat is niet gelukt. Probeer het opnieuw.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files."
 }

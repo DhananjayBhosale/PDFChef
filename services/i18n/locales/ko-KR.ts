@@ -369,7 +369,6 @@ export default {
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "PDF에서 빈 페이지 제거 | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "로컬 처리로 거의 비어 있는 PDF 페이지를 감지하고 정리된 복사본을 내보내세요.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "PDF에서 이미지 추출 | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "PDF 파일에 포함된 이미지를 찾아 ZIP 압축 파일 내 PNG 파일로 다운로드하세요.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "PDF 보안 정리 - 숨겨진 데이터 정리 | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "개인정보 보호에 중점을 둔 한 번의 브라우저 작업으로 PDF에서 메타데이터와 주석을 정리하세요.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "PDF 일괄 처리 - 비공개 대량 작업 도구 | PDF Chef",
@@ -931,7 +930,6 @@ export default {
     "other": "이미지 {count}개가 포함된 {v0}을(를) 생성했습니다."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "이미지 추출",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "포함된 이미지는 PNG로 내보내집니다.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "이미지 미리보기가 준비되었습니다. 이 이미지를 다운로드하려면 잠금 해제하세요.",
   "pdf-advanced-tools.extracted.image.a40163": "추출된 이미지 {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "찾기 및 바꾸기",
@@ -2455,5 +2453,10 @@ export default {
   "native-document.storage-full": "이 기기에 여유 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
   "native-document.too-large": "이 파일은 이 기기에서 처리하기에 너무 큽니다. 더 작은 파일로 시도하세요.",
   "native-document.failed": "작업을 완료하지 못했습니다. 다시 시도하세요.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files."
 } satisfies Catalog;

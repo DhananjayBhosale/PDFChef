@@ -1385,6 +1385,7 @@ export const ExtractImagesPDF: React.FC = () => {
       let extracted: EmbeddedPdfImageAsset[];
       try {
         extracted = await extractEmbeddedImagesFromPDF(pdfDoc, {
+          file: selected.file,
           onProgress: (current, total) => {
             setStatus({ isProcessing: true, progress: Math.round((current / total) * 90), message: t("pdf-advanced-tools.scanning.page.of.0f093b", { v0: current, v1: total }) });
           },
@@ -1434,7 +1435,7 @@ export const ExtractImagesPDF: React.FC = () => {
     try {
       const zip = new (await loadJSZip())();
       images.forEach((image, index) => {
-        zip.file(`image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.png`, image.blob);
+        zip.file(`image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`, image.blob);
       });
       const blob = await zip.generateAsync({ type: 'blob' }, (metadata) => {
         setStatus({
@@ -1475,7 +1476,7 @@ export const ExtractImagesPDF: React.FC = () => {
   return (
     <FileToolScreen
       title={t("pdf-advanced-tools.extract.images.6a8eaf")}
-      statement="pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4"
+      statement="pdf-advanced-tools.embeddedImagesJpegOrPng"
       uploadLabel={t("pdf-advanced-tools.choose.a.pdf.to.extract.images.7201bd")}
       file={file}
       status={status}
@@ -1508,7 +1509,7 @@ export const ExtractImagesPDF: React.FC = () => {
                   const operationId = imageOperationIdRef.current;
                   if (!operationId) return;
                   const download = async () => {
-                    downloadBlob(image.blob, `image-${index + 1}.png`, 'image/png', { operationId });
+                    downloadBlob(image.blob, `image-${index + 1}.${image.extension}`, image.blob.type, { operationId });
                   };
                   if (imageGrantRef.current !== 'preview-only') {
                     void download();
