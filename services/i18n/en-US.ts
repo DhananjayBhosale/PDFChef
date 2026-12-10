@@ -2189,6 +2189,7 @@ export default {
   "error.pdfLocked": "This PDF is password-protected. Unlock it with Unlock PDF first.",
   "error.pdfNotPdf": "This file is not a PDF. Choose another file.",
   "error.pdfUnreadable": "This PDF could not be read. Choose another file, or try Repair PDF.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
   "error.pdfLockedNamed": "{v0} is password-protected. Unlock it first, or remove it.",
   "error.pdfNotPdfNamed": "{v0} is not a PDF. Remove it.",
   "error.pdfUnreadableNamed": "{v0} could not be read. Remove it, or try Repair PDF.",

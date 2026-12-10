@@ -2454,5 +2454,6 @@ export default {
   "compare-pdf.noPage": "沒有第 {v0} 頁",
   "native-document.storage-full": "此裝置的可用空間不足。請釋放一些空間，然後再試一次。",
   "native-document.too-large": "此檔案對此裝置來說太大。請改用較小的檔案。",
-  "native-document.failed": "操作未成功。請再試一次。"
+  "native-document.failed": "操作未成功。請再試一次。",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;

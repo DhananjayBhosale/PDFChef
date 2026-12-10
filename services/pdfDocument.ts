@@ -1142,7 +1142,9 @@ export const unlockPDF = async (file: File, password: string): Promise<Uint8Arra
     return decryptPdf(bytes, '');
   });
   return runQpdfOnReadableCopy(file, input, decrypt, password).catch((error) => {
-    // A damaged file, or one that is not a PDF, is named as that rather than as a wrong password.
+    // A file too large for qpdf, a damaged file, or one that is not a PDF, is named as that rather
+    // than as a wrong password.
+    if (error instanceof LocalizedError && error.translationKey === 'error.pdfTooLargeForQpdf') throw error;
     const problem = classifyPdfError(error);
     if (problem && problem !== 'locked') throw error;
     throw new LocalizedError("android-parity.unable.to.unlock.pdf.check.password.and.5aefc8");

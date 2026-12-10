@@ -2454,5 +2454,6 @@ export default {
   "compare-pdf.noPage": "Tidak ada halaman {v0}",
   "native-document.storage-full": "Ruang kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.",
   "native-document.too-large": "File ini terlalu besar untuk perangkat ini. Coba file yang lebih kecil.",
-  "native-document.failed": "Tidak berhasil. Coba lagi."
+  "native-document.failed": "Tidak berhasil. Coba lagi.",
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
 } satisfies Catalog;

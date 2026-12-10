@@ -1,4 +1,6 @@
 import { createQpdfRunner } from 'qpdf-run';
+import { LocalizedError } from './i18n/errors.ts';
+import { qpdfRanOutOfMemory } from './qpdfRetry';
 import qpdfWorkerUrl from 'qpdf-run/worker?url';
 import qpdfJsUrl from 'qpdf-run/qpdf.js?url';
 import qpdfWasmUrl from 'qpdf-run/qpdf.wasm?url';
@@ -17,6 +19,11 @@ const runQpdf = async (input: Uint8Array, args: string[]) => {
       outputName: 'output.pdf',
       args,
     });
+  } catch (error) {
+    if (!qpdfRanOutOfMemory(error)) throw error;
+    const tooLarge = new LocalizedError('error.pdfTooLargeForQpdf');
+    tooLarge.cause = error;
+    throw tooLarge;
   } finally {
     await runner.destroy();
   }

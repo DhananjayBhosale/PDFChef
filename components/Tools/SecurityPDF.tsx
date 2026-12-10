@@ -1,7 +1,7 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useRef, useState } from 'react';
-import { fileHasPdfHeader } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -112,7 +112,7 @@ export const SecurityPDF: React.FC = () => {
       const problem = await pdfFileProblem(file.file, error).catch(() => null);
       setStatus({
         ...EMPTY_STATUS,
-        error: problem ?? t("security-pdf.this.pdf.could.not.be.protected.if.2430e7"),
+        error: problem ?? pdfFailureMessage(error, t("security-pdf.this.pdf.could.not.be.protected.if.2430e7")),
       });
     }
   };
