@@ -18,6 +18,7 @@ import {
   StandardFonts,
 } from 'pdf-lib';
 import { flattenFormFields } from './pdfFormFlatten';
+import { loadPdfLib } from './pdfPageTree';
 import JSZip from 'jszip';
 import { copyPagesWithForms } from './pdfPageCopy';
 import type { PDFMetadata } from '../types';
@@ -119,7 +120,7 @@ export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Ui
     const arrayBuffer = await readFileAsArrayBuffer(file);
     throwIfPdfJobAborted(signal);
     // The list holds several files, so a locked or broken one is named.
-    const pdf = await PDFDocument.load(arrayBuffer).catch((error) => { throw namedPdfError(error, file.name); });
+    const pdf = await loadPdfLib(arrayBuffer).catch((error) => { throw namedPdfError(error, file.name); });
     // A damaged page tree loads and then fails on its pages with a TypeError, which was shown
     // as it was; it is the file's problem too (round 4, desktop-03).
     let pageIndices: number[];
@@ -287,7 +288,7 @@ export const splitPDFByPagesPerFile = async (
   const sanitizedPagesPerFile = Math.max(1, Math.floor(pagesPerFile || 1));
   const arrayBuffer = await readFileAsArrayBuffer(file);
   throwIfPdfJobAborted(signal);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   throwIfPdfJobAborted(signal);
   const totalPages = pdfDoc.getPageCount();
   if (totalPages === 0) {
@@ -361,7 +362,7 @@ export const splitPDFByMaximumSize = async (
 
   const sourceBytes = await readFileAsArrayBuffer(file);
   throwIfPdfJobAborted(signal);
-  const source = await PDFDocument.load(sourceBytes);
+  const source = await loadPdfLib(sourceBytes);
   throwIfPdfJobAborted(signal);
   const totalPages = source.getPageCount();
   if (!totalPages) throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
@@ -429,7 +430,7 @@ export const extractPages = async (
   await pdfJobCheckpoint(signal);
   const arrayBuffer = await readFileAsArrayBuffer(file);
   throwIfPdfJobAborted(signal);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   throwIfPdfJobAborted(signal);
   const totalPages = pdfDoc.getPageCount();
   if (totalPages === 0) {
@@ -463,7 +464,7 @@ export const deletePagesFromPDF = async (file: File, pageIndicesToDelete: number
   }
 
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const totalPages = pdfDoc.getPageCount();
   if (totalPages === 0) {
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
@@ -492,7 +493,7 @@ export const deletePagesFromPDF = async (file: File, pageIndicesToDelete: number
  */
 export const reorderPDFPages = async (file: File, pageOrderIndices: number[]): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const totalPages = pdfDoc.getPageCount();
   if (totalPages === 0) {
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
@@ -522,7 +523,7 @@ export const rotateSpecificPages = async (
   onProgress?: (current: number, total: number) => void,
 ): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const sourcePdf = await PDFDocument.load(arrayBuffer);
+  const sourcePdf = await loadPdfLib(arrayBuffer);
   const totalPages = sourcePdf.getPageCount();
   if (totalPages === 0) {
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
@@ -597,7 +598,7 @@ export const rotateSpecificPages = async (
 /** Every page by the same amount, which is the app's `degrees=<n>` option with no `pages=` token. */
 export const rotatePDF = async (file: File, rotation: number): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pageCount = (await PDFDocument.load(arrayBuffer)).getPageCount();
+  const pageCount = (await loadPdfLib(arrayBuffer)).getPageCount();
   return rotateSpecificPages(
     file,
     Array.from({ length: pageCount }, (_, pageIndex) => ({ pageIndex, rotation })),
@@ -734,7 +735,7 @@ const runQpdfOnReadableCopy = async (
     }
     let copy: Uint8Array | null = null;
     try {
-      const pdfDoc = await PDFDocument.load(input.slice(), { updateMetadata: false }).catch(() => null);
+      const pdfDoc = await loadPdfLib(input.slice(), { updateMetadata: false }).catch(() => null);
       if (pdfDoc && shown.numPages > 0 && pdfDoc.getPageCount() === shown.numPages) {
         const saved = await pdfDoc.save({ useObjectStreams: false });
         copy = saved;
@@ -773,7 +774,7 @@ export const protectPDF = async (file: File, password: string): Promise<Uint8Arr
 
 export const getPDFMetadata = async (file: File): Promise<PDFMetadata> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer, { updateMetadata: false });
+  const pdfDoc = await loadPdfLib(arrayBuffer, { updateMetadata: false });
   return {
     title: pdfDoc.getTitle(),
     author: pdfDoc.getAuthor(),
@@ -798,7 +799,7 @@ export const setPDFMetadata = async (
   options?: { clearAll?: boolean },
 ): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer, { updateMetadata: false });
+  const pdfDoc = await loadPdfLib(arrayBuffer, { updateMetadata: false });
 
   if (options?.clearAll) {
     pdfDoc.setTitle('');
@@ -838,7 +839,7 @@ export const getPDFPageCount = async (file: File): Promise<number> => {
   const next = (async () => {
     let pdfDoc: PDFDocument;
     try {
-      pdfDoc = await PDFDocument.load(await readFileAsArrayBuffer(file), { ignoreEncryption: true });
+      pdfDoc = await loadPdfLib(await readFileAsArrayBuffer(file), { ignoreEncryption: true });
     } catch (error) {
       throw unreadablePdfError(error);
     }
@@ -872,7 +873,7 @@ const unreadablePdfError = (error: unknown): unknown => {
  */
 export const flattenPDF = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   if (pdfDoc.getPageCount() === 0) {
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
   }
@@ -887,7 +888,7 @@ export const flattenPDF = async (file: File): Promise<Uint8Array> => {
 
 export const repairPDF = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   if (pdfDoc.getPageCount() === 0) throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
   return pdfDoc.save({ useObjectStreams: false });
 };
@@ -911,7 +912,7 @@ export const removePDFMetadata = async (file: File): Promise<Uint8Array> =>
 
 export const removePDFAnnotations = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer, { updateMetadata: false });
+  const pdfDoc = await loadPdfLib(arrayBuffer, { updateMetadata: false });
   removeCommentAnnotations(pdfDoc);
   removeUnusedPdfObjects(pdfDoc);
   return pdfDoc.save();
@@ -919,7 +920,7 @@ export const removePDFAnnotations = async (file: File): Promise<Uint8Array> => {
 
 export const sanitizePDF = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer, {
+  const pdfDoc = await loadPdfLib(arrayBuffer, {
     updateMetadata: false,
   });
 
@@ -944,7 +945,7 @@ const normalizeCropMargin = (value: number) => Math.max(0, Math.min(40, Number.i
 
 export const cropPDFMargins = async (file: File, options: CropBoxOptions): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const margins = {
     top: normalizeCropMargin(options.top),
     right: normalizeCropMargin(options.right),
@@ -984,7 +985,7 @@ export { headerFooterFontSize, headerFooterLines, interpolateHeaderFooterText, t
 
 export const addHeaderFooterToPDF = async (file: File, options: HeaderFooterOptions): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
   const fontSize = headerFooterFontSize(options.fontSize);
@@ -1097,7 +1098,7 @@ export const removeBlankPagesFromPDF = async (
   },
 ): Promise<{ bytes: Uint8Array; removedPages: number[] }> => {
   const sourceBuffer = await readFileAsArrayBuffer(file);
-  const sourcePdf = await PDFDocument.load(sourceBuffer);
+  const sourcePdf = await loadPdfLib(sourceBuffer);
   const totalPages = sourcePdf.getPageCount();
   const drop = new Set(options?.pages ?? await findBlankPages(file, options));
   const keptIndices: number[] = [];
@@ -1356,7 +1357,7 @@ export const savePDFWithAnnotations = async (
   if (containsOnlyDirectText) return sourceBytes;
   let pdfDoc: PDFDocument;
   try {
-    pdfDoc = await PDFDocument.load(sourceBytes);
+    pdfDoc = await loadPdfLib(sourceBytes);
   } catch (error) {
     // A PDF can carry an owner password that permits reading but forbids changes. It opens and
     // edits perfectly well on screen and then cannot be written, so the reason has to be named
@@ -1757,7 +1758,7 @@ export interface SignaturePlacement {
 
 export const applySignaturesToPDF = async (file: File, signatures: SignaturePlacement[]) => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
 
   for (const signature of signatures) {
     if (signature.pageIndex < 0 || signature.pageIndex >= pdfDoc.getPageCount()) continue;
@@ -1825,7 +1826,7 @@ export interface WatermarkOptions {
  */
 export const addWatermarkToPDF = async (file: File, options: WatermarkOptions): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const pages = pdfDoc.getPages();
   if (pages.length === 0) {
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
@@ -1913,7 +1914,7 @@ export interface PageNumberOptions {
  */
 export const addPageNumbersToPDF = async (file: File, options: PageNumberOptions): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+  const pdfDoc = await loadPdfLib(arrayBuffer);
   const pages = pdfDoc.getPages();
   const totalPages = pages.length;
   if (totalPages === 0) {

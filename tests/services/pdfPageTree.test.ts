@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFPageTree, PDFRef } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { loadPdfLib, prunePageTree } from '../../services/pdfPageTree.ts';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+const latin = (bytes: Uint8Array) => Array.from(bytes, (b) => String.fromCharCode(b)).join('');
+const bytesOf = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+
+/** Six pages, saved without object streams, then with page 1's object cut out (a damaged file). */
+const missingFirstPage = async () => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 6; i += 1) doc.addPage([200, 200]).drawText(`Page ${i + 1}`, { x: 20, y: 100 });
+  const text = latin(await doc.save({ useObjectStreams: false }));
+  const firstKid = /\/Kids \[ (\d+) 0 R/.exec(text)![1];
+  return bytesOf(text.replace(new RegExp(`\\n${firstKid} 0 obj[\\s\\S]*?endobj`), '\n'));
+};
+
+/** Every page as PDF.js opens it: the count it believes, and whether each page opens. */
+const pdfJsPages = async (bytes: Uint8Array) => {
+  const task = pdfjs.getDocument({ data: bytes, verbosity: 0 });
+  try {
+    const doc = await task.promise;
+    const opened: boolean[] = [];
+    for (let i = 1; i <= doc.numPages; i += 1) opened.push(await doc.getPage(i).then(() => true, () => false));
+    return { count: doc.numPages, opened };
+  } finally {
+    await task.destroy();
+  }
+};
+
+// Fuzz corpus, Dec 2026: a file whose page tree lists a page object that is gone loaded in pdf-lib
+// with the five pages it could find, and Metadata, Compress, Rotate, Watermark, Repair and 10 other
+// tools saved it with the dead entry and "/Count 6" kept: PDF.js then counted six pages and page 1
+// would not open (a saved file that is silently broken).
+test('a saved file lists only the pages pdf-lib edited, with a true page count', async () => {
+  const input = await missingFirstPage();
+  const before = await PDFDocument.load(input, { updateMetadata: false });
+  assert.equal(before.getPageCount(), 5);
+  const plain = await pdfJsPages(await before.save());
+  assert.ok(plain.count !== 5 || plain.opened.includes(false), 'without the fix, the saved file is broken');
+
+  const doc = await loadPdfLib(input, { updateMetadata: false });
+  assert.equal(doc.getPageCount(), 5);
+  doc.setTitle('Edited');
+  const saved = await pdfJsPages(await doc.save());
+  assert.deepEqual(saved, { count: 5, opened: [true, true, true, true, true] });
+});
+
+test('kids that are not pages, cycles and nested counts are put right; a sound tree is left alone', async () => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 3; i += 1) doc.addPage([100, 100]);
+  const rootRef = doc.catalog.get(PDFName.of('Pages'))!;
+  const rootNode = doc.catalog.lookup(PDFName.of('Pages'), PDFPageTree);
+  const kids = rootNode.lookup(PDFName.of('Kids'), PDFArray);
+  assert.equal(prunePageTree(doc), 0, 'nothing to change');
+
+  // A nested node that holds page 3, itself and a number; the root also lists a number, a
+  // dictionary that is not a page and a missing object.
+  const leaf = kids.get(2);
+  const nested = PDFPageTree.withContext(doc.context, rootRef as PDFRef);
+  const nestedRef = doc.context.register(nested);
+  nested.set(PDFName.of('Kids'), doc.context.obj([leaf, nestedRef, 42]));
+  nested.set(PDFName.of('Count'), PDFNumber.of(9));
+  kids.set(2, nestedRef);
+  kids.push(doc.context.obj(999));
+  kids.push(doc.context.register(doc.context.obj({ Type: 'Annot' })));
+  kids.push(PDFRef.of(9999));
+  rootNode.set(PDFName.of('Count'), PDFNumber.of(40));
+
+  // Nested: two kids dropped and its count; root: three kids dropped and its count.
+  assert.equal(prunePageTree(doc), 7);
+  assert.equal(nested.lookup(PDFName.of('Kids'), PDFArray).size(), 1);
+  assert.equal(nested.get(PDFName.of('Count'))!.toString(), '1');
+  assert.equal(kids.size(), 3);
+  assert.equal(rootNode.get(PDFName.of('Count'))!.toString(), '3');
+  const saved = await pdfJsPages(await doc.save());
+  assert.deepEqual(saved, { count: 3, opened: [true, true, true] });
+});
+
+test('every service that saves a PDF it loaded with pdf-lib loads it through the page-tree check', () => {
+  for (const file of ['services/pdfDocument.ts', 'services/fillableForms.ts']) {
+    assert.ok(!/PDFDocument\.load\(/.test(read(file)), `${file} loads with PDFDocument.load`);
+  }
+  assert.ok(/export const removeHiddenInfo[^}]*?loadPdfLib\(bytes/.test(read('services/pdfHiddenInfo.ts')), 'Remove hidden info');
+  assert.ok(/if \(!flatten\) \{\s*const arrayBuffer = await readFileAsArrayBuffer\(file\);\s*const pdfDoc = await loadPdfLib\(arrayBuffer\)/.test(read('services/pdfBrowser.ts')), 'Compress');
+});

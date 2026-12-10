@@ -1,6 +1,7 @@
 import { LocalizedError } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
-import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import { StandardFonts, degrees, rgb } from 'pdf-lib';
+import { loadPdfLib } from './pdfPageTree.ts';
 import { readFileAsArrayBuffer } from './pdfShared.ts';
 import { getPdfPageVisualGeometry } from './pdfPageGeometry.ts';
 import { getVisualPageSize, visualPointToPdf } from './pdfEditorGeometry.ts';
@@ -268,7 +269,7 @@ const fieldName = (raw: string, index: number, used: Set<string>) => {
 
 export const createFillablePdf = async (file: File, placements: FillableFieldPlacement[]): Promise<Uint8Array> => {
   if (!placements.length) throw new LocalizedError("fillable-forms.add.at.least.one.form.field.before.74ff59");
-  const pdf = await PDFDocument.load(await readFileAsArrayBuffer(file));
+  const pdf = await loadPdfLib(await readFileAsArrayBuffer(file));
   const pages = pdf.getPages();
   if (!pages.length) throw new LocalizedError("fillable-forms.selected.pdf.has.no.pages.3882f9");
   const form = pdf.getForm();

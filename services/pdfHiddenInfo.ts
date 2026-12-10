@@ -1,4 +1,5 @@
 import { EncryptedPDFError, PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream } from 'pdf-lib';
+import { loadPdfLib } from './pdfPageTree.ts';
 
 // Hidden info: the document information dictionary, XMP packets and catalog actions. Kept apart
 // from pdfDocument.ts (which needs the browser) so the removal is checked by a unit test.
@@ -106,7 +107,7 @@ export const removeUnusedPdfObjects = (pdfDoc: PDFDocument) => {
 
 /** Remove hidden info (the tool): the saved bytes carry no information keys and no XMP. */
 export const removeHiddenInfo = async (bytes: ArrayBuffer | Uint8Array): Promise<Uint8Array> => {
-  const pdfDoc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const pdfDoc = await loadPdfLib(bytes, { updateMetadata: false });
   clearPDFMetadataAndCatalogActions(pdfDoc);
   removeUnusedPdfObjects(pdfDoc);
   return pdfDoc.save();

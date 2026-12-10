@@ -4,6 +4,7 @@ import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
+import { loadPdfLib } from './pdfPageTree';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { isSRGBProfile } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
@@ -1296,7 +1297,7 @@ export const compressPDFAdaptive = async (
 
   if (!flatten) {
     const arrayBuffer = await readFileAsArrayBuffer(file);
-    const pdfDoc = await PDFDocument.load(arrayBuffer);
+    const pdfDoc = await loadPdfLib(arrayBuffer);
     await recompressSelectableImages(pdfDoc, config, onProgress);
     onProgress(90);
     const saved = await pdfDoc.save({ useObjectStreams: true });
