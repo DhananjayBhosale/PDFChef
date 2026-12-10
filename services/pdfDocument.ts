@@ -39,6 +39,7 @@ import {
   normalizePageRotation,
   rotatePointAroundCenter,
   rotatedBoxOrigin,
+  shownPageRotation,
   visualPointToPdf,
   visualRectangleToPdf,
 } from './pdfEditorGeometry';
@@ -549,7 +550,7 @@ export const rotateSpecificPages = async (
         completed += 1;
         onProgress?.(completed, requested.size);
         const page = pages[pageIndex];
-        const current = ((page.getRotation().angle % 360) + 360) % 360;
+        const current = shownPageRotation(page.getRotation().angle);
         const metadataDegrees = pageRotationMetadataDegreesOrNull(degreesValue) ?? 0;
         page.setRotation(degrees((current + metadataDegrees) % 360));
       });
@@ -564,7 +565,7 @@ export const rotateSpecificPages = async (
 
     if (metadataDegrees !== null) {
       const [copied] = await outputPdf.copyPages(sourcePdf, [pageIndex]);
-      const current = ((copied.getRotation().angle % 360) + 360) % 360;
+      const current = shownPageRotation(copied.getRotation().angle);
       copied.setRotation(degrees((current + metadataDegrees) % 360));
       outputPdf.addPage(copied);
       continue;
@@ -574,7 +575,7 @@ export const rotateSpecificPages = async (
     // folded into the total and dropped from the output rather than being applied twice.
     const sourcePage = sourcePdf.getPage(pageIndex);
     const { width, height } = sourcePage.getSize();
-    const existingRotation = ((sourcePage.getRotation().angle % 360) + 360) % 360;
+    const existingRotation = shownPageRotation(sourcePage.getRotation().angle);
     const totalRotation = sanitizePageRotationDegrees(existingRotation + requestedDegrees);
     const fitScale = pageRotationFitScale(width, height, totalRotation);
     const drawnWidth = width * fitScale;
