@@ -17,7 +17,7 @@ import {
   type CompressionSizeMeasurement,
 } from './pdfCompressionConfig';
 import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
-import { getPdfRenderScale } from './pdfPageGeometry';
+import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
@@ -102,7 +102,7 @@ const renderPageToBlob = async (
   signal?: AbortSignal,
 ) => {
   signal?.throwIfAborted();
-  const viewport = page.getViewport({ scale });
+  const viewport = page.getViewport({ scale: exportCanvasScale(page, scale) });
   const canvas = document.createElement('canvas');
   canvas.width = viewport.width;
   canvas.height = viewport.height;

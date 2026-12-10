@@ -37,6 +37,25 @@ export const getPdfRenderScale = (
   return Math.min(maxScale, Math.sqrt(MAX_PAGE_CANVAS_PIXELS / area));
 };
 
+/** The largest page image an export draws: WebKit's canvas limit (iOS), which Chromium also allows. */
+export const MAX_EXPORT_CANVAS_PIXELS = 16_777_216;
+export const MAX_EXPORT_CANVAS_SIDE = 16_384;
+
+/**
+ * The scale a page is exported at: `scale`, lowered only when the page would not fit in a canvas
+ * every browser can export. A page far larger than paper (a 200,000 pt box, or /UserUnit 75) asked
+ * for a canvas 150,000 px across, and PDF to JPG, Batch and Compress failed with "Canvas export
+ * failed" (fuzz corpus, Dec 2026). Paper-sized pages keep their scale.
+ */
+export const exportCanvasScale = (
+  page: { getViewport: (options: { scale: number }) => { width: number; height: number } },
+  scale: number,
+) => {
+  const { width, height } = page.getViewport({ scale: 1 });
+  if (!(width > 0 && height > 0)) return scale;
+  return Math.min(scale, Math.sqrt(MAX_EXPORT_CANVAS_PIXELS / (width * height)), MAX_EXPORT_CANVAS_SIDE / Math.max(width, height));
+};
+
 /** Page layout uses PDF user units; raster resolution and /UserUnit must not change the overlay. */
 export const getPdfPreviewLayoutSize = (page: {
   userUnit?: number;
