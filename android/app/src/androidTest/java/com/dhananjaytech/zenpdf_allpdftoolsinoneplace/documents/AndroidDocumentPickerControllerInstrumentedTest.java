@@ -330,8 +330,12 @@ public final class AndroidDocumentPickerControllerInstrumentedTest {
             return entry(uri).mimeType;
         }
 
-        @Override public long sizeBytes(Uri uri) throws IOException {
+        @Override public long providerSize(Uri uri) throws IOException {
             return entry(uri).bytes.length;
+        }
+
+        @Override public long descriptorLength(Uri uri) {
+            return -1;
         }
 
         @Override public InputStream open(Uri uri) throws IOException {

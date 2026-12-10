@@ -2645,5 +2645,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Esse arquivo não é uma imagem. Escolha uma imagem JPG, PNG ou outra.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Não foi possível manter este resultado em Recentes. Baixe-o para guardar uma cópia.",
   "compress-pdf.estimate.line": "Cerca de {size}, {change} menor",
-  "compare-pdf.noPage": "Não há página {v0}"
+  "compare-pdf.noPage": "Não há página {v0}",
+  "native-document.storage-full": "Não há espaço livre suficiente neste dispositivo. Libere espaço e tente novamente.",
+  "native-document.too-large": "Este arquivo é grande demais para este dispositivo. Tente um arquivo menor.",
+  "native-document.failed": "Não deu certo. Tente novamente."
 } satisfies Catalog;

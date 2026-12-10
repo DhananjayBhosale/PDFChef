@@ -661,7 +661,7 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject(rejection.message, rejection.code)
             } catch {
                 // Cocoa errors can embed sandbox or provider paths. Never bridge them to JavaScript.
-                call.reject("The document operation could not be completed.", "DOCUMENT_IO_FAILED")
+                Self.rejectIOFailure(call, error: error)
             }
         }
     }
@@ -700,8 +700,27 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Operation failed.", "PRESENTATION_FAILED")
             }
         } else {
+            Self.rejectIOFailure(call, error: error)
+        }
+    }
+
+    /// A full disk gets its own code, so the page can say to free up space.
+    private static func rejectIOFailure(_ call: CAPPluginCall, error: Error) {
+        if isOutOfSpace(error) {
+            call.reject("There is not enough storage.", "DOCUMENT_STORAGE_FULL")
+        } else {
             call.reject("The document operation could not be completed.", "DOCUMENT_IO_FAILED")
         }
+    }
+
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError { return true }
+        if error.domain == NSPOSIXErrorDomain && (error.code == Int(ENOSPC) || error.code == Int(EDQUOT)) {
+            return true
+        }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? Error { return isOutOfSpace(underlying) }
+        return false
     }
 
     private static func requiredString(_ key: String, from call: CAPPluginCall) throws -> String {

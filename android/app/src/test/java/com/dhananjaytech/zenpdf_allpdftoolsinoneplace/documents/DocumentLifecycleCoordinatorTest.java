@@ -531,7 +531,8 @@ public final class DocumentLifecycleCoordinatorTest {
     private static final class UnavailableResolver
             implements AndroidDocumentPickerController.Resolver {
         @Override public String mimeType(Uri uri) { return null; }
-        @Override public long sizeBytes(Uri uri) throws IOException { throw new IOException(); }
+        @Override public long providerSize(Uri uri) throws IOException { throw new IOException(); }
+        @Override public long descriptorLength(Uri uri) { return -1; }
         @Override public InputStream open(Uri uri) throws IOException { throw new IOException(); }
         @Override public void takePersistableReadPermission(Uri uri) { }
     }

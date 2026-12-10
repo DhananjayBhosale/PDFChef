@@ -67,8 +67,7 @@ final class PdfChefDocumentInbox {
         var committed = false
         coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { coordinatedURL in
             do {
-                let type = UTType(filenameExtension: coordinatedURL.pathExtension)
-                guard type?.conforms(to: .pdf) == true else {
+                guard let name = Self.keptPDFName(for: coordinatedURL) else {
                     notPDF = true
                     return
                 }
@@ -78,8 +77,8 @@ final class PdfChefDocumentInbox {
                 let store = try storeProvider()
                 let kept = try store.copyIn(
                     url: coordinatedURL,
-                    name: coordinatedURL.lastPathComponent,
-                    mimeType: type?.preferredMIMEType,
+                    name: name,
+                    mimeType: "application/pdf",
                     enqueuePending: true
                 )
                 // The same file opened again reopens the copy already kept. It is queued before
@@ -101,10 +100,34 @@ final class PdfChefDocumentInbox {
             let failure: Failure = notPDF ? .notPDF : .notKept
             DispatchQueue.main.async { self.failureHandler?(failure) }
         }
-        if committed {
-            removeOwnedInboxSourceIfNeeded(url)
-        }
+        // iOS made this copy for the app alone and the Inbox is not shown anywhere. A copy
+        // kept after a failed open (a full disk, a file that is not a PDF) stayed for good.
+        removeOwnedInboxSourceIfNeeded(url)
         return committed
+    }
+
+    /// The name to keep a handed-over file under when it is a PDF, or nil when it is not.
+    /// A PDF saved without ".pdf" (a chat or mail attachment) is judged by its first bytes and
+    /// gets the extension; a file whose extension names another known type is not a PDF.
+    static func keptPDFName(for url: URL) -> String? {
+        let name = url.lastPathComponent
+        let type = url.pathExtension.isEmpty ? nil : UTType(filenameExtension: url.pathExtension)
+        if type?.conforms(to: .pdf) == true { return name }
+        guard type == nil || type?.isDeclared == false,
+              startsWithPDFHeader(url) else { return nil }
+        return name + ".pdf"
+    }
+
+    /// An untyped file is kept as a PDF only when it starts with "%PDF-", after an optional
+    /// UTF-8 byte-order mark or whitespace, as on Android. The 1 KB search the store uses for
+    /// files already kept let a text or HTML file that mentions "%PDF-" in through.
+    static func startsWithPDFHeader(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard var bytes = try? handle.read(upToCount: 64).map({ [UInt8]($0) }) else { return false }
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes.removeFirst(3) }
+        let header = bytes.drop(while: { $0 == 0x20 || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D })
+        return header.starts(with: Array("%PDF-".utf8))
     }
 
     private static func hasContent(_ url: URL) throws -> Bool {

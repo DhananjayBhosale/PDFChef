@@ -138,7 +138,13 @@ public final class IncomingPdfIntake {
             name = name.substring(0, name.length() - 4);
         }
         name = name.replaceAll("[\\s.]+$", "");
-        if (name.length() > 120) name = name.substring(0, 120).trim();
+        // Cut by whole characters, within the storage limit of 180 UTF-16 units with ".pdf".
+        // A long emoji name was cut through a surrogate pair or left too long, which failed
+        // the storage check and lost the whole name.
+        int end = name.length();
+        if (name.codePointCount(0, end) > 120) end = name.offsetByCodePoints(0, 120);
+        if (end > 176) end = Character.isHighSurrogate(name.charAt(175)) ? 175 : 176;
+        name = name.substring(0, end).trim();
         if (name.isEmpty()) return null;
         name = name + ".pdf";
         return OwnedDocumentWritePolicy.isValidDisplayName(name) ? name : null;

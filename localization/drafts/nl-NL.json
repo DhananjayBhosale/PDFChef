@@ -2542,5 +2542,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Dat bestand is geen afbeelding. Kies een JPG-, PNG- of andere afbeelding.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Dit resultaat kon niet in Recent worden bewaard. Download het om een kopie te bewaren.",
   "compress-pdf.estimate.line": "Ongeveer {size}, {change} kleiner",
-  "compare-pdf.noPage": "Geen pagina {v0}"
+  "compare-pdf.noPage": "Geen pagina {v0}",
+  "native-document.storage-full": "Er is niet genoeg vrije ruimte op dit apparaat. Maak wat ruimte vrij en probeer het opnieuw.",
+  "native-document.too-large": "Dit bestand is te groot voor dit apparaat. Probeer een kleiner bestand.",
+  "native-document.failed": "Dat is niet gelukt. Probeer het opnieuw."
 }

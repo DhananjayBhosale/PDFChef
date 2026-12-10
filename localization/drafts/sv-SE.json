@@ -2542,5 +2542,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "Filen är ingen bild. Välj en JPG-, PNG- eller annan bild.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Resultatet kunde inte behållas i Senaste. Ladda ner det för att spara en kopia.",
   "compress-pdf.estimate.line": "Cirka {size}, {change} mindre",
-  "compare-pdf.noPage": "Ingen sida {v0}"
+  "compare-pdf.noPage": "Ingen sida {v0}",
+  "native-document.storage-full": "Det finns inte tillräckligt med ledigt utrymme på den här enheten. Frigör lite utrymme och försök igen.",
+  "native-document.too-large": "Filen är för stor för den här enheten. Prova en mindre fil.",
+  "native-document.failed": "Det gick inte. Försök igen."
 }

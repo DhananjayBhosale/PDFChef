@@ -2451,5 +2451,8 @@ export default {
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "該檔案不是圖片。請選擇 JPG、PNG 或其他圖片。",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "無法將此結果保留在「最近」中。請下載以保留副本。",
   "compress-pdf.estimate.line": "約 {size}，縮小 {change}",
-  "compare-pdf.noPage": "沒有第 {v0} 頁"
+  "compare-pdf.noPage": "沒有第 {v0} 頁",
+  "native-document.storage-full": "此裝置的可用空間不足。請釋放一些空間，然後再試一次。",
+  "native-document.too-large": "此檔案對此裝置來說太大。請改用較小的檔案。",
+  "native-document.failed": "操作未成功。請再試一次。"
 } satisfies Catalog;

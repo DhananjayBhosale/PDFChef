@@ -441,6 +441,94 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         ))
     }
 
+    // Open In of a PDF saved without ".pdf" said "PDF Chef opens PDF files only".
+    func testInboxOpensAPdfWithNoExtensionAndKeepsItAsAPdf() throws {
+        let source = rootURL.appendingPathComponent("Invoice")
+        try Data("%PDF-1.7 no extension".utf8).write(to: source)
+        let inbox = PdfChefDocumentInbox(storeProvider: { self.store })
+
+        XCTAssertTrue(inbox.acceptSynchronously(url: source))
+        let kept = try XCTUnwrap(store.takePendingImports().first?.document)
+        XCTAssertEqual(kept.name, "Invoice.pdf")
+        XCTAssertEqual(kept.mimeType, "application/pdf")
+    }
+
+    func testInboxStillRefusesNamedTypesAndHeaderlessFilesWithNoExtension() throws {
+        let text = rootURL.appendingPathComponent("notes.txt")
+        try Data("%PDF- inside a text file".utf8).write(to: text)
+        let noHeader = rootURL.appendingPathComponent("README")
+        try Data("plain words".utf8).write(to: noHeader)
+        let zip = rootURL.appendingPathComponent("parts")
+        try Data("PK\u{03}\u{04} %PDF-1.7 stored part".utf8).write(to: zip)
+
+        XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: text))
+        XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: noHeader))
+        XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: zip))
+        // Review 1: "%PDF-" later in an untyped file is not a PDF header.
+        let mention = rootURL.appendingPathComponent("mention")
+        try Data("hello %PDF-1.7".utf8).write(to: mention)
+        XCTAssertNil(PdfChefDocumentInbox.keptPDFName(for: mention))
+        let bom = rootURL.appendingPathComponent("bom")
+        try Data([0xEF, 0xBB, 0xBF] + Array("\n%PDF-1.7".utf8)).write(to: bom)
+        XCTAssertEqual(PdfChefDocumentInbox.keptPDFName(for: bom), "bom.pdf")
+        XCTAssertEqual(PdfChefDocumentInbox.keptPDFName(for: rootURL.appendingPathComponent("a.pdf")), "a.pdf")
+    }
+
+    // A failed Open In left iOS's copy in Documents/Inbox, which nothing ever cleaned.
+    func testInboxRemovesItsOwnCopyWhenTheFileDoesNotOpen() throws {
+        let inboxDirectory = rootURL.appendingPathComponent("AppDocuments/Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: inboxDirectory, withIntermediateDirectories: true)
+        let notPDF = inboxDirectory.appendingPathComponent("notes.txt")
+        let unstorable = inboxDirectory.appendingPathComponent("big.pdf")
+        try Data("plain text".utf8).write(to: notPDF)
+        try Data("%PDF-1.7 big".utf8).write(to: unstorable)
+        let inbox = PdfChefDocumentInbox(
+            storeProvider: { throw CocoaError(.fileWriteOutOfSpace) },
+            inboxDirectoryProvider: { inboxDirectory }
+        )
+
+        XCTAssertFalse(inbox.acceptSynchronously(url: notPDF))
+        XCTAssertFalse(inbox.acceptSynchronously(url: unstorable))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: notPDF.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: unstorable.path))
+    }
+
+    // A long Hindi name is under 255 UTF-16 units but over 255 bytes; the copy then failed.
+    func testPresentationCopyLimitsLongNonLatinNamesByBytes() throws {
+        let longName = String(repeating: "रिपोर्ट ", count: 14) + ".pdf"
+        XCTAssertLessThanOrEqual(longName.utf16.count, 255)
+        XCTAssertGreaterThan(longName.utf8.count, 255)
+        let retained = try retain(Data("%PDF-1.7 hindi".utf8), name: longName)
+
+        let copy = try store.makePresentationCopy(ref: retained.ref, name: nil)
+        XCTAssertLessThanOrEqual(copy.lastPathComponent.utf8.count, 255)
+        XCTAssertTrue(copy.lastPathComponent.hasSuffix(".pdf"))
+        XCTAssertEqual(try Data(contentsOf: copy), Data("%PDF-1.7 hindi".utf8))
+        try store.removePresentationCopy(at: copy)
+    }
+
+    // A backslash in a kept name made Save and Share fail with "Invalid argument".
+    func testPresentationCopyCleansSeparatorsOnlyInAStoredName() throws {
+        let retained = try retain(Data("%PDF-1.7 slash".utf8), name: "Q1\\Q2 report.pdf")
+        let copy = try store.makePresentationCopy(ref: retained.ref, name: nil)
+        XCTAssertEqual(copy.lastPathComponent, "Q1-Q2 report.pdf")
+        try store.removePresentationCopy(at: copy)
+        XCTAssertThrowsError(try store.makePresentationCopy(ref: retained.ref, name: ".."))
+        // A name the page passes is still refused, not cleaned.
+        XCTAssertThrowsError(try store.makePresentationCopy(ref: retained.ref, name: "../escape.pdf"))
+    }
+
+    func testAFullDiskIsRecognisedThroughWrappedErrors() {
+        XCTAssertTrue(PdfChefDocumentsPlugin.isOutOfSpace(CocoaError(.fileWriteOutOfSpace)))
+        XCTAssertTrue(PdfChefDocumentsPlugin.isOutOfSpace(NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError, userInfo: [
+            NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC)),
+        ])
+        XCTAssertTrue(PdfChefDocumentsPlugin.isOutOfSpace(wrapped))
+        XCTAssertFalse(PdfChefDocumentsPlugin.isOutOfSpace(CocoaError(.fileReadNoPermission)))
+        XCTAssertFalse(PdfChefDocumentsPlugin.isOutOfSpace(NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))))
+    }
+
     private func retain(_ data: Data, name: String = "document.pdf") throws -> PdfChefStoredDocument {
         let session = try store.beginWrite(name: name, mimeType: "application/pdf")
         try store.append(sessionID: session, data: data)

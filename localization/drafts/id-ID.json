@@ -2445,5 +2445,8 @@
   "image-to-pdf.that.file.is.not.a.picture.choose.a.f92482": "File itu bukan gambar. Pilih gambar JPG, PNG, atau lainnya.",
   "output-center.this.result.could.not.be.kept.in.recent.8569a4": "Hasil ini tidak dapat disimpan di Terbaru. Unduh untuk menyimpan salinannya.",
   "compress-pdf.estimate.line": "Sekitar {size}, {change} lebih kecil",
-  "compare-pdf.noPage": "Tidak ada halaman {v0}"
+  "compare-pdf.noPage": "Tidak ada halaman {v0}",
+  "native-document.storage-full": "Ruang kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.",
+  "native-document.too-large": "File ini terlalu besar untuk perangkat ini. Coba file yang lebih kecil.",
+  "native-document.failed": "Tidak berhasil. Coba lagi."
 }
