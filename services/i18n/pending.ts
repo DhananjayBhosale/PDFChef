@@ -18,4 +18,6 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'sentence.pdfToImage.embeddedJpegOrPng',
   'sentence.pdfToImage.embeddedOneJpeg',
   'sentence.pdfToImage.embeddedNoneJpegOrPng',
+  'pdfto-word.scanned',
+  'pdfto-word.noWords',
 ]);

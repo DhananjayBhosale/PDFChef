@@ -899,6 +899,8 @@ export default {
   "pdfto-word.choose.a.pdf.3ba70f": "Choose a PDF",
   "pdfto-word.text.is.exported.fonts.images.tables.and.6094ba": "Text is exported; fonts, images, tables, and layout are not.",
   "pdfto-word.there.are.no.words.to.convert.689a27": "There are no words to convert",
+  "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
   "pdfto-word.that.did.not.work.93a203": "That did not work",
   "pdfto-word.cancel.19766e": "Cancel",
   "pdfto-word.try.again.d8b839": "Try again",

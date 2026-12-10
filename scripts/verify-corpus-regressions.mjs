@@ -134,6 +134,35 @@ const runQpdfTool = async (browser, route, file, password = 'corpus-open') => {
 
 const checks = {
   /**
+   * PDF to Word called every file with no readable words a scan, in English in every language:
+   * also damaged files whose pages PDF.js could not read (delobj-*-page). A damaged file now gets
+   * the damaged-file message the other tools use; a scan keeps its refusal.
+   */
+  async 'pdf-to-word-damaged-not-scan'(browser) {
+    const doc = await PDFDocument.load(await fs.readFile(corpus('plain-6p')), { updateMetadata: false });
+    const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    const page = [...text.matchAll(/\n(\d+) 0 obj([\s\S]*?)endobj/g)].find((m) => /\/Type\s*\/Page\b(?!s)/.test(m[0]));
+    const damaged = path.join(os.tmpdir(), `pdfchef-delobj-page-${process.pid}.pdf`);
+    await fs.writeFile(damaged, Buffer.from(text.slice(0, page.index) + text.slice(page.index + page[0].length), 'latin1'));
+    try {
+      for (const [file, words] of [[damaged, /could not be read/], [corpus('scanned-2p'), /is a scan/]]) {
+        const { context, page: tab } = await open(browser, '/pdf-to-word');
+        try {
+          await tab.locator('input[type=file]').first().setInputFiles(file);
+          const run = tab.locator('button[data-run]:visible').first();
+          await run.and(tab.locator(':enabled')).waitFor({ timeout: 30_000 });
+          await run.click();
+          const alert = tab.getByRole('alert').first();
+          await alert.waitFor({ timeout: 30_000 });
+          assert.match(await alert.innerText(), words, path.basename(file));
+        } finally { await context.close(); }
+      }
+    } finally {
+      await fs.rm(damaged, { force: true });
+    }
+  },
+
+  /**
    * Extract Images decoded every photo and encoded it again as PNG, all held in memory before
    * zipping: a 279 MB photo PDF made a 1.78 GB ZIP. A plain JPEG is now saved as its original
    * bytes (.jpg), and the browser still opens it at its own size.
