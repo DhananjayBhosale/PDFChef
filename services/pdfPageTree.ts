@@ -8,9 +8,11 @@ type LoadOptions = Parameters<typeof PDFDocument.load>[1];
  * Puts a damaged page tree right, in memory: drops every kid that is not a page or a page node (a
  * missing object, a number, a dictionary typed as something else, a node listed inside itself) and
  * writes each node's /Count as the pages under it. Pages and nodes are told apart the way PDF.js does
- * (a dictionary with /Kids is a node, any other one is a page), because pdf-lib only knows a page by an
- * exact `/Type /Page`: an untyped page that PDF.js shows is given its /Type, so pdf-lib keeps, lists
- * and edits it instead of dropping it (or, with no typed page left, saving one blank page instead).
+ * (a dictionary typed /Page or without /Kids is a page, any other one is a node; only a dictionary
+ * without /Kids typed as something else is dropped), because pdf-lib only knows a page by an
+ * exact `/Type /Page`: an untyped or mis-typed page or node that PDF.js shows is given its /Type, so
+ * pdf-lib keeps, lists and edits it instead of dropping it (or, with no typed page left, saving one
+ * blank page instead).
  * pdf-lib already skips dead kids when it lists the pages, but it saved them as they were, so a file
  * it edited still listed a dead page and PDF.js counted a page that would not open.
  * Returns the number of kids dropped, kids typed and counts corrected; a sound tree is left untouched (0).
@@ -38,14 +40,16 @@ export const prunePageTree = (pdfDoc: PDFDocument): number => {
     const kid = pdfDoc.context.lookup(kids.get(index));
     if (kid instanceof PDFPageLeaf) return 1;
     if (!(kid instanceof PDFDict) || open.has(kid)) return null;
-    // pdf-lib names are interned, so a /Type is compared by identity (an indirect one is resolved).
+    // As in PDF.js: a dictionary typed /Page or without /Kids is a page, any other one is a node,
+    // whatever its /Type (a misspelt /pages still holds pages the preview shows). pdf-lib names are
+    // interned, so a /Type is compared by identity (an indirect one is resolved).
     const type = kid.lookup(PDFName.of('Type'));
-    const typed = type instanceof PDFName;
-    if (kid.has(PDFName.of('Kids'))) {
-      if (typed && type !== PDFName.of('Pages')) return null;
+    if (type !== PDFName.of('Page') && kid.has(PDFName.of('Kids'))) {
+      if (!(kid.lookup(PDFName.of('Kids')) instanceof PDFArray)) return null;
       return visit(kid instanceof PDFPageTree ? kid : retype(kids, index, kid, true));
     }
-    if (typed && type !== PDFName.of('Page')) return null;
+    // Unlike PDF.js, a dictionary without /Kids typed as something else (an /Annot) is not a page.
+    if (type instanceof PDFName && type !== PDFName.of('Page')) return null;
     retype(kids, index, kid, false);
     return 1;
   };
