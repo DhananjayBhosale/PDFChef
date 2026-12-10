@@ -32,7 +32,7 @@ import { headerFooterFontSize, headerFooterLines, type HeaderFooterOptions } fro
 import { getPdfPageVisualGeometry } from './pdfPageGeometry';
 import { layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
 import { decryptPdf, encryptPdfWithAes128 } from './qpdfBrowser';
-import { qpdfStoppedOnFile } from './qpdfRetry';
+import { qpdfStoppedOnFile, runQpdfOnCopy } from './qpdfRetry';
 import { type LoadedPageDrawers, pageDrawingsMatchInLoads } from './pageDrawingMatch';
 import {
   getVisualPageSize,
@@ -754,7 +754,7 @@ const runQpdfOnReadableCopy = async (
       await shown.destroy();
     }
     if (!copy) throw unreadablePdfError(error);
-    return run(copy);
+    return runQpdfOnCopy(run, copy, () => unreadablePdfError(error));
   }
 };
 

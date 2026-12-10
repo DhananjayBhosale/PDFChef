@@ -24,3 +24,14 @@ export const qpdfRanOutOfMemory = (error: unknown): boolean => {
   return code === 'QPDF_EXEC_FAILED'
     && /\bOOM\b|out of memory|Cannot enlarge memory|allocation failed/i.test(typeof message === 'string' ? message : '');
 };
+
+/**
+ * The second qpdf run, on pdf-lib's copy. pdf-lib keeps an object it cannot parse as the bytes it
+ * read, so a stream that lost its /Length key stops qpdf on the copy too: that is the file's damage,
+ * and `unreadable` names it. Unlock said "Check password" for such a file with no password at all
+ * (fuzz corpus, Dec 2026).
+ */
+export const runQpdfOnCopy = <T>(run: (bytes: Uint8Array) => Promise<T>, copy: Uint8Array, unreadable: () => unknown): Promise<T> =>
+  run(copy).catch((again: unknown) => {
+    throw qpdfStoppedOnFile(again) ? unreadable() : again;
+  });
