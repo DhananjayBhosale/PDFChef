@@ -62,7 +62,10 @@ test('a photo is kept as its original JPEG bytes, found by the ref PDF.js gives 
   const reader = createOriginalJpegReader(async () => doc);
   // The photo comes out byte for byte as it went in, not decoded and encoded again.
   assert.deepEqual(await reader(String(pages[0][0].ref)), wide);
-  assert.deepEqual(await reader(String(pages[1][1].ref)), wide);
+  assert.equal(pages[1][1].ref, pages[0][0].ref, 'the same photo on page 2 has the same reference');
+  // pdf-lib's copy is let go once handed over; Extract Images keeps the photo by its reference.
+  assert.equal(doc.context.lookup(wideRef), undefined);
+  assert.equal(await reader(String(pages[1][1].ref)), null);
   // /Decode inverts the colours in the PDF: the JPEG alone would not look like the page.
   assert.equal(await reader(String(pages[1][0].ref)), null);
 });
@@ -117,7 +120,10 @@ test('an encrypted or unreadable file gives no original bytes, so its pictures a
 test('Extract Images and PDF to JPG give the file, name each picture by its kind and free each page', () => {
   const browser = read('services/pdfBrowser.ts');
   const extractor = browser.slice(browser.indexOf('export const extractEmbeddedImagesFromPDF'), browser.indexOf('export const extractTextFromPDF'));
-  assert.match(extractor, /originalJpeg\(imageObject\.ref\)/);
+  assert.match(extractor, /const jpeg = originalJpeg && ref \? await originalJpeg\(ref\) : null;/);
+  // A photo drawn on several pages is asked for once (the reader lets pdf-lib's copy go).
+  assert.ok(extractor.indexOf('keptJpegs.get(ref)') < extractor.indexOf('await originalJpeg(ref)'));
+  assert.match(extractor, /if \(jpeg && ref\) keptJpegs\.set\(ref, imageHash\);/);
   assert.match(extractor, /extension: jpeg \? 'jpg' : 'png'/);
   assert.match(extractor, /page\.cleanup\(\)/);
   const advanced = read('components/Tools/PdfAdvancedTools.tsx');

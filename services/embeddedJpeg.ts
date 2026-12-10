@@ -33,10 +33,16 @@ const ALTERING_KEYS = ['SMask', 'Mask', 'ImageMask', 'Decode', 'DecodeParms', 'S
  * when they are a plain baseline or progressive JPEG, grey or colour, of the size the PDF says.
  * Null for anything else; the caller then encodes PDF.js's pixels as PNG.
  */
-export const originalJpegBytes = (doc: PDFDocument, ref: string): Uint8Array | null => {
+/** pdf-lib's reference for PDF.js's "12R" (generation 0) or "12R3". */
+const refOf = (ref: string): PDFRef | null => {
   const match = /^(\d+)R(\d*)$/.exec(ref);
-  if (!match) return null;
-  const image = doc.context.lookup(PDFRef.of(Number(match[1]), match[2] ? Number(match[2]) : 0));
+  return match ? PDFRef.of(Number(match[1]), match[2] ? Number(match[2]) : 0) : null;
+};
+
+export const originalJpegBytes = (doc: PDFDocument, ref: string): Uint8Array | null => {
+  const pdfRef = refOf(ref);
+  if (!pdfRef) return null;
+  const image = doc.context.lookup(pdfRef);
   if (!(image instanceof PDFRawStream)) return null;
   const { dict } = image;
   if (dict.lookup(PDFName.of('Subtype'))?.toString() !== '/Image') return null;
@@ -63,7 +69,8 @@ export const originalJpegBytes = (doc: PDFDocument, ref: string): Uint8Array | n
 /**
  * Reads original JPEGs from the file, parsing it with pdf-lib once, on the first picture asked for.
  * An encrypted or unreadable file gives null for every picture (pdf-lib refuses an encrypted file,
- * and its stored bytes would be ciphertext anyway).
+ * and its stored bytes would be ciphertext anyway). pdf-lib holds its own copy of every stream, so a
+ * JPEG it has handed over is let go: ask for each picture once.
  */
 export const createOriginalJpegReader = (load: () => Promise<PDFDocument>) => {
   let doc: Promise<PDFDocument | null> | undefined;
@@ -72,7 +79,9 @@ export const createOriginalJpegReader = (load: () => Promise<PDFDocument>) => {
     const loaded = await doc;
     if (!loaded || loaded.isEncrypted) return null;
     try {
-      return originalJpegBytes(loaded, ref);
+      const bytes = originalJpegBytes(loaded, ref);
+      if (bytes) loaded.context.delete(refOf(ref)!);
+      return bytes;
     } catch {
       return null;
     }

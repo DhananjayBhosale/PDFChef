@@ -888,6 +888,8 @@ export const extractEmbeddedImagesFromPDF = async (
   const originalJpeg = file
     ? createOriginalJpegReader(async () => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }))
     : null;
+  // A JPEG already kept, by PDF.js's reference: drawn again on another page, it is the same picture.
+  const keptJpegs = new Map<string, string>();
 
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     options?.onProgress?.(pageIndex + 1, totalPages);
@@ -936,12 +938,19 @@ export const extractEmbeddedImagesFromPDF = async (
       }
 
       try {
-        const jpeg = originalJpeg && typeof imageObject.ref === 'string' ? await originalJpeg(imageObject.ref) : null;
+        const ref: string | null = typeof imageObject.ref === 'string' ? imageObject.ref : null;
+        const kept = ref ? imagesByHash.get(keptJpegs.get(ref) ?? '') : undefined;
+        if (kept) {
+          if (!kept.pageNumbers.includes(pageIndex + 1)) kept.pageNumbers.push(pageIndex + 1);
+          continue;
+        }
+        const jpeg = originalJpeg && ref ? await originalJpeg(ref) : null;
         const { blob, width, height } = jpeg
           ? { blob: new Blob([jpeg], { type: 'image/jpeg' }), width: imageObject.width, height: imageObject.height }
           : await exportEmbeddedImageAsPng(imageObject);
         const bytes = jpeg ?? new Uint8Array(await blob.arrayBuffer());
         const imageHash = `${width}x${height}-${hashUint8(bytes)}`;
+        if (jpeg && ref) keptJpegs.set(ref, imageHash);
         const existing = imagesByHash.get(imageHash);
 
         if (existing) {
