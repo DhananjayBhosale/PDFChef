@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFNumber, PDFPageLeaf, PDFPageTree, PDFRef, PDFStream } from 'pdf-lib';
 import { LocalizedError } from './i18n/errors.ts';
 
 type LoadInput = Parameters<typeof PDFDocument.load>[0];
@@ -87,18 +87,25 @@ export const prunePageTree = (pdfDoc: PDFDocument): number => {
  * A page whose /Contents is neither a stream nor an array (a dictionary, a number, null) draws nothing
  * in PDF.js, but pdf-lib failed with "Contents.push is not a function" as soon as a tool drew on it
  * (Header and footer, Watermark, Page numbers, Sign, Edit; corpus run, Dec 2026). The entry is
- * removed, so the page is empty to both and a tool's drawing becomes its content.
+ * removed, so the page is empty to both and a tool's drawing becomes its content. A stream that pdf-lib
+ * could not parse is kept (see below).
  * Returns the number of pages changed.
  */
 export const dropUnusableContents = (pdfDoc: PDFDocument): number => {
   let changed = 0;
   for (const page of pdfDoc.getPages()) {
     const entry = page.node.get(PDFName.of('Contents'));
-    // A reference to a missing object is already read as no content.
-    if (entry === undefined || (entry instanceof PDFRef && pdfDoc.context.lookup(entry) === undefined)) continue;
+    if (entry === undefined) continue;
     const contents = pdfDoc.context.lookup(entry);
-    if (contents instanceof PDFStream || contents instanceof PDFArray) continue;
-    page.node.delete(PDFName.of('Contents'));
+    // A reference to a missing object is already read as no content.
+    if (contents === undefined || contents instanceof PDFStream || contents instanceof PDFArray) continue;
+    if (contents instanceof PDFInvalidObject && entry instanceof PDFRef) {
+      // A stream pdf-lib could not parse may still be the page's real content to PDF.js, so it is kept
+      // as it is. In an array, as pdf-lib puts a single stream, a tool's drawing is added after it.
+      page.node.set(PDFName.of('Contents'), pdfDoc.context.obj([entry]));
+    } else {
+      page.node.delete(PDFName.of('Contents'));
+    }
     changed += 1;
   }
   return changed;
