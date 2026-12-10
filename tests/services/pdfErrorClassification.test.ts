@@ -189,3 +189,52 @@ test('a refused Open with hand-over shows why', () => {
   assert.match(handler, /'error\.pdfNotPdf'/);
   assert.match(handler, /"android-incoming-pdf-handler\.this\.file\.could\.not\.be\.opened\.bf6e8b"/);
 });
+
+// Fuzz corpus, Dec 2026: Merge, Split and Rotate showed pdf-lib's own words for a damaged file
+// ("Failed to parse number (line:861 col:2 offset=5421)", and in the built app "Expected instance of
+// t, but got instance of undefined"), and Read PDF showed pdf.js's "Page dictionary kid reference…".
+test('damage that pdf-lib or pdf.js meets past the header is named as a file that could not be read', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  doc.addPage([200, 200]);
+  const text = new TextDecoder('latin1').decode(await doc.save({ useObjectStreams: false }));
+  const bytes = (value: string) => Uint8Array.from(value, (c) => c.charCodeAt(0));
+  const failure = async (value: string) => {
+    try {
+      const loaded = await PDFDocument.load(bytes(value));
+      loaded.getPageCount();
+      return null;
+    } catch (error) {
+      return error as Error;
+    }
+  };
+  const badNumber = await failure(text.replace(/0000000000 65535 f/, '00000000.0 65535 f'));
+  assert.match(badNumber!.message, /^Failed to parse number/);
+  const missingPages = await failure(text.replace(/\/Type \/Pages/, '/Type /Pagez').replace(/\d+ 0 obj\n<<\n\/Type \/Pagez[\s\S]*?endobj/, ''));
+  assert.match(missingPages!.message, /^Expected instance of PDFDict, but got instance of undefined/);
+  const invalidCount = await failure(text.replace(/\/Count 2/, '/Count -'));
+  assert.match(invalidCount!.message, /^Expected instance of PDFDict, but got instance of PDFInvalidObject/);
+  // The built app's minified class names.
+  const minified = new Error('Expected instance of t, but got instance of undefined');
+  for (const error of [badNumber, missingPages, invalidCount, minified]) {
+    assert.equal(classifyPdfError(error), 'unreadable', error!.message);
+    assert.equal(pdfFailureMessage(error, 'Merge failed'), 'This PDF could not be read. Choose another file, or try Repair PDF.');
+    assert.equal(localizeError(namedPdfError(error, 'Report.pdf') as Error), 'Report.pdf could not be read. Remove it, or try Repair PDF.');
+  }
+
+  // A kid of the page tree that is not a page: pdf.js opens the file and fails on that page.
+  const raw = '%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\nendobj\n'
+    + '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>\nendobj\n4 0 obj\n(not a page)\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n';
+  const task = pdfjs.getDocument({ data: bytes(raw) });
+  try {
+    const opened = await task.promise;
+    const pageError = await opened.getPage(2).then(() => null, (error: unknown) => error as Error);
+    assert.match(pageError!.message, /Page dictionary kid reference points to wrong type of object/);
+    assert.equal(classifyPdfError(pageError), 'unreadable');
+  } finally {
+    await task.destroy();
+  }
+
+  // Not every failure is the file's: an app error keeps its own words.
+  assert.equal(classifyPdfError(new TypeError('Cannot read properties of undefined (reading \'width\')')), null);
+});
