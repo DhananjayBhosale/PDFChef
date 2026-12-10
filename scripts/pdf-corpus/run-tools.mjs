@@ -30,7 +30,10 @@ const onlyFiles = arg('files', '').split(',').filter(Boolean);
 // --retry-from <label>: run again only the pairs that did not pass in that run, and keep its passes.
 const retryFrom = arg('retry-from', '');
 const outDir = path.join(root, 'output/corpus', label);
-const corpusDir = path.join(root, 'tests/fixtures/pdf-corpus');
+const fixtureDir = path.join(root, 'tests/fixtures/pdf-corpus');
+// --corpus <dir>: another corpus with a manifest.json (scripts/pdf-corpus/make-fuzz-corpus.mjs), whose
+// `expect` per file sets what a tool should give.
+const corpusDir = arg('corpus', '') ? path.resolve(root, arg('corpus', '')) : fixtureDir;
 const largeFile = path.join(root, 'output/corpus/large-220p.pdf');
 const PASSWORD = 'corpus-open';
 const NEW_PASSWORD = 'corpus-new-pw';
@@ -51,6 +54,11 @@ const expectations = {
   'zero-pages': EITHER, 'corrupt-truncated': EITHER, 'corrupt-no-root': EITHER, 'corrupt-bad-stream': EITHER,
   'empty': REFUSE, 'html-named-pdf': REFUSE,
 };
+
+if (corpusDir !== fixtureDir) {
+  const fromManifest = { ok: RESULT, locked: REFUSE, notPdf: REFUSE, damaged: EITHER, owner: EITHER, zero: EITHER };
+  for (const f of JSON.parse(await fs.readFile(path.join(corpusDir, 'manifest.json'), 'utf8'))) expectations[f.name] = fromManifest[f.expect] ?? EITHER;
+}
 
 // A specific message that is the right answer for a file the tool has nothing to do with.
 const fineNotes = [
@@ -224,7 +232,7 @@ async function runOne(browser, tool, file) {
     await page.goto(new URL(tool.route, baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 20_000 });
     await page.waitForLoadState('networkidle').catch(() => {});
-    const files = [file.path, ...(tool.also ? [path.join(corpusDir, `${tool.also}.pdf`)] : [])];
+    const files = [file.path, ...(tool.also ? [path.join(fixtureDir, `${tool.also}.pdf`)] : [])];
     const inputs = page.locator('input[type=file]');
     if (tool.perInput) {
       await inputs.nth(0).setInputFiles(files[0]);
@@ -481,7 +489,7 @@ function classify(record, tool, file) {
     // Protect and Unlock keep a PDF with no pages as it is, which is faithful.
     if (record.inputPages === 0 && ['protect', 'unlock'].includes(tool.id) && record.problems.every((p) => /has no pages/.test(p))) return ['pass', 'kept as it is (no pages)'];
     if (record.problems.length) return ['wrong', record.problems.join('; ')];
-    if (expect === REFUSE && file.name !== 'locked-user-aes256' && file.name !== 'locked-user-rc4') return ['wrong', 'gave a result for a file it should refuse'];
+    if (expect === REFUSE && !/^(locked-user|enc-user)/.test(file.name)) return ['wrong', 'gave a result for a file it should refuse'];
     return ['pass', record.downloads.length ? `saved ${record.outputs.map((o) => o.target).join(', ').slice(0, 120)}` : 'shown'];
   }
   // No result: was the reason given?
@@ -493,8 +501,8 @@ function classify(record, tool, file) {
     if (alerts.length) return ['wrong', `refused a good file: ${alerts[0]}`];
     return ['unhelpful', `no result and no message${record.action?.ran === false ? ' (action stayed off)' : ''}`];
   }
-  if (/locked-user/.test(file.name) && (said(lockedText) || record.final?.password)) return ['pass', 'asked for the password / said it is locked'];
-  if (/locked-owner/.test(file.name) && said(lockedText)) return ['pass', `said: ${messages.find((m) => lockedText.test(m))}`];
+  if (/locked-user|enc-user/.test(file.name) && (said(lockedText) || record.final?.password)) return ['pass', 'asked for the password / said it is locked'];
+  if (/locked-owner|enc-owner/.test(file.name) && said(lockedText)) return ['pass', `said: ${messages.find((m) => lockedText.test(m))}`];
   if (file.name !== 'zero-pages' && messages.some((m) => fineNotes.some((re) => re.test(m))) && !alerts.length) return ['pass', `nothing to do: ${messages.find((m) => fineNotes.some((re) => re.test(m)))}`];
   if (said(unreadableText) || said(/has no pages/i)) return ['pass', `said: ${messages.find((m) => unreadableText.test(m) || /has no pages/i.test(m))}`];
   if (alerts.length) return ['unhelpful', alerts[0]];
