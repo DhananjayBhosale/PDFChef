@@ -32,7 +32,7 @@ import { getPdfPageVisualGeometry } from './pdfPageGeometry';
 import { layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
 import { decryptPdf, encryptPdfWithAes128 } from './qpdfBrowser';
 import { qpdfStoppedOnFile } from './qpdfRetry';
-import { pageDrawingsMatch } from './pageDrawingMatch';
+import { type LoadedPageDrawers, pageDrawingsMatchInLoads } from './pageDrawingMatch';
 import {
   getVisualPageSize,
   normalizePageRotation,
@@ -643,19 +643,54 @@ const shownFieldValues = async (doc: any): Promise<string> => JSON.stringify(
 );
 
 /**
- * Whether two documents show the same pages: on every page the same size, rotation, words,
- * comment and widget values and a matching drawing (with form fields and comments drawn), and the
- * same form-field values. A page whose words are the same but whose drawing or a field value is
- * not, or a scan, still differs. Pages are compared one at a time, so only one page's drawings
- * are held.
+ * Page `number` of a fresh load of both documents, ready to draw (pageDrawingsMatchInLoads).
+ * Closing it destroys both documents.
  */
-const showSamePages = async (one: any, other: any): Promise<boolean> => {
+const loadPageDrawers = async (
+  openOne: () => Promise<any>,
+  openOther: () => Promise<any>,
+  number: number,
+): Promise<LoadedPageDrawers> => {
+  const one = await openOne();
+  let other: any = null;
+  const close = async () => {
+    await Promise.all([one.destroy(), other?.destroy()]);
+  };
+  try {
+    other = await openOther();
+    const [page, otherPage] = [await one.getPage(number), await other.getPage(number)];
+    return { drawOne: () => drawShownPage(page), drawOther: () => drawShownPage(otherPage), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+};
+
+/**
+ * Whether two documents show the same pages: on every page the same size, rotation, words,
+ * comment and widget values and the same drawing, pixel for pixel (with form fields and comments
+ * drawn), and the same form-field values. A page whose words are the same but whose drawing or a
+ * field value is not, or a scan, still differs. A page whose drawings differ is drawn again, and
+ * then compared in fresh loads of both documents (`openOne`, `openOther`), because pdf.js's noise
+ * can last for one load (services/pageDrawingMatch.ts). Pages are compared one at a time, so only
+ * one page's drawings are held.
+ */
+const showSamePages = async (
+  one: any,
+  other: any,
+  openOne: () => Promise<any>,
+  openOther: () => Promise<any>,
+): Promise<boolean> => {
   if (one.numPages !== other.numPages) return false;
   for (let number = 1; number <= one.numPages; number += 1) {
     const [page, otherPage] = [await one.getPage(number), await other.getPage(number)];
     try {
       if (await shownPageFacts(page) !== await shownPageFacts(otherPage)) return false;
-      if (!(await pageDrawingsMatch(() => drawShownPage(page), () => drawShownPage(otherPage)))) return false;
+      if (!(await pageDrawingsMatchInLoads(
+        () => drawShownPage(page),
+        () => drawShownPage(otherPage),
+        () => loadPageDrawers(openOne, openOther, number),
+      ))) return false;
     } finally {
       page.cleanup();
       otherPage.cleanup();
@@ -683,14 +718,17 @@ const runQpdfOnReadableCopy = async (
     return await run(input);
   } catch (error) {
     if (!qpdfStoppedOnFile(error)) throw error;
+    // The password is tried only on a file that asks for one, so a file that is not a PDF is
+    // still named as that. Both documents draw text as paths, so the comparison does not depend on
+    // the browser's font loading (services/pageDrawingMatch.ts).
+    const compared = { glyphsAsPaths: true };
+    const openShown = () => loadDisposablePDFDocument(file, compared).catch((reason) => {
+      if (!password || classifyPdfError(reason) !== 'locked') throw reason;
+      return loadProtectedPDFDocument(file, password, compared);
+    });
     let shown: any;
     try {
-      // The password is tried only on a file that asks for one, so a file that is not a PDF is
-      // still named as that.
-      shown = await loadDisposablePDFDocument(file).catch((reason) => {
-        if (!password || classifyPdfError(reason) !== 'locked') throw reason;
-        return loadProtectedPDFDocument(file, password);
-      });
+      shown = await openShown();
     } catch (reason) {
       throw classifyPdfError(reason) ? reason : error;
     }
@@ -698,10 +736,12 @@ const runQpdfOnReadableCopy = async (
     try {
       const pdfDoc = await PDFDocument.load(input.slice(), { updateMetadata: false }).catch(() => null);
       if (pdfDoc && shown.numPages > 0 && pdfDoc.getPageCount() === shown.numPages) {
-        copy = await pdfDoc.save({ useObjectStreams: false });
-        const copied = await loadDisposablePDFDocument(new File([copy], file.name, { type: 'application/pdf' }));
+        const saved = await pdfDoc.save({ useObjectStreams: false });
+        copy = saved;
+        const openCopy = () => loadDisposablePDFDocument(new File([saved], file.name, { type: 'application/pdf' }), compared);
+        const copied = await openCopy();
         try {
-          if (!(await showSamePages(shown, copied))) copy = null;
+          if (!(await showSamePages(shown, copied, openShown, openCopy))) copy = null;
         } finally {
           await copied.destroy();
         }

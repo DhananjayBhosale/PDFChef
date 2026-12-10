@@ -375,10 +375,11 @@ const checks = {
   /**
    * The Protect and Unlock repair saves pdf-lib's clean copy of a file qpdf stops on only when it
    * shows the same pages. Each "stale-" file hides an old copy of one object that pdf-lib reads:
-   * other words, the same words with another drawing, an old form-field value. All three are
-   * refused; the honest files with the same damage still save, including one whose drawing varies
-   * between drawings, run several times (reviews pdfchef-correctness-1
-   * finding 1, pdfchef-followups-1 must-fix 1). Fixtures: scripts/pdf-corpus/make-repair-fixtures.mjs.
+   * other words, the same words with another drawing, an old form-field value, a faint grey box,
+   * a scanned page with one character changed. All are refused; the honest files with the same
+   * damage still save, including one whose drawing varies between drawings, run several times
+   * (reviews pdfchef-correctness-1 finding 1, pdfchef-followups-1 must-fix 1, pdfchef-followups-3
+   * must-fix 1). Fixtures: tests/fixtures/pdf-repair/README.md.
    */
   async 'qpdf-repair-guard'(browser) {
     const problems = [];
@@ -393,7 +394,12 @@ const checks = {
         const { saved, alert } = await runQpdfTool(browser, route, repair('honest-varying'));
         if (!saved) problems.push(`${route} honest-varying run ${run}: not saved ("${alert}")`);
       }
-      for (const name of ['stale-words', 'stale-drawing', 'stale-field']) {
+      // The last four differ from the live page by a few pixels a few levels apart: a drawing
+      // tolerance of 16 levels saved them (review pdfchef-followups-3).
+      for (const name of [
+        'stale-words', 'stale-drawing', 'stale-field',
+        'stale-faint-box', 'stale-scan-comma-dot', 'stale-scan-digit-10pt', 'stale-scan-digit-9pt',
+      ]) {
         const { saved, alert } = await runQpdfTool(browser, route, repair(name));
         if (saved) problems.push(`${route} ${name}: saved the stale copy`);
         else if (!/could not be read/.test(alert)) problems.push(`${route} ${name}: "${alert}"`);

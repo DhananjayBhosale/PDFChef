@@ -139,11 +139,23 @@ const renderPageToBlob = async (
   }
 };
 
-const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise<any> => {
+/** How a caller wants a document opened. */
+export interface PdfOpenOptions {
+  /**
+   * Draw text as paths from the font data instead of through the browser's font loading. The
+   * Protect and Unlock repair guard compares drawings pixel for pixel, and a page drawn through
+   * the browser's fonts can come out a few pixels different in one load out of several
+   * (issue12337.pdf page 7, review pdfchef-followups-3). Not for what the reader sees.
+   */
+  glyphsAsPaths?: boolean;
+}
+const openOptions = (options?: PdfOpenOptions) => (options?.glyphsAsPaths ? { disableFontFace: true } : {});
+
+const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void, options?: PdfOpenOptions): Promise<any> => {
   const data = await readPdfBytes(file);
   // Checked before the bytes move to the worker: pdf.js reports a JPEG and a damaged PDF alike.
   const startsLikePdf = hasPdfHeader(data);
-  const { loadingTask, release } = openDocumentTask({ data, ...pdfjsResourceOptions });
+  const { loadingTask, release } = openDocumentTask({ data, ...pdfjsResourceOptions, ...openOptions(options) });
   try {
     const doc = await loadingTask.promise;
     let destroyed = false;
@@ -183,7 +195,7 @@ const loadOwnedPDFDocument = async (file: File, onDestroy?: () => void): Promise
  * Long-lived readers use this instead of the shared probe cache so a closing
  * screen can release its PDF.js worker without invalidating another consumer.
  */
-export const loadDisposablePDFDocument = (file: File) => loadOwnedPDFDocument(file);
+export const loadDisposablePDFDocument = (file: File, options?: PdfOpenOptions) => loadOwnedPDFDocument(file, undefined, options);
 
 /** True for a PDF that opens without a password, such as one that only limits printing or changes. */
 export const opensWithoutPassword = async (file: File): Promise<boolean> => {
@@ -309,7 +321,7 @@ export const loadEditablePDFDocument = async (file: File) => {
   return next;
 };
 
-export const loadProtectedPDFDocument = async (file: File, password: string): Promise<any> => {
+export const loadProtectedPDFDocument = async (file: File, password: string, options?: PdfOpenOptions): Promise<any> => {
   const exactPassword = password;
   if (!exactPassword) {
     throw new LocalizedError("pdf-browser.password.is.required.7aeae1");
@@ -318,6 +330,7 @@ export const loadProtectedPDFDocument = async (file: File, password: string): Pr
   const { loadingTask, release } = openDocumentTask({
     data: await readPdfBytes(file),
     ...pdfjsResourceOptions,
+    ...openOptions(options),
     password: exactPassword,
   });
   let doc;
