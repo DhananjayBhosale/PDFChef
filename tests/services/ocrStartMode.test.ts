@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, StandardFonts, TextRenderingMode, setTextRenderingMode } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { modeForNewFile, pdfHasTextLayer, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
@@ -19,13 +19,21 @@ const between = (source: string, start: string, end: string) => {
 
 const scanned = () => new Uint8Array(readFileSync(resolve(root, 'tests/fixtures/pdf-corpus/scanned-2p.pdf')));
 
+const PROSE = [
+  'The committee met on Tuesday to review the quarterly figures.',
+  'Revenue rose by four per cent while costs stayed broadly flat.',
+  'Members agreed to publish the full accounts before the year end.',
+];
+
 /** A text PDF of `pages` pages; `blankFirst` leaves page 1 without words (a cover or a blank verso). */
 const textPdf = async (pages: number, blankFirst = false) => {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   for (let number = 1; number <= pages; number += 1) {
     const page = doc.addPage([595, 842]);
-    if (!(blankFirst && number === 1)) page.drawText(`Chapter text on page ${number}`, { x: 50, y: 780, size: 12, font });
+    if (blankFirst && number === 1) continue;
+    // A few lines of running text, as a page of a report or a book carries.
+    PROSE.forEach((line, index) => page.drawText(index === 0 ? `Chapter text on page ${number}. ${line}` : line, { x: 50, y: 780 - index * 16, size: 12, font }));
   }
   return doc.save();
 };
@@ -84,6 +92,53 @@ const coveredScan = async (scans: number) => {
   }
   return doc.save();
 };
+
+/** Scanned pages, each with a line of text typed onto it by `stamp` (or nothing for null). */
+const stampedScan = async (pages: number, stamp: (pageNumber: number) => string | null) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const source = await PDFDocument.load(scanned());
+  for (let index = 0; index < pages; index += 1) {
+    const [page] = await doc.copyPages(source, [index % source.getPageCount()]);
+    doc.addPage(page);
+    const text = stamp(index + 1);
+    if (text) page.drawText(text, { x: 40, y: 20, size: 8, font });
+  }
+  return doc.save();
+};
+
+test('a scan with a line typed onto every page is still OCR\'d with the kept Scanned pages mode', async () => {
+  // Independent review FE-MB-3: PDF Chef's own page numbers on a scan, a Bates number, an e-sign
+  // envelope ID or a fax header gave every page words, so the scan was read as Normal PDF: "Done.
+  // The words are below." with only the stamp on each page, and no Use OCR button.
+  assert.equal(await startMode('ocr', false, await stampedScan(6, (n) => `Page ${n} of 6`)), 'ocr');
+  assert.equal(await startMode('ocr', false, await stampedScan(6, (n) => `ACME-${String(122 + n).padStart(6, '0')}`)), 'ocr');
+  assert.equal(await startMode('ocr', false, await stampedScan(6, () => 'Docusign Envelope ID: 3A1B2C3D-4E5F-6789-ABCD-EF0123456789')), 'ocr');
+  assert.equal(await startMode('ocr', false, await stampedScan(6, (n) => `Dec 12 2026 10:31 FROM: ACME LTD +91 22 1234 5678 TO: 1800 PAGE: 00${n}`)), 'ocr');
+  assert.equal(await startMode('ocr', false, await stampedScan(6, (n) => (n === 1 ? 'ACME-000123' : null))), 'ocr');
+});
+
+test('how much text a page needs: a sparse page leans to OCR, CJK characters count as words', async () => {
+  // A page of a few CJK sentences, and pages with only a slide title, as PDF.js items.
+  const pages = (texts: string[]) => ({ numPages: texts.length, getPage: async (n: number) => ({ getTextContent: async () => ({ items: [{ str: texts[n - 1] }, { str: ' ', hasEOL: true }] }) }) });
+  const cjk = '本報告は第三四半期の売上と費用の推移をまとめたものです。売上は前年同期比四パーセント増加しました。';
+  assert.equal(await modeForNewFile('ocr', pages([cjk, cjk, cjk])), 'text-layer');
+  // A sparse text PDF (slide titles) is read with the kept OCR mode, which still reads its words.
+  assert.equal(await modeForNewFile('ocr', pages(['Quarterly review', 'Revenue up 4%', 'Next steps'])), 'ocr');
+  assert.equal(await modeForNewFile('ocr', pages(['x'.repeat(99), 'x'.repeat(99)])), 'ocr');
+  assert.equal(await modeForNewFile('ocr', pages(['x'.repeat(100), 'x'.repeat(100)])), 'text-layer');
+});
+
+test('a scan that already has an OCR text layer reads as text', async () => {
+  // A scanner or Acrobat writes the recognised words invisibly (text render mode 3) over each picture.
+  const doc = await PDFDocument.load(await stampedScan(4, () => null));
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const page of doc.getPages()) {
+    page.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
+    PROSE.forEach((line, index) => page.drawText(line, { x: 60, y: 700 - index * 16, size: 12, font }));
+  }
+  assert.equal(await startMode('ocr', false, await doc.save()), 'text-layer');
+});
 
 test('a scan behind a typed cover sheet is still OCR\'d with the kept Scanned pages mode', async () => {
   // Chromium, da7c78d: the cover's words made the whole file "Normal PDF", so the scanned pages
