@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getDropZoneError, registerDropZone, rememberPickedFile, subscribeDropZoneError } from './dropZone';
 import { ErrorText } from './ErrorText';
 import { useOpenedPdf, type OpenedPdfRouteState } from '../../hooks/useOpenedPdf';
+import { takenOpenedPdfState } from '../../services/toolScreenKey';
 import { Button, cx } from './Primitives';
 import { useHaptics } from '../../hooks/useWorkspaceRuntime';
 import { takeHandedDrop, useFileDrop } from '../../hooks/useFileDrop';
@@ -96,7 +97,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       // Consume history too: this upload surface remounts when the reader closes a document.
       navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
         replace: true,
-        state: { ...routeState, useOpenedPdf: false },
+        state: takenOpenedPdfState({ ...routeState }),
       });
       rememberPickedFile(location.pathname, [openedPdf.file]);
       onFilesSelected([openedPdf.file]);

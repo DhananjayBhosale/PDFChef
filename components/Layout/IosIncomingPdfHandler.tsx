@@ -5,6 +5,7 @@ import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { t } from '../../services/i18n/core';
 import { useI18n } from '../../services/i18n/react';
 import { beginIncomingFile } from '../../services/incomingFileFlow';
+import { handOverOpenedPdf } from '../../services/toolScreenKey';
 
 /** Continues an iOS Open-In document only when the native reader chose a web tool. */
 export const IosIncomingPdfHandler = () => {
@@ -32,7 +33,7 @@ export const IosIncomingPdfHandler = () => {
         if (toolPath === '/view') {
           navigate('/view');
         } else {
-          navigate(toolPath, { state: { useOpenedPdf: true, openedPdfId: opened.id } });
+          navigate(toolPath, handOverOpenedPdf(window.location.pathname, toolPath, opened.id));
         }
       } finally {
         done();

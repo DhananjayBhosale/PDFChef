@@ -46,7 +46,8 @@ test('a loaded file is guarded by the browser\'s own leave prompt, with no strin
 test('item 2: one blocker asks on Back as the links do, and not after a save', () => {
   const screen = read('components/Tool/ToolScreen.tsx');
   assert.equal(screen.match(/useBlocker\(/g)?.length, 1);
-  assert.match(screen, /if \(currentLocation\.pathname === nextLocation\.pathname\) return false;/);
+  // The same screen (same path and handed-over file) never asks; see tests/ui/sameToolHandoff.test.ts.
+  assert.match(screen, /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
   assert.match(screen, /historyAction === NavigationType\.Replace && nextLocation\.pathname === '\/'/);
   assert.match(screen, /return asks && wouldLose\(\);/);
   assert.match(screen, /getStripSaved/);

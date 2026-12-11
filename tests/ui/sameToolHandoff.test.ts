@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { toolScreenKey } from '../../services/toolScreenKey.ts';
+import { handOverOpenedPdf, sameToolScreen, takenOpenedPdfState, toolScreenKey } from '../../services/toolScreenKey.ts';
 
 /**
  * iPhone 18 Pro Max, 12 Dec 2026 (twice): Extract Text open on file A; file B shared into PDF Chef
@@ -16,32 +16,54 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 test('a different file handed to the open tool starts that tool again', () => {
-  const a = toolScreenKey('/ocr', { useOpenedPdf: true, openedPdfId: 'file-a' });
-  const b = toolScreenKey('/ocr', { useOpenedPdf: true, openedPdfId: 'file-b' });
-  assert.notEqual(a, b, 'file B must not land on the screen that holds file A');
-  assert.notEqual(toolScreenKey('/ocr', null), b, 'a tool opened without a file, then handed one, starts again');
+  const onA = { pathname: '/ocr', state: takenOpenedPdfState({ useOpenedPdf: true, openedPdfId: 'file-a' }) };
+  const handB = handOverOpenedPdf('/ocr', '/ocr', 'file-b');
+  const onB = { pathname: '/ocr', state: handB.state };
+  assert.equal(sameToolScreen(onA, onB), false, 'file B must not land on the screen that holds file A');
+  assert.equal(sameToolScreen({ pathname: '/ocr', state: null }, onB), false, 'a tool opened without a file, then handed one, starts again');
 });
 
-test('taking the handed-over file does not start the tool again', () => {
-  // FileUpload replaces the route state with { ...routeState, useOpenedPdf: false } once it takes the file.
-  const handed = toolScreenKey('/split', { useOpenedPdf: true, openedPdfId: 'file-b' });
-  const taken = toolScreenKey('/split', { useOpenedPdf: false, openedPdfId: 'file-b' });
-  assert.equal(taken, handed);
-  assert.match(read('components/UI/FileUpload.tsx'), /state: \{ \.\.\.routeState, useOpenedPdf: false \}/);
+test('taking the handed-over file keeps the same screen', () => {
+  const handed = handOverOpenedPdf('/view', '/split', 'file-b').state;
+  const taken = takenOpenedPdfState({ ...handed });
+  assert.equal(taken.useOpenedPdf, false);
+  assert.equal(taken.openedPdfId, 'file-b');
+  assert.equal(toolScreenKey('/split', taken), toolScreenKey('/split', handed));
+});
+
+test('a handoff to the tool that is already open replaces its entry, so Back leaves the tool', () => {
+  assert.equal(handOverOpenedPdf('/ocr', '/ocr', 'file-b').replace, true);
+  assert.equal(handOverOpenedPdf('/', '/ocr', 'file-b').replace, false);
+  assert.equal(handOverOpenedPdf('/split', '/ocr', 'file-b').replace, false);
+});
+
+test('Back from a handed-over file to the old screen of the same tool is a way out (the tool asks)', () => {
+  // ToolScreen's blocker lets only the same screen through without asking.
+  const before = { pathname: '/ocr', state: { useOpenedPdf: false, openedPdfId: 'file-a' } };
+  const after = { pathname: '/ocr', state: { useOpenedPdf: false, openedPdfId: 'file-b' } };
+  assert.equal(sameToolScreen(after, before), false);
+  assert.equal(sameToolScreen(after, { pathname: '/ocr', state: null }), false);
 });
 
 test('screens without a handed-over file keep the path as their key', () => {
   assert.equal(toolScreenKey('/compress', null), '/compress');
   assert.equal(toolScreenKey('/compress', undefined), '/compress');
   assert.equal(toolScreenKey('/compress', { useOpenedPdf: false }), '/compress');
-  assert.equal(toolScreenKey('/compress', { openedPdfId: '' }), '/compress');
+  assert.equal(toolScreenKey('/compress', { useOpenedPdf: true, openedPdfId: '' }), '/compress');
   assert.equal(toolScreenKey('/compress', 'not-an-object'), '/compress');
   assert.notEqual(toolScreenKey('/compress', null), toolScreenKey('/split', null));
 });
 
-test('the route screen uses the key, and both apps hand files over with an id', () => {
+test('the reader keeps swapping its file in place (Open PDF from a result is not a handoff)', () => {
+  const resultInReader = { openTools: false, openedPdfId: 'result-1', leavesWork: true };
+  assert.equal(toolScreenKey('/view', resultInReader), '/view');
+});
+
+test('the route screen, the result strip, focus and both share handlers use the key', () => {
   assert.match(read('App.tsx'), /<div key=\{toolScreenKey\(location\.pathname, location\.state\)\} className="chef-enter flex-1">/);
-  assert.doesNotMatch(read('App.tsx'), /<div key=\{location\.pathname\} className="chef-enter/);
-  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\(toolPath, \{ state: \{ useOpenedPdf: true, openedPdfId: opened\.id \} \}\)/);
-  assert.match(read('components/Layout/AndroidIncomingPdfHandler.tsx'), /navigate\(path, \{ state: \{ useOpenedPdf: true, openedPdfId: opened\.id \} \}\)/);
+  assert.match(read('components/UI/OutputCenter.tsx'), /\}, \[abandonPendingSave, screenKey\]\);/);
+  assert.match(read('components/Tool/ToolScreen.tsx'), /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
+  assert.match(read('components/UI/FileUpload.tsx'), /state: takenOpenedPdfState\(\{ \.\.\.routeState \}\)/);
+  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\(toolPath, handOverOpenedPdf\(window\.location\.pathname, toolPath, opened\.id\)\)/);
+  assert.match(read('components/Layout/AndroidIncomingPdfHandler.tsx'), /navigate\(path, handOverOpenedPdf\(window\.location\.pathname, path, opened\.id\)\)/);
 });

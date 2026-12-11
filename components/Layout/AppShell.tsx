@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate, useNavigationType, type Naviga
 import { ChevronLeft, Download, History, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { mobileAppLinks } from '../../services/mobileAppWelcome';
+import { toolScreenKey } from '../../services/toolScreenKey';
 import { TAB_ENTRY, rememberHistoryEntry, returnToTools } from './navigationHistory';
 import { tools } from '../Tools/toolCatalog';
 import { ToolTop } from '../Tool/ToolTop';
@@ -384,6 +385,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   useI18n();
   const location = useLocation();
   const path = location.pathname;
+  // A file handed to the open tool starts a new screen on the same path (services/toolScreenKey).
+  const screenKey = toolScreenKey(path, location.state);
   const mainRef = useRef<HTMLElement>(null);
 
   useVisualViewportInsets();
@@ -415,10 +418,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   // keyboard user lands where a sighted user's eyes land, not where they were.
   // Not on the first load: there the page starts at its top, so the first Tab is
   // "Skip to content" (T-16). Tools home puts back its own scroll position.
-  const shownPathRef = useRef(path);
+  const shownPathRef = useRef(screenKey);
   useEffect(() => {
-    if (shownPathRef.current === path) return;
-    shownPathRef.current = path;
+    if (shownPathRef.current === screenKey) return;
+    shownPathRef.current = screenKey;
     // On a tablet or desktop a tool screen's content start, past its header (research r2,
     // desktop-03): it is named by the screen, and Shift+Tab still reaches the header. A screen
     // that is still loading moves focus there itself once it arrives (ToolScreen).
@@ -427,7 +430,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       : null;
     (start ?? mainRef.current)?.focus({ preventScroll: true });
     if (path !== '/') window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [path]);
+  }, [path, screenKey]);
 
   // A page behind Settings names itself in its own heading (B-024). Once that heading scrolls
   // under the sticky header, the header shows the page's name, so a title is always in view

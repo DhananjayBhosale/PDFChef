@@ -8,6 +8,7 @@ import { AndroidDocumentsClient, isAndroidDocumentsAvailable, type IncomingPdfRe
 import { openIncomingAndroidPdf } from '../../services/platform/android/openIncomingPdf';
 import { announceRecordsChanged } from '../../services/workspace';
 import { beginIncomingFile } from '../../services/incomingFileFlow';
+import { handOverOpenedPdf } from '../../services/toolScreenKey';
 
 /** 'failed' is a copy that arrived but would not open; the rest are files Android refused. */
 type IncomingNotice = 'failed' | IncomingPdfRejection;
@@ -51,7 +52,7 @@ export const AndroidIncomingPdfHandler = () => {
           await openIncomingAndroidPdf(platform, ref, toolPath, (file, path) => {
             if (disposed) return;
             const opened = openFile.current(file);
-            navigate(path, { state: { useOpenedPdf: true, openedPdfId: opened.id } });
+            navigate(path, handOverOpenedPdf(window.location.pathname, path, opened.id));
           });
         } catch {
           if (!disposed) setNotice('failed');
