@@ -27,6 +27,7 @@ import { OUTPUT_NOTE_EVENT, setStripInSlot, setStripNote, setStripSaved, takeOut
 import { SOURCE_PART, sameWork, subscribeWork, workPart, workSignature, type WorkSnapshot } from './workSignature';
 import { tools } from '../Tools/toolCatalog';
 import { MiddleName } from './MiddleName';
+import { isNewFileOnSameTool, toolScreenKey } from '../../services/toolScreenKey';
 // The result's pages over the tool (Open PDF on a tool screen), loaded only when asked for.
 const PDFPreviewModal = React.lazy(() => import('./PDFPreviewModal').then((module) => ({ default: module.PDFPreviewModal })));
 
@@ -43,6 +44,8 @@ export const OutputCenter: React.FC = () => {
   const haptic = useHaptics();
   const navigate = useNavigate();
   const location = useLocation();
+  // A file handed to the open tool is a new screen: the last file's result must not stay on its strip.
+  const screenKey = toolScreenKey(location.pathname, location.state);
   const { setOpenedPdfFile } = useOpenedPdf();
   const { access, runWithExportAccess, cancelPendingExport } = useMonetization();
 
@@ -322,13 +325,22 @@ export const OutputCenter: React.FC = () => {
 
   // A failed save must remain retryable across navigation until dismissed, and a result saved
   // nowhere must not vanish because the person went back to Tools.
+  const shownScreenRef = useRef({ key: screenKey, path: location.pathname });
   useEffect(() => {
     const keep = Boolean(recordRef.current?.deliveryIssue) || unsavedRef.current;
     if (!keep) abandonPendingSave();
     setRecord(current => keep ? current : null);
     setMoreOpen(false);
     setRenameOpen(false);
-  }, [abandonPendingSave, location.pathname]);
+    // A new file handed to the same tool: a result kept from the last file is that file's, so it
+    // shows as "Earlier result" and never as the new file's own.
+    const shown = shownScreenRef.current;
+    if (keep && isNewFileOnSameTool(shown, { key: screenKey, path: location.pathname })) {
+      if (workBaseRef.current) workBaseRef.current.touched = true;
+      setStale(true);
+    }
+    shownScreenRef.current = { key: screenKey, path: location.pathname };
+  }, [abandonPendingSave, screenKey, location.pathname]);
 
   const typed = name.trim() || record?.filename?.trim() || t("use-workspace-runtime.untitled.document.9f6d7c");
   const mimeType = record?.mimeType || record?.blob?.type || FALLBACK_MIME_TYPE;

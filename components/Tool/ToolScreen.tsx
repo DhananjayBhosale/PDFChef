@@ -13,6 +13,7 @@ import { SOURCE_PART, setWorkPart } from '../UI/workSignature';
 import { activeLeaveGuard, leaveGuarded, useDiscardPrompt } from '../../hooks/useConfirmDiscard';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
 import { shouldWarnForBytes } from '../../services/workspace';
+import { sameToolScreen } from '../../services/toolScreenKey';
 import { NavigationType, useBlocker, useLocation, type BlockerFunction } from 'react-router-dom';
 
 type BlockerArgs = Parameters<BlockerFunction>[0];
@@ -240,7 +241,9 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation, historyAction }: BlockerArgs) => {
     if (leaving.current) return false;
     if (leaveGuarded()) return true;
-    if (currentLocation.pathname === nextLocation.pathname) return false;
+    // A file handed to this tool starts a new screen on the same path; Back from it asks like any
+    // other way out (taking the file keeps the same screen, see services/toolScreenKey).
+    if (sameToolScreen(currentLocation, nextLocation)) return false;
     // Back and Forward, a replace with Home (the Android Back from a tool that is the first entry goes
     // there by replacing it) and a push that says it leaves the work (Open PDF from the result
     // sheet) ask by the same rule (fix review, finding 7). Links ask before they navigate.
