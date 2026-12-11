@@ -17,7 +17,7 @@ import {
   type CompressionLevel,
   type CompressionSizeMeasurement,
 } from './pdfCompressionConfig';
-import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
+import { positionedTextItemsToWordTargets, sortForReading } from './pdfTextLineGrouping';
 import { pageTextFromItems } from './pdfPageText.ts';
 import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
@@ -597,16 +597,9 @@ export const getPageSelectableTextLines = async (
         ] as [number, number, number, number],
       };
     })
-    .filter(Boolean)
-    .sort((a: any, b: any) => {
-      const verticalDelta = a.top - b.top;
-      if (Math.abs(verticalDelta) <= Math.max(a.height, b.height) * 0.5) {
-        return a.left - b.left;
-      }
-      return verticalDelta;
-    });
+    .filter(Boolean);
 
-  return positionedTextItemsToWordTargets(positionedItems).map((word) => {
+  return positionedTextItemsToWordTargets(sortForReading(positionedItems)).map((word) => {
     const corners = [
       viewport.convertToPdfPoint(word.left, word.top),
       viewport.convertToPdfPoint(word.left + word.width, word.top),
