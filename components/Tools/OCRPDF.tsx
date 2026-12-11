@@ -721,7 +721,7 @@ export const OCRPDF: React.FC = () => {
               <p className="font-bold">{status.error ? t("ocrpdf.extraction.failed.ed874a") : t("ocrpdf.extraction.cancelled.ea6842")}</p>
               <p className="mt-1 leading-relaxed">{status.error ? <ErrorText text={status.error} /> : status.message}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void runExtraction(file)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
                 <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
               </div>
             </div>

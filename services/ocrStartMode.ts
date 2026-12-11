@@ -26,5 +26,12 @@ export const pdfHasTextLayer = async (pdfDoc: WordsSource): Promise<boolean> => 
  * which are read on every page (iPhone, Dec 2026: a 500-page text PDF was OCR'd on 5 pages after
  * one scan). A kept "Normal PDF" is left alone: a scan read that way already offers OCR.
  */
-export const modeForNewFile = async (kept: ExtractionMode, pdfDoc: WordsSource): Promise<ExtractionMode> =>
-  kept === 'ocr' && await pdfHasTextLayer(pdfDoc) ? 'text-layer' : kept;
+export const modeForNewFile = async (kept: ExtractionMode, pdfDoc: WordsSource): Promise<ExtractionMode> => {
+  if (kept !== 'ocr') return kept;
+  try {
+    return await pdfHasTextLayer(pdfDoc) ? 'text-layer' : kept;
+  } catch {
+    // Pages whose words cannot be read are read by OCR, as before.
+    return kept;
+  }
+};

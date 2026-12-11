@@ -77,11 +77,19 @@ test('a text PDF whose first page has no words still counts as text', async () =
   assert.equal(await withPdfJs(await textPdf(1, true), pdfHasTextLayer), false);
 });
 
+test('a PDF whose first pages cannot be read for words keeps the kept mode', async () => {
+  const broken = { numPages: 2, getPage: async () => { throw new Error('bad page'); } };
+  assert.equal(await modeForNewFile('ocr', broken), 'ocr');
+  assert.equal(await modeForNewFile('text-layer', broken), 'text-layer');
+});
+
 test('Extract Text follows the file unless the mode or page count was chosen for it', () => {
   const source = read('components/Tools/OCRPDF.tsx');
   // Choosing a file passes whether the person chose the mode on this picker.
   assert.match(between(source, 'const handleFilesSelected', 'const cancelExtraction'),
     /runExtraction\(nextFile, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)/);
+  // So does "Try again" after a failed or cancelled first read.
+  assert.match(source, /onClick=\{\(\) => void runExtraction\(file, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)\}/);
   // The kept OCR mode gives way to the file's stored words before any OCR starts, and is updated.
   const run = between(source, 'const runExtraction', 'const handleFilesSelected');
   assert.match(run, /if \(followFile && extractionMode === 'ocr'\) \{[\s\S]*?modeForNewFile\(extractionMode, openedDoc\)[\s\S]*?setMode\(extractionMode\);[\s\S]*?\}\s*if \(extractionMode === 'ocr'\)/);
