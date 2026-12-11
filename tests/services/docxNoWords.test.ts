@@ -85,17 +85,19 @@ test('an owner-password-only file with object streams and no words says it has n
   blank.addPage([300, 300]);
   blank.addPage([300, 300]).drawRectangle({ x: 20, y: 20, width: 100, height: 50, color: rgb(0.2, 0.4, 0.8) });
   const saved = await blank.save({ useObjectStreams: true });
-  for (const encrypt of [['', 'owner', '256'], ['', 'owner', '128', '--use-aes=y']]) {
-    const locked = new Uint8Array(await qpdf(saved, ['--encrypt', ...encrypt, '--']));
+  for (const encrypt of [['', 'owner', '256'], ['', 'owner', '128', '--use-aes=y'], ['--linearize', '', 'owner', '256']]) {
+    const args = encrypt[0] === '--linearize' ? ['--linearize', '--encrypt', ...encrypt.slice(1)] : ['--encrypt', ...encrypt];
+    const locked = new Uint8Array(await qpdf(saved, [...args, '--']));
     assert.match(latin(locked), /\/ObjStm/);
     assert.equal(await reasonFor(locked), 'pdfto-word.noWords', encrypt.join(' '));
   }
-  // A damaged unencrypted file is still unreadable (above); so is an owner-only file whose readable
-  // page tree counts other pages than PDF.js showed.
+  // Without object streams too. pdf-lib may read only part of an encrypted page tree (an incremental
+  // update outside the object stream), so a page count that differs from PDF.js's is not damage there.
   const flatLocked = new Uint8Array(await qpdf(await blank.save({ useObjectStreams: false }), ['--encrypt', '', 'owner', '256', '--']));
   assert.equal(await reasonFor(flatLocked), 'pdfto-word.noWords');
   const { drawn } = await pdfJsPages(flatLocked);
-  assert.equal((await noWordsReason(flatLocked, drawn.slice(1))).translationKey, 'error.pdfUnreadable');
+  assert.equal((await noWordsReason(flatLocked, drawn.slice(1))).translationKey, 'pdfto-word.noWords');
+  // A damaged unencrypted file is still unreadable (above).
 });
 
 test('the refusal is a translated message told apart by its key, not by its English text', () => {
