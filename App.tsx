@@ -1,6 +1,6 @@
 import { t } from './services/i18n/core';
 import { useI18n } from './services/i18n/react';
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/Layout/AppShell';
@@ -23,6 +23,7 @@ import { Onboarding } from './components/UI/Onboarding';
 import { MobileAppWelcome } from './components/UI/MobileAppWelcome';
 import { isMobileAppWelcomeRoute, mobileAppWelcomeDismissedKey, smartphonePlatform, welcomeThisSession } from './services/mobileAppWelcome';
 import { getWorkspaceSettings, rememberToolUse } from './services/workspace';
+import { INCOMING_FILE_SETTLE_MS, beginIncomingFile, firstRunSheetMayShow, incomingFileOpening, subscribeIncomingFile } from './services/incomingFileFlow';
 
 const MergePDF = React.lazy(() => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF })));
 const ViewPDF = React.lazy(() => import('./components/Tools/ViewPDF').then((module) => ({ default: module.ViewPDF })));
@@ -178,13 +179,28 @@ const AppContent = () => {
     if (!showMobileAppWelcome) rememberToolUse(location.pathname);
   }, [location.pathname, showMobileAppWelcome]);
 
-  // "Before you start" on the website waits for Home, and never stacks on another dialog: a visitor
-  // who came to a tool gets the tool (overnight 2026-11-24, Q6). The apps show it as before.
-  const [onboardingHere, setOnboardingHere] = useState(() => Capacitor.isNativePlatform());
+  // "Before you start" waits for Home, and never stacks on another dialog: a visitor who came to a
+  // tool gets the tool (overnight 2026-11-24, Q6). In the apps it also waits while a PDF shared into
+  // the app is being opened, and shows once the person is back on Home (owner, 11 Dec 2026).
+  const incomingFile = useSyncExternalStore(subscribeIncomingFile, incomingFileOpening);
   useEffect(() => {
-    if (Capacitor.isNativePlatform()) return;
-    setOnboardingHere(location.pathname === '/' && !document.querySelector('[role="dialog"]'));
-  }, [location.pathname]);
+    if (!Capacitor.isNativePlatform()) return undefined;
+    const done = beginIncomingFile();
+    const timer = window.setTimeout(done, INCOMING_FILE_SETTLE_MS);
+    return () => {
+      window.clearTimeout(timer);
+      done();
+    };
+  }, []);
+  const [onboardingHere, setOnboardingHere] = useState(false);
+  useEffect(() => {
+    setOnboardingHere((shown) => firstRunSheetMayShow({
+      pathname: location.pathname,
+      incomingFile,
+      otherDialogOpen: Boolean(document.querySelector('[role="dialog"]')),
+      shown,
+    }));
+  }, [location.pathname, incomingFile]);
 
   useEffect(() => {
     const applyFont = () => {

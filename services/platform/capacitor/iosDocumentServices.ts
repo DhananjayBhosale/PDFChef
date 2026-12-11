@@ -1,5 +1,6 @@
 import { LocalizedError } from '../../i18n/errors.ts';
 import { subscribeNativeLanguage, t } from '../../i18n/core.ts';
+import { beginIncomingFile } from '../../incomingFileFlow.ts';
 import type {
   ApplicationMetadata,
   DurableDocumentRef,
@@ -373,34 +374,40 @@ export const createIOSWorkspacePlatform = (
 
   const pendingImportRegistration = pendingImports.start(async imports => {
     for (const imported of imports) {
-      const document = imported.document;
-      // Opening a PDF the app already keeps hands back that document, so its Recent row
-      // moves to the top instead of a second row appearing.
-      const kept = (await recent.list()).find(value => value.documentRef === document.ref);
-      const entry = kept
-        ? { ...kept, createdAt: now() }
-        : freshEntry(document, `import-${document.ref}`, document.retainedAt ?? now());
-      await recent.save(entry);
-      // The file is now in Recent. Acknowledge it before the reader opens: the reader
-      // stays up until the user closes it, and if iOS ends the app meanwhile an
-      // unacknowledged import would reopen on every launch.
-      await bridge.acknowledgePendingImports([document.ref]).catch(() => undefined);
-      // A warm Open-In arrives while Recent may already be on screen.
-      if (typeof window !== 'undefined') announceRecordsChanged();
-      const record = { entry, document, available: true };
-      if (pdfReader.isEligible(document)) {
-        try {
-          const result = await openImportedReader(document);
-          if (result.action === 'tool') {
-            await publishPdfHandoff({ record, toolPath: result.toolPath }).catch(() => undefined);
+      // "Before you start" waits until this file has left the reader: closed, or open in a tool.
+      const done = beginIncomingFile();
+      try {
+        const document = imported.document;
+        // Opening a PDF the app already keeps hands back that document, so its Recent row
+        // moves to the top instead of a second row appearing.
+        const kept = (await recent.list()).find(value => value.documentRef === document.ref);
+        const entry = kept
+          ? { ...kept, createdAt: now() }
+          : freshEntry(document, `import-${document.ref}`, document.retainedAt ?? now());
+        await recent.save(entry);
+        // The file is now in Recent. Acknowledge it before the reader opens: the reader
+        // stays up until the user closes it, and if iOS ends the app meanwhile an
+        // unacknowledged import would reopen on every launch.
+        await bridge.acknowledgePendingImports([document.ref]).catch(() => undefined);
+        // A warm Open-In arrives while Recent may already be on screen.
+        if (typeof window !== 'undefined') announceRecordsChanged();
+        const record = { entry, document, available: true };
+        if (pdfReader.isEligible(document)) {
+          try {
+            const result = await openImportedReader(document);
+            if (result.action === 'tool') {
+              await publishPdfHandoff({ record, toolPath: result.toolPath }).catch(() => undefined);
+            }
+            continue;
+          } catch {
+            // A native launch failure falls back to the existing web reader.
           }
-          continue;
-        } catch {
-          // A native launch failure falls back to the existing web reader.
         }
+        // A failed continuation is re-queued for retry and must not skip later imports.
+        await publishPdfHandoff({ record, toolPath: '/view' }).catch(() => undefined);
+      } finally {
+        done();
       }
-      // A failed continuation is re-queued for retry and must not skip later imports.
-      await publishPdfHandoff({ record, toolPath: '/view' }).catch(() => undefined);
     }
   });
   let stopPendingImports: (() => Promise<void>) | null = null;
