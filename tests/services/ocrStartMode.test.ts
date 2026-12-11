@@ -118,6 +118,17 @@ test('a scan with a line typed onto every page is still OCR\'d with the kept Sca
   assert.equal(await startMode('ocr', false, await stampedScan(6, (n) => (n === 1 ? 'ACME-000123' : null))), 'ocr');
 });
 
+test('how much text a page needs: a sparse page leans to OCR, CJK characters count as words', async () => {
+  // A page of a few CJK sentences, and pages with only a slide title, as PDF.js items.
+  const pages = (texts: string[]) => ({ numPages: texts.length, getPage: async (n: number) => ({ getTextContent: async () => ({ items: [{ str: texts[n - 1] }, { str: ' ', hasEOL: true }] }) }) });
+  const cjk = '本報告は第三四半期の売上と費用の推移をまとめたものです。売上は前年同期比四パーセント増加しました。';
+  assert.equal(await modeForNewFile('ocr', pages([cjk, cjk, cjk])), 'text-layer');
+  // A sparse text PDF (slide titles) is read with the kept OCR mode, which still reads its words.
+  assert.equal(await modeForNewFile('ocr', pages(['Quarterly review', 'Revenue up 4%', 'Next steps'])), 'ocr');
+  assert.equal(await modeForNewFile('ocr', pages(['x'.repeat(99), 'x'.repeat(99)])), 'ocr');
+  assert.equal(await modeForNewFile('ocr', pages(['x'.repeat(100), 'x'.repeat(100)])), 'text-layer');
+});
+
 test('a scan that already has an OCR text layer reads as text', async () => {
   // A scanner or Acrobat writes the recognised words invisibly (text render mode 3) over each picture.
   const doc = await PDFDocument.load(await stampedScan(4, () => null));

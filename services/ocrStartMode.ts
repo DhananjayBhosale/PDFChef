@@ -11,11 +11,21 @@ interface WordsSource {
 const PAGES_TO_CHECK = 10;
 
 /**
- * Characters (not counting spaces) a page needs to count as carrying text. A text page has hundreds;
- * a stamp typed onto a scan has a line at most: "Page 3 of 6", a Bates number, an e-sign envelope ID,
- * a fax header (independent review FE-MB-3).
+ * Characters (not counting spaces) a page needs to count as carrying text. A page of running text has
+ * hundreds; a stamp typed onto a scan has a line at most: "Page 3 of 6", a Bates number, an e-sign
+ * envelope ID, a fax header (independent review FE-MB-3). A sparse text page (a slide, a title page)
+ * can fall below it too; when most of the first pages do, the kept OCR mode stays (see below).
  */
 const WORDED_PAGE_CHARACTERS = 100;
+
+/** Chinese, Japanese and Korean characters: one carries about a word, so each counts as three. */
+const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
+
+const pageCharacters = (items: ReadonlyArray<{ str?: unknown }>) => items.reduce((count, item) => {
+  if (typeof item.str !== 'string') return count;
+  const text = item.str.replace(/\s+/g, '');
+  return count + text.length + 2 * (text.match(CJK)?.length ?? 0);
+}, 0);
 
 /**
  * Whether most of the PDF's first pages carry text. A text PDF has text on nearly every page; a scan
@@ -29,8 +39,7 @@ export const pdfHasTextLayer = async (pdfDoc: WordsSource): Promise<boolean> => 
   let withWords = 0;
   for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
     const { items } = await (await pdfDoc.getPage(pageNumber)).getTextContent();
-    const characters = items.reduce((count, item) => count + (typeof item.str === 'string' ? item.str.replace(/\s+/g, '').length : 0), 0);
-    if (characters >= WORDED_PAGE_CHARACTERS) withWords += 1;
+    if (pageCharacters(items) >= WORDED_PAGE_CHARACTERS) withWords += 1;
     if (withWords * 2 > pages) return true;
     if ((withWords + pages - pageNumber) * 2 <= pages) return false;
   }
