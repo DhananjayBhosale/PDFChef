@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFPageTree, PDFRef } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFPageTree, PDFRef, PDFStream, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { loadPdfLib, prunePageTree } from '../../services/pdfPageTree.ts';
 
@@ -188,4 +188,47 @@ test('a file with no catalog or no page tree is refused as unreadable; an untype
     const saved = await edited.save();
     assert.deepEqual(await pdfJsTexts(saved), ['Page 1 Stamp 1'], `${name}: the page is kept and edited`);
   }
+});
+
+// Corpus run, Dec 2026 (page-contents-not-stream): Header and footer, Watermark, Page numbers, Sign and
+// Edit failed with "Contents.push is not a function" on a page whose /Contents is a dictionary.
+test('a page whose /Contents is not a stream or an array can be drawn on, as PDF.js shows it empty', async () => {
+  const source = await PDFDocument.create();
+  source.addPage([300, 300]);
+  source.addPage([300, 300]).drawText('Kept', { x: 20, y: 20 });
+  for (const value of [source.context.obj({ Not: 'AStream' }), PDFNumber.of(7)]) {
+    source.getPage(0).node.set(PDFName.of('Contents'), source.context.register(value));
+    const bytes = await source.save();
+    const doc = await loadPdfLib(bytes);
+    for (const page of doc.getPages()) page.drawText('Added', { x: 20, y: 200 });
+    assert.deepEqual(await pdfJsTexts(await doc.save()), ['Added', 'Kept Added']);
+  }
+});
+
+// Review, Dec 2026: the fix above also removed a content stream that pdf-lib could not parse (a stream
+// dictionary with "/Foo --1", which PDF.js reads as -1), so Rotate, Merge or a drawing tool blanked
+// a page that PDF.js shows with its text.
+test('a page whose content stream pdf-lib cannot parse keeps its text, and a tool can still draw on it', async () => {
+  const source = await PDFDocument.create();
+  const page = source.addPage([300, 300]);
+  page.drawText('Kept', { x: 20, y: 20 });
+  const ref = (page.node.Contents() as PDFArray).get(0) as PDFRef;
+  (source.context.lookup(ref) as PDFStream).dict.set(PDFName.of('Fooo'), PDFNumber.of(11));
+  page.node.set(PDFName.of('Contents'), ref);
+  const text = latin(await source.save());
+  assert.ok(text.includes('/Fooo 11'));
+  const damaged = bytesOf(text.replace('/Fooo 11', '/Foo --1'));
+  assert.deepEqual(await pdfJsTexts(damaged.slice()), ['Kept'], 'PDF.js reads the damaged stream');
+
+  const rotated = await loadPdfLib(damaged);
+  rotated.getPage(0).setRotation(degrees(90));
+  assert.deepEqual(await pdfJsTexts(await rotated.save()), ['Kept'], 'Rotate');
+
+  const merged = await PDFDocument.create();
+  for (const copied of await merged.copyPages(await loadPdfLib(damaged), [0])) merged.addPage(copied);
+  assert.deepEqual(await pdfJsTexts(await merged.save()), ['Kept'], 'Merge');
+
+  const drawn = await loadPdfLib(damaged);
+  drawn.getPage(0).drawText('Added', { x: 20, y: 200 });
+  assert.deepEqual(await pdfJsTexts(await drawn.save()), ['Kept Added'], 'a drawing tool');
 });

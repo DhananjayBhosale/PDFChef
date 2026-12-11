@@ -150,7 +150,7 @@ const routeMeta: Record<string, RouteMeta> = {
   },
   '/extract-images': {
     get title() { return t("route-seo.extract.images.from.pdf.pdf.chef.b0ea47"); },
-    get description() { return t("route-seo.find.embedded.images.in.pdf.files.and.225edc"); },
+    get description() { return t("route-seo.embeddedImagesJpegOrPng"); },
   },
   '/sanitize': {
     get title() { return t("route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab"); },

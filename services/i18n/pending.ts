@@ -13,4 +13,12 @@ import type { TranslationKey } from './core.ts';
  */
 export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<TranslationKey>([
   'error.pdfTooLargeForQpdf',
+  'pdf-advanced-tools.embeddedImagesJpegOrPng',
+  'route-seo.embeddedImagesJpegOrPng',
+  'sentence.pdfToImage.embeddedJpegOrPng',
+  'sentence.pdfToImage.embeddedOneJpeg',
+  'sentence.pdfToImage.embeddedNoneJpegOrPng',
+  'pdfto-image.originalJpeg',
+  'pdfto-word.scanned',
+  'pdfto-word.noWords',
 ]);

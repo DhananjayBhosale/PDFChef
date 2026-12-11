@@ -6,7 +6,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { addHeaderFooterToPDF, cropPDFMargins, extractEmbeddedImagesFromPDF, findBlankPages, getPdfPagePreviews, loadDisposablePDFDocument, loadJSZip, loadPDFDocument, readHiddenInfo, removeBlankPagesFromPDF, removePDFAnnotations, removePDFMetadata, renderPageAsImage, sanitizePDF, type EmbeddedPdfImageAsset, type HeaderFooterOptions } from '../../services/pdfLazy';
+import { storedZip } from '../../services/storedZip';
+import { addHeaderFooterToPDF, cropPDFMargins, extractEmbeddedImagesFromPDF, findBlankPages, getPdfPagePreviews, loadDisposablePDFDocument, loadPDFDocument, readHiddenInfo, removeBlankPagesFromPDF, removePDFAnnotations, removePDFMetadata, renderPageAsImage, sanitizePDF, type EmbeddedPdfImageAsset, type HeaderFooterOptions } from '../../services/pdfLazy';
 import { headerFooterFontSize, headerFooterLines, interpolateHeaderFooterText } from '../../services/headerFooterText';
 import { PAGE_NUMBER_FORMAT_PRESETS } from '../../services/androidParity';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
@@ -1385,6 +1386,7 @@ export const ExtractImagesPDF: React.FC = () => {
       let extracted: EmbeddedPdfImageAsset[];
       try {
         extracted = await extractEmbeddedImagesFromPDF(pdfDoc, {
+          file: selected.file,
           onProgress: (current, total) => {
             setStatus({ isProcessing: true, progress: Math.round((current / total) * 90), message: t("pdf-advanced-tools.scanning.page.of.0f093b", { v0: current, v1: total }) });
           },
@@ -1432,14 +1434,13 @@ export const ExtractImagesPDF: React.FC = () => {
     if (!operationId) return;
     setStatus({ isProcessing: true, progress: 90, message: t("pdf-advanced-tools.packing.images.e1a3a2") });
     try {
-      const zip = new (await loadJSZip())();
-      images.forEach((image, index) => {
-        zip.file(`image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.png`, image.blob);
-      });
-      const blob = await zip.generateAsync({ type: 'blob' }, (metadata) => {
+      const blob = await storedZip(images.map((image, index) => ({
+        name: `image-${String(index + 1).padStart(2, '0')}-pages-${image.pageNumbers.join('-')}.${image.extension}`,
+        blob: image.blob,
+      })), (done, total) => {
         setStatus({
           isProcessing: true,
-          progress: 90 + Math.round(metadata.percent / 10),
+          progress: 90 + Math.round((done / total) * 10),
           message: t("pdf-advanced-tools.packing.images.e1a3a2"),
         });
       });
@@ -1475,7 +1476,7 @@ export const ExtractImagesPDF: React.FC = () => {
   return (
     <FileToolScreen
       title={t("pdf-advanced-tools.extract.images.6a8eaf")}
-      statement="pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4"
+      statement="pdf-advanced-tools.embeddedImagesJpegOrPng"
       uploadLabel={t("pdf-advanced-tools.choose.a.pdf.to.extract.images.7201bd")}
       file={file}
       status={status}
@@ -1508,7 +1509,7 @@ export const ExtractImagesPDF: React.FC = () => {
                   const operationId = imageOperationIdRef.current;
                   if (!operationId) return;
                   const download = async () => {
-                    downloadBlob(image.blob, `image-${index + 1}.png`, 'image/png', { operationId });
+                    downloadBlob(image.blob, `image-${index + 1}.${image.extension}`, image.blob.type, { operationId });
                   };
                   if (imageGrantRef.current !== 'preview-only') {
                     void download();

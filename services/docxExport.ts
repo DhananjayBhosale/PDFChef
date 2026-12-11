@@ -1,11 +1,13 @@
 import { LocalizedError } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import JSZip from 'jszip';
+import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { loadPDFDocument } from './pdfBrowser';
 
-import { DOCX_MIME_TYPE, NO_EXTRACTABLE_TEXT_MESSAGE } from './docxConstants';
+import { DOCX_MIME_TYPE } from './docxConstants';
+import { noWordsReason, type WordlessPage } from './docxNoWords';
 
-export { DOCX_MIME_TYPE, NO_EXTRACTABLE_TEXT_MESSAGE };
+export { DOCX_MIME_TYPE };
 
 
 const CONTENT_TYPES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -100,6 +102,21 @@ export const extractPageTextForExport = async (
   return pages;
 };
 
+const PICTURE_OPS = new Set([OPS.paintImageXObject, OPS.paintImageXObjectRepeat, OPS.paintInlineImageXObject, OPS.paintInlineImageXObjectGroup]);
+
+/** A scan, a damaged file or a file with no words: each page's drawing, up to the first picture. */
+const noWordsError = async (file: File) => {
+  const pdf = await loadPDFDocument(file);
+  const drawn: WordlessPage[] = [];
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const { fnArray } = await (await pdf.getPage(pageNumber)).getOperatorList();
+    const picture = fnArray.some((fn: number) => PICTURE_OPS.has(fn));
+    drawn.push({ operators: fnArray.length, picture });
+    if (picture) break;
+  }
+  return noWordsReason(new Uint8Array(await file.arrayBuffer()), drawn);
+};
+
 /**
  * Browser equivalent of the Android `PdfToDocToolProcessor`: export the existing text
  * layer to DOCX. It does no optical recognition, so a scan has nothing to export.
@@ -111,7 +128,7 @@ export const convertPDFToDocx = async (
   const pages = await extractPageTextForExport(file, onProgress);
 
   if (pages.length === 0) throw new LocalizedError("docx-export.selected.pdf.has.no.pages.3882f9");
-  if (!pages.some((page) => page.trim().length > 0)) throw new Error(NO_EXTRACTABLE_TEXT_MESSAGE);
+  if (!pages.some((page) => page.trim().length > 0)) throw await noWordsError(file);
 
   return buildDocxBlob(pages);
 };

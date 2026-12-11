@@ -365,7 +365,6 @@
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "從 PDF 移除空白頁 | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "透過本機處理偵測幾乎空白的 PDF 頁面並匯出清理後的複本。",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "從 PDF 擷取影像 | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "尋找 PDF 檔案中的內嵌影像，並將其打包為 ZIP 封存檔以 PNG 檔案下載。",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "淨化 PDF - 清除隱藏資料 | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "在瀏覽器中單次執行注重隱私的處理流程，清除 PDF 中的中繼資料與註解。",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "批次 PDF 處理 - 隱私安全的批次工具 | PDF Chef",
@@ -927,7 +926,6 @@
     "other": "已建立包含 {count} 張圖片的 {v0}。"
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "擷取圖片",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "內嵌圖片會匯出為 PNG。",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "圖片預覽已就緒。解鎖以下載此圖片。",
   "pdf-advanced-tools.extracted.image.a40163": "已擷取圖片 {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "尋找與取代",
@@ -2449,5 +2447,13 @@
   "native-document.storage-full": "此裝置的可用空間不足。請釋放一些空間，然後再試一次。",
   "native-document.too-large": "此檔案對此裝置來說太大。請改用較小的檔案。",
   "native-document.failed": "操作未成功。請再試一次。",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
+  "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
+  "pdfto-image.originalJpeg": "original JPEG"
 }

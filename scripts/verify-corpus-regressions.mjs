@@ -5,6 +5,7 @@
 //   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:corpus-regressions [-- --only compare-open-errors]
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
@@ -132,6 +133,92 @@ const runQpdfTool = async (browser, route, file, password = 'corpus-open') => {
 };
 
 const checks = {
+  /**
+   * A file locked by a security handler other than the standard password one (enc-unknown-filter):
+   * no password opens it, and Protect showed its generic line. It is now a file that could not be read.
+   */
+  async 'unknown-security-handler'(browser) {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 200]);
+    const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    const locked = text.replace(/trailer\s*<</, `trailer\n<< /Encrypt << /Filter /AcmeSecure /V 1 /R 2 /Length 40 /P -4 /O <${'00'.repeat(32)}> /U <${'00'.repeat(32)}> >> /ID [<${'00'.repeat(16)}> <${'00'.repeat(16)}>]`);
+    const file = path.join(os.tmpdir(), `pdfchef-acme-lock-${process.pid}.pdf`);
+    await fs.writeFile(file, Buffer.from(locked, 'latin1'));
+    try {
+      const { saved, alert } = await runQpdfTool(browser, '/protect', file);
+      assert.equal(saved, false, 'saved');
+      assert.match(alert, /could not be read/, `Protect said "${alert}"`);
+    } finally {
+      await fs.rm(file, { force: true });
+    }
+  },
+
+  /**
+   * PDF to Word called every file with no readable words a scan, in English in every language:
+   * also damaged files whose pages PDF.js could not read (delobj-*-page). A damaged file now gets
+   * the damaged-file message the other tools use; a scan keeps its refusal.
+   */
+  async 'pdf-to-word-damaged-not-scan'(browser) {
+    const doc = await PDFDocument.load(await fs.readFile(corpus('plain-6p')), { updateMetadata: false });
+    const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+    const page = [...text.matchAll(/\n(\d+) 0 obj([\s\S]*?)endobj/g)].find((m) => /\/Type\s*\/Page\b(?!s)/.test(m[0]));
+    const damaged = path.join(os.tmpdir(), `pdfchef-delobj-page-${process.pid}.pdf`);
+    await fs.writeFile(damaged, Buffer.from(text.slice(0, page.index) + text.slice(page.index + page[0].length), 'latin1'));
+    try {
+      for (const [file, words] of [[damaged, /could not be read/], [corpus('scanned-2p'), /is a scan/]]) {
+        const { context, page: tab } = await open(browser, '/pdf-to-word');
+        try {
+          await tab.locator('input[type=file]').first().setInputFiles(file);
+          const run = tab.locator('button[data-run]:visible').first();
+          await run.and(tab.locator(':enabled')).waitFor({ timeout: 30_000 });
+          await run.click();
+          const alert = tab.getByRole('alert').first();
+          await alert.waitFor({ timeout: 30_000 });
+          assert.match(await alert.innerText(), words, path.basename(file));
+        } finally { await context.close(); }
+      }
+    } finally {
+      await fs.rm(damaged, { force: true });
+    }
+  },
+
+  /**
+   * Extract Images decoded every photo and encoded it again as PNG, all held in memory before
+   * zipping: a 279 MB photo PDF made a 1.78 GB ZIP. A plain JPEG is now saved as its original
+   * bytes (.jpg), and the browser still opens it at its own size.
+   */
+  async 'extract-images-keeps-jpeg'(browser) {
+    const photos = await Promise.all(['wide', 'tall'].map((name) => fs.readFile(path.join(root, `tests/fixtures/photos/${name}.jpg`))));
+    const doc = await PDFDocument.create();
+    for (const photo of photos) {
+      const image = await doc.embedJpg(photo);
+      doc.addPage([300, 300]).drawImage(image, { x: 10, y: 10, width: image.width * 4, height: image.height * 4 });
+    }
+    const file = path.join(os.tmpdir(), `pdfchef-photos-${process.pid}.pdf`);
+    await fs.writeFile(file, await doc.save());
+    const { context, page } = await open(browser, '/extract-images');
+    try {
+      await page.locator('input[type=file]').first().setInputFiles(file);
+      const run = page.locator('button[data-run]:visible', { hasText: 'Download all images' }).first();
+      await run.and(page.locator(':enabled')).waitFor({ timeout: 30_000 });
+      const download = page.waitForEvent('download', { timeout: 30_000 });
+      await run.click();
+      const zip = await JSZip.loadAsync(await fs.readFile(await (await download).path()), { checkCRC32: true });
+      const names = Object.keys(zip.files).sort();
+      assert.deepEqual(names, ['image-01-pages-1.jpg', 'image-02-pages-2.jpg'], `saved ${names.join(', ')}`);
+      const saved = await Promise.all(names.map((name) => zip.file(name).async('nodebuffer')));
+      saved.forEach((bytes, index) => assert.ok(bytes.equals(photos[index]), `${names[index]} is not the original JPEG (${bytes.length} bytes, original ${photos[index].length})`));
+      const opened = await page.evaluate(async (files) => Promise.all(files.map(async (base64) => {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
+        return [bitmap.width, bitmap.height];
+      })), saved.map((bytes) => bytes.toString('base64')));
+      assert.deepEqual(opened, [[40, 20], [20, 40]]);
+    } finally {
+      await context.close();
+      await fs.rm(file, { force: true });
+    }
+  },
+
   /** Compare: a file that does not open is named under its own box, and stays there when the other box is filled. */
   async 'compare-open-errors'(browser) {
     const { context, page } = await open(browser, '/compare');

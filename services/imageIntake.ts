@@ -37,6 +37,8 @@ const ascii = (bytes: Uint8Array, at: number, length: number) => String.fromChar
 export interface JpegFrame extends ImageDimensions {
   /** C0 baseline, C1 extended, C2 progressive; the rest are kinds few readers decode. */
   marker: number;
+  /** Bits per sample: 8, or 12 in an extended JPEG that most viewers cannot open. */
+  precision: number;
   components: number;
 }
 
@@ -51,7 +53,7 @@ export const readJpegFrame = (bytes: Uint8Array): JpegFrame | null => {
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
     // Start of frame, any kind; C4, C8 and CC share the range but are other tables.
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { marker, width: u16be(bytes, at + 7), height: u16be(bytes, at + 5), components: bytes[at + 9] };
+      return { marker, precision: bytes[at + 4], width: u16be(bytes, at + 7), height: u16be(bytes, at + 5), components: bytes[at + 9] };
     }
     if (marker === 0xd9 || marker === 0xda) return null;
     at += 2 + u16be(bytes, at + 2);

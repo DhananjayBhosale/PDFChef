@@ -43,10 +43,10 @@ test('a picture size is read from the file header, for every format a phone pick
   assert.equal(readImageDimensions(bytes('not a picture at all, just some text')), null);
 });
 
-test('a JPEG frame is found after the EXIF block, with its kind and colour channels', () => {
+test('a JPEG frame is found after the EXIF block, with its kind, precision and colour channels', () => {
   const photo = new Uint8Array(readFileSync(new URL('../fixtures/photos/wide.jpg', import.meta.url)));
-  assert.deepEqual(readJpegFrame(photo), { marker: 0xc0, width: 40, height: 20, components: 3 });
-  assert.deepEqual(readJpegFrame(cameraJpeg(30_000, 20_000)), { marker: 0xc2, width: 30_000, height: 20_000, components: 3 });
+  assert.deepEqual(readJpegFrame(photo), { marker: 0xc0, precision: 8, width: 40, height: 20, components: 3 });
+  assert.deepEqual(readJpegFrame(cameraJpeg(30_000, 20_000)), { marker: 0xc2, precision: 8, width: 30_000, height: 20_000, components: 3 });
   assert.deepEqual(readImageDimensions(cameraJpeg(30_000, 20_000)), { width: 30_000, height: 20_000 });
   // Cut off before the frame header: no size rather than a wrong one.
   assert.equal(readJpegFrame(cameraJpeg(30_000, 20_000).slice(0, 1000)), null);

@@ -76,6 +76,9 @@ export function classifyPdfError(error: unknown): PdfProblem | null {
   // Damage met after the file opened: pdf-lib's parser and object checks (class names are minified in
   // the built app), and pdf.js's page tree checks.
   if (/^Failed to parse (number|PDF object|invalid PDF object|PDF stream|PDF literal string)\b|^Expected instance of \w+, but got instance of \w+$|^Parser stalled$|^Did not find expected keyword|^Expected next byte to be|^Missing catalog \(ref=|due to corrupt page tree|Page dictionary kid reference points to wrong type of object|Pages tree contains circular reference/.test(text)) return 'unreadable';
+  // pdf.js's parser on a damaged object or cross-reference table, and on a file locked by a security
+  // handler other than the standard password one, which no password opens (corpus run, Dec 2026).
+  if (/^Illegal character: \d+$|^Bad \(uncompressed\) XRef entry|^unknown encryption method$/.test(text)) return 'unreadable';
   return null;
 }
 

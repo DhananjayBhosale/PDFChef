@@ -5,8 +5,9 @@ import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
 import { loadPdfLib } from './pdfPageTree';
+import { createOriginalJpegReader } from './embeddedJpeg';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
-import { isSRGBProfile } from './iccProfile';
+import { pdfColourChannels } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
 import {
   getAdaptiveConfig,
@@ -509,6 +510,8 @@ export interface EmbeddedPdfImageAsset {
   byteSize: number;
   pageNumbers: number[];
   source: 'xobject' | 'inline';
+  /** 'jpg' for a photo saved as its original JPEG bytes, 'png' for a picture PDF.js decoded. */
+  extension: 'jpg' | 'png';
 }
 
 export { getPdfFormFields } from './pdfFormFields';
@@ -871,12 +874,22 @@ const exportEmbeddedImageAsPng = async (image: any) => {
   };
 };
 
+/**
+ * Every picture the pages draw, once each. With `file` (the PDF that `pdfDoc` was opened from), a
+ * photo stored as a plain JPEG is kept as its original bytes instead of being encoded again as PNG.
+ */
 export const extractEmbeddedImagesFromPDF = async (
   pdfDoc: any,
-  options?: { onProgress?: (currentPage: number, totalPages: number) => void },
+  options?: { onProgress?: (currentPage: number, totalPages: number) => void; file?: Blob },
 ): Promise<EmbeddedPdfImageAsset[]> => {
   const imagesByHash = new Map<string, EmbeddedPdfImageAsset>();
   const totalPages = pdfDoc.numPages || 0;
+  const file = options?.file;
+  const originalJpeg = file
+    ? createOriginalJpegReader(async () => PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false }))
+    : null;
+  // A JPEG already kept, by PDF.js's reference: drawn again on another page, it is the same picture.
+  const keptJpegs = new Map<string, string>();
 
   for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
     options?.onProgress?.(pageIndex + 1, totalPages);
@@ -925,9 +938,19 @@ export const extractEmbeddedImagesFromPDF = async (
       }
 
       try {
-        const { blob, width, height } = await exportEmbeddedImageAsPng(imageObject);
-        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const ref: string | null = typeof imageObject.ref === 'string' ? imageObject.ref : null;
+        const kept = ref ? imagesByHash.get(keptJpegs.get(ref) ?? '') : undefined;
+        if (kept) {
+          if (!kept.pageNumbers.includes(pageIndex + 1)) kept.pageNumbers.push(pageIndex + 1);
+          continue;
+        }
+        const jpeg = originalJpeg && ref ? await originalJpeg(ref) : null;
+        const { blob, width, height } = jpeg
+          ? { blob: new Blob([jpeg], { type: 'image/jpeg' }), width: imageObject.width, height: imageObject.height }
+          : await exportEmbeddedImageAsPng(imageObject);
+        const bytes = jpeg ?? new Uint8Array(await blob.arrayBuffer());
         const imageHash = `${width}x${height}-${hashUint8(bytes)}`;
+        if (jpeg && ref) keptJpegs.set(ref, imageHash);
         const existing = imagesByHash.get(imageHash);
 
         if (existing) {
@@ -948,10 +971,19 @@ export const extractEmbeddedImagesFromPDF = async (
           byteSize: blob.size,
           pageNumbers: [pageIndex + 1],
           source,
+          extension: jpeg ? 'jpg' : 'png',
         });
       } catch (error) {
         console.error('Failed to export embedded image', error);
       }
+    }
+
+    // The page's decoded pictures are no longer needed once each is a file; without this, every
+    // picture of the PDF stayed decoded in memory until the end.
+    try {
+      page.cleanup();
+    } catch {
+      // A page with nothing cached is already where this wants it.
     }
 
     if ((pageIndex + 1) % 2 === 0) {
@@ -1116,37 +1148,8 @@ export const generatePreviewPair = async (
   };
 };
 
-const srgbProfiles = new WeakMap<PDFRawStream, boolean>();
-
-/**
- * Gray or RGB, including RGB tagged with an embedded sRGB profile, the form most phones and
- * PDF writers use. The canvas works in sRGB, so any other profile (Display P3, Adobe RGB,
- * gray) would shift its colours; those, CMYK, indexed and Lab are left alone.
- */
-const imageChannels = (dictionary: PDFDict): 1 | 3 | null => {
-  const colorSpace = dictionary.lookup(PDFName.of('ColorSpace'));
-  if (colorSpace instanceof PDFName) {
-    const value = colorSpace.toString();
-    return value === '/DeviceGray' ? 1 : value === '/DeviceRGB' ? 3 : null;
-  }
-  if (!(colorSpace instanceof PDFArray) || colorSpace.size() !== 2
-    || colorSpace.lookup(0)?.toString() !== '/ICCBased') return null;
-  const profile = colorSpace.lookup(1);
-  if (!(profile instanceof PDFRawStream)) return null;
-  // Read N first: CMYK profiles can be megabytes and are never used here.
-  const components = profile.dict.lookup(PDFName.of('N'));
-  if (!(components instanceof PDFNumber) || components.asNumber() !== 3) return null;
-  let srgb = srgbProfiles.get(profile);
-  if (srgb === undefined) {
-    try {
-      srgb = isSRGBProfile(decodePDFRawStream(profile).decode());
-    } catch {
-      srgb = false;
-    }
-    srgbProfiles.set(profile, srgb);
-  }
-  return srgb ? 3 : null;
-};
+/** Gray or RGB (see `pdfColourChannels`): the canvas re-encodes those without shifting colours. */
+const imageChannels = (dictionary: PDFDict): 1 | 3 | null => pdfColourChannels(dictionary.lookup(PDFName.of('ColorSpace')));
 
 /** Re-encode ordinary opaque image objects without touching text, forms, or drawings. */
 const recompressSelectableImages = async (

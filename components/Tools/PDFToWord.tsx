@@ -8,7 +8,7 @@ import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { convertPDFToDocx } from '../../services/pdfLazy';
-import { DOCX_MIME_TYPE, NO_EXTRACTABLE_TEXT_MESSAGE } from '../../services/docxConstants';
+import { DOCX_MIME_TYPE, isNoWordsRefusal } from '../../services/docxConstants';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 
@@ -21,6 +21,8 @@ export const PDFToWord: React.FC = () => {
   const [file, setFile] = useState<PDFFile | null>(null);
   useReleasePdfDocument(file?.file);
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  // The PDF has no words to convert: a refusal with its own title, told apart by its message key.
+  const [refusal, setRefusal] = useState(false);
   const activeRun = useRef(0);
   // A file with no PDF header is refused when chosen: one line, and Choose another file in place of
   // Convert, rather than "That did not work" and Try again after a run.
@@ -52,6 +54,7 @@ export const PDFToWord: React.FC = () => {
     if (!file) return;
     const runId = activeRun.current + 1;
     activeRun.current = runId;
+    setRefusal(false);
     setStatus({ isProcessing: true, progress: 5, message: t("pdfto-word.opening.pdf.070f6c") });
 
     try {
@@ -67,6 +70,7 @@ export const PDFToWord: React.FC = () => {
       setStatus({ isProcessing: false, progress: 100, message: t("pdfto-word.word.document.ready.a23679") });
     } catch (error) {
       if (activeRun.current !== runId || isAbortError(error)) return;
+      setRefusal(isNoWordsRefusal(error));
       setStatus({
         isProcessing: false,
         progress: 0,
@@ -89,7 +93,6 @@ export const PDFToWord: React.FC = () => {
     setStatus(idleStatus());
   };
 
-  const refusal = status.error === NO_EXTRACTABLE_TEXT_MESSAGE;
   const title = t("pdfto-word.pdf.to.word.1a1bff");
 
   return (

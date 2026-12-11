@@ -365,7 +365,6 @@
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "Hapus Halaman Kosong dari PDF | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Deteksi halaman PDF yang sebagian besar kosong dan ekspor salinan bersih dengan pemrosesan lokal.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "Ekstrak Gambar dari PDF | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "Temukan gambar tersemat dalam file PDF dan unduh sebagai file PNG dalam arsip ZIP.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "Sanitasi PDF - Bersihkan Data Tersembunyi | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Bersihkan metadata dan anotasi dari PDF dalam satu langkah di browser yang berfokus pada privasi.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "Pemrosesan PDF Massal - Alat Massal Privat | PDF Chef",
@@ -927,7 +926,6 @@
     "other": "Berhasil membuat {v0} dengan {count} gambar."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Ekstrak Gambar",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "Gambar tersemat diekspor sebagai PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Pratinjau gambar siap. Aktifkan Pro untuk mengunduh gambar ini.",
   "pdf-advanced-tools.extracted.image.a40163": "Gambar yang diekstrak {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Cari dan ganti",
@@ -2449,5 +2447,13 @@
   "native-document.storage-full": "Ruang kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.",
   "native-document.too-large": "File ini terlalu besar untuk perangkat ini. Coba file yang lebih kecil.",
   "native-document.failed": "Tidak berhasil. Coba lagi.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
+  "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
+  "pdfto-image.originalJpeg": "original JPEG"
 }

@@ -371,7 +371,6 @@
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "Remover páginas em branco do PDF | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Detecte páginas de PDF quase vazias e exporte uma cópia limpa com processamento local.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "Extrair imagens de PDF | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "Encontre imagens incorporadas em arquivos PDF e baixe-as como arquivos PNG em um arquivo ZIP.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "Sanitizar PDF - Limpar dados ocultos | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Limpe metadados e anotações de PDFs em uma única etapa no navegador focada na privacidade.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "Processamento de PDF em lote - Ferramentas privadas em massa | PDF Chef",
@@ -963,7 +962,6 @@
     "other": "{v0} criado com {count} imagens."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Extrair imagens",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "As imagens incorporadas são exportadas como PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Prévia da imagem pronta. Desbloqueie para baixar esta imagem.",
   "pdf-advanced-tools.extracted.image.a40163": "Imagem extraída {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Localizar e substituir",
@@ -2643,5 +2641,13 @@
   "native-document.storage-full": "Não há espaço livre suficiente neste dispositivo. Libere espaço e tente novamente.",
   "native-document.too-large": "Este arquivo é grande demais para este dispositivo. Tente um arquivo menor.",
   "native-document.failed": "Não deu certo. Tente novamente.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
+  "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
+  "pdfto-image.originalJpeg": "original JPEG"
 }

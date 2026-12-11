@@ -369,7 +369,6 @@
   "route-seo.remove.blank.pages.from.pdf.pdf.chef.bf1b58": "PDF'den Boş Sayfaları Kaldırma | PDF Chef",
   "route-seo.detect.mostly.empty.pdf.pages.and.export.e35113": "Çoğunlukla boş olan PDF sayfalarını algılayın ve yerel işlemeyle temizlenmiş bir kopyayı dışa aktarın.",
   "route-seo.extract.images.from.pdf.pdf.chef.b0ea47": "PDF'den Görüntüleri Ayıklama | PDF Chef",
-  "route-seo.find.embedded.images.in.pdf.files.and.225edc": "PDF dosyalarındaki gömülü görüntüleri bulun ve bunları bir ZIP arşivinde PNG dosyaları olarak indirin.",
   "route-seo.sanitize.pdf.clean.hidden.data.pdf.chef.7144ab": "PDF Temizleme - Gizli Verileri Temizleyin | PDF Chef",
   "route-seo.clean.metadata.and.annotations.from.pdfs.in.92ed55": "Gizlilik odaklı tek bir tarayıcı geçişinde PDF'lerdeki meta verileri ve ek açıklamaları temizleyin.",
   "route-seo.batch.pdf.processing.private.bulk.tools.pdf.28b30b": "Toplu PDF İşleme - Gizliliğinizi Koruyan Toplu Araçlar | PDF Chef",
@@ -958,7 +957,6 @@
     "other": "{count} görsel içeren {v0} oluşturuldu."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Görselleri Çıkar",
-  "pdf-advanced-tools.embedded.images.are.exported.as.png.f1bce4": "Gömülü görseller PNG olarak dışa aktarılır.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Görsel önizlemesi hazır. Bu görseli indirmek için Pro erişimini etkinleştirin.",
   "pdf-advanced-tools.extracted.image.a40163": "Ayıklanan görsel: {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Bul ve değiştir",
@@ -2546,5 +2544,13 @@
   "native-document.storage-full": "Bu cihazda yeterli boş alan yok. Biraz yer açın ve tekrar deneyin.",
   "native-document.too-large": "Bu dosya bu cihaz için çok büyük. Daha küçük bir dosya deneyin.",
   "native-document.failed": "İşlem başarısız oldu. Tekrar deneyin.",
-  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one."
+  "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
+  "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
+  "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
+  "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
+  "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
+  "pdfto-image.originalJpeg": "original JPEG"
 }
