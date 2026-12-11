@@ -24,6 +24,7 @@ import { MobileAppWelcome } from './components/UI/MobileAppWelcome';
 import { isMobileAppWelcomeRoute, mobileAppWelcomeDismissedKey, smartphonePlatform, welcomeThisSession } from './services/mobileAppWelcome';
 import { getWorkspaceSettings, rememberToolUse } from './services/workspace';
 import { INCOMING_FILE_SETTLE_MS, beginIncomingFile, firstRunSheetMayShow, incomingFileOpening, subscribeIncomingFile } from './services/incomingFileFlow';
+import { toolScreenKey } from './services/toolScreenKey';
 
 const MergePDF = React.lazy(() => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF })));
 const ViewPDF = React.lazy(() => import('./components/Tools/ViewPDF').then((module) => ({ default: module.ViewPDF })));
@@ -86,7 +87,7 @@ const AppRoutes = () => {
   const location = useLocation();
 
   return (
-    <div key={location.pathname} className="chef-enter flex-1">
+    <div key={toolScreenKey(location.pathname, location.state)} className="chef-enter flex-1">
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>
             <Route path="/" element={<Dashboard />} />
