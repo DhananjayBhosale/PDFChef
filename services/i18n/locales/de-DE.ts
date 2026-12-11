@@ -823,7 +823,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Schnell. Funktioniert, wenn das PDF bereits echten Text enthält. Ein Scan liefert kein Ergebnis.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Langsamer. Liest den Text aus einem Bild der Seite. Nur Englisch, und es passieren Fehler, prüfen Sie es also genau.",
   "ocrpdf.how.many.pages.to.read.36331f": "Wie viele Seiten sollen gelesen werden",
-  "ocrpdf.cancel.extraction.8f2c87": "Extraktion abbrechen",
   "ocrpdf.cancel.19766e": "Abbrechen",
   "ocrpdf.extraction.failed.ed874a": "Extraktion fehlgeschlagen",
   "ocrpdf.extraction.cancelled.ea6842": "Extraktion abgebrochen",

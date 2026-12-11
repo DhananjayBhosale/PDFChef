@@ -804,7 +804,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "高速。PDFにすでにテキスト情報が含まれている場合に機能します。スキャン画像からは取得できません。",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "低速。ページ画像から文字を読み取ります。英語のみ対応しており、誤認識が発生する場合があるため確認してください。",
   "ocrpdf.how.many.pages.to.read.36331f": "読み取るページ数",
-  "ocrpdf.cancel.extraction.8f2c87": "抽出をキャンセル",
   "ocrpdf.cancel.19766e": "キャンセル",
   "ocrpdf.extraction.failed.ed874a": "抽出に失敗しました",
   "ocrpdf.extraction.cancelled.ea6842": "抽出がキャンセルされました",

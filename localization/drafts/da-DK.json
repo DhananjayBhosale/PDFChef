@@ -819,7 +819,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Hurtig. Fungerer, når PDF-filen allerede indeholder tekst. En scanning giver intet resultat.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Langsommere. Læser ordene fra et billede af siden. Kun engelsk, og der kan opstå fejl, så læs det igennem.",
   "ocrpdf.how.many.pages.to.read.36331f": "Hvor mange sider skal læses",
-  "ocrpdf.cancel.extraction.8f2c87": "Annuller udtrækning",
   "ocrpdf.cancel.19766e": "Annuller",
   "ocrpdf.extraction.failed.ed874a": "Udtrækning mislykkedes",
   "ocrpdf.extraction.cancelled.ea6842": "Udtrækning annulleret",

@@ -870,7 +870,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Быстро. Работает, если в PDF уже есть настоящий текст. Из скана ничего не получится.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Медленнее. Распознаёт текст по изображению страницы. Только английский язык, возможны ошибки, поэтому перечитайте результат.",
   "ocrpdf.how.many.pages.to.read.36331f": "Сколько страниц прочитать",
-  "ocrpdf.cancel.extraction.8f2c87": "Отменить извлечение",
   "ocrpdf.cancel.19766e": "Отмена",
   "ocrpdf.extraction.failed.ed874a": "Не удалось извлечь текст",
   "ocrpdf.extraction.cancelled.ea6842": "Извлечение отменено",

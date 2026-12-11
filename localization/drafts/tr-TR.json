@@ -832,7 +832,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Hızlıdır. PDF zaten metin içeriyorsa çalışır; taranmış sayfalardan metin çıkaramaz.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Daha yavaş. Sözcükleri sayfa resminden okur. Yalnızca İngilizce desteklenir ve hatalar yapabilir, bu nedenle tekrar okuyun.",
   "ocrpdf.how.many.pages.to.read.36331f": "Kaç sayfa okunacak",
-  "ocrpdf.cancel.extraction.8f2c87": "Ayıklamayı iptal et",
   "ocrpdf.cancel.19766e": "İptal",
   "ocrpdf.extraction.failed.ed874a": "Ayıklama başarısız oldu",
   "ocrpdf.extraction.cancelled.ea6842": "Ayıklama iptal edildi",

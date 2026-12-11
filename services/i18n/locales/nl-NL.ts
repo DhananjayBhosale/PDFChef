@@ -823,7 +823,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Snel. Werkt wanneer de PDF al echte woorden bevat. Een scan levert niets op.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Langzamer. Leest de woorden van een afbeelding van de pagina. Alleen Engels, en er worden fouten gemaakt, dus lees het na.",
   "ocrpdf.how.many.pages.to.read.36331f": "Aantal te lezen pagina's",
-  "ocrpdf.cancel.extraction.8f2c87": "Extractie annuleren",
   "ocrpdf.cancel.19766e": "Annuleren",
   "ocrpdf.extraction.failed.ed874a": "Extractie mislukt",
   "ocrpdf.extraction.cancelled.ea6842": "Extractie geannuleerd",

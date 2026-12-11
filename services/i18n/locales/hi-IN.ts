@@ -823,7 +823,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "तेज़। तब काम करता है जब PDF में पहले से असली शब्द हों। स्कैन से कुछ भी नहीं मिलता।",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "धीमा। पेज की तस्वीर से शब्द पढ़ता है। केवल अंग्रेज़ी, और इसमें गलतियां हो सकती हैं, इसलिए इसे दोबारा पढ़ लें।",
   "ocrpdf.how.many.pages.to.read.36331f": "कितने पेज पढ़ने हैं",
-  "ocrpdf.cancel.extraction.8f2c87": "एक्सट्रैक्शन रद्द करें",
   "ocrpdf.cancel.19766e": "रद्द करें",
   "ocrpdf.extraction.failed.ed874a": "एक्सट्रैक्शन विफल रहा",
   "ocrpdf.extraction.cancelled.ea6842": "निकालना रद्द किया गया",

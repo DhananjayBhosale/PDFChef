@@ -834,7 +834,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Rápido. Funciona quando o PDF já contém palavras reais. Uma digitalização não retorna nada.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Mais lento. Lê as palavras de uma imagem da página. Apenas em inglês e comete erros, portanto revise.",
   "ocrpdf.how.many.pages.to.read.36331f": "Quantas páginas ler",
-  "ocrpdf.cancel.extraction.8f2c87": "Cancelar extração",
   "ocrpdf.cancel.19766e": "Cancelar",
   "ocrpdf.extraction.failed.ed874a": "Falha na extração",
   "ocrpdf.extraction.cancelled.ea6842": "Extração cancelada",

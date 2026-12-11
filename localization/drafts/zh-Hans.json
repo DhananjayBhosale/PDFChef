@@ -804,7 +804,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "速度快。适用于 PDF 本身已包含真实文字的情况。扫描件无法提取出任何内容。",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "速度较慢。识别页面图像中的文字。仅支持英文，且可能会有错误，请仔细核对。",
   "ocrpdf.how.many.pages.to.read.36331f": "要读取多少页",
-  "ocrpdf.cancel.extraction.8f2c87": "取消提取",
   "ocrpdf.cancel.19766e": "取消",
   "ocrpdf.extraction.failed.ed874a": "提取失败",
   "ocrpdf.extraction.cancelled.ea6842": "已取消提取",
