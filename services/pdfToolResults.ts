@@ -19,9 +19,31 @@ export const compareExtractedPageText = (left: string, right: string): 'matches'
 
 /** Selection targets are words, not lines. Reassemble nearby words before copying/exporting. */
 export const textFromSelectionTargets = (
-  words: ReadonlyArray<{ text: string; left: number; top: number; width: number; height: number }>,
+  words: ReadonlyArray<{ text: string; left: number; top: number; width: number; height: number; readingTurn?: number }>,
 ): string => {
-  return groupPositionedTextItems(words.map((word) => ({
+  // On a page whose text runs sideways or upside down on screen (/Rotate), the words are put back
+  // upright first, so lines are read along the text and not across it.
+  const turn = words.find((word) => word.readingTurn)?.readingTurn ?? 0;
+  const radians = (turn * Math.PI) / 180;
+  const along = [Math.cos(radians), Math.sin(radians)];
+  const across = [-Math.sin(radians), Math.cos(radians)];
+  const upright = words.map((word) => {
+    if (!turn) return word;
+    const corners = [[word.left, word.top], [word.left + word.width, word.top], [word.left, word.top + word.height], [word.left + word.width, word.top + word.height]];
+    const xs = corners.map(([x, y]) => x * along[0] + y * along[1]);
+    const ys = corners.map(([x, y]) => x * across[0] + y * across[1]);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    return { text: word.text, left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+  });
+  // Upright words arrive in reading order already; turned ones are ordered the same way here.
+  if (turn) {
+    upright.sort((a, b) => {
+      const verticalDelta = a.top - b.top;
+      return Math.abs(verticalDelta) <= Math.max(a.height, b.height) * 0.5 ? a.left - b.left : verticalDelta;
+    });
+  }
+  return groupPositionedTextItems(upright.map((word) => ({
     text: `${word.text.trim()} `,
     left: word.left,
     top: word.top,
