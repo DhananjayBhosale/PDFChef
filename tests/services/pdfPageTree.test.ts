@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFPageTree, PDFRef, PDFStream, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { LocalizedError, classifyPdfError } from '../../services/i18n/errors.ts';
 import { loadPdfLib, prunePageTree } from '../../services/pdfPageTree.ts';
+import { qpdf } from '../../scripts/pdf-corpus/qpdf-node.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -188,6 +190,69 @@ test('a file with no catalog or no page tree is refused as unreadable; an untype
     const saved = await edited.save();
     assert.deepEqual(await pdfJsTexts(saved), ['Page 1 Stamp 1'], `${name}: the page is kept and edited`);
   }
+});
+
+/** Two pages saved with object streams (as pdf-lib, qpdf and Acrobat write PDF 1.5+), then encrypted by qpdf. */
+const encryptedWithObjectStreams = async (encrypt: string[]) => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 2; i += 1) doc.addPage([200, 200]).drawText(`Page ${i + 1}`, { x: 20, y: 100 });
+  return new Uint8Array(await qpdf(await doc.save({ useObjectStreams: true }), [...encrypt, '--']));
+};
+const encryptions = [
+  ['AES-256, user and owner password', ['--encrypt', 'user', 'owner', '256']],
+  ['AES-256, owner password only', ['--encrypt', '', 'owner', '256']],
+  ['AES-128, user and owner password', ['--encrypt', 'user', 'owner', '128', '--use-aes=y']],
+  ['AES-128, owner password only', ['--encrypt', '', 'owner', '128', '--use-aes=y']],
+  // Acrobat's "Fast Web View": pdf-lib keeps only the last cross-reference stream's trailer and
+  // loses the first one's /Encrypt, so it calls the file unencrypted.
+  ['linearized, AES-256, owner password only', ['--linearize', '--encrypt', '', 'owner', '256']],
+  ['linearized, AES-128, user and owner password', ['--linearize', '--encrypt', 'user', 'owner', '128', '--use-aes=y']],
+] as const;
+
+/** What getPDFPageCount (services/pdfDocument.ts) answers for these bytes: a count, or its error's class. */
+const pageCountAnswer = async (bytes: Uint8Array) => {
+  try {
+    const pdfDoc = await loadPdfLib(bytes, { ignoreEncryption: true });
+    if (pdfDoc.isEncrypted) throw new LocalizedError('error.pdfLocked');
+    return pdfDoc.getPageCount();
+  } catch (error) {
+    return classifyPdfError(error);
+  }
+};
+
+// Fresh-eyes review PC-3, Dec 2026: a password-protected PDF with object streams (normal for qpdf and
+// Acrobat) keeps its page tree inside an encrypted object stream. The page-tree check refused it as
+// "could not be read" before getPDFPageCount asked isEncrypted, so Split and Extract Pages said
+// "could not be read… try Repair PDF" and Merge no longer marked the row locked.
+test('a password-protected file with object streams is locked, not unreadable', async () => {
+  for (const [name, encrypt] of encryptions) {
+    const bytes = await encryptedWithObjectStreams([...encrypt]);
+    assert.match(latin(bytes), /\/ObjStm/, `${name}: object streams are kept`);
+    const plain = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    assert.throws(() => plain.getPageCount(), undefined, `${name}: pdf-lib cannot read the encrypted page tree`);
+
+    assert.equal(await pageCountAnswer(bytes), 'locked', name);
+    // Every tool, which loads without ignoreEncryption, is refused as locked too.
+    for (const options of [undefined, { ignoreEncryption: true }]) {
+      await assert.rejects(loadPdfLib(bytes, options), (error: unknown) => classifyPdfError(error) === 'locked', name);
+    }
+  }
+  // Without object streams the tree is readable: also locked, as before.
+  const flat = await PDFDocument.create();
+  flat.addPage([200, 200]);
+  const flatLocked = new Uint8Array(await qpdf(await flat.save({ useObjectStreams: false }), ['--encrypt', '', 'owner', '256', '--']));
+  assert.equal(await pageCountAnswer(flatLocked), 'locked');
+  // An unencrypted file with no page tree is still unreadable (above, and here with a name that only
+  // starts with /Encrypt), and a sound one is counted.
+  const noTree = latin(await flat.save({ useObjectStreams: false })).replace(/\/Pages \d+ 0 R/, '/EncryptMetadata 1 0 R');
+  assert.match(noTree, /\/Type \/Catalog[^>]*\/EncryptMetadata 1 0 R/);
+  assert.equal(await pageCountAnswer(bytesOf(noTree)), 'unreadable');
+  const sound = await PDFDocument.create();
+  sound.addPage([200, 200]);
+  assert.equal(await pageCountAnswer(await sound.save()), 1);
+  const source = read('services/pdfDocument.ts');
+  const pageCount = source.slice(source.indexOf('export const getPDFPageCount'), source.indexOf('/** A failure to read'));
+  assert.match(pageCount, /loadPdfLib\(await readFileAsArrayBuffer\(file\), \{ ignoreEncryption: true \}\)[\s\S]*catch[\s\S]*if \(pdfDoc\.isEncrypted\) throw new LocalizedError\('error\.pdfLocked'\)[\s\S]*getPageCount\(\)/, 'pageCountAnswer follows getPDFPageCount');
 });
 
 // Corpus run, Dec 2026 (page-contents-not-stream): Header and footer, Watermark, Page numbers, Sign and
