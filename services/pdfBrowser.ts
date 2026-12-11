@@ -18,6 +18,7 @@ import {
   type CompressionSizeMeasurement,
 } from './pdfCompressionConfig';
 import { positionedTextItemsToWordTargets } from './pdfTextLineGrouping';
+import { pageTextFromItems } from './pdfPageText.ts';
 import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
@@ -1005,7 +1006,7 @@ export const extractTextFromPDF = async (file: File): Promise<string> => {
   for (let i = 1; i <= pdf.numPages; i += 1) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
-    const pageText = textContent.items.map((item: any) => item.str).join(' ');
+    const pageText = pageTextFromItems(textContent.items);
     fullText += `--- Page ${i} ---\n${pageText}\n\n`;
   }
 
