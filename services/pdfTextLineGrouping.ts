@@ -17,6 +17,8 @@ export interface PositionedPdfTextItem {
   };
   /** Unrotated PDF page-space bounds for this exact source item. */
   sourcePdfRect?: [number, number, number, number];
+  /** The item's own quarter turn on screen, set by [sortForReading]; absent when upright. */
+  readingTurn?: 90 | 180 | 270;
 }
 
 export interface PageSelectableTextLine {
@@ -28,8 +30,8 @@ export interface PageSelectableTextLine {
   /** Unrotated PDF page-space bounds: left, bottom, right, top. */
   pdfRect?: [number, number, number, number];
   /**
-   * Which way most of the page's text runs on screen, in clockwise quarter turns from upright: 90
-   * when lines run downwards (a page turned with /Rotate 90). Absent when the text is upright.
+   * Which way this word's text runs on screen, in clockwise quarter turns from upright: 90 when it
+   * runs downwards (a page turned with /Rotate 90, or a sideways table). Absent when upright.
    */
   readingTurn?: 90 | 180 | 270;
   /** PDF.js source run metadata used to preview unchanged text after the edited word. */
@@ -121,34 +123,63 @@ export const groupPositionedTextItems = (
     .filter((line) => line.text);
 };
 
+/** A slant further than this from a quarter turn (a diagonal watermark) is read as upright, on screen. */
+const QUARTER_TURN_SLACK_DEGREES = 15;
+
+/** The quarter turn an item's text runs at on screen, clockwise from upright; 0 when upright or slanted. */
+export const itemReadingTurn = (item: PositionedPdfTextItem): 0 | 90 | 180 | 270 => {
+  if (!item.quad || (item.quad.advanceX === 0 && item.quad.advanceY === 0)) return 0;
+  const degrees = Math.atan2(item.quad.advanceY, item.quad.advanceX) * 180 / Math.PI;
+  const quarter = Math.round(degrees / 90) * 90;
+  if (Math.abs(degrees - quarter) > QUARTER_TURN_SLACK_DEGREES) return 0;
+  return (((quarter % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+};
+
+/** A screen box seen from text turned [turn] degrees: put upright, so its lines run left to right. */
+export const uprightBox = (box: { left: number; top: number; width: number; height: number }, turn: number) => {
+  if (!turn) return box;
+  const radians = (turn * Math.PI) / 180;
+  const along = [Math.cos(radians), Math.sin(radians)];
+  const across = [-Math.sin(radians), Math.cos(radians)];
+  const corners = [[box.left, box.top], [box.left + box.width, box.top], [box.left, box.top + box.height], [box.left + box.width, box.top + box.height]];
+  const xs = corners.map(([x, y]) => x * along[0] + y * along[1]);
+  const ys = corners.map(([x, y]) => x * across[0] + y * across[1]);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+};
+
+const readingOrder = (a: { top: number; left: number; height: number }, b: { top: number; left: number; height: number }) => {
+  const verticalDelta = a.top - b.top;
+  return Math.abs(verticalDelta) <= Math.max(a.height, b.height) * 0.5 ? a.left - b.left : verticalDelta;
+};
+
 /**
- * The way the text runs on screen, snapped to a quarter turn and counted by characters. A page
- * turned with /Rotate draws its upright PDF text sideways or upside down. Upright unless at least
- * three quarters of the characters run another way, so a page that is only partly sideways (a
- * rotated table or label) is read as before.
+ * The page's text items in reading order. Each item reads in its own direction: a page turned with
+ * /Rotate draws its text sideways or upside down on screen, and a page may hold a sideways table or a
+ * stamp upright on a turned page. Items of the direction with the most characters come first, then
+ * each other direction; within a direction, top to bottom and left to right as that text reads. An
+ * all-upright page is ordered exactly as before. Items get their turn in [readingTurn].
  */
-export const dominantReadingTurn = (items: readonly PositionedPdfTextItem[]): 0 | 90 | 180 | 270 => {
+export const sortForReading = (items: PositionedPdfTextItem[]): PositionedPdfTextItem[] => {
+  const turned = items.map((item) => {
+    const turn = itemReadingTurn(item);
+    const box = uprightBox({ left: item.left, top: item.top, width: item.right - item.left, height: item.bottom - item.top }, turn);
+    return { item: turn ? { ...item, readingTurn: turn as 90 | 180 | 270 } : item, turn, box: { ...box, height: turn ? box.height : item.height } };
+  });
   const weight = new Map<number, number>();
-  for (const item of items) {
-    if (!item.quad || (item.quad.advanceX === 0 && item.quad.advanceY === 0)) continue;
-    const degrees = Math.atan2(item.quad.advanceY, item.quad.advanceX) * 180 / Math.PI;
-    const turn = ((Math.round(degrees / 90) * 90) % 360 + 360) % 360;
-    weight.set(turn, (weight.get(turn) ?? 0) + item.text.trim().length);
-  }
-  let best = 0;
-  let bestWeight = weight.get(0) ?? 0;
-  let total = 0;
-  for (const [turn, count] of weight) {
-    total += count;
-    if (count > bestWeight) { best = turn; bestWeight = count; }
-  }
-  return (best && bestWeight >= total * 0.75 ? best : 0) as 0 | 90 | 180 | 270;
+  turned.forEach(({ item, turn }) => weight.set(turn, (weight.get(turn) ?? 0) + item.text.trim().length));
+  // The main direction first (upright on a tie), then the others in the order they were drawn.
+  const order = [...weight.keys()].sort((a, b) => (weight.get(b)! - weight.get(a)!) || (a === 0 ? -1 : b === 0 ? 1 : 0));
+  const rank = new Map(order.map((turn, index) => [turn, index]));
+  return turned
+    .sort((a, b) => (rank.get(a.turn)! - rank.get(b.turn)!) || readingOrder(a.box, b.box))
+    .map(({ item }) => item);
 };
 
 export const positionedTextItemsToWordTargets = (
   items: PositionedPdfTextItem[],
 ): PageSelectableTextLine[] => {
-  const turn = dominantReadingTurn(items);
   return items.flatMap((item) => {
   const sourceText = item.text;
   const sourceLength = Math.max(1, sourceText.length);
@@ -191,7 +222,7 @@ export const positionedTextItemsToWordTargets = (
       top,
       width: Math.max(1, right - left),
       height: Math.max(1, bottom - top),
-      ...(turn ? { readingTurn: turn } : {}),
+      ...(item.readingTurn ? { readingTurn: item.readingTurn } : {}),
       sourceRun: {
         text: sourceText,
         start,
