@@ -7,15 +7,23 @@ interface WordsSource {
   getPage(pageNumber: number): Promise<{ getTextContent(): Promise<{ items: ReadonlyArray<{ str?: unknown }> }> }>;
 }
 
-/** Pages looked at for stored words. A scan has none on any page; a text PDF has some on its first pages. */
-const PAGES_TO_CHECK = 3;
+/** Pages looked at for stored words: enough that a typed cover sheet does not outvote the scan behind it. */
+const PAGES_TO_CHECK = 10;
 
-/** Whether any of the PDF's first pages carries stored words. */
+/**
+ * Whether most of the PDF's first pages carry stored words. A text PDF has words on nearly every
+ * page; a scan has none, and a scan behind a typed cover sheet has them on the cover only, so it is
+ * still read as a scan (otherwise its scanned pages came out empty with no way to OCR them). When
+ * in doubt this says no: OCR still reads a text page, but reading a scan as text reads nothing.
+ */
 export const pdfHasTextLayer = async (pdfDoc: WordsSource): Promise<boolean> => {
   const pages = Math.min(pdfDoc.numPages || 0, PAGES_TO_CHECK);
+  let withWords = 0;
   for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
     const { items } = await (await pdfDoc.getPage(pageNumber)).getTextContent();
-    if (items.some((item) => typeof item.str === 'string' && item.str.trim().length > 0)) return true;
+    if (items.some((item) => typeof item.str === 'string' && item.str.trim().length > 0)) withWords += 1;
+    if (withWords * 2 > pages) return true;
+    if ((withWords + pages - pageNumber) * 2 <= pages) return false;
   }
   return false;
 };
