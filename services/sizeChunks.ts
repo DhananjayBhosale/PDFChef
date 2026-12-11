@@ -3,8 +3,11 @@
  *
  * Each part takes as many of the next pages as fit, as the page-by-page loop did, but finds that
  * number by saving 1, 2, 4… pages and then halving the gap, so a part of k pages costs about 2·log k
- * saves instead of k. A part's saved size grows with each page added to it, so the parts are the same
- * as the page-by-page loop's (a 300-page file under the limit took 300 saves, about 26 s, and now 10).
+ * saves instead of k. A part's saved size grows with each page added to it (a page adds at least the
+ * page itself; only near-empty pages can come out a few bytes either way, from compression), so the
+ * parts are the same as the page-by-page loop's, and no part is ever over the limit: only a size
+ * measured at or under it is taken. A 300-page file under the limit took 300 saves (about 26 s) and
+ * now takes 10.
  *
  * A page that does not fit on its own throws [tooLarge] for that page, as before.
  */

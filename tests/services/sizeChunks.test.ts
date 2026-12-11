@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { planSizeChunks } from '../../services/sizeChunks.ts';
+import { copyPagesWithForms } from '../../services/pdfPageCopy.ts';
+import { removeUnusedPdfObjects } from '../../services/pdfHiddenInfo.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -63,13 +65,21 @@ test('the parts are the same as the page-by-page loop made, for any page sizes',
 test('real PDFs: the same parts with far fewer saves (a 300-page file under the limit: 10 saves, not 300)', async () => {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  for (let page = 1; page <= 300; page += 1) doc.addPage([595, 842]).drawText(`Page ${page} of the minutes`, { x: 50, y: 780, size: 12, font });
+  for (let page = 1; page <= 300; page += 1) {
+    const sheet = doc.addPage([595, 842]);
+    for (let line = 0; line < 4; line += 1) sheet.drawText(`Page ${page}, item ${line + 1}: minutes of the meeting held on ${page % 28 + 1} March`, { x: 50, y: 780 - line * 16, size: 12, font });
+  }
   const source = await PDFDocument.load(await doc.save());
   let saves = 0;
+  // A part saved the way Split by size saves it (services/pdfDocument.ts), with fixed dates so the
+  // same pages always save to the same bytes.
   const serialize = async (chunk: number[]) => {
     saves += 1;
     const part = await PDFDocument.create();
-    (await part.copyPages(source, chunk)).forEach((page) => part.addPage(page));
+    (await copyPagesWithForms(part, source, chunk)).forEach((page) => part.addPage(page));
+    removeUnusedPdfObjects(part);
+    part.setCreationDate(new Date(0));
+    part.setModificationDate(new Date(0));
     return part.save();
   };
   const all = Array.from({ length: 300 }, (_, index) => index);
@@ -79,15 +89,18 @@ test('real PDFs: the same parts with far fewer saves (a 300-page file under the 
   assert.deepEqual(whole.map((part) => part.indices.length), [300]);
   assert.ok(saves <= 12, `${saves} saves`);
   assert.ok(Date.now() - started < 20_000, `${Date.now() - started} ms`);
-  // Over the limit: the same parts as the page-by-page loop, page for page.
-  const limit = Math.floor(whole[0].bytes.byteLength / 3);
-  const first60 = all.slice(0, 60);
+  // Over the limit: several parts, the same as the page-by-page loop's, page for page.
+  const pages = all.slice(0, 120);
   saves = 0;
-  const fast = await planSizeChunks(first60, limit, serialize, () => new Error('too large'));
+  const limit = Math.floor((await serialize(pages)).byteLength / 4);
+  saves = 0;
+  const fast = await planSizeChunks(pages, limit, serialize, () => new Error('too large'));
   const fastSaves = saves;
   saves = 0;
-  const slow = await pageByPage(first60, limit, serialize);
+  const slow = await pageByPage(pages, limit, serialize);
+  assert.ok(fast.length >= 3, `${fast.length} parts`);
   assert.deepEqual(fast.map((part) => part.indices), slow.map((part) => part.indices));
+  assert.ok(fast.every((part) => part.bytes.byteLength <= limit));
   assert.ok(fastSaves < saves / 2, `${fastSaves} saves vs ${saves}`);
 });
 
