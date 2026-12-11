@@ -27,6 +27,11 @@ export interface PageSelectableTextLine {
   height: number;
   /** Unrotated PDF page-space bounds: left, bottom, right, top. */
   pdfRect?: [number, number, number, number];
+  /**
+   * Which way most of the page's text runs on screen, in clockwise quarter turns from upright: 90
+   * when lines run downwards (a page turned with /Rotate 90). Absent when the text is upright.
+   */
+  readingTurn?: 90 | 180 | 270;
   /** PDF.js source run metadata used to preview unchanged text after the edited word. */
   sourceRun?: {
     text: string;
@@ -116,9 +121,35 @@ export const groupPositionedTextItems = (
     .filter((line) => line.text);
 };
 
+/**
+ * The way the text runs on screen, snapped to a quarter turn and counted by characters. A page
+ * turned with /Rotate draws its upright PDF text sideways or upside down. Upright unless at least
+ * three quarters of the characters run another way, so a page that is only partly sideways (a
+ * rotated table or label) is read as before.
+ */
+export const dominantReadingTurn = (items: readonly PositionedPdfTextItem[]): 0 | 90 | 180 | 270 => {
+  const weight = new Map<number, number>();
+  for (const item of items) {
+    if (!item.quad || (item.quad.advanceX === 0 && item.quad.advanceY === 0)) continue;
+    const degrees = Math.atan2(item.quad.advanceY, item.quad.advanceX) * 180 / Math.PI;
+    const turn = ((Math.round(degrees / 90) * 90) % 360 + 360) % 360;
+    weight.set(turn, (weight.get(turn) ?? 0) + item.text.trim().length);
+  }
+  let best = 0;
+  let bestWeight = weight.get(0) ?? 0;
+  let total = 0;
+  for (const [turn, count] of weight) {
+    total += count;
+    if (count > bestWeight) { best = turn; bestWeight = count; }
+  }
+  return (best && bestWeight >= total * 0.75 ? best : 0) as 0 | 90 | 180 | 270;
+};
+
 export const positionedTextItemsToWordTargets = (
   items: PositionedPdfTextItem[],
-): PageSelectableTextLine[] => items.flatMap((item) => {
+): PageSelectableTextLine[] => {
+  const turn = dominantReadingTurn(items);
+  return items.flatMap((item) => {
   const sourceText = item.text;
   const sourceLength = Math.max(1, sourceText.length);
   const sourceWidth = Math.max(1, item.right - item.left);
@@ -160,6 +191,7 @@ export const positionedTextItemsToWordTargets = (
       top,
       width: Math.max(1, right - left),
       height: Math.max(1, bottom - top),
+      ...(turn ? { readingTurn: turn } : {}),
       sourceRun: {
         text: sourceText,
         start,
@@ -176,4 +208,5 @@ export const positionedTextItemsToWordTargets = (
       },
     };
   });
-});
+  });
+};

@@ -299,7 +299,9 @@ export const OCRPDF: React.FC = () => {
         }
 
         const selectionLines = buildPdfSelectionLines(pageIndex + 1, textLines);
-        const pageText = textFromSelectionTargets(selectionLines) || NO_TEXT_LAYER_PLACEHOLDER;
+        // From the builder's own words: they carry the page's reading turn, so a page turned with
+        // /Rotate is read along its lines (the selection lines keep only the on-screen boxes).
+        const pageText = textFromSelectionTargets(textLines) || NO_TEXT_LAYER_PLACEHOLDER;
 
         nextResults.push({
           pageNumber: pageIndex + 1,
