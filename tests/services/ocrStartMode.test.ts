@@ -72,6 +72,47 @@ test('a kept Normal PDF mode is left alone, and a chosen Scanned pages mode is k
   assert.equal(await startMode('ocr', true, await textPdf(3)), 'ocr');
 });
 
+/** A scan behind a typed cover sheet: page 1 has words, the scanned pages behind it have none. */
+const coveredScan = async (scans: number) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  doc.addPage([595, 842]).drawText('Fax cover sheet: 3 pages follow', { x: 50, y: 780, size: 14, font });
+  const source = await PDFDocument.load(scanned());
+  for (let index = 0; index < scans; index += 1) {
+    const [page] = await doc.copyPages(source, [index % source.getPageCount()]);
+    doc.addPage(page);
+  }
+  return doc.save();
+};
+
+test('a scan behind a typed cover sheet is still OCR\'d with the kept Scanned pages mode', async () => {
+  // Chromium, da7c78d: the cover's words made the whole file "Normal PDF", so the scanned pages
+  // came out "This page has no words stored in it." with no Use OCR button.
+  assert.equal(await startMode('ocr', false, await coveredScan(2)), 'ocr');
+  assert.equal(await startMode('ocr', false, await coveredScan(12)), 'ocr');
+});
+
+test('a text PDF with a few blank pages among its first ten still reads as text', async () => {
+  const doc = await PDFDocument.load(await textPdf(12));
+  for (const index of [1, 4, 7]) doc.removePage(index), doc.insertPage(index, [595, 842]);
+  assert.equal(await startMode('ocr', false, await doc.save()), 'text-layer');
+});
+
+test('only a clear majority of worded pages reads as text: a tie or a 2-page file with a blank page is OCR\'d', async () => {
+  // Leaning to OCR is deliberate: OCR still reads a text page (up to the page count, and says so),
+  // while reading a scan as text reads nothing and offers no OCR when some page has words.
+  const tie = await PDFDocument.load(await textPdf(10));
+  for (const index of [1, 3, 5, 7, 9]) tie.removePage(index), tie.insertPage(index, [595, 842]);
+  assert.equal(await startMode('ocr', false, await tie.save()), 'ocr');
+  const six = await PDFDocument.load(await textPdf(10));
+  for (const index of [1, 3, 5, 7]) six.removePage(index), six.insertPage(index, [595, 842]);
+  assert.equal(await startMode('ocr', false, await six.save()), 'text-layer');
+  const two = await PDFDocument.load(await textPdf(2));
+  two.removePage(1); two.insertPage(1, [595, 842]);
+  assert.equal(await startMode('ocr', false, await two.save()), 'ocr');
+  assert.equal(await startMode('ocr', false, await textPdf(1)), 'text-layer');
+});
+
 test('a text PDF whose first page has no words still counts as text', async () => {
   assert.equal(await startMode('ocr', false, await textPdf(4, true)), 'text-layer');
   assert.equal(await withPdfJs(await textPdf(1, true), pdfHasTextLayer), false);
