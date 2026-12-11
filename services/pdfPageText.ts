@@ -1,13 +1,16 @@
-type TextItem = { str?: unknown; hasEOL?: unknown; transform?: unknown; width?: unknown; height?: unknown };
+type TextItem = { str?: unknown; dir?: unknown; hasEOL?: unknown; transform?: unknown; width?: unknown; height?: unknown };
 
 /**
  * Whether two items PDF.js gave one after the other on a line need a space between them: the pen
  * went back (an amount drawn before its label, a table drawn right cell first, right-to-left words
  * placed one by one), or jumped to another baseline. Text running on from where the last piece
  * ended is one word and gets none, even on another baseline: a bold amount, a font change inside a
- * word, a superscript or subscript ("E=mc2", "H2O").
+ * word, a superscript or subscript ("E=mc2", "H2O"). Where the writing direction changes (a
+ * Hebrew or Arabic run next to a Latin one), PDF.js gives each run in reading order, so pieces that
+ * touch on the page are not neighbours in the text and are kept apart.
  */
 const needsSpace = (previous: TextItem, next: TextItem): boolean => {
+  if ((previous.dir === 'rtl') !== (next.dir === 'rtl') && previous.dir !== undefined && next.dir !== undefined) return true;
   const [a, b, c, d, x, y] = Array.isArray(previous.transform) ? previous.transform as number[] : [];
   const nextAt = Array.isArray(next.transform) ? next.transform as number[] : [];
   if (![a, b, x, y, nextAt[4], nextAt[5]].every(Number.isFinite)) return false;

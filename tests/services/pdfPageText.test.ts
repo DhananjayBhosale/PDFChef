@@ -74,6 +74,17 @@ test('words drawn backwards or set apart on another baseline are kept apart; sup
   }
 });
 
+test('a right-to-left run next to a left-to-right one stays a separate word; Devanagari stays whole', async () => {
+  const text = pageTextFromItems(await itemsOf(new Uint8Array(readFileSync(resolve(root, 'tests/fixtures/pdf-corpus/font-scripts-embedded.pdf')))));
+  // "Mixed: מספר חשבונית": the Hebrew run ends where "Mixed" begins on the page.
+  assert.doesNotMatch(text, /חשבוניתMixed/);
+  assert.match(text, /חשבונית\s+Mixed/);
+  for (const word of ['मराठी:', 'चाचणीसाठी', '₹४,२१८.७५', 'अनुबंध', 'हस्ताक्षर', '4,218.75']) assert.ok(text.includes(word), word);
+  const run = (str: string, dir: string, x: number, width: number) => ({ str, dir, transform: [12, 0, 0, 12, x, 700], width, height: 12 });
+  assert.equal(pageTextFromItems([run('שלום', 'rtl', 50, 30), run('World', 'ltr', 80, 30)]), 'שלום World');
+  assert.equal(pageTextFromItems([run('Wor', 'ltr', 50, 20), run('ld', 'ltr', 70, 10)]), 'World');
+});
+
 test('page text skips non-text items and trims spaces at line ends', () => {
   assert.equal(pageTextFromItems([{ str: 'A ', hasEOL: true }, { type: 'beginMarkedContent' } as any, { str: 'B' }]), 'A\nB');
   assert.equal(pageTextFromItems([]), '');
