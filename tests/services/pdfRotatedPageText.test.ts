@@ -77,6 +77,9 @@ test('the reading turn is the direction most characters run, snapped to a quarte
   const item = (text: string, advanceX: number, advanceY: number): PositionedPdfTextItem => ({ text, left: 0, top: 0, right: 1, bottom: 1, height: 1, centerY: 0.5, quad: { x: 0, y: 0, advanceX, advanceY, riseX: 0, riseY: -1 } });
   assert.equal(dominantReadingTurn([]), 0);
   assert.equal(dominantReadingTurn([item('upright text', 10, 0), item('x', 0, 10)]), 0);
+  // Mostly but not clearly sideways: read upright, as before.
+  assert.equal(dominantReadingTurn([item('sideways sixty', 0, 10), item('upright40', 10, 0)]), 0);
+  assert.equal(dominantReadingTurn([item('sideways text runs down', 0, 10), item('label', 10, 0)]), 90);
   assert.equal(dominantReadingTurn([item('runs down the page', 0.2, 10), item('x', 10, 0)]), 90);
   assert.equal(dominantReadingTurn([item('upside down', -10, 0.1)]), 180);
   assert.equal(dominantReadingTurn([item('runs up', 0, -10)]), 270);
@@ -88,7 +91,11 @@ test('Extract Text gets its words from the shared builder that sets the reading 
   assert.match(builder, /quad: \{\s*x: tx\[4\],\s*y: tx\[5\],\s*advanceX,\s*advanceY,/);
   assert.match(builder, /return positionedTextItemsToWordTargets\(positionedItems\)\.map\(\(word\) => \{\s*const corners/);
   assert.match(builder, /return \{\s*\.\.\.word,/);
+  // The export reads the builder's words, not the selection lines rebuilt from them (which keep only
+  // the boxes and would drop the reading turn).
   const ocr = readFileSync(resolve(root, 'components/Tools/OCRPDF.tsx'), 'utf8');
-  assert.match(ocr, /getPageSelectableTextLines\(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG\.scale\)/);
-  assert.match(ocr, /const pageText = textFromSelectionTargets\(selectionLines\) \|\| NO_TEXT_LAYER_PLACEHOLDER;/);
+  const textLayer = ocr.slice(ocr.indexOf('const extractTextLayer'), ocr.indexOf('const extractWithOCR'));
+  assert.match(textLayer, /const \[preview, textLines\] = await Promise\.all\(\[[\s\S]*?getPageSelectableTextLines\(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG\.scale\),/);
+  assert.match(textLayer, /const pageText = textFromSelectionTargets\(textLines\) \|\| NO_TEXT_LAYER_PLACEHOLDER;/);
+  assert.doesNotMatch(textLayer, /textFromSelectionTargets\(selectionLines\)/);
 });

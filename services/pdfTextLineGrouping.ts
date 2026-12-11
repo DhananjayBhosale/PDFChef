@@ -122,8 +122,10 @@ export const groupPositionedTextItems = (
 };
 
 /**
- * The way most of the text runs on screen, snapped to a quarter turn and counted by characters.
- * A page turned with /Rotate draws its upright PDF text sideways or upside down.
+ * The way the text runs on screen, snapped to a quarter turn and counted by characters. A page
+ * turned with /Rotate draws its upright PDF text sideways or upside down. Upright unless at least
+ * three quarters of the characters run another way, so a page that is only partly sideways (a
+ * rotated table or label) is read as before.
  */
 export const dominantReadingTurn = (items: readonly PositionedPdfTextItem[]): 0 | 90 | 180 | 270 => {
   const weight = new Map<number, number>();
@@ -135,8 +137,12 @@ export const dominantReadingTurn = (items: readonly PositionedPdfTextItem[]): 0 
   }
   let best = 0;
   let bestWeight = weight.get(0) ?? 0;
-  for (const [turn, count] of weight) if (count > bestWeight) { best = turn; bestWeight = count; }
-  return best as 0 | 90 | 180 | 270;
+  let total = 0;
+  for (const [turn, count] of weight) {
+    total += count;
+    if (count > bestWeight) { best = turn; bestWeight = count; }
+  }
+  return (best && bestWeight >= total * 0.75 ? best : 0) as 0 | 90 | 180 | 270;
 };
 
 export const positionedTextItemsToWordTargets = (
