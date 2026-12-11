@@ -38,3 +38,9 @@ export const handOverOpenedPdf = (currentPathname: string, path: string, openedP
   replace: currentPathname === path,
   state: { useOpenedPdf: true, openedPdfId },
 });
+
+/** The screen changed but the path did not: a new file was handed to the tool that was open. */
+export const isNewFileOnSameTool = (
+  before: { key: string; path: string },
+  after: { key: string; path: string },
+): boolean => before.path === after.path && before.key !== after.key;

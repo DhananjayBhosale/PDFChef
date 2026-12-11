@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { handOverOpenedPdf, sameToolScreen, takenOpenedPdfState, toolScreenKey } from '../../services/toolScreenKey.ts';
+import { handOverOpenedPdf, isNewFileOnSameTool, sameToolScreen, takenOpenedPdfState, toolScreenKey } from '../../services/toolScreenKey.ts';
 
 /**
  * iPhone 18 Pro Max, 12 Dec 2026 (twice): Extract Text open on file A; file B shared into PDF Chef
@@ -61,9 +61,24 @@ test('the reader keeps swapping its file in place (Open PDF from a result is not
 
 test('the route screen, the result strip, focus and both share handlers use the key', () => {
   assert.match(read('App.tsx'), /<div key=\{toolScreenKey\(location\.pathname, location\.state\)\} className="chef-enter flex-1">/);
-  assert.match(read('components/UI/OutputCenter.tsx'), /\}, \[abandonPendingSave, screenKey\]\);/);
+  assert.match(read('components/UI/OutputCenter.tsx'), /\}, \[abandonPendingSave, screenKey, location\.pathname\]\);/);
   assert.match(read('components/Tool/ToolScreen.tsx'), /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
   assert.match(read('components/UI/FileUpload.tsx'), /state: takenOpenedPdfState\(\{ \.\.\.routeState \}\)/);
   assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\(toolPath, handOverOpenedPdf\(window\.location\.pathname, toolPath, opened\.id\)\)/);
   assert.match(read('components/Layout/AndroidIncomingPdfHandler.tsx'), /navigate\(path, handOverOpenedPdf\(window\.location\.pathname, path, opened\.id\)\)/);
+});
+
+test('a result kept from the last file reads as an earlier result on the new file', () => {
+  const onA = { key: toolScreenKey('/ocr', { useOpenedPdf: false, openedPdfId: 'file-a' }), path: '/ocr' };
+  const onB = { key: toolScreenKey('/ocr', { useOpenedPdf: true, openedPdfId: 'file-b' }), path: '/ocr' };
+  const takenB = { key: toolScreenKey('/ocr', { useOpenedPdf: false, openedPdfId: 'file-b' }), path: '/ocr' };
+  assert.equal(isNewFileOnSameTool(onA, onB), true);
+  assert.equal(isNewFileOnSameTool(onB, takenB), false, 'taking the file is the same screen');
+  assert.equal(isNewFileOnSameTool(onA, { key: '/', path: '/' }), false, 'leaving the tool is not a new file');
+  assert.match(read('components/UI/OutputCenter.tsx'), /if \(keep && isNewFileOnSameTool\(shown, \{ key: screenKey, path: location\.pathname \}\)\) \{\n\s+if \(workBaseRef\.current\) workBaseRef\.current\.touched = true;\n\s+setStale\(true\);/);
+});
+
+test('the share handlers fall back to a push when the paths differ only by a slash', () => {
+  assert.equal(handOverOpenedPdf('/ocr/', '/ocr', 'file-b').replace, false);
+  assert.equal(sameToolScreen({ pathname: '/ocr', state: { useOpenedPdf: false, openedPdfId: 'b', extra: 1 } }, { pathname: '/ocr', state: { useOpenedPdf: true, openedPdfId: 'b' } }), true);
 });
