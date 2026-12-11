@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { modeForNewFile, pdfHasTextLayer, type ExtractionMode } from '../../services/ocrStartMode.ts';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+const between = (source: string, start: string, end: string) => {
+  const from = source.indexOf(start);
+  assert.ok(from > -1, `missing ${start}`);
+  const to = source.indexOf(end, from + start.length);
+  assert.ok(to > from, `missing ${end} after ${start}`);
+  return source.slice(from, to);
+};
+
+const scanned = () => new Uint8Array(readFileSync(resolve(root, 'tests/fixtures/pdf-corpus/scanned-2p.pdf')));
+
+/** A text PDF of `pages` pages; `blankFirst` leaves page 1 without words (a cover or a blank verso). */
+const textPdf = async (pages: number, blankFirst = false) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let number = 1; number <= pages; number += 1) {
+    const page = doc.addPage([595, 842]);
+    if (!(blankFirst && number === 1)) page.drawText(`Chapter text on page ${number}`, { x: 50, y: 780, size: 12, font });
+  }
+  return doc.save();
+};
+
+/** Opens the bytes in PDF.js, as Extract Text does, and hands the document to `use`. */
+const withPdfJs = async <T>(bytes: Uint8Array, use: (doc: any) => Promise<T>): Promise<T> => {
+  const task = pdfjs.getDocument({ data: bytes.slice(), verbosity: 0 });
+  try {
+    return await use(await task.promise);
+  } finally {
+    await task.destroy();
+  }
+};
+
+/**
+ * Extract Text's choice for a newly chosen file: the person's own choice for it wins, otherwise the
+ * kept mode follows the file (OCRPDF runExtraction with followFile).
+ */
+const startMode = (kept: ExtractionMode, chosenForThisFile: boolean, bytes: Uint8Array) =>
+  chosenForThisFile ? Promise.resolve(kept) : withPdfJs(bytes, (doc) => modeForNewFile(kept, doc));
+
+test('after an OCR job on a scan, a 500-page text PDF is read from its stored words on every page', async () => {
+  // The scan: the person chose "Scanned pages" for it, so it is OCR'd and the mode is kept.
+  let kept: ExtractionMode = await startMode('ocr', true, scanned());
+  assert.equal(kept, 'ocr');
+
+  // The next file is a normal 500-page PDF, chosen without touching the mode (iPhone, 9b7b1e9:
+  // it was OCR'd on 5 pages and said "Showing 5 of 500 pages").
+  const text = await textPdf(500);
+  kept = await startMode(kept, false, text);
+  assert.equal(kept, 'text-layer');
+  assert.equal(await withPdfJs(text, (doc) => doc.numPages), 500);
+});
+
+test('a scan chosen with the kept Scanned pages mode is still OCR\'d', async () => {
+  assert.equal(await startMode('ocr', false, scanned()), 'ocr');
+  assert.equal(await withPdfJs(scanned(), pdfHasTextLayer), false);
+});
+
+test('a kept Normal PDF mode is left alone, and a chosen Scanned pages mode is kept for a text PDF', async () => {
+  // A scan read as Normal PDF already offers "Use OCR on this PDF" (unchanged).
+  assert.equal(await startMode('text-layer', false, scanned()), 'text-layer');
+  // Choosing Scanned pages on purpose (a PDF whose stored words are poor) still OCRs it.
+  assert.equal(await startMode('ocr', true, await textPdf(3)), 'ocr');
+});
+
+test('a text PDF whose first page has no words still counts as text', async () => {
+  assert.equal(await startMode('ocr', false, await textPdf(4, true)), 'text-layer');
+  assert.equal(await withPdfJs(await textPdf(1, true), pdfHasTextLayer), false);
+});
+
+test('a PDF whose first pages cannot be read for words keeps the kept mode', async () => {
+  const broken = { numPages: 2, getPage: async () => { throw new Error('bad page'); } };
+  assert.equal(await modeForNewFile('ocr', broken), 'ocr');
+  assert.equal(await modeForNewFile('text-layer', broken), 'text-layer');
+});
+
+test('Extract Text follows the file unless the mode or page count was chosen for it', () => {
+  const source = read('components/Tools/OCRPDF.tsx');
+  // Choosing a file passes whether the person chose the mode on this picker.
+  assert.match(between(source, 'const handleFilesSelected', 'const cancelExtraction'),
+    /runExtraction\(nextFile, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)/);
+  // So does "Try again" after a failed or cancelled first read.
+  assert.match(source, /onClick=\{\(\) => void runExtraction\(file, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)\}/);
+  // The kept OCR mode gives way to the file's stored words before any OCR starts, and is updated.
+  const run = between(source, 'const runExtraction', 'const handleFilesSelected');
+  assert.match(run, /if \(followFile && extractionMode === 'ocr'\) \{[\s\S]*?modeForNewFile\(extractionMode, openedDoc\)[\s\S]*?setMode\(extractionMode\);[\s\S]*?\}\s*if \(extractionMode === 'ocr'\)/);
+  // A text-layer read covers every page; only OCR stops at the page count.
+  assert.match(between(source, 'const extractTextLayer', 'const extractWithOCR'), /setResultMeta\(\{ processedPages: totalPages, totalPages \}\)/);
+  // Only the person's own changes count as a choice, and the picker starts fresh for each file.
+  assert.doesNotMatch(source, /onChange=\{setMode\}/);
+  assert.equal((source.match(/onChange=\{chooseMode\}/g) ?? []).length, 2);
+  assert.match(between(source, 'const stepLimit', ';\n'), /choosePagesToRead\(/);
+  assert.match(source, /onChange=\{\(event\) => choosePagesToRead\(/);
+  assert.match(between(source, 'const clearExtraction', 'const switchToOcr'), /modeChosenRef\.current = false;/);
+  // "Use OCR on this PDF" is the person choosing OCR for this file, so Try again after it is not probed.
+  assert.match(between(source, 'const switchToOcr', 'const createPagePreview'), /modeChosenRef\.current = true;\s*setMode\('ocr'\);/);
+});

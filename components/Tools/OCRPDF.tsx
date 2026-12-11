@@ -31,6 +31,7 @@ import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
+import { modeForNewFile, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 /**
  * Written by a page that found nothing. It is a placeholder for the on-screen preview only and
@@ -39,8 +40,6 @@ import { useRemembered } from '../Tool/useRemembered';
 const NO_TEXT_LAYER_PLACEHOLDER = english["ocrpdf.this.page.has.no.words.stored.in.e875a3"];
 const NO_OCR_TEXT_PLACEHOLDER = english["ocrpdf.no.words.could.be.read.from.this.8ce507"];
 const EMPTY_PAGE_PLACEHOLDERS = new Set<string>([NO_TEXT_LAYER_PLACEHOLDER, NO_OCR_TEXT_PLACEHOLDER]);
-
-type ExtractionMode = 'text-layer' | 'ocr';
 
 interface PreviewAsset {
   url: string;
@@ -192,6 +191,11 @@ export const OCRPDF: React.FC = () => {
   const [pageFilter, setPageFilter] = useState('all');
   const [mode, setMode] = useRemembered<ExtractionMode>('mode', 'text-layer', (value) => value === 'text-layer' || value === 'ocr');
   const [ocrMaxPages, setOcrMaxPages] = useRemembered<string>('pagesToRead', '5');
+  // Whether the person set the mode (or the OCR page count) for the file they choose next. Until
+  // they do, the mode kept from an earlier file follows the new file (see modeForNewFile).
+  const modeChosenRef = useRef(false);
+  const chooseMode = (next: ExtractionMode) => { modeChosenRef.current = true; setMode(next); };
+  const choosePagesToRead: typeof setOcrMaxPages = (next) => { modeChosenRef.current = true; setOcrMaxPages(next); };
   const [status, setStatus] = useState<ProcessingStatus & { noticeKind?: 'cancelled' | 'copied' }>({ isProcessing: false, progress: 0, message: '' });
   const pageResultsRef = useRef<OCRPageResult[]>([]);
   const activeRunRef = useRef(0);
@@ -230,6 +234,7 @@ export const OCRPDF: React.FC = () => {
     setResultMeta(null);
     setPageFilter('all');
     protectedPasswordRef.current = null;
+    modeChosenRef.current = false;
     setFile(null);
     setStatus({ isProcessing: false, progress: 0, message: '' });
   };
@@ -245,6 +250,7 @@ export const OCRPDF: React.FC = () => {
     replacePageResults([]);
     setResultMeta(null);
     setPageFilter('all');
+    modeChosenRef.current = true;
     setMode('ocr');
     void runExtraction(file, 'ocr');
   };
@@ -263,10 +269,12 @@ export const OCRPDF: React.FC = () => {
     }
   };
 
-  const extractTextLayer = async (inputFile: File, runId: number, protectedPassword: string | null) => {
-    const pdfDoc = protectedPassword === null
-      ? await loadPDFDocument(inputFile)
-      : await loadProtectedPDFDocument(inputFile, protectedPassword);
+  const openPdf = (inputFile: File, protectedPassword: string | null) => (protectedPassword === null
+    ? loadPDFDocument(inputFile)
+    : loadProtectedPDFDocument(inputFile, protectedPassword));
+
+  const extractTextLayer = async (inputFile: File, runId: number, protectedPassword: string | null, openedDoc?: any) => {
+    const pdfDoc = openedDoc ?? await openPdf(inputFile, protectedPassword);
     if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     const totalPages = pdfDoc.numPages || 0;
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
@@ -315,10 +323,8 @@ export const OCRPDF: React.FC = () => {
     setResultMeta({ processedPages: totalPages, totalPages });
   };
 
-  const extractWithOCR = async (inputFile: File, runId: number, protectedPassword: string | null) => {
-    const pdfDoc = protectedPassword === null
-      ? await loadPDFDocument(inputFile)
-      : await loadProtectedPDFDocument(inputFile, protectedPassword);
+  const extractWithOCR = async (inputFile: File, runId: number, protectedPassword: string | null, openedDoc?: any) => {
+    const pdfDoc = openedDoc ?? await openPdf(inputFile, protectedPassword);
     if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     const totalPages = pdfDoc.numPages || 0;
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
@@ -393,10 +399,11 @@ export const OCRPDF: React.FC = () => {
     selectedFile: PDFFile,
     modeOverride?: ExtractionMode,
     protectedPassword = protectedPasswordRef.current,
+    followFile = false,
   ) => {
     const runId = activeRunRef.current + 1;
     activeRunRef.current = runId;
-    const extractionMode = modeOverride ?? mode;
+    let extractionMode = modeOverride ?? mode;
     const operationId = uuidv4();
     extractionOperationIdRef.current = operationId;
     extractionGrantRef.current = null;
@@ -411,10 +418,18 @@ export const OCRPDF: React.FC = () => {
     });
 
     try {
+      let openedDoc: any;
+      if (followFile && extractionMode === 'ocr') {
+        openedDoc = await openPdf(selectedFile.file, protectedPassword);
+        if (activeRunRef.current !== runId) return;
+        extractionMode = await modeForNewFile(extractionMode, openedDoc);
+        if (activeRunRef.current !== runId) return;
+        setMode(extractionMode);
+      }
       if (extractionMode === 'ocr') {
-        await extractWithOCR(selectedFile.file, runId, protectedPassword);
+        await extractWithOCR(selectedFile.file, runId, protectedPassword, openedDoc);
       } else {
-        await extractTextLayer(selectedFile.file, runId, protectedPassword);
+        await extractTextLayer(selectedFile.file, runId, protectedPassword, openedDoc);
       }
       if (activeRunRef.current !== runId) return;
 
@@ -476,7 +491,7 @@ export const OCRPDF: React.FC = () => {
 
     const nextFile = { id: uuidv4(), file: selected, name: selected.name, size: selected.size };
     setFile(nextFile);
-    void runExtraction(nextFile, undefined, protectedPasswordRef.current);
+    void runExtraction(nextFile, undefined, protectedPasswordRef.current, !modeChosenRef.current);
   };
 
   const cancelExtraction = () => {
@@ -586,7 +601,7 @@ export const OCRPDF: React.FC = () => {
     const limitCount = Number(ocrMaxPages);
     const limitValid = ocrMaxPages !== '' && Number.isSafeInteger(limitCount) && limitCount >= 1;
     const limitLabel = t("ocrpdf.how.many.pages.to.read.36331f");
-    const stepLimit = (delta: 1 | -1) => setOcrMaxPages((current) => String(Math.max(1, (Number(current) || 0) + delta)));
+    const stepLimit = (delta: 1 | -1) => choosePagesToRead((current) => String(Math.max(1, (Number(current) || 0) + delta)));
 
     // Settings exist before a file is chosen, so the sentence shows above the picker (plan 2.15).
     // The two modes are on the screen under the sentence (one tap, owner decision 1, B-016);
@@ -604,7 +619,7 @@ export const OCRPDF: React.FC = () => {
             { value: 'text-layer', label: t("ocrpdf.normal.pdf.d68bc0") },
             { value: 'ocr', label: t("ocrpdf.scanned.pages.5e7ba2") },
           ]}
-          onChange={setMode}
+          onChange={chooseMode}
         />
       </div>
     );
@@ -620,7 +635,7 @@ export const OCRPDF: React.FC = () => {
             <ToggleValue
               label={modeQuestion}
               value={mode}
-              onChange={setMode}
+              onChange={chooseMode}
               options={[
                 { value: 'text-layer', label: t("ocrpdf.normal.pdf.d68bc0"), text: t('sentence.ocr.mode.normal') },
                 { value: 'ocr', label: t("ocrpdf.scanned.pages.5e7ba2"), text: t('sentence.ocr.mode.scanned') },
@@ -638,7 +653,7 @@ export const OCRPDF: React.FC = () => {
               <input
                 id="ocr-page-limit"
                 value={ocrMaxPages}
-                onChange={(event) => setOcrMaxPages(event.target.value.replace(/[^\d]/g, ''))}
+                onChange={(event) => choosePagesToRead(event.target.value.replace(/[^\d]/g, ''))}
                 inputMode="numeric"
                 min={1}
                 className="chef-field tk-num"
@@ -707,7 +722,7 @@ export const OCRPDF: React.FC = () => {
               <p className="font-bold">{status.error ? t("ocrpdf.extraction.failed.ed874a") : t("ocrpdf.extraction.cancelled.ea6842")}</p>
               <p className="mt-1 leading-relaxed">{status.error ? <ErrorText text={status.error} /> : status.message}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void runExtraction(file)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
                 <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
               </div>
             </div>
