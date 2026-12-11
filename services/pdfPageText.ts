@@ -3,8 +3,9 @@ type TextItem = { str?: unknown; hasEOL?: unknown; transform?: unknown; width?: 
 /**
  * Whether two items PDF.js gave one after the other on a line need a space between them: the pen
  * went back (an amount drawn before its label, a table drawn right cell first, right-to-left words
- * placed one by one) or to another baseline. Text running on from where the last piece ended (a
- * bold amount, a font change inside a word) is one word and gets none.
+ * placed one by one), or jumped to another baseline. Text running on from where the last piece
+ * ended is one word and gets none, even on another baseline: a bold amount, a font change inside a
+ * word, a superscript or subscript ("E=mc2", "H2O").
  */
 const needsSpace = (previous: TextItem, next: TextItem): boolean => {
   const [a, b, c, d, x, y] = Array.isArray(previous.transform) ? previous.transform as number[] : [];
@@ -18,7 +19,8 @@ const needsSpace = (previous: TextItem, next: TextItem): boolean => {
   const gapY = nextAt[5] - (y + along[1] * width);
   const forward = gapX * along[0] + gapY * along[1];
   const sideways = -gapX * along[1] + gapY * along[0];
-  return forward < -Math.max(1, height * 0.2) || Math.abs(sideways) > height * 0.3;
+  const tolerance = Math.max(1, height * 0.2);
+  return forward < -tolerance || (Math.abs(sideways) > height * 0.3 && forward > tolerance);
 };
 
 /**

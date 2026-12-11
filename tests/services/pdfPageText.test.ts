@@ -56,15 +56,20 @@ const backwardsPage = async () => {
   // Words placed right to left, one by one, with no space glyph.
   page.drawText('third', { x: 50, y: 700, size: 12, font });
   page.drawText('second', { x: 90, y: 700, size: 12, font });
-  // A word raised a little on the same line.
-  page.drawText('high', { x: 50, y: 660, size: 12, font });
-  page.drawText('higher', { x: 50 + font.widthOfTextAtSize('high', 12), y: 666, size: 12, font });
+  // A superscript and a subscript running on from their word, and a word set apart a little higher.
+  page.drawText('E=mc', { x: 50, y: 660, size: 12, font });
+  page.drawText('2', { x: 50 + font.widthOfTextAtSize('E=mc', 12), y: 665, size: 7, font });
+  page.drawText('H', { x: 200, y: 660, size: 12, font });
+  page.drawText('2', { x: 200 + font.widthOfTextAtSize('H', 12), y: 657, size: 7, font });
+  page.drawText('O', { x: 200 + font.widthOfTextAtSize('H', 12) + font.widthOfTextAtSize('2', 7), y: 660, size: 12, font });
+  page.drawText('low', { x: 50, y: 620, size: 12, font });
+  page.drawText('high', { x: 50 + font.widthOfTextAtSize('low', 12) + 4, y: 626, size: 12, font });
   return doc.save();
 };
 
-test('words drawn backwards or on another baseline are kept apart', async () => {
+test('words drawn backwards or set apart on another baseline are kept apart; superscripts stay on their word', async () => {
   const text = pageTextFromItems(await itemsOf(await backwardsPage()));
-  for (const words of ['1,250.00 Consulting fee', 'Price Item', 'third second', 'high higher']) {
+  for (const words of ['1,250.00 Consulting fee', 'Price Item', 'third second', 'E=mc2', 'H2O', 'low high']) {
     assert.ok(text.replace(/\n/g, ' ').includes(words), `${JSON.stringify(words)} in ${JSON.stringify(text)}`);
   }
 });
