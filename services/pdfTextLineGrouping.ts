@@ -126,9 +126,13 @@ export const groupPositionedTextItems = (
 /** A slant further than this from a quarter turn (a diagonal watermark) is read as upright, on screen. */
 const QUARTER_TURN_SLACK_DEGREES = 15;
 
-/** The quarter turn an item's text runs at on screen, clockwise from upright; 0 when upright or slanted. */
+/**
+ * The quarter turn an item's text runs at on screen, clockwise from upright; 0 when upright, slanted,
+ * or mirrored (its rise is on the wrong side of its advance, so it is not upside down text).
+ */
 export const itemReadingTurn = (item: PositionedPdfTextItem): 0 | 90 | 180 | 270 => {
   if (!item.quad || (item.quad.advanceX === 0 && item.quad.advanceY === 0)) return 0;
+  if (item.quad.advanceX * item.quad.riseY - item.quad.advanceY * item.quad.riseX > 0) return 0;
   const degrees = Math.atan2(item.quad.advanceY, item.quad.advanceX) * 180 / Math.PI;
   const quarter = Math.round(degrees / 90) * 90;
   if (Math.abs(degrees - quarter) > QUARTER_TURN_SLACK_DEGREES) return 0;

@@ -88,7 +88,11 @@ test('a landscape page whose text is drawn upright, and an upright page with a s
 });
 
 test('each item reads at its own quarter turn; a slant far from one is read as on screen', () => {
-  const item = (advanceX: number, advanceY: number): PositionedPdfTextItem => ({ text: 'x', left: 0, top: 0, right: 1, bottom: 1, height: 1, centerY: 0.5, quad: { x: 0, y: 0, advanceX, advanceY, riseX: 0, riseY: -1 } });
+  // The rise (glyph up) is the advance turned a quarter back, as for real text drawn at that angle.
+  const item = (advanceX: number, advanceY: number): PositionedPdfTextItem => {
+    const length = Math.hypot(advanceX, advanceY);
+    return { text: 'x', left: 0, top: 0, right: 1, bottom: 1, height: 1, centerY: 0.5, quad: { x: 0, y: 0, advanceX, advanceY, riseX: advanceY / length, riseY: -advanceX / length } };
+  };
   assert.equal(itemReadingTurn(item(10, 0)), 0);
   assert.equal(itemReadingTurn(item(0.2, 10)), 90);
   assert.equal(itemReadingTurn(item(-10, 0.1)), 180);
@@ -98,6 +102,9 @@ test('each item reads at its own quarter turn; a slant far from one is read as o
   assert.equal(itemReadingTurn(slant(50)), 0);
   assert.equal(itemReadingTurn(slant(-40)), 0);
   assert.equal(itemReadingTurn(slant(80)), 90);
+  // Mirrored text (advance to the left, rise still up) is not upside down: read as on screen.
+  assert.equal(itemReadingTurn({ ...item(-10, 0), quad: { x: 0, y: 0, advanceX: -10, advanceY: 0, riseX: 0, riseY: -1 } }), 0);
+  assert.equal(itemReadingTurn({ ...item(-10, 0), quad: { x: 0, y: 0, advanceX: -10, advanceY: 0, riseX: 0, riseY: 1 } }), 180);
 });
 
 test('a form with mixed font sizes reads the same turned as upright (IRS W-9, every quarter turn)', async () => {
