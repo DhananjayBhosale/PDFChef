@@ -21,6 +21,7 @@ import { flattenFormFields } from './pdfFormFlatten';
 import { loadPdfLib } from './pdfPageTree';
 import JSZip from 'jszip';
 import { copyPagesWithForms } from './pdfPageCopy';
+import { planSizeChunks } from './sizeChunks.ts';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
 import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument, opensWithoutPassword } from './pdfBrowser';
@@ -374,7 +375,7 @@ export const splitPDFByMaximumSize = async (
   );
 
   const serialize = async (chunk: number[]) => {
-    throwIfPdfJobAborted(signal);
+    await pdfJobCheckpoint(signal, true);
     const candidate = await PDFDocument.create();
     const pages = await copyPagesWithForms(candidate, source, chunk);
     throwIfPdfJobAborted(signal);
@@ -385,31 +386,13 @@ export const splitPDFByMaximumSize = async (
     return bytes;
   };
 
-  const parts: Array<{ indices: number[]; bytes: Uint8Array }> = [];
-  let current: number[] = [];
-  let currentBytes: Uint8Array | null = null;
-  for (let position = 0; position < indices.length; position += 1) {
-    await pdfJobCheckpoint(signal, true);
-    const pageIndex = indices[position];
-    const candidateIndices = [...current, pageIndex];
-    const candidateBytes = await serialize(candidateIndices);
-    if (candidateBytes.byteLength <= maximumBytes) {
-      current = candidateIndices;
-      currentBytes = candidateBytes;
-    } else if (current.length) {
-      parts.push({ indices: current, bytes: currentBytes ?? await serialize(current) });
-      const singleBytes = await serialize([pageIndex]);
-      if (singleBytes.byteLength > maximumBytes) {
-        throw new LocalizedError("pdf-document.page.exceeds.the.mb.limit.on.its.16eb2d", { v0: pageIndex + 1, v1: maximumSizeMb });
-      }
-      current = [pageIndex];
-      currentBytes = singleBytes;
-    } else {
-      throw new LocalizedError("pdf-document.page.exceeds.the.mb.limit.on.its.16eb2d", { v0: pageIndex + 1, v1: maximumSizeMb });
-    }
-    onProgress?.(position + 1, indices.length);
-  }
-  if (current.length) parts.push({ indices: current, bytes: currentBytes ?? await serialize(current) });
+  const parts = await planSizeChunks(
+    indices,
+    maximumBytes,
+    serialize,
+    (pageIndex) => new LocalizedError("pdf-document.page.exceeds.the.mb.limit.on.its.16eb2d", { v0: pageIndex + 1, v1: maximumSizeMb }),
+    onProgress,
+  );
 
   await pdfJobCheckpoint(signal, true);
   if (parts.length === 1) {
