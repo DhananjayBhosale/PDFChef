@@ -7,6 +7,7 @@ import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { AndroidDocumentsClient, isAndroidDocumentsAvailable, type IncomingPdfRejection } from '../../services/platform/android/androidDocuments';
 import { openIncomingAndroidPdf } from '../../services/platform/android/openIncomingPdf';
 import { announceRecordsChanged } from '../../services/workspace';
+import { beginIncomingFile } from '../../services/incomingFileFlow';
 
 /** 'failed' is a copy that arrived but would not open; the rest are files Android refused. */
 type IncomingNotice = 'failed' | IncomingPdfRejection;
@@ -39,12 +40,14 @@ export const AndroidIncomingPdfHandler = () => {
     // The PDF was opened from another app straight in the native reader; this is the tool
     // the person then chose there.
     const listener = client.addIncomingPdfListener((ref, toolPath) => {
+      // "Before you start" waits until this file is open in its tool.
+      const done = beginIncomingFile();
       queue = queue.catch(() => undefined).then(async () => {
-        if (disposed) return;
-        setNotice(null);
-        // The handed-over copy is already a Recent row; a Recent screen that is open now shows it.
-        announceRecordsChanged();
         try {
+          if (disposed) return;
+          setNotice(null);
+          // The handed-over copy is already a Recent row; a Recent screen that is open now shows it.
+          announceRecordsChanged();
           await openIncomingAndroidPdf(platform, ref, toolPath, (file, path) => {
             if (disposed) return;
             const opened = openFile.current(file);
@@ -52,6 +55,8 @@ export const AndroidIncomingPdfHandler = () => {
           });
         } catch {
           if (!disposed) setNotice('failed');
+        } finally {
+          done();
         }
       });
     });

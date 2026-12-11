@@ -4,6 +4,7 @@ import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { t } from '../../services/i18n/core';
 import { useI18n } from '../../services/i18n/react';
+import { beginIncomingFile } from '../../services/incomingFileFlow';
 
 /** Continues an iOS Open-In document only when the native reader chose a web tool. */
 export const IosIncomingPdfHandler = () => {
@@ -21,6 +22,8 @@ export const IosIncomingPdfHandler = () => {
     let stop: (() => Promise<void>) | null = null;
     void handoffs.start(async ({ record, toolPath }) => {
       if (stopped) return;
+      // "Before you start" waits until this file is open in its tool.
+      const done = beginIncomingFile();
       setContinuing(true);
       try {
         const file = await platform.reopen(record);
@@ -32,6 +35,7 @@ export const IosIncomingPdfHandler = () => {
           navigate(toolPath, { state: { useOpenedPdf: true, openedPdfId: opened.id } });
         }
       } finally {
+        done();
         if (!stopped) setContinuing(false);
       }
     }).then(nextStop => {

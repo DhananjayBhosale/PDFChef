@@ -10,6 +10,7 @@ import type { ImportedDocument, StorageInformation } from '../../services/platfo
 import { deliverBlob, downloadBlob, type OutputReadyRecord } from '../../services/pdfShared.ts';
 import { LOW_MEMORY_IMAGE_PIXELS, MAX_IMAGE_PIXELS, photoPixelCap, setDeviceMemorySource } from '../../services/imageNormalization.ts';
 import { setLocalePreference } from '../../services/i18n/core.ts';
+import { incomingFileOpening } from '../../services/incomingFileFlow.ts';
 import {
   createIOSWorkspacePlatform,
   type IOSDocumentBridge,
@@ -746,5 +747,25 @@ test('an Open-In PDF waits for a busy screen to close, then opens in the native 
 
   assert.equal(bridge.readerOpens, 3, 'the native reader is tried again until the screen on top is gone');
   assert.deepEqual(webReader, [], 'the file is not sent to the web reader hidden behind that screen');
+  await platform.dispose();
+});
+
+// Owner, 11 Dec 2026: on first run "Before you start" opened on top of a PDF shared into the app.
+// It now waits for the incoming file (services/incomingFileFlow.ts), which lasts until its reader closes.
+test('an Open-In PDF holds "Before you start" back until its reader closes', async () => {
+  const storage = new MemoryStorage();
+  const bridge = new ReaderSessionBridge();
+  bridge.pending = [{ document: document('FIRST-RUN') }];
+  const platform = createIOSWorkspacePlatform({
+    bridge,
+    recent: new LocalRecentRepository(storage),
+    settings: new LocalSettingsRepository(storage),
+    now: () => 123,
+  });
+  await waitFor(() => bridge.readerOpen);
+  assert.equal(incomingFileOpening(), true, 'the sheet waits while the reader shows the shared PDF');
+  bridge.closeReader();
+  await platform.ready;
+  await waitFor(() => !incomingFileOpening());
   await platform.dispose();
 });
