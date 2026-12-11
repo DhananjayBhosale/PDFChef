@@ -829,7 +829,7 @@ export const PDFToImage: React.FC = () => {
                     <span className="tk-embcard-state">{isSelected ? t("pdfto-image.selected.57fd7a") : t("pdfto-image.not.selected.df12ae")}</span>
                   </div>
                   <div className="tk-embcard-meta tabular">
-                    <span dir="ltr">{image.width} × {image.height}</span> · {t("pdfto-image.pixels.6ec9c2")} · {formatBytes(image.byteSize)} · {t("pdfto-image.lossless.png.daae34")}
+                    <span dir="ltr">{image.width} × {image.height}</span> · {t("pdfto-image.pixels.6ec9c2")} · {formatBytes(image.byteSize)} · {image.extension === 'jpg' ? t("pdfto-image.originalJpeg") : t("pdfto-image.lossless.png.daae34")}
                   </div>
                   <button
                     type="button"

@@ -2749,5 +2749,6 @@ export default {
   "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
   "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
   "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
-  "pdfto-word.noWords": "This PDF has no words in it to convert."
+  "pdfto-word.noWords": "This PDF has no words in it to convert.",
+  "pdfto-image.originalJpeg": "original JPEG"
 } satisfies Catalog;

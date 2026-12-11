@@ -889,6 +889,7 @@ export default {
   "pdfto-image.not.selected.df12ae": "Not selected",
   "pdfto-image.pixels.6ec9c2": "pixels",
   "pdfto-image.lossless.png.daae34": "lossless PNG",
+  "pdfto-image.originalJpeg": "original JPEG",
   "pdfto-image.download.image.fdaf13": "Download image {v0}",
   "pdfto-image.download.image.2fd3a0": " Download image",
   "pdfto-word.opening.pdf.070f6c": "Opening PDF…",
