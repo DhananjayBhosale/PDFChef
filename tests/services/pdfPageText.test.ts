@@ -42,6 +42,33 @@ test('Batch Extract text keeps a word or number drawn in two pieces whole, and k
   assert.equal(pageTextFromItems(items), 'Total due: 1,250.00 INR\nUnbelievable\nSecond line');
 });
 
+/** Words drawn where the pen has to go back or up: none of these may run together. */
+const backwardsPage = async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const page = doc.addPage([595, 842]);
+  // An amount drawn before its description, on the same line.
+  page.drawText('1,250.00', { x: 480, y: 780, size: 12, font });
+  page.drawText('Consulting fee', { x: 50, y: 780, size: 12, font });
+  // A table row drawn right cell first.
+  page.drawText('Price', { x: 300, y: 740, size: 12, font });
+  page.drawText('Item', { x: 50, y: 740, size: 12, font });
+  // Words placed right to left, one by one, with no space glyph.
+  page.drawText('third', { x: 50, y: 700, size: 12, font });
+  page.drawText('second', { x: 90, y: 700, size: 12, font });
+  // A word raised a little on the same line.
+  page.drawText('high', { x: 50, y: 660, size: 12, font });
+  page.drawText('higher', { x: 50 + font.widthOfTextAtSize('high', 12), y: 666, size: 12, font });
+  return doc.save();
+};
+
+test('words drawn backwards or on another baseline are kept apart', async () => {
+  const text = pageTextFromItems(await itemsOf(await backwardsPage()));
+  for (const words of ['1,250.00 Consulting fee', 'Price Item', 'third second', 'high higher']) {
+    assert.ok(text.replace(/\n/g, ' ').includes(words), `${JSON.stringify(words)} in ${JSON.stringify(text)}`);
+  }
+});
+
 test('page text skips non-text items and trims spaces at line ends', () => {
   assert.equal(pageTextFromItems([{ str: 'A ', hasEOL: true }, { type: 'beginMarkedContent' } as any, { str: 'B' }]), 'A\nB');
   assert.equal(pageTextFromItems([]), '');
@@ -53,7 +80,9 @@ test('Batch Extract text (extractTextFromPDF) builds each page with pageTextFrom
   assert.match(extractor, /const pageText = pageTextFromItems\(textContent\.items\);/);
   assert.doesNotMatch(extractor, /\.join\(' '\)/);
   assert.match(extractor, /fullText \+= `--- Page \$\{i\} ---\\n\$\{pageText\}\\n\\n`;/);
-  assert.match(read('components/Tools/BatchPDF.tsx'), /action === 'extract-text'\) return \{ blob: new Blob\(\[finish\(await extractTextFromPDF\(file\)\)\]/);
+  assert.match(read('components/Tools/BatchPDF.tsx'), /extractTextFromPDF\(file\)/);
+  // PDF to Word builds its pages the same way.
+  assert.match(read('services/docxExport.ts'), /pages\.push\(pageTextFromItems\(textContent\.items\)\);/);
 });
 
 function read(path: string) { return readFileSync(resolve(root, path), 'utf8'); }

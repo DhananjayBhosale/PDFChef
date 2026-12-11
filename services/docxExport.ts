@@ -6,6 +6,7 @@ import { loadPDFDocument } from './pdfBrowser';
 
 import { DOCX_MIME_TYPE } from './docxConstants';
 import { noWordsReason, type WordlessPage } from './docxNoWords';
+import { pageTextFromItems } from './pdfPageText.ts';
 
 export { DOCX_MIME_TYPE };
 
@@ -88,14 +89,7 @@ export const extractPageTextForExport = async (
     const page = await pdf.getPage(pageNumber);
     const textContent = await page.getTextContent();
 
-    let pageText = '';
-    for (const item of textContent.items as any[]) {
-      if (typeof item.str !== 'string') continue;
-      pageText += item.str;
-      if (item.hasEOL) pageText += '\n';
-    }
-
-    pages.push(pageText.replace(/[ \t]+$/gm, ''));
+    pages.push(pageTextFromItems(textContent.items));
     onProgress?.(pageNumber, pdf.numPages);
   }
 
