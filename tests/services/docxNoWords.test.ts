@@ -10,6 +10,7 @@ import { isNoWordsRefusal } from '../../services/docxConstants.ts';
 import { LocalizedError, localizeError } from '../../services/i18n/errors.ts';
 import english from '../../services/i18n/en-US.ts';
 import { pendingTranslation } from '../../services/i18n/pending.ts';
+import { qpdf } from '../../scripts/pdf-corpus/qpdf-node.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -74,6 +75,27 @@ test('a scan is still a scan, and a sound file with no words says just that', as
   blank.addPage([300, 300]);
   blank.addPage([300, 300]).drawRectangle({ x: 20, y: 20, width: 100, height: 50, color: rgb(0.2, 0.4, 0.8) });
   assert.equal(await reasonFor(await blank.save()), 'pdfto-word.noWords');
+});
+
+// Fresh-eyes review PC-3, Dec 2026: an owner-password-only PDF (PDF.js opens it) saved with object
+// streams keeps its page tree inside an encrypted object stream pdf-lib cannot read, and a file with
+// no words was called "could not be read" instead of "has no words".
+test('an owner-password-only file with object streams and no words says it has no words', async () => {
+  const blank = await PDFDocument.create();
+  blank.addPage([300, 300]);
+  blank.addPage([300, 300]).drawRectangle({ x: 20, y: 20, width: 100, height: 50, color: rgb(0.2, 0.4, 0.8) });
+  const saved = await blank.save({ useObjectStreams: true });
+  for (const encrypt of [['', 'owner', '256'], ['', 'owner', '128', '--use-aes=y']]) {
+    const locked = new Uint8Array(await qpdf(saved, ['--encrypt', ...encrypt, '--']));
+    assert.match(latin(locked), /\/ObjStm/);
+    assert.equal(await reasonFor(locked), 'pdfto-word.noWords', encrypt.join(' '));
+  }
+  // A damaged unencrypted file is still unreadable (above); so is an owner-only file whose readable
+  // page tree counts other pages than PDF.js showed.
+  const flatLocked = new Uint8Array(await qpdf(await blank.save({ useObjectStreams: false }), ['--encrypt', '', 'owner', '256', '--']));
+  assert.equal(await reasonFor(flatLocked), 'pdfto-word.noWords');
+  const { drawn } = await pdfJsPages(flatLocked);
+  assert.equal((await noWordsReason(flatLocked, drawn.slice(1))).translationKey, 'error.pdfUnreadable');
 });
 
 test('the refusal is a translated message told apart by its key, not by its English text', () => {

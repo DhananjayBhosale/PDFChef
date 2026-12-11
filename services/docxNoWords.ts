@@ -41,7 +41,14 @@ export const noWordsReason = async (bytes: Uint8Array, pages: readonly WordlessP
   } catch {
     return unreadable;
   }
-  const read = doc.getPages();
+  let read: PDFPage[];
+  try {
+    read = doc.getPages();
+  } catch {
+    // An encrypted file's page tree can sit in an encrypted object stream pdf-lib cannot read (PDF 1.5
+    // and later writers). PDF.js opened it, so there is nothing to tell damage by.
+    return doc.isEncrypted ? new LocalizedError('pdfto-word.noWords') : unreadable;
+  }
   if (read.length !== pages.length) return unreadable;
   // An encrypted file's streams are ciphertext to pdf-lib, so only the page count is compared.
   if (!doc.isEncrypted && pages.some((page, index) => page.operators === 0 && pageHasContent(read[index]))) return unreadable;

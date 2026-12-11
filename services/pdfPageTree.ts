@@ -111,15 +111,14 @@ export const dropUnusableContents = (pdfDoc: PDFDocument): number => {
   return changed;
 };
 
-/** `PDFDocument.load` for a document a tool will change and save: its page tree is put right first. */
-export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promise<PDFDocument> => {
-  const pdfDoc = await PDFDocument.load(input, options);
-  // With no catalog, or a /Pages that is not a page tree, pdf-lib still loads the file and then fails
-  // inside its page listing as a bare TypeError that names no cause.
+/**
+ * Whether the document has a catalog with a page tree pdf-lib can list. A root /Pages with /Kids but
+ * no /Type, or a misspelt one, is a page tree to PDF.js (the preview shows the file), so it is given
+ * its /Type rather than the file being called unreadable.
+ */
+const ensurePageTree = (pdfDoc: PDFDocument): boolean => {
   const catalog: unknown = pdfDoc.catalog;
-  if (!(catalog instanceof PDFDict)) throw new LocalizedError('error.pdfUnreadable');
-  // A root /Pages with /Kids but no /Type, or a misspelt one, is a page tree to PDF.js (the preview
-  // shows the file), so it is given its /Type rather than the file being called unreadable.
+  if (!(catalog instanceof PDFDict)) return false;
   const root = catalog.lookup(PDFName.of('Pages'));
   if (!(root instanceof PDFPageTree) && root instanceof PDFDict && root.lookup(PDFName.of('Kids')) instanceof PDFArray) {
     const typed = typedCopy(pdfDoc, root, true);
@@ -127,7 +126,23 @@ export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promi
     if (entry instanceof PDFRef) pdfDoc.context.assign(entry, typed);
     else catalog.set(PDFName.of('Pages'), typed);
   }
-  if (!(catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree)) throw new LocalizedError('error.pdfUnreadable');
+  return catalog.lookup(PDFName.of('Pages')) instanceof PDFPageTree;
+};
+
+/** `PDFDocument.load` for a document a tool will change and save: its page tree is put right first. */
+export const loadPdfLib = async (input: LoadInput, options?: LoadOptions): Promise<PDFDocument> => {
+  const pdfDoc = await PDFDocument.load(input, options);
+  // With no catalog, or a /Pages that is not a page tree, pdf-lib still loads the file and then fails
+  // inside its page listing as a bare TypeError that names no cause.
+  if (!ensurePageTree(pdfDoc)) {
+    // Only a caller that passes ignoreEncryption gets an encrypted file this far, and it asks
+    // isEncrypted next. In a password-protected file with object streams (qpdf, Acrobat: PDF 1.5
+    // and later) the page tree, often the catalog too, sits in an encrypted object stream pdf-lib
+    // cannot read, so a missing tree says nothing about damage: the file is "password-protected",
+    // not "could not be read" (fresh-eyes review PC-3, Dec 2026).
+    if (pdfDoc.isEncrypted) return pdfDoc;
+    throw new LocalizedError('error.pdfUnreadable');
+  }
   try {
     prunePageTree(pdfDoc);
     dropUnusableContents(pdfDoc);
