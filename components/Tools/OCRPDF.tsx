@@ -250,6 +250,7 @@ export const OCRPDF: React.FC = () => {
     replacePageResults([]);
     setResultMeta(null);
     setPageFilter('all');
+    modeChosenRef.current = true;
     setMode('ocr');
     void runExtraction(file, 'ocr');
   };

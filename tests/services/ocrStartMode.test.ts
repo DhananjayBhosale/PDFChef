@@ -101,4 +101,6 @@ test('Extract Text follows the file unless the mode or page count was chosen for
   assert.match(between(source, 'const stepLimit', ';\n'), /choosePagesToRead\(/);
   assert.match(source, /onChange=\{\(event\) => choosePagesToRead\(/);
   assert.match(between(source, 'const clearExtraction', 'const switchToOcr'), /modeChosenRef\.current = false;/);
+  // "Use OCR on this PDF" is the person choosing OCR for this file, so Try again after it is not probed.
+  assert.match(between(source, 'const switchToOcr', 'const createPagePreview'), /modeChosenRef\.current = true;\s*setMode\('ocr'\);/);
 });
