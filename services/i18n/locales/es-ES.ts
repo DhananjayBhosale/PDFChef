@@ -838,7 +838,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Rápido. Funciona cuando el PDF ya contiene palabras reales. Un escaneo no devuelve nada.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Más lento. Lee las palabras de una imagen de la página. Solo en inglés y comete errores, así que revísalo.",
   "ocrpdf.how.many.pages.to.read.36331f": "Cuántas páginas leer",
-  "ocrpdf.cancel.extraction.8f2c87": "Cancelar extracción",
   "ocrpdf.cancel.19766e": "Cancelar",
   "ocrpdf.extraction.failed.ed874a": "Error en la extracción",
   "ocrpdf.extraction.cancelled.ea6842": "Extracción cancelada",

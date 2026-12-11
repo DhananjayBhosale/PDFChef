@@ -879,7 +879,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "سريع. يعمل عندما يحتوي ملف PDF بالفعل على كلمات حقيقية. المسح الضوئي لا يُرجع أي نتائج.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "أبطأ. يقرأ الكلمات من صورة الصفحة. باللغة الإنجليزية فقط، وقد تحدث أخطاء، لذا راجعه بدقة.",
   "ocrpdf.how.many.pages.to.read.36331f": "عدد الصفحات المطلوب قراءتها",
-  "ocrpdf.cancel.extraction.8f2c87": "إلغاء الاستخراج",
   "ocrpdf.cancel.19766e": "إلغاء",
   "ocrpdf.extraction.failed.ed874a": "فشل الاستخراج",
   "ocrpdf.extraction.cancelled.ea6842": "تم إلغاء الاستخراج",

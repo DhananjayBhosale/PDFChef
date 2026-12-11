@@ -808,7 +808,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "빠름. PDF에 이미 실제 단어가 포함되어 있을 때 작동합니다. 스캔본에서는 아무것도 반환되지 않습니다.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "더 느림. 페이지 이미지에서 단어를 읽습니다. 영어만 지원되며 오류가 발생할 수 있으니 꼼꼼히 확인하세요.",
   "ocrpdf.how.many.pages.to.read.36331f": "읽을 페이지 수",
-  "ocrpdf.cancel.extraction.8f2c87": "추출 취소",
   "ocrpdf.cancel.19766e": "취소",
   "ocrpdf.extraction.failed.ed874a": "추출 실패",
   "ocrpdf.extraction.cancelled.ea6842": "추출 취소됨",

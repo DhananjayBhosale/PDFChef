@@ -819,7 +819,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Snabbt. Fungerar när PDF-filen redan innehåller text. En skanning ger inget resultat.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Långsammare. Läser av orden från en bild av sidan. Endast engelska och fel kan uppstå, så läs igenom.",
   "ocrpdf.how.many.pages.to.read.36331f": "Hur många sidor som ska läsas",
-  "ocrpdf.cancel.extraction.8f2c87": "Avbryt extrahering",
   "ocrpdf.cancel.19766e": "Avbryt",
   "ocrpdf.extraction.failed.ed874a": "Extraheringen misslyckades",
   "ocrpdf.extraction.cancelled.ea6842": "Extraheringen avbröts",

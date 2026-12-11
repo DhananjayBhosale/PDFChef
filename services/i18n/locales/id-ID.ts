@@ -808,7 +808,6 @@ export default {
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Cepat. Berfungsi jika PDF sudah berisi teks yang dapat dibaca. Jika halaman berupa hasil pemindaian, cara ini tidak akan menghasilkan teks.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Lebih lambat. Membaca teks dari gambar halaman. Hanya bahasa Inggris, dan dapat terjadi kesalahan, jadi periksa kembali.",
   "ocrpdf.how.many.pages.to.read.36331f": "Jumlah halaman yang akan dibaca",
-  "ocrpdf.cancel.extraction.8f2c87": "Batalkan ekstraksi",
   "ocrpdf.cancel.19766e": "Batal",
   "ocrpdf.extraction.failed.ed874a": "Ekstraksi gagal",
   "ocrpdf.extraction.cancelled.ea6842": "Ekstraksi dibatalkan",

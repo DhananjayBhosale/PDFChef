@@ -834,7 +834,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Rapide. Fonctionne lorsque le PDF contient déjà de vrais mots. Une numérisation ne donne aucun résultat.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Plus lent. Lit les mots à partir d'une image de la page. En anglais uniquement, et des erreurs sont possibles, veuillez donc relire.",
   "ocrpdf.how.many.pages.to.read.36331f": "Nombre de pages à lire",
-  "ocrpdf.cancel.extraction.8f2c87": "Annuler l'extraction",
   "ocrpdf.cancel.19766e": "Annuler",
   "ocrpdf.extraction.failed.ed874a": "Échec de l'extraction",
   "ocrpdf.extraction.cancelled.ea6842": "Extraction annulée",

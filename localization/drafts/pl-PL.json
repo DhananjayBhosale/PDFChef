@@ -849,7 +849,6 @@
   "ocrpdf.fast.works.when.the.pdf.already.carries.030add": "Szybko. Działa, gdy plik PDF zawiera już tekst. W przypadku skanu nie da żadnych wyników.",
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Wolniej. Odczytuje słowa z obrazu strony. Tylko w języku angielskim i mogą pojawić się błędy, dlatego sprawdź wynik.",
   "ocrpdf.how.many.pages.to.read.36331f": "Ile stron odczytać",
-  "ocrpdf.cancel.extraction.8f2c87": "Anuluj wyodrębnianie",
   "ocrpdf.cancel.19766e": "Anuluj",
   "ocrpdf.extraction.failed.ed874a": "Wyodrębnianie nie powiodło się",
   "ocrpdf.extraction.cancelled.ea6842": "Wyodrębnianie anulowane",
