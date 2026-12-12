@@ -1,6 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader;
 
 import android.net.Uri;
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentIngressPolicy;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -13,6 +14,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -165,7 +167,8 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
     }
 
     private static void copyOnce(Source source, Path part) throws IOException, Failure {
-        byte[] prefix = new byte[5];
+        // As many leading bytes as ingress checks (AndroidDocumentPickerController.MAGIC_PREFIX_BYTES).
+        byte[] prefix = new byte[16];
         // Reuse the full-size window. A 250 MiB PDF otherwise allocates roughly
         // 500 separate 512 KiB arrays while it is being validated and staged.
         byte[] reusableWindow = new byte[COPY_CHUNK_BYTES];
@@ -203,10 +206,17 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
             throw failure;
         }
         throwIfInterrupted();
-        if (total != source.sizeBytes() || prefixLength < prefix.length
-                || prefix[0] != '%' || prefix[1] != 'P' || prefix[2] != 'D'
-                || prefix[3] != 'F' || prefix[4] != '-') throw corrupt();
+        if (total != source.sizeBytes() || !startsLikePdf(prefix, prefixLength)) throw corrupt();
         fsyncDirectory(part.getParent());
+    }
+
+    /**
+     * The same test as ingress: "%PDF-" after an optional UTF-8 byte-order mark and whitespace.
+     * Requiring it at byte 0 here refused a PDF that ingress had accepted (PC-BOM-1, Dec 2026: a
+     * file starting with a BOM opened on iOS and failed in this reader on Android).
+     */
+    static boolean startsLikePdf(byte[] prefix, int length) {
+        return AndroidDocumentIngressPolicy.startsLikePdf(Arrays.copyOf(prefix, length));
     }
 
     private static void throwIfInterrupted() throws Failure {

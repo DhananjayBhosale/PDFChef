@@ -338,6 +338,54 @@ public final class PdfReaderDocumentSessionTest {
         session.close();
     }
 
+    // The snapshot's own header test, apart from the file system (prepare() needs POSIX permissions,
+    // which a Windows build host does not have).
+    @Test public void snapshotHeaderTestAcceptsWhatIngressAccepts() {
+        byte[] bom = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf, '%', 'P', 'D', 'F', '-', '1', '.', '7', '\n', 0, 0, 0, 0};
+        assertTrue(PdfReaderDocumentSession.startsLikePdf(bom, 12));
+        assertTrue(PdfReaderDocumentSession.startsLikePdf("\r\n%PDF-1.4\n".getBytes(StandardCharsets.US_ASCII), 11));
+        assertTrue(PdfReaderDocumentSession.startsLikePdf("%PDF-1.7".getBytes(StandardCharsets.US_ASCII), 8));
+        assertFalse(PdfReaderDocumentSession.startsLikePdf(
+                new byte[] {(byte) 0xef, (byte) 0xbb, (byte) 0xbf, '<', 'h', 't', 'm', 'l'}, 8));
+        assertFalse(PdfReaderDocumentSession.startsLikePdf("<html>%PDF-".getBytes(StandardCharsets.US_ASCII), 11));
+        // Only the bytes read count: a buffer whose unread tail would spell the header does not pass.
+        assertFalse(PdfReaderDocumentSession.startsLikePdf("%PDF-".getBytes(StandardCharsets.US_ASCII), 4));
+        assertFalse(PdfReaderDocumentSession.startsLikePdf(new byte[16], 0));
+    }
+
+    // PC-BOM-1, Dec 2026: ingress accepts "%PDF-" after a UTF-8 byte-order mark or whitespace (as iOS
+    // and the web do), but this snapshot check wanted it at byte 0, so the reader said "This PDF
+    // could not be opened" for a file the iPhone opened.
+    @Test public void stagesAPdfAfterAByteOrderMarkOrWhitespaceAsIngressAccepts() throws Exception {
+        byte[] body = pdf();
+        for (byte[] lead : new byte[][] {
+                {(byte) 0xef, (byte) 0xbb, (byte) 0xbf}, {'\n'}, {'\r', '\n', ' ', '\t'},
+                {(byte) 0xef, (byte) 0xbb, (byte) 0xbf, '\n'}}) {
+            byte[] bytes = new byte[lead.length + body.length];
+            System.arraycopy(lead, 0, bytes, 0, lead.length);
+            System.arraycopy(body, 0, bytes, lead.length, body.length);
+            Path files = Files.createTempDirectory("reader-session-lead");
+            PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
+                    "d1_abcdefghijklmnopqrstuv", "Bom.pdf", source(bytes, new AtomicInteger()),
+                    () -> 1_000, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+            assertArrayEquals(bytes, Files.readAllBytes(session.snapshotForTest()));
+            session.close();
+        }
+    }
+
+    @Test public void stillRejectsAFileThatIsNotAPdfAfterTheByteOrderMark() throws Exception {
+        for (byte[] bytes : new byte[][] {
+                {(byte) 0xef, (byte) 0xbb, (byte) 0xbf, '<', 'h', 't', 'm', 'l', '>'},
+                "<html>%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
+                "%PDF".getBytes(StandardCharsets.US_ASCII),
+                {(byte) 0xef, (byte) 0xbb, '%', 'P', 'D', 'F', '-'}}) {
+            Path files = Files.createTempDirectory("reader-session-notpdf");
+            assertFailure("DOCUMENT_CORRUPT", () -> PdfReaderDocumentSession.prepare(files,
+                    "d1_abcdefghijklmnopqrstuv", "NotPdf.pdf", source(bytes, new AtomicInteger()),
+                    () -> 1_000, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+        }
+    }
+
     private static byte[] pdf() {
         return "%PDF-1.7\nreader\n%%EOF".getBytes(StandardCharsets.US_ASCII);
     }
