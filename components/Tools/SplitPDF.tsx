@@ -281,9 +281,9 @@ export const SplitPDF: React.FC = () => {
   // The choice in effect: the person's own pick, or (untouched) one ZIP above 10 downloads or share items.
   const delivery = resolveSplitDelivery(storedDelivery, separateSavePath, deliveryPartCount);
 
-  const deliverSplitResult = (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder?: FileSystemDirectoryHandle) => {
+  const deliverSplitResult = (result: SplitResult, sourceFile: PDFFile, mode: SplitMode, separately: boolean, folder?: FileSystemDirectoryHandle) => {
     // Said for Split, before the generic "too big to save… split the PDF first" of the delivery.
-    const refusal = splitSizeRefusal(result, platform.capabilities.maximumOutputBytes);
+    const refusal = splitSizeRefusal(result, platform.capabilities.maximumOutputBytes, mode);
     if (refusal) throw refusal;
     if (result.isArchive) {
       // The ZIP stays the result (strip, sheet, Recent); with "separate PDFs" its parts are saved
@@ -387,7 +387,7 @@ export const SplitPDF: React.FC = () => {
         );
 
       if (controller.signal.aborted || activeJobControllerRef.current !== controller) return;
-      deliverSplitResult(result, sourceFile, separately, folder);
+      deliverSplitResult(result, sourceFile, mode, separately, folder);
       setActiveJob(null);
       setStatus({
         isProcessing: false,

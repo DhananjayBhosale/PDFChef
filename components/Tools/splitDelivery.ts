@@ -67,6 +67,7 @@ export const splitDeliveryLine = (path: SeparatePath | null, partCount: number |
 interface SplitOutput {
   blob: { size: number };
   isArchive: boolean;
+  largestPartBytes?: number;
   parts?: ReadonlyArray<{ blob: { size: number } }>;
 }
 
@@ -77,15 +78,22 @@ const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
  * or null when it can. The ZIP of the parts is always the result, so it is the file that must fit,
  * also when the parts are saved separately (PC-SPLIT-1, Dec 2026: a 279 MB PDF split into six parts
  * of at most 50 MB was refused with "split the PDF first"). Parts that fit but add up to more than
- * the limit: fewer pages per run. A part that does not fit on its own: fewer pages per file.
+ * the limit: fewer pages per run (a smaller part size makes the same ZIP). A part that does not fit
+ * on its own: fewer pages per file, or, splitting by size, a size the platform can save.
+ * Compared as `assertOutputSize` (services/pdfShared.ts) compares, so the two never disagree.
  */
-export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | undefined): LocalizedError | null => {
+export const splitSizeRefusal = (
+  result: SplitOutput,
+  maximumBytes: number | undefined,
+  mode: 'pageCount' | 'maximumSize',
+): LocalizedError | null => {
   if (maximumBytes === undefined || result.blob.size <= maximumBytes) return null;
   const largestPart = result.isArchive
-    ? Math.max(0, ...(result.parts ?? []).map((part) => part.blob.size))
+    ? result.largestPartBytes ?? Math.max(0, ...(result.parts ?? []).map((part) => part.blob.size))
     : result.blob.size;
+  const values = { v0: megabytes(largestPart), v1: megabytes(maximumBytes) };
   if (largestPart > maximumBytes) {
-    return new LocalizedError('split.tooLarge.part', { v0: megabytes(largestPart), v1: megabytes(maximumBytes) });
+    return new LocalizedError(mode === 'maximumSize' ? 'split.tooLarge.partSize' : 'split.tooLarge.part', values);
   }
-  return new LocalizedError('split.tooLarge.zip', { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes) });
+  return new LocalizedError('split.tooLarge.zip', { ...values, v0: megabytes(result.blob.size) });
 };
