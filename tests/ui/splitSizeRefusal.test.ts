@@ -23,8 +23,9 @@ test('a split whose ZIP is over the limit says to split fewer pages per run', ()
   assert.ok(refusal);
   assert.equal(refusal.translationKey, 'split.tooLarge.zip');
   const message = localizeError(refusal);
-  assert.equal(message, 'These parts come to 267 MB, too big to keep together as one ZIP. PDF Chef can keep files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in a second run.');
+  assert.equal(message, 'These parts come to 267 MB, too big to keep together as one ZIP. PDF Chef can keep files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in further runs.');
   assert.doesNotMatch(message, futileAdvice);
+  assert.equal(refusal.message, message, 'the error’s own message (the console) has no raw {v2}');
 });
 
 // Review: with one part over the limit, "put fewer pages in each file" or "choose files of at most
@@ -33,7 +34,7 @@ test('a split into one PDF over the limit says the same: fewer pages per run', (
   const refusal = splitSizeRefusal({ blob: { size: 279 * MB }, isArchive: false }, ANDROID_LIMIT);
   assert.equal(refusal?.translationKey, 'split.tooLarge.single');
   const message = localizeError(refusal!);
-  assert.equal(message, 'This split PDF is too big to save: 279 MB. PDF Chef can save files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in a second run.');
+  assert.equal(message, 'This split PDF is too big to save: 279 MB. PDF Chef can save files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in further runs.');
   assert.doesNotMatch(message, futileAdvice);
 });
 

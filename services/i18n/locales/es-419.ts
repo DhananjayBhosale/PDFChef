@@ -2655,6 +2655,6 @@ export default {
   "pdfto-word.scanned": "This PDF is a scan, so its pages are pictures rather than words. Run Extract Text on it first to make the words readable, then try again.",
   "pdfto-word.noWords": "This PDF has no words in it to convert.",
   "pdfto-image.originalJpeg": "original JPEG",
-  "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in a second run.",
-  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in a second run."
+  "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
+  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs."
 } satisfies Catalog;

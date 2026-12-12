@@ -1,6 +1,7 @@
 import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import type { SeparatePath } from '../../services/saveSeparately.ts';
 import { LocalizedError } from '../../services/i18n/errors.ts';
+import english from '../../services/i18n/en-US.ts';
 
 /**
  * How a Split into several parts is saved (owner decision 2026-11-17): separate PDFs or one ZIP.
@@ -85,7 +86,8 @@ export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | und
   // Named, because "fewer pages" could be read as "Pages per file", which only makes more parts.
   return new LocalizedError(
     result.isArchive ? 'split.tooLarge.zip' : 'split.tooLarge.single',
-    { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes) },
+    // The English label too, for the error's own message (the console); the screen shows the translated one.
+    { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes), v2: english['split-pdf.pages.to.include.225127'] },
     { v2: 'split-pdf.pages.to.include.225127' },
   );
 };
