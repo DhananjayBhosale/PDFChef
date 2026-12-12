@@ -29,7 +29,7 @@ import { ToggleValue } from '../Tool/ToggleValue';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { getWorkspaceSettings } from '../../services/workspace';
 import { pickSeparateFolder, separatePath } from '../../services/saveSeparately';
-import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, resolveSplitDelivery, splitDeliveryLine, type SplitDelivery } from './splitDelivery';
+import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, resolveSplitDelivery, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
 
 type SplitMode = 'pageCount' | 'maximumSize';
 
@@ -282,6 +282,9 @@ export const SplitPDF: React.FC = () => {
   const delivery = resolveSplitDelivery(storedDelivery, separateSavePath, deliveryPartCount);
 
   const deliverSplitResult = (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder?: FileSystemDirectoryHandle) => {
+    // Said for Split, before the generic "too big to save… split the PDF first" of the delivery.
+    const refusal = splitSizeRefusal(result, platform.capabilities.maximumOutputBytes);
+    if (refusal) throw refusal;
     if (result.isArchive) {
       // The ZIP stays the result (strip, sheet, Recent); with "separate PDFs" its parts are saved
       // instead of it (the strip's "Save N files separately", run at once).

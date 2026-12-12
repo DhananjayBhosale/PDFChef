@@ -1,5 +1,6 @@
 import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import type { SeparatePath } from '../../services/saveSeparately.ts';
+import { LocalizedError } from '../../services/i18n/errors.ts';
 
 /**
  * How a Split into several parts is saved (owner decision 2026-11-17): separate PDFs or one ZIP.
@@ -60,4 +61,31 @@ export const splitDeliveryLine = (path: SeparatePath | null, partCount: number |
     separate: t('split.delivery.separate', { count: partCount }),
     zip: t('split.delivery.zip', { count: partCount }),
   };
+};
+
+/** What a split made, as far as the size check needs it (a `SplitResult`). */
+interface SplitOutput {
+  blob: { size: number };
+  isArchive: boolean;
+  parts?: ReadonlyArray<{ blob: { size: number } }>;
+}
+
+const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
+
+/**
+ * Why a split cannot be kept on a platform with a file size limit (Android: 256 MB), said for Split,
+ * or null when it can. The ZIP of the parts is always the result, so it is the file that must fit,
+ * also when the parts are saved separately (PC-SPLIT-1, Dec 2026: a 279 MB PDF split into six parts
+ * of at most 50 MB was refused with "split the PDF first"). Parts that fit but add up to more than
+ * the limit: fewer pages per run. A part that does not fit on its own: fewer pages per file.
+ */
+export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | undefined): LocalizedError | null => {
+  if (maximumBytes === undefined || result.blob.size <= maximumBytes) return null;
+  const largestPart = result.isArchive
+    ? Math.max(0, ...(result.parts ?? []).map((part) => part.blob.size))
+    : result.blob.size;
+  if (largestPart > maximumBytes) {
+    return new LocalizedError('split.tooLarge.part', { v0: megabytes(largestPart), v1: megabytes(maximumBytes) });
+  }
+  return new LocalizedError('split.tooLarge.zip', { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes) });
 };
