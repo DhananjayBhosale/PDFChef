@@ -251,8 +251,6 @@ export interface SplitResult {
    * parts saved one by one need not be read back out of the ZIP.
    */
   parts?: SplitPart[];
-  /** The size of the largest part of a ZIP, kept or not: a part that alone is over a platform limit. */
-  largestPartBytes?: number;
 }
 
 export interface SplitPart { name: string; blob: Blob }
@@ -268,7 +266,6 @@ const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>
     blob: archive,
     isArchive: true,
     partCount: entries.length,
-    largestPartBytes: entries.reduce((largest, entry) => Math.max(largest, entry.bytes.byteLength), 0),
     ...(keepParts ? { parts: entries.map((entry) => ({ name: entry.name, blob: new Blob([entry.bytes], { type: 'application/pdf' }) })) } : {}),
   };
 };

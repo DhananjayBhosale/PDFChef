@@ -67,8 +67,6 @@ export const splitDeliveryLine = (path: SeparatePath | null, partCount: number |
 interface SplitOutput {
   blob: { size: number };
   isArchive: boolean;
-  largestPartBytes?: number;
-  parts?: ReadonlyArray<{ blob: { size: number } }>;
 }
 
 const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
@@ -77,23 +75,15 @@ const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
  * Why a split cannot be kept on a platform with a file size limit (Android: 256 MB), said for Split,
  * or null when it can. The ZIP of the parts is always the result, so it is the file that must fit,
  * also when the parts are saved separately (PC-SPLIT-1, Dec 2026: a 279 MB PDF split into six parts
- * of at most 50 MB was refused with "split the PDF first"). Parts that fit but add up to more than
- * the limit: fewer pages per run (a smaller part size makes the same ZIP). A part that does not fit
- * on its own: fewer pages per file, or, splitting by size, a size the platform can save.
+ * of at most 50 MB was refused with "split the PDF first"). The ZIP is stored, so it is at least the
+ * sum of its parts: smaller parts make the same ZIP, even when one part alone is over the limit, and
+ * only fewer pages per run make it fit. A split into one part is that PDF itself.
  * Compared as `assertOutputSize` (services/pdfShared.ts) compares, so the two never disagree.
  */
-export const splitSizeRefusal = (
-  result: SplitOutput,
-  maximumBytes: number | undefined,
-  mode: 'pageCount' | 'maximumSize',
-): LocalizedError | null => {
+export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | undefined): LocalizedError | null => {
   if (maximumBytes === undefined || result.blob.size <= maximumBytes) return null;
-  const largestPart = result.isArchive
-    ? result.largestPartBytes ?? Math.max(0, ...(result.parts ?? []).map((part) => part.blob.size))
-    : result.blob.size;
-  const values = { v0: megabytes(largestPart), v1: megabytes(maximumBytes) };
-  if (largestPart > maximumBytes) {
-    return new LocalizedError(mode === 'maximumSize' ? 'split.tooLarge.partSize' : 'split.tooLarge.part', values);
-  }
-  return new LocalizedError('split.tooLarge.zip', { ...values, v0: megabytes(result.blob.size) });
+  return new LocalizedError(result.isArchive ? 'split.tooLarge.zip' : 'split.tooLarge.single', {
+    v0: megabytes(result.blob.size),
+    v1: megabytes(maximumBytes),
+  });
 };

@@ -22,6 +22,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'pdfto-word.scanned',
   'pdfto-word.noWords',
   'split.tooLarge.zip',
-  'split.tooLarge.part',
-  'split.tooLarge.partSize',
+  'split.tooLarge.single',
 ]);
