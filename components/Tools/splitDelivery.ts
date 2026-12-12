@@ -82,8 +82,10 @@ const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
  */
 export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | undefined): LocalizedError | null => {
   if (maximumBytes === undefined || result.blob.size <= maximumBytes) return null;
-  return new LocalizedError(result.isArchive ? 'split.tooLarge.zip' : 'split.tooLarge.single', {
-    v0: megabytes(result.blob.size),
-    v1: megabytes(maximumBytes),
-  });
+  // Named, because "fewer pages" could be read as "Pages per file", which only makes more parts.
+  return new LocalizedError(
+    result.isArchive ? 'split.tooLarge.zip' : 'split.tooLarge.single',
+    { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes) },
+    { v2: 'split-pdf.pages.to.include.225127' },
+  );
 };

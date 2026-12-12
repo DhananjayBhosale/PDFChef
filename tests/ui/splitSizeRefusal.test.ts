@@ -13,7 +13,7 @@ const MB = 1024 * 1024;
 const ANDROID_LIMIT = 256 * MB;
 
 /** The advice that would only lead to the same refusal: smaller parts make the same stored ZIP. */
-const futileAdvice = /split the PDF first|part size|smaller (part|file|size)|fewer pages in each|at most \d+ MB/i;
+const futileAdvice = /split the PDF first|part size|smaller (part|file|size)|fewer pages in each|pages per file|at most \d+ MB/i;
 
 // PC-SPLIT-1, Dec 2026 (Android emulator): big-image-500p.pdf (279 MB) split into parts of at most
 // 50 MB, saved as separate PDFs. Every part fits the 256 MB limit, but the ZIP of all of them
@@ -23,7 +23,7 @@ test('a split whose ZIP is over the limit says to split fewer pages per run', ()
   assert.ok(refusal);
   assert.equal(refusal.translationKey, 'split.tooLarge.zip');
   const message = localizeError(refusal);
-  assert.equal(message, 'These parts come to 267 MB, too big to keep together as one ZIP. PDF Chef can keep files up to 256 MB. Choose fewer pages, then split the rest in a second run.');
+  assert.equal(message, 'These parts come to 267 MB, too big to keep together as one ZIP. PDF Chef can keep files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in a second run.');
   assert.doesNotMatch(message, futileAdvice);
 });
 
@@ -33,8 +33,21 @@ test('a split into one PDF over the limit says the same: fewer pages per run', (
   const refusal = splitSizeRefusal({ blob: { size: 279 * MB }, isArchive: false }, ANDROID_LIMIT);
   assert.equal(refusal?.translationKey, 'split.tooLarge.single');
   const message = localizeError(refusal!);
-  assert.equal(message, 'This split PDF is too big to save: 279 MB. PDF Chef can save files up to 256 MB. Choose fewer pages, then split the rest in a second run.');
+  assert.equal(message, 'This split PDF is too big to save: 279 MB. PDF Chef can save files up to 256 MB. Include fewer pages in “Pages to include”, then split the rest in a second run.');
   assert.doesNotMatch(message, futileAdvice);
+});
+
+test('the control is named in the language in use', async () => {
+  const { setLocalePreference } = await import('../../services/i18n/core.ts');
+  const { t } = await import('../../services/i18n/core.ts');
+  try {
+    await setLocalePreference('de-DE', false);
+    const message = localizeError(splitSizeRefusal({ blob: { size: 300 * MB }, isArchive: true }, ANDROID_LIMIT)!);
+    assert.ok(message.includes(`“${t('split-pdf.pages.to.include.225127')}”`), message);
+    assert.notEqual(t('split-pdf.pages.to.include.225127'), 'Pages to include');
+  } finally {
+    await setLocalePreference('en-US', false);
+  }
 });
 
 test('a split that fits, or a platform with no limit (iPhone, web), is not refused', () => {
