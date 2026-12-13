@@ -2274,6 +2274,10 @@ export default {
     "one": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDF was saved in {folder}.",
     "other": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}."
   },
+  "split.tooLarge.savedSome": {
+    "one": "{saved} of {count} PDF was saved in {folder}. The rest were not saved.",
+    "other": "{saved} of {count} PDFs were saved in {folder}. The rest were not saved."
+  },
   "split.delivery.label": "How to save the parts",
   "split.delivery.separate.option": "Separate PDFs",
   "split.delivery.zip.option": "One ZIP",

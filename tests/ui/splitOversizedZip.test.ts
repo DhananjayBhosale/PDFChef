@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { PDFDocument } from 'pdf-lib';
 import * as splitDelivery from '../../components/Tools/splitDelivery.ts';
 import { splitSizeRefusal } from '../../components/Tools/splitDelivery.ts';
 import { t } from '../../services/i18n/core.ts';
@@ -20,11 +19,13 @@ const part = (name: string, megabytes: number) => ({ name, blob: { size: Math.ro
 const sixParts = [part('part_1_1-90.pdf', 49), part('part_2_91-180.pdf', 48), part('part_3_181-270.pdf', 47),
   part('part_4_271-360.pdf', 46), part('part_5_361-450.pdf', 45), part('part_6_451-500.pdf', 32)];
 
-const oversized = () => {
-  const pick = (splitDelivery as Record<string, unknown>).oversizedZipParts;
-  assert.equal(typeof pick, 'function', 'Split has no way to save the parts of a ZIP that is too big: it refuses the whole run');
-  return pick as typeof import('../../components/Tools/splitDelivery.ts').oversizedZipParts;
+type Delivery = typeof import('../../components/Tools/splitDelivery.ts');
+const named = <K extends keyof Delivery>(name: K): Delivery[K] => {
+  const value = (splitDelivery as Record<string, unknown>)[name];
+  assert.equal(typeof value, 'function', `Split has no ${String(name)}: a ZIP too big to keep refuses the whole run`);
+  return value as Delivery[K];
 };
+const oversized = () => named('oversizedZipParts');
 
 test('a ZIP over the limit whose parts each fit is saved as its parts', () => {
   const result = { blob: { size: 267 * MB }, isArchive: true, parts: sixParts };
@@ -51,19 +52,95 @@ test('the line says what was saved and where, in plain words', () => {
 });
 
 test('a split hands its parts back only when the ZIP is over the limit it is given', async () => {
-  const { splitPDFByPagesPerFile } = await import('../../services/pdfDocument.ts');
-  const source = await PDFDocument.create();
-  for (let page = 0; page < 4; page += 1) source.addPage([200, 200]);
-  const file = new File([await source.save()], 'four.pdf', { type: 'application/pdf' });
-  const over = await splitPDFByPagesPerFile(file, 2, [], undefined, undefined, 1);
-  assert.equal(over.parts?.length, 2, 'the ZIP is over a 1-byte limit: its parts come back');
-  const under = await splitPDFByPagesPerFile(file, 2, [], undefined, undefined, 1024 * MB);
-  assert.equal(under.parts, undefined, 'the ZIP fits: no second copy of every part is kept');
-  assert.equal((await splitPDFByPagesPerFile(file, 2, [], undefined, undefined, true)).parts?.length, 2);
-  assert.equal((await splitPDFByPagesPerFile(file, 2)).parts, undefined);
+  const { keepsSplitParts } = await import('../../services/splitKeepParts.ts');
+  assert.equal(keepsSplitParts(ANDROID_LIMIT, 267 * MB), true, 'the ZIP is over the limit: its parts come back');
+  assert.equal(keepsSplitParts(ANDROID_LIMIT, ANDROID_LIMIT), false, 'the ZIP fits: no second copy of every part is kept');
+  assert.equal(keepsSplitParts(true, 1), true);
+  assert.equal(keepsSplitParts(false, 2000 * MB), false);
+  assert.match(read('services/pdfDocument.ts'), /\.\.\.\(keepsSplitParts\(keepParts, archive\.size\) \? \{ parts:/);
 });
 
-test('Split saves the parts of a ZIP too big to keep before refusing it, through the platform\'s own saves', () => {
+/** Fake platform saves that record where each part went. */
+const fakePlatform = (fail: { save?: string[]; keep?: string[] } = {}) => {
+  const downloads: string[] = [];
+  const recent: string[] = [];
+  return {
+    downloads, recent,
+    saveFresh: async (result: { name: string }) => { if (fail.save?.includes(result.name)) throw new Error('disk full'); downloads.push(result.name); },
+    keepFresh: async (result: { name: string; toolPath?: string }) => { if (fail.keep?.includes(result.name)) throw new Error('no space'); recent.push(`${result.name}@${result.toolPath}`); },
+  };
+};
+const realParts = sixParts.map((p) => ({ name: `report-split-${p.name}`, blob: new Blob([p.name]) }));
+const settings = (autoDownload: boolean, keepLocalHistory: boolean) => ({ autoDownload, keepLocalHistory });
+
+test('the parts go where a result goes, for each pair of settings', async () => {
+  const save = named('saveOversizedSplitParts');
+  const names = realParts.map((p) => p.name);
+  // Save automatically and keep in Recent: written to Download/PDF Chef and kept in Recent.
+  let platform = fakePlatform();
+  let outcome = await save({ parts: realParts, settings: settings(true, true), ...platform, toolPath: '/split' });
+  assert.deepEqual(platform.downloads, names);
+  assert.deepEqual(platform.recent, names.map((n) => `${n}@/split`));
+  assert.deepEqual({ saved: outcome.saved, where: outcome.where, keptInRecent: outcome.keptInRecent }, { saved: 6, where: 'downloads', keptInRecent: 6 });
+  // Save automatically only.
+  platform = fakePlatform();
+  outcome = await save({ parts: realParts, settings: settings(true, false), ...platform, toolPath: '/split' });
+  assert.deepEqual([platform.downloads.length, platform.recent.length, outcome.where], [6, 0, 'downloads']);
+  // Recent only.
+  platform = fakePlatform();
+  outcome = await save({ parts: realParts, settings: settings(false, true), ...platform, toolPath: '/split' });
+  assert.deepEqual([platform.downloads.length, platform.recent.length, outcome.where], [0, 6, 'recent']);
+  // Neither: nothing else holds them (no ZIP, no strip), so they are written to Download/PDF Chef.
+  platform = fakePlatform();
+  outcome = await save({ parts: realParts, settings: settings(false, false), ...platform, toolPath: '/split' });
+  assert.deepEqual([platform.downloads.length, platform.recent.length, outcome.where], [6, 0, 'downloads']);
+  // No Recent on the platform: Download/PDF Chef.
+  const { saveFresh } = fakePlatform();
+  outcome = await save({ parts: realParts, settings: settings(false, true), saveFresh, toolPath: '/split' });
+  assert.equal(outcome.where, 'downloads');
+});
+
+test('progress names the part being written; Cancel leaves the rest', async () => {
+  const save = named('saveOversizedSplitParts');
+  const platform = fakePlatform();
+  const controller = new AbortController();
+  const seen: string[] = [];
+  const outcome = await save({
+    parts: realParts, settings: settings(true, false), ...platform, toolPath: '/split', signal: controller.signal,
+    onProgress: (current, total) => { seen.push(`${current}/${total}`); if (current === 3) controller.abort(); },
+  });
+  assert.deepEqual(seen, ['1/6', '2/6', '3/6']);
+  assert.deepEqual({ saved: outcome.saved, cancelled: outcome.cancelled }, { saved: 3, cancelled: true });
+  assert.equal(platform.downloads.length, 3, 'nothing is written after Cancel');
+});
+
+test('the line says what was saved and where; a failure is said without a "try again" that would save twice', () => {
+  const line = named('oversizedSplitLine');
+  const all = { saved: 6, count: 6, where: 'downloads' as const, keptInRecent: 0, cancelled: false };
+  assert.deepEqual(line(all, 267 * MB - 100, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Download/PDF Chef.' });
+  assert.deepEqual(line({ ...all, where: 'recent' }, 267 * MB, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Recent.' });
+  assert.deepEqual(line(all, 267 * MB, undefined), { message: '6 files saved' }, 'no folder name: never "saved in ."');
+  assert.deepEqual(line({ ...all, saved: 4, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), { error: '4 of 6 PDFs were saved in Download/PDF Chef. The rest were not saved.' });
+  assert.deepEqual(line({ ...all, saved: 2, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: '2 of 6 PDFs were saved in Download/PDF Chef. The rest were not saved.' });
+  assert.deepEqual(line({ ...all, saved: 0, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: 'Split cancelled.' });
+  // Nothing saved: the cause itself (a full disk), as the split's error.
+  assert.throws(() => line({ ...all, saved: 0, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), /disk full/);
+  for (const text of [line({ ...all, saved: 4 }, 267 * MB, 'Download/PDF Chef')]) assert.doesNotMatch(JSON.stringify(text), /try again/i);
+});
+
+test('a part that fails is left out and the rest are still saved', async () => {
+  const save = named('saveOversizedSplitParts');
+  const platform = fakePlatform({ save: [realParts[1].name] });
+  const outcome = await save({ parts: realParts, settings: settings(true, true), ...platform, toolPath: '/split' });
+  assert.equal(outcome.saved, 5);
+  assert.equal(platform.recent.length, 5, 'a part not written is not kept either');
+  assert.match(String(outcome.error), /disk full/);
+  // Kept in Recent only: a part Recent refused is not saved.
+  const recentOnly = fakePlatform({ keep: [realParts[0].name] });
+  assert.equal((await save({ parts: realParts, settings: settings(false, true), ...recentOnly, toolPath: '/split' })).saved, 5);
+});
+
+test('Split saves the parts of a ZIP too big to keep before refusing it, and stops with the screen', () => {
   const screen = read('components/Tools/SplitPDF.tsx');
   const deliver = screen.slice(screen.indexOf('const deliverSplitResult'), screen.indexOf('const reportFailure'));
   assert.match(deliver, /const oversized = oversizedZipParts\(result, maximumBytes\);\s*if \(oversized\) return saveOversizedSplit\(/);
@@ -71,11 +148,10 @@ test('Split saves the parts of a ZIP too big to keep before refusing it, through
   // The parts come back from the split only where a limit applies, or when saved one by one anyway.
   assert.match(screen, /const keepParts = separately \|\| \(platform\.capabilities\.maximumOutputBytes \?\? false\);/);
   const save = screen.slice(screen.indexOf('const saveOversizedSplit'), screen.indexOf('const deliverSplitResult'));
-  // Android's saveFresh writes to Download/PDF Chef; with automatic saving off and Recent on, Recent.
-  assert.match(save, /saveParts\(named, 'sequential'/);
-  assert.match(save, /intoRecent && keep \? \(part\) => keep\(\{ \.\.\.part, toolPath \}\) : \(part\) => platform\.saveFresh\(part\)/);
-  assert.match(save, /platform\.capabilities\.exportFolder/);
-  assert.match(save, /new LocalizedError\('output\.separate\.partial', \{ saved, count \}\)/);
+  assert.match(save, /signal: controller\.signal,/, 'Cancel and leaving the tool stop the saves (unmount aborts the controller)');
+  assert.match(save, /settings: getWorkspaceSettings\(\),/);
+  assert.match(save, /if \(outcome\.keptInRecent > 0\) announceRecordsChanged\(\);/);
+  assert.match(save, /oversizedSplitLine\(outcome, zipBytes, platform\.capabilities\.exportFolder\)/);
   // The parts are named as "Save N files separately" names them.
   assert.match(save, /separatePartName\(zipName, part\.name\)/);
 });

@@ -24,4 +24,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'split.tooLarge.zip',
   'split.tooLarge.single',
   'split.tooLarge.savedSeparately',
+  'split.tooLarge.savedSome',
 ]);

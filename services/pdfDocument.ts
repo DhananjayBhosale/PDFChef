@@ -20,6 +20,7 @@ import {
 import { flattenFormFields } from './pdfFormFlatten';
 import { loadPdfLib } from './pdfPageTree';
 import JSZip from 'jszip';
+import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
 import { copyPagesWithForms } from './pdfPageCopy';
 import { planSizeChunks } from './sizeChunks.ts';
 import type { PDFMetadata } from '../types';
@@ -255,13 +256,6 @@ export interface SplitResult {
 
 export interface SplitPart { name: string; blob: Blob }
 
-/**
- * Whether a split hands its parts back as PDFs besides the ZIP: always (`true`), never (`false`),
- * or only when the ZIP is over that many bytes (a number: the platform's file limit), so a ZIP too
- * big to keep can be saved as its parts instead (Split on Android, owner 14 Dec 2026).
- */
-export type KeepSplitParts = boolean | number;
-
 /** Zips the parts; with `keepParts`, also hands them back as PDFs. */
 const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>, keepParts: KeepSplitParts, signal?: AbortSignal): Promise<SplitResult> => {
   const zip = new JSZip();
@@ -273,7 +267,7 @@ const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>
     blob: archive,
     isArchive: true,
     partCount: entries.length,
-    ...(keepParts === true || (typeof keepParts === 'number' && archive.size > keepParts) ? { parts: entries.map((entry) => ({ name: entry.name, blob: new Blob([entry.bytes], { type: 'application/pdf' }) })) } : {}),
+    ...(keepsSplitParts(keepParts, archive.size) ? { parts: entries.map((entry) => ({ name: entry.name, blob: new Blob([entry.bytes], { type: 'application/pdf' }) })) } : {}),
   };
 };
 
