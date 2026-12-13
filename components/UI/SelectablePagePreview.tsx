@@ -17,6 +17,8 @@ interface SelectablePagePreviewProps {
   pageNumber: number;
   previewWidth: number;
   previewHeight: number;
+  /** The picture is still being drawn: an empty page, not "Preview unavailable". */
+  pending?: boolean;
   lines: SelectableTextLine[];
 }
 
@@ -39,6 +41,7 @@ export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
   pageNumber,
   previewWidth,
   previewHeight,
+  pending = false,
   lines,
 }) => {
   useI18n();
@@ -105,7 +108,7 @@ export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
                 className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
                 draggable={false}
               />
-            ) : (
+            ) : pending ? null : (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-[var(--text-secondary)]">{t("selectable-page-preview.preview.unavailable.b99fa6")}</div>
             )}
 
