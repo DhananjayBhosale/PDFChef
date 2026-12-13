@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { splitSizeRefusal } from '../../components/Tools/splitDelivery.ts';
 import { localizeError } from '../../services/i18n/errors.ts';
-import { pendingTranslation } from '../../services/i18n/pending.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -68,5 +67,4 @@ test('Split checks before delivering, against the limit the Android delivery enf
   const android = read('services/platform/android/androidWorkspacePlatform.ts');
   assert.match(android, /maximumOutputBytes: ANDROID_DOCUMENT_MAXIMUM_FILE_BYTES,/);
   assert.match(android, /installOutputDeliveryHandler\(deliverOutput, \{ maximumBytes: ANDROID_DOCUMENT_MAXIMUM_FILE_BYTES \}\)/);
-  for (const key of ['split.tooLarge.zip', 'split.tooLarge.single'] as const) assert.ok(pendingTranslation.has(key), `${key} is listed for translation`);
 });

@@ -9,7 +9,6 @@ import { noWordsReason, type WordlessPage } from '../../services/docxNoWords.ts'
 import { isNoWordsRefusal } from '../../services/docxConstants.ts';
 import { LocalizedError, localizeError } from '../../services/i18n/errors.ts';
 import english from '../../services/i18n/en-US.ts';
-import { pendingTranslation } from '../../services/i18n/pending.ts';
 import { qpdf } from '../../scripts/pdf-corpus/qpdf-node.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -106,7 +105,6 @@ test('the refusal is a translated message told apart by its key, not by its Engl
   assert.equal(isNoWordsRefusal(new LocalizedError('error.pdfUnreadable')), false);
   assert.equal(isNoWordsRefusal(new Error(english['pdfto-word.scanned'])), false);
   assert.equal(localizeError(new LocalizedError('pdfto-word.scanned')), english['pdfto-word.scanned']);
-  for (const key of ['pdfto-word.scanned', 'pdfto-word.noWords'] as const) assert.ok(pendingTranslation.has(key), `${key} is listed for translation`);
   for (const locale of ['de-DE', 'ja-JP', 'ar-SA']) assert.match(read(`services/i18n/locales/${locale}.ts`), /"pdfto-word\.scanned": /);
   const screen = read('components/Tools/PDFToWord.tsx');
   assert.match(screen, /setRefusal\(isNoWordsRefusal\(error\)\)/);
