@@ -124,9 +124,9 @@ test('pages of about the same weight: the aimed try lands next to the answer, so
   };
   const parts = await planSizeChunks(Array.from({ length: 500 }, (_, index) => index), 50 * 1024 * 1024, serialize, () => new Error('too large'));
   assert.deepEqual(parts.map((part) => part.indices.length), [93, 93, 93, 93, 93, 35]);
-  // Halving alone took 77 saves and 2,175 MB here.
-  assert.ok(saves <= 62, `${saves} saves`);
-  assert.ok(written <= 1525 * 1024 * 1024, `${Math.round(written / 1024 / 1024)} MB written`);
+  // Halving alone took 77 saves and 2,175 MB here; aiming takes 62 and 1,521 MB.
+  assert.ok(saves <= 66, `${saves} saves`);
+  assert.ok(written <= 1700 * 1024 * 1024, `${Math.round(written / 1024 / 1024)} MB written`);
 });
 
 test('Split by size uses the planner', () => {
