@@ -23,9 +23,11 @@ for (let n = 1; n <= 6; n += 1) {
   page.drawText(`Page ${n} of 6`, { x: 40, y: 20, size: 8, font });
 }
 const text = await PDFDocument.create();
+// Its own font: a font belongs to the document it was embedded in.
+const textFont = await text.embedFont(StandardFonts.Helvetica);
 for (let n = 1; n <= 3; n += 1) {
   const page = text.addPage([595, 842]);
-  for (let line = 0; line < 12; line += 1) page.drawText(`Page ${n}, line ${line + 1}: the committee reviewed the quarterly figures in full.`, { x: 40, y: 780 - line * 16, size: 11, font });
+  for (let line = 0; line < 12; line += 1) page.drawText(`Page ${n}, line ${line + 1}: the committee reviewed the quarterly figures in full.`, { x: 40, y: 780 - line * 16, size: 11, font: textFont });
 }
 const files = {
   stamped: { name: 'stamped-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await stamped.save()) },
