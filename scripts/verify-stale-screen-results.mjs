@@ -20,8 +20,9 @@ import { qpdf } from './pdf-corpus/qpdf-node.mjs';
 
 const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const shots = process.env.PDF_CHEF_SHOTS || '';
-// How long the first file's result is waited for after the second file is in.
-const WAIT_MS = Number(process.env.PDF_CHEF_WAIT_MS || 12_000);
+// How long the first file's result is waited for after the second file is in: longer than the
+// first file's job takes.
+const WAIT_MS = Number(process.env.PDF_CHEF_WAIT_MS || 60_000);
 const PASSWORD = 'stale-check';
 
 const makePdf = async (pages, label) => {
@@ -49,14 +50,14 @@ const tools = [
   {
     path: '/protect',
     start: async (page) => {
-      await page.getByLabel('Enter password').fill('a-new-password-1');
-      await page.getByLabel('Confirm Password').fill('a-new-password-1');
+      await page.locator('#protect-password').fill('a-new-password-1');
+      await page.locator('#protect-password-confirmation').fill('a-new-password-1');
       return 'Protect with password';
     },
   },
-  { path: '/unlock', locked: true, start: async (page) => { await page.getByLabel('Current password').fill(PASSWORD); return 'Unlock PDF'; } },
+  { path: '/unlock', locked: true, start: async (page) => { await page.locator('#unlock-password').fill(PASSWORD); return 'Unlock PDF'; } },
   { path: '/flatten', start: async () => 'Lock the answers and save' },
-  { path: '/metadata', start: async (page) => { await page.getByLabel('The name of the document').fill('Stale check'); return 'Save changes'; } },
+  { path: '/metadata', start: async (page) => { await page.locator('#metadata-title').fill('Stale check'); return 'Save changes'; } },
   { path: '/page-numbers', start: async () => 'Save numbered PDF' },
   { path: '/repair', start: async () => 'Save repaired PDF' },
   { path: '/watermark', start: async () => 'Save stamped PDF' },
