@@ -21,7 +21,7 @@ import { EnterCloses } from '../Tool/Popover';
 import { SelectablePagePreview, type SelectableTextLine } from '../UI/SelectablePagePreview';
 import { usePagePreview } from '../Tool/PagePeek';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, renderPageAsImage } from '../../services/pdfLazy';
+import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, pageIsPicture, renderPageAsImage } from '../../services/pdfLazy';
 import { exportCanvasScale, getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile, revokeObjectUrl } from '../../services/pdfShared';
 import { textFromSelectionTargets } from '../../services/pdfToolResults';
@@ -32,7 +32,7 @@ import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
-import { modeForNewFile, type ExtractionMode } from '../../services/ocrStartMode.ts';
+import { modeForNewFile, mostPagesLookScanned, nearlyWordless, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 /**
  * Written by a page that found nothing. It is a placeholder for the on-screen preview only and
@@ -56,6 +56,8 @@ interface OCRPageResult {
   previewHeight: number;
   /** The page's picture is drawn only once its card is on screen (Normal PDF). */
   previewPending?: boolean;
+  /** Normal PDF only: the page carries at most a line of words, on a scan-like PDF (a page-sized picture). */
+  stampedScan?: boolean;
   selectionLines: SelectableTextLine[];
 }
 
@@ -341,6 +343,24 @@ export const OCRPDF: React.FC = () => {
           selectionLines,
         });
       }
+
+      // A scan stamped with page numbers: some words, but at most a line on most pages. Up to 10 of
+      // the nearly wordless pages are looked at for a page-sized picture, and their answer stands for
+      // the rest. A PDF with no words at all already gets the scan notice, so it is not looked at.
+      const wordsOf = (page: OCRPageResult) => (page.text === NO_TEXT_LAYER_PLACEHOLDER ? '' : page.text);
+      const nearlyWordlessPages = nextResults.filter((page) => nearlyWordless(wordsOf(page)));
+      let scanLike = false;
+      // Only when such pages are at least half the PDF: otherwise the offer cannot show.
+      if (nearlyWordlessPages.length * 2 >= nextResults.length && nextResults.some((page) => wordsOf(page) !== '')) {
+        const sample = spreadSample(nearlyWordlessPages, 10);
+        let pictured = 0;
+        for (const page of sample) {
+          if (await pageIsPicture(pdfDoc, page.pageNumber - 1).catch(() => false)) pictured += 1;
+          if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+        }
+        scanLike = pictured * 2 >= sample.length;
+      }
+      for (const page of nextResults) page.stampedScan = scanLike && nearlyWordless(wordsOf(page));
     } catch (error) {
       revokePageResults(nextResults);
       throw error;
@@ -652,6 +672,13 @@ export const OCRPDF: React.FC = () => {
     () => pageResults.some(pageHasExtractedText),
     [pageResults],
   );
+  // Normal PDF found only a stamp on most pages of a scan (page numbers, Bates numbers): offer OCR
+  // as for a scan with no words, and keep the words found. Only a Normal PDF read marks pages.
+  const offerOcr = mode === 'text-layer' && pageResults.some((page) => page.stampedScan !== undefined)
+    && mostPagesLookScanned(pageResults.map((page) => ({
+      text: pageHasExtractedText(page) ? page.text : '',
+      picture: Boolean(page.stampedScan),
+    })));
 
   const downloadExtractedText = async () => {
     if (!file || !hasExtractedText) return;
@@ -829,7 +856,7 @@ export const OCRPDF: React.FC = () => {
             </label>
           )}
 
-          {pageResults.length > 0 && !hasExtractedText && (
+          {pageResults.length > 0 && (offerOcr || !hasExtractedText) && (
             <div className="rounded-[var(--radius-field)] border border-[var(--status-caution-text)] bg-[var(--status-caution-quiet)] px-3 py-2.5 text-sm font-medium text-[var(--status-caution-text)]">
               {mode === 'text-layer' ? (
                 <div className="flex flex-col gap-3">

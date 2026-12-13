@@ -1,6 +1,7 @@
 import { LocalizedError, classifyPdfError, hasPdfHeader } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { pictureShareOfPage, PAGE_SIZED_PICTURE } from './ocrStartMode.ts';
 import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
@@ -733,6 +734,21 @@ export const getPageTextBackgroundPatch = async (
   const dataUrl = canvas.toDataURL('image/png');
   releaseCanvas(canvas);
   return dataUrl;
+};
+
+/**
+ * Whether a picture covers most of the page, as on a scanned page. The page's decoded pictures are
+ * let go afterwards (`cleanup`): the document stays open for the pages' previews.
+ */
+export const pageIsPicture = async (pdfDoc: any, pageIndex: number): Promise<boolean> => {
+  const page = await pdfDoc.getPage(pageIndex + 1);
+  try {
+    // Annotations' appearances are drawn with transforms this does not follow: left out.
+    const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
+    return pictureShareOfPage(fnArray, argsArray, pdfjs.OPS, page.view) >= PAGE_SIZED_PICTURE;
+  } finally {
+    page.cleanup();
+  }
 };
 
 export const renderPageAsImage = async (
