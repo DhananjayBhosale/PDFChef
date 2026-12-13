@@ -172,7 +172,7 @@ test('Back on Preview PDF closes the preview, not the tool under it', () => {
 test('Create PDF, Flatten and the invoice builder ask before Back drops unsaved work, with one blocker each', () => {
   const guards: Array<[string, RegExp, RegExp]> = [
     ['components/Tools/MakePDF.tsx', /useConfirmDiscard\(images\.length > 0 && images !== exportedImages\)/, /downloadBlob\([^\n]+\);\s*setExportedImages\(images\);/],
-    ['components/Tools/FlattenPDF.tsx', /useConfirmDiscard\(file !== null && file !== savedFile\)/, /'application\/pdf',\s*\);\s*setSavedFile\(file\);/],
+    ['components/Tools/FlattenPDF.tsx', /useConfirmDiscard\(file !== null && file !== savedFile\)/, /'application\/pdf',\s*\{ screen \},\s*\);\s*setSavedFile\(file\);/],
     ['components/Tools/BusinessDocumentBuilder.tsx', /useConfirmDiscard\(work !== savedWork\)/, /return;\s*\}\s*setSavedWork\(work\);/],
   ];
   for (const [path, guard, saved] of guards) {
