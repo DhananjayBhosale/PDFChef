@@ -5,7 +5,7 @@ import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { t } from '../../services/i18n/core';
 import { useI18n } from '../../services/i18n/react';
 import { beginIncomingFile } from '../../services/incomingFileFlow';
-import { handOverOpenedPdf } from '../../services/toolScreenKey';
+import { handOverOpenedPdf, OPENED_IN_READER } from '../../services/toolScreenKey';
 
 /** Continues an iOS Open-In document only when the native reader chose a web tool. */
 export const IosIncomingPdfHandler = () => {
@@ -31,7 +31,7 @@ export const IosIncomingPdfHandler = () => {
         if (stopped) return;
         const opened = setOpenedPdfFile(file);
         if (toolPath === '/view') {
-          navigate('/view');
+          navigate('/view', { state: OPENED_IN_READER });
         } else {
           navigate(toolPath, handOverOpenedPdf(window.location.pathname, toolPath, opened.id));
         }

@@ -12,6 +12,10 @@
 //      does not arrive on it (item 5).
 //   3. Another tool, job running: the question shows; Cancel stays on the first tool, job intact.
 //   4. A loaded file with nothing running: no question, the new file's screen opens at once.
+//   5. Flatten, whose own guard asks "Discard your unsaved edits?" for any loaded file: while its
+//      job runs, a handoff asks this question instead.
+//   6. A PDF opened in Read PDF from outside (Open with in the installed web app, a drop) while the
+//      job runs: the question shows.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 node scripts/verify-ask-before-replace.mjs
@@ -22,7 +26,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const shots = process.env.PDF_CHEF_SHOTS || '';
-const PAGES = Number(process.env.PDF_CHEF_PAGES || 3000);
+const PAGES = Number(process.env.PDF_CHEF_PAGES || 5000);
 const QUESTION = 'Stop the current job and open the new PDF?';
 const TOOL = '/watermark';
 const ACTION = 'Save stamped PDF';
@@ -56,7 +60,7 @@ await context.addInitScript(() => {
     inject() { return 1; }, checkDCE() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
     onCommitFiberRoot(_id, root) { roots.add(root); },
   };
-  window.__handOver = (path, openedPdfId, replace) => {
+  window.__handOver = (path, openedPdfId, replace, state = { useOpenedPdf: true, openedPdfId }) => {
     for (const root of roots) {
       const stack = [root.current];
       while (stack.length) {
@@ -64,7 +68,7 @@ await context.addInitScript(() => {
         const router = fiber?.memoizedProps?.router;
         if (router && typeof router.navigate === 'function') {
           // As handOverOpenedPdf (services/toolScreenKey.ts) hands a shared file over.
-          void router.navigate(path, { replace, state: { useOpenedPdf: true, openedPdfId } });
+          void router.navigate(path, { replace, state });
           return true;
         }
         if (fiber?.child) stack.push(fiber.child);
@@ -83,14 +87,14 @@ const waitResult = (page, timeout) => page.waitForFunction(() => window.__result
   .then((handle) => handle.jsonValue()).catch(() => null);
 
 /** A fresh page on the tool with the first file loaded and the job running. */
-const startJob = async (run) => {
+const startJob = async (run, tool = TOOL, action = ACTION) => {
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
-  await page.goto(`${origin}${TOOL}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}${tool}`, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type=file]').first().setInputFiles(first);
-  await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), ACTION);
+  await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), action);
   if (run) {
-    await page.getByRole('button', { name: ACTION, exact: true }).click();
+    await page.getByRole('button', { name: action, exact: true }).click();
     await page.locator('.tk-progress-block, [role=progressbar]').first().waitFor();
   }
   return page;
@@ -116,7 +120,7 @@ try {
     if (!(await waitResult(page, 120_000))) throw new Error('the job alone did not finish in 120 s');
     const ms = Date.now() - at;
     lines.push(`${TOOL} on ${PAGES} pages: the job alone takes ${ms} ms`);
-    if (ms < 4000) throw new Error(`the job takes only ${ms} ms: too short to hand a file over while it runs (raise PDF_CHEF_PAGES)`);
+    if (ms < 3000) throw new Error(`the job takes only ${ms} ms: too short to hand a file over while it runs (raise PDF_CHEF_PAGES)`);
     return page;
   });
 
@@ -170,6 +174,33 @@ try {
       .catch(() => { throw new Error('the new file\'s screen did not open'); });
     if (await questionShown(page).isVisible()) throw new Error('asked with nothing running');
     lines.push('4 nothing running: no question; the new file\'s screen opened at once');
+    return page;
+  });
+
+  await scenario('5 Flatten (own guard), same tool', async (keep) => {
+    const page = keep(await startJob(true, '/flatten', 'Lock the answers and save'));
+    const before = await screenId(page);
+    await page.evaluate(() => window.__handOver('/flatten', 'second-5', true));
+    const asked = await questionShown(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (!asked) {
+      const other = await page.getByRole('dialog').first().innerText().catch(() => '');
+      throw new Error(`no handoff question (${other ? `asked instead: ${other.split('\n')[0]}` : `screen ${before} → ${await screenId(page)}`})`);
+    }
+    await questionShown(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (await screenId(page) !== before) throw new Error('Cancel did not keep the screen');
+    lines.push('5 Flatten: the handoff question, not its own discard question; Cancel kept the screen');
+    return page;
+  });
+
+  await scenario('6 opened in Read PDF', async (keep) => {
+    const page = keep(await startJob(true));
+    const before = await screenId(page);
+    await page.evaluate(() => window.__handOver('/view', '', false, { handsOverPdf: true }));
+    const asked = await questionShown(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (!asked) throw new Error(`no question; the screen went from ${before} to ${await page.evaluate(() => location.pathname)} while the job ran`);
+    await questionShown(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    if (await screenId(page) !== before) throw new Error('Cancel did not keep the screen');
+    lines.push('6 Read PDF: asked; Cancel kept the screen');
     return page;
   });
 } finally {

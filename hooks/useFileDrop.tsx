@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { acceptsDroppedFile } from '../services/fileDrop';
 import { dropZoneAcceptOn, dropZoneShown } from '../components/UI/dropZone';
 import { useOpenedPdf } from './useOpenedPdf';
+import { OPENED_IN_READER } from '../services/toolScreenKey';
 
 interface DropTarget {
   accept: string;
@@ -86,7 +87,7 @@ export const FileDropProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // PDF in Read PDF.
       if (pdf && (dropZoneShown() || !candidates.some((candidate) => candidate.accept))) {
         setOpenedPdfFile(pdf);
-        navigate('/view');
+        navigate('/view', { state: OPENED_IN_READER });
       } else {
         setError(t("use-file-drop.this.file.is.not.supported.here.drop.cac5ac"));
       }

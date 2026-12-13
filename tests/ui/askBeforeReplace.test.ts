@@ -56,20 +56,47 @@ test('the question has its own words, and "Open PDF" goes on to the new file', (
   assert.equal(t('output-center.open.pdf.5b1034'), 'Open PDF');
 });
 
-test('the screen\'s one blocker asks the handoff question before the leave rule, with the running job as ToolScreen knows it', () => {
+test('a PDF opened in Read PDF from outside asks too: Open with on the web, the iPhone reader fallback, a drop', () => {
+  const asks = handoffAsks();
+  const opened = (screenKey as Record<string, unknown>).OPENED_IN_READER;
+  assert.deepEqual(opened, { handsOverPdf: true });
+  assert.equal(asks(onA, { pathname: '/view', state: opened }, 'PUSH', true), true);
+  assert.equal(asks(onA, { pathname: '/view', state: opened }, 'PUSH', false), false);
+  // The mark does not change Read PDF's screen key.
+  assert.equal(screenKey.toolScreenKey('/view', opened), '/view');
+  assert.match(read('hooks/useOpenedPdf.tsx'), /setOpenedPdfFile\(file\);\s*navigate\('\/view', \{ state: OPENED_IN_READER \}\);/);
+  assert.match(read('hooks/useFileDrop.tsx'), /setOpenedPdfFile\(pdf\);\s*navigate\('\/view', \{ state: OPENED_IN_READER \}\);/);
+  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\('\/view', \{ state: OPENED_IN_READER \}\);/);
+});
+
+test('the screen\'s one blocker asks the handoff question first, in the one sheet, while the job runs', () => {
   const screen = read('components/Tool/ToolScreen.tsx');
   assert.equal(screen.match(/useBlocker\(/g)?.length, 1);
   const blocker = screen.slice(screen.indexOf('const blocker = useBlocker('), screen.indexOf("return { askLeave, sheet:"));
-  // A tool's own "Discard your unsaved edits?" still asks first; the same screen never asks.
-  assert.ok(blocker.indexOf('if (leaveGuarded()) return true;') < blocker.indexOf('handoffAsks('));
-  assert.ok(blocker.indexOf('if (sameToolScreen(currentLocation, nextLocation)) return false;') < blocker.indexOf('handoffAsks('));
+  // Before a tool's own guard (Flatten and Make PDF guard any loaded file; Sign and Edit unsaved
+  // edits), whose "Discard your unsaved edits?" would otherwise answer for a running job.
+  assert.ok(blocker.indexOf('handoffAsks(') < blocker.indexOf('if (leaveGuarded()) return true;'));
   assert.match(blocker, /blockedHandoff\.current = handoffAsks\(currentLocation, nextLocation, historyAction, leaveState\.current\.running\);\s*if \(blockedHandoff\.current\) return true;/);
-  assert.match(blocker, /if \(blockedHandoff\.current\) \{\s*askHandoff\(leave, stay\);/);
-  assert.match(screen, /useDiscardPrompt\(\{ title: t\('tool\.handoff\.title'\), confirmLabel: t\('output-center\.open\.pdf\.5b1034'\) \}\)/);
-  // Running is the progress line every tool shows while its job runs.
-  assert.match(screen, /const leaveGuard = useScreenLeaveGuard\(holdsWork, Boolean\(progress\)\);/);
+  // One sheet: the handoff gets its own words; a later question replaces it.
+  assert.equal(screen.match(/useDiscardPrompt\(/g)?.length, 1);
+  assert.match(blocker, /askDiscard\(leave, stay, \{ title: t\('tool\.handoff\.title'\), confirmLabel: t\('output-center\.open\.pdf\.5b1034'\) \}\);/);
+  // The question goes with its navigation, and a job that ends while it is open lets the PDF open.
+  assert.match(blocker, /if \(blockedHandoff\.current && !running\) \{\s*blockedHandoff\.current = false;\s*closePrompt\(\);\s*leaving\.current = true;\s*blocker\.proceed\(\);/);
+  // Running: the progress line, or `running` for tools that draw none.
+  assert.match(screen, /const leaveGuard = useScreenLeaveGuard\(holdsWork, Boolean\(progress\) \|\| Boolean\(running\)\);/);
+  for (const tool of ['ComparePDF', 'MakeFillable', 'SignPDF', 'EditPDF']) {
+    assert.match(read(`components/Tools/${tool}.tsx`), /running=\{status\.isProcessing\}/, tool);
+  }
+  assert.match(read('components/Tools/EditPDF.tsx'), /<ToolLeaveGuard holdsWork=\{hasUnsavedEdits\} running=\{status\.isProcessing\}>/);
   // Both share handlers hand the file over through handOverOpenedPdf (route state useOpenedPdf).
   for (const handler of ['components/Layout/AndroidIncomingPdfHandler.tsx', 'components/Layout/IosIncomingPdfHandler.tsx']) {
     assert.match(read(handler), /handOverOpenedPdf\(window\.location\.pathname, (path|toolPath), opened\.id\)/, handler);
   }
+});
+
+test('a prompt takes its words per question, and closes without an answer', () => {
+  const prompt = read('hooks/useConfirmDiscard.tsx');
+  assert.match(prompt, /title=\{pending\?\.words\?\.title \?\? options\.title \?\? t\('edit-pdf\.discard\.your\.unsaved\.edits\.1575c6'\)\}/);
+  assert.match(prompt, /confirmLabel=\{pending\?\.words\?\.confirmLabel \?\? t\('edit-pdf\.discard\.eb1a70'\)\}/);
+  assert.match(prompt, /const close = useCallback\(\(\) => setPending\(null\), \[\]\);/);
 });

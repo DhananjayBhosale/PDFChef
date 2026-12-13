@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import type { PDFFile } from '../types';
+import { OPENED_IN_READER } from '../services/toolScreenKey';
 
 interface OpenedPdfContextValue {
   openedPdf: PDFFile | null;
@@ -73,7 +74,7 @@ export const OpenedPdfProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!isPdfFile(file)) return;
 
       setOpenedPdfFile(file);
-      navigate('/view');
+      navigate('/view', { state: OPENED_IN_READER });
     });
   }, [navigate]);
 

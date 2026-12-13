@@ -90,6 +90,11 @@ export interface ToolScreenProps {
    */
   holdsWork?: boolean;
   /**
+   * A job runs, for a tool that draws no `progress` line while it does (Compare, Make Fillable,
+   * Sign). The leave and handoff questions ask while either is set.
+   */
+  running?: boolean;
+  /**
    * The size of the work the main action does (fix round 2, item 7). Above the "Warn before a heavy
    * job" threshold, the main action asks first in the app's own sheet; Cancel keeps the files.
    * `files` picks the wording for several files; `title` replaces the question.
@@ -215,11 +220,10 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   leaveState.current = { holdsWork, running };
   const leavePrompt = useDiscardPrompt({ title: t('tool.leave.title') });
   const askDiscard = leavePrompt.ask;
-  // A PDF shared in or handed over while the job runs (owner, 14 Dec 2026, item 4): its own
-  // question, since the new PDF is what the person goes on to; "Cancel" keeps the job running.
-  const handoffPrompt = useDiscardPrompt({ title: t('tool.handoff.title'), confirmLabel: t('output-center.open.pdf.5b1034') });
-  const askHandoff = handoffPrompt.ask;
-  // Set by the blocker when what it stopped is such a handoff.
+  const closePrompt = leavePrompt.close;
+  // Set by the blocker when what it stopped is a PDF handed over while the job runs (owner, 14 Dec
+  // 2026, item 4). It gets its own words in the same sheet, so a later navigation's question
+  // replaces it rather than opening a second one; "Cancel" keeps the job running.
   const blockedHandoff = useRef(false);
   // Whether leaving now would lose the screen's work (the rule reload uses).
   const wouldLose = useCallback(() => {
@@ -247,12 +251,13 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation, historyAction }: BlockerArgs) => {
     blockedHandoff.current = false;
     if (leaving.current) return false;
+    // Asked before a tool's own "Discard your unsaved edits?": the job is what the handoff stops.
+    blockedHandoff.current = handoffAsks(currentLocation, nextLocation, historyAction, leaveState.current.running);
+    if (blockedHandoff.current) return true;
     if (leaveGuarded()) return true;
     // A file handed to this tool starts a new screen on the same path; Back from it asks like any
     // other way out (taking the file keeps the same screen, see services/toolScreenKey).
     if (sameToolScreen(currentLocation, nextLocation)) return false;
-    blockedHandoff.current = handoffAsks(currentLocation, nextLocation, historyAction, leaveState.current.running);
-    if (blockedHandoff.current) return true;
     // Back and Forward, a replace with Home (the Android Back from a tool that is the first entry goes
     // there by replacing it) and a push that says it leaves the work (Open PDF from the result
     // sheet) ask by the same rule (fix review, finding 7). Links ask before they navigate.
@@ -266,23 +271,37 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
     const leave = () => { leaving.current = true; blocker.proceed(); };
     const stay = () => blocker.reset();
     if (blockedHandoff.current) {
-      askHandoff(leave, stay);
+      askDiscard(leave, stay, { title: t('tool.handoff.title'), confirmLabel: t('output-center.open.pdf.5b1034') });
       return;
     }
     const guard = activeLeaveGuard();
     if (guard?.ask) guard.ask(leave, stay);
     else askDiscard(leave, stay);
-  }, [askDiscard, askHandoff, blocker]);
+  }, [askDiscard, blocker]);
+  // The handoff question lasts only while its navigation is held and the job runs. A job that
+  // ends while it is open leaves nothing to stop: the new PDF opens, as it does on an idle screen.
+  useEffect(() => {
+    if (blocker.state !== 'blocked') {
+      if (blockedHandoff.current) { blockedHandoff.current = false; closePrompt(); }
+      return;
+    }
+    if (blockedHandoff.current && !running) {
+      blockedHandoff.current = false;
+      closePrompt();
+      leaving.current = true;
+      blocker.proceed();
+    }
+  }, [blocker, closePrompt, running]);
 
-  return { askLeave, sheet: <>{leavePrompt.sheet}{handoffPrompt.sheet}</> };
+  return { askLeave, sheet: leavePrompt.sheet };
 };
 
 /**
  * The guards of a tool screen around an editor that draws its own screen (Edit PDF on a phone and
  * in the Android app; overnight 2026-11-24, s4-02). It must never sit inside a ToolScreen.
  */
-export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; children: React.ReactNode }> = ({ holdsWork, children }) => {
-  const { askLeave, sheet } = useScreenLeaveGuard(holdsWork, false);
+export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; running?: boolean; children: React.ReactNode }> = ({ holdsWork, running, children }) => {
+  const { askLeave, sheet } = useScreenLeaveGuard(holdsWork, Boolean(running));
   return (
     <LeaveAskContext.Provider value={askLeave}>
       {children}
@@ -293,7 +312,7 @@ export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; children: React.Rea
 
 export const ToolScreen: React.FC<ToolScreenProps> = ({
   title, beta, file, change, leading, homeLabel, kind, body, bodyLabelledBy, bodyLabel, side, lead, sentence, chips, notice,
-  action: ownAction, onRun, runLabel, runDisabled, runDescribedBy, secondary, endControl, progress, toast, extra, className, holdsWork, heavyJob,
+  action: ownAction, onRun, runLabel, runDisabled, runDescribedBy, secondary, endControl, progress, toast, extra, className, holdsWork, heavyJob, running,
 }) => {
   useI18n();
   useShellOwnChrome(true);
@@ -313,7 +332,7 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
   // The action is drawn in the band's row at the foot all the same (`data-tail`).
   const tail = wide && !editor && Boolean(side);
 
-  const leaveGuard = useScreenLeaveGuard(holdsWork, Boolean(progress));
+  const leaveGuard = useScreenLeaveGuard(holdsWork, Boolean(progress) || Boolean(running));
 
   // The file this screen works on, for the result strip's "earlier result" (final fix, item 3).
   const sourceName = file?.name ?? '';
