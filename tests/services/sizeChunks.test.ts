@@ -111,6 +111,24 @@ test('a page that does not fit on its own is named, as before', async () => {
   await assert.rejects(planSizeChunks([2, 3], 100, serialize, (pageIndex) => new Error(`page ${pageIndex + 1}`)), /page 3/);
 });
 
+test('pages of about the same weight: the aimed try lands next to the answer, so less is written', async () => {
+  // The PC-SPLIT-1 file's shape: 500 photo pages, 266 MiB, parts of at most 50 MB.
+  const page = Math.round((266 * 1024 * 1024) / 500);
+  let saves = 0;
+  let written = 0;
+  const serialize = async (chunk: number[]) => {
+    saves += 1;
+    const byteLength = 2000 + chunk.length * page;
+    written += byteLength;
+    return { byteLength };
+  };
+  const parts = await planSizeChunks(Array.from({ length: 500 }, (_, index) => index), 50 * 1024 * 1024, serialize, () => new Error('too large'));
+  assert.deepEqual(parts.map((part) => part.indices.length), [93, 93, 93, 93, 93, 35]);
+  // Halving alone took 77 saves and 2,175 MB here.
+  assert.ok(saves <= 62, `${saves} saves`);
+  assert.ok(written <= 1525 * 1024 * 1024, `${Math.round(written / 1024 / 1024)} MB written`);
+});
+
 test('Split by size uses the planner', () => {
   const source = readFileSync(resolve(root, 'services/pdfDocument.ts'), 'utf8');
   const split = source.slice(source.indexOf('export const splitPDFByMaximumSize'), source.indexOf('export const extractPages'));
