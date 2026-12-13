@@ -202,9 +202,9 @@ test('each of the ten tools passes the screen it runs on, and the strip keeps a 
   }
   // PDF to JPG packs its ZIP after its last cancel check, and deliverBlob does not drop a replaced
   // screen's result as downloadBlob does: saveResult stops first, and every result goes through it
-  // (cross-check 1, row 2).
+  // (13 Dec review).
   const pdfToImage = read('components/Tools/PDFToImage.tsx');
-  assert.match(pdfToImage, /const saveResult = async \(blob: Blob, name: string, mimeType\?: string\) => \{\s*\/\/[^\n]*\n\s*if \(replacedOnItsTool\(screen\)\) return;[^]*?await deliverBlob\(blob, name, mimeType, \{ screen \}\);/);
+  assert.match(pdfToImage, /const saveResult = async \(blob: Blob, name: string, mimeType\?: string\) => \{(?:\s*\/\/[^\n]*\n)*\s*if \(replacedOnItsTool\(screen\)\) return;[^]*?await deliverBlob\(blob, name, mimeType, \{ screen \}\);/);
   assert.equal(pdfToImage.match(/deliverBlob\(/g)?.length, 1, 'PDF to JPG delivers only through saveResult');
   const app = read('App.tsx');
   assert.match(app, /<ToolScreenContext\.Provider value=\{screen\}>\s*<div key=\{screenKey\}/);

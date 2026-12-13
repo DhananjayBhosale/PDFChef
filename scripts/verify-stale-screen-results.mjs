@@ -1,14 +1,14 @@
 // A job's result must not arrive on a newer file's screen in the same tool (12 Dec review, item 5).
 //
 // For each of the ten tools that keep running when a new file is handed to them (Delete Pages,
-// Flatten, Metadata, Page Numbers, Reorder, Repair, Rotate, Protect, Unlock, Watermark): choose a
-// large first file, start the job, hand a second file to the same tool while the job runs (a new
-// screen on the same path, as a share does), choose the second file there, then wait. The first
-// file's result must never be announced on the second file's screen, and the second file's own
-// job must still deliver its result there.
+// Flatten, Metadata, Page Numbers, Reorder, Repair, Rotate, Protect, Unlock, Watermark; and PDF to
+// JPG, see below): choose a large first file, start the job, hand a second file to the same tool
+// while the job runs (a new screen on the same path, as a share does), choose the second file
+// there, then wait. The first file's result must never be announced on the second file's screen,
+// and the second file's own job must still deliver its result there.
 //
 // PDF to JPG stops its page loop when its screen goes, so its window is the ZIP packing after the
-// last page: there the second file is handed over once the packing line shows (cross-check 1, row 2).
+// last page: there the second file is handed over once the packing line shows (13 Dec review).
 //
 // The handoff is a history entry the router did not make (no index), as the share sheet's is: the
 // router then replaces the screen without asking to leave the running job.
