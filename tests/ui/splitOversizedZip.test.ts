@@ -156,7 +156,8 @@ test('Split saves the parts of a ZIP too big to keep before refusing it, and sto
   // The line stays on the screen until the next run or file: no result strip follows to hold it.
   assert.match(screen, /if \('lasting' in outcome && outcome\.lasting\) setSavedLine\(outcome\.message\);/);
   assert.match(screen, /useEffect\(\(\) => \{ setSavedLine\(null\); \}, \[file\?\.id\]\);/);
-  assert.match(screen, /<Notice role="status">\{savedLine\}<\/Notice>/);
+  assert.match(screen, /<Notice role="status"><span data-live>\{savedLine\}<\/span><\/Notice>/);
+  assert.match(screen, /setActiveJob\('extract'\);\s*setSavedLine\(null\);/);
   // The parts are named as "Save N files separately" names them.
   assert.match(save, /separatePartName\(zipName, part\.name\)/);
 });

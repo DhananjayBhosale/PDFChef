@@ -441,7 +441,8 @@ export const SplitPDF: React.FC = () => {
       // Parts already saved stay saved: a Cancel while they were written says how many.
       setStatus('error' in outcome
         ? { isProcessing: false, progress: 0, message: '', error: outcome.error }
-        : { isProcessing: false, progress: 100, message: outcome.message });
+        // A lasting line is said once, by the notice that keeps it, not also by a passing toast.
+        : { isProcessing: false, progress: 100, message: 'lasting' in outcome && outcome.lasting ? '' : outcome.message });
       if ('lasting' in outcome && outcome.lasting) setSavedLine(outcome.message);
     } catch (error) {
       if (activeJobControllerRef.current !== controller) return;
@@ -466,6 +467,7 @@ export const SplitPDF: React.FC = () => {
     const controller = new AbortController();
     activeJobControllerRef.current = controller;
     setActiveJob('extract');
+    setSavedLine(null);
     setStatus({ isProcessing: true, progress: 15, message: t("split-pdf.extracting.selected.pages.3ee72b") });
 
     try {
@@ -762,7 +764,8 @@ export const SplitPDF: React.FC = () => {
       ? (deliveryChoice ? <>{deliveryChoice}{caution}</> : caution)
       : deliveryChoice || (outcome ? <Notice id={noticeId}>{outcome}</Notice> : null));
   const notice = savedLine && !editorLine
-    ? <><Notice role="status">{savedLine}</Notice>{settingsNotice}</>
+    // data-live: it stays beside an earlier result's strip, which would otherwise take it (tool.css).
+    ? <><Notice role="status"><span data-live>{savedLine}</span></Notice>{settingsNotice}</>
     : settingsNotice;
 
   const chips = (
