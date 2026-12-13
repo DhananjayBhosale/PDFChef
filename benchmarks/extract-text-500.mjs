@@ -4,7 +4,7 @@
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 node benchmarks/extract-text-500.mjs
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 
@@ -22,21 +22,51 @@ for (let n = 1; n <= PAGES; n += 1) {
 }
 const file = { name: 'text-500.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) };
 
-/** Resident memory, in MB, of a process and everything it started. */
-const treeRssMb = (pid) => {
-  const table = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,rss='], { encoding: 'utf8' })
-    .trim().split('\n').map((row) => row.trim().split(/\s+/).map(Number));
+/** The browser process and everything it started. */
+const processTree = (pid) => {
+  const table = process.platform === 'win32'
+    ? execFileSync('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'], { encoding: 'utf8' })
+      .trim().split(/\r?\n/).map((row) => row.trim().split(/\s+/).map(Number))
+    : execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map((row) => row.trim().split(/\s+/).map(Number));
   const children = new Map();
   for (const [child, parent] of table) children.set(parent, [...(children.get(parent) ?? []), child]);
-  const rss = new Map(table.map(([p, , r]) => [p, r]));
-  let total = 0;
+  const tree = [];
   const stack = [pid];
   while (stack.length) {
     const next = stack.pop();
-    total += rss.get(next) ?? 0;
+    tree.push(next);
     stack.push(...(children.get(next) ?? []));
   }
-  return total / 1024;
+  return tree;
+};
+
+/**
+ * Samples the memory in use by `pids` every 100 ms (resident set on macOS and Linux, working set
+ * on Windows) and keeps the peak, in MB.
+ */
+const memorySampler = (pids) => {
+  let peak = 0;
+  let last = 0;
+  if (process.platform === 'win32') {
+    // One PowerShell loop: starting a process per sample would itself take longer than 100 ms.
+    const loop = spawn('powershell', ['-NoProfile', '-Command',
+      `while ($true) { $s = (Get-Process -Id ${pids.join(',')} -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum; [Console]::Out.WriteLine($s); Start-Sleep -Milliseconds 100 }`]);
+    loop.stdout.on('data', (chunk) => {
+      for (const line of String(chunk).split(/\r?\n/)) {
+        const mb = Number(line) / 1024 / 1024;
+        if (mb > 0) { last = mb; peak = Math.max(peak, mb); }
+      }
+    });
+    return { now: () => last, stop: () => { loop.kill(); return peak; } };
+  }
+  const sample = () => {
+    const rows = execFileSync('ps', ['-o', 'rss=', '-p', pids.join(',')], { encoding: 'utf8' }).trim().split('\n');
+    last = rows.reduce((sum, row) => sum + (Number(row) || 0), 0) / 1024;
+    peak = Math.max(peak, last);
+  };
+  sample();
+  const timer = setInterval(sample, 100);
+  return { now: () => { sample(); return last; }, stop: () => { clearInterval(timer); sample(); return peak; } };
 };
 
 const results = [];
@@ -56,17 +86,16 @@ for (let run = 1; run <= runs; run += 1) {
   page.setDefaultTimeout(600_000);
   await page.goto(`${origin}/ocr`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1000);
-  const idleMb = treeRssMb(pid);
-  let peakMb = idleMb;
-  const sampler = setInterval(() => { peakMb = Math.max(peakMb, treeRssMb(pid)); }, 100);
+  const sampler = memorySampler(processTree(pid));
+  await page.waitForTimeout(500);
+  const idleMb = sampler.now();
   const started = performance.now();
   await page.locator('input[type=file]').first().setInputFiles(file);
   await page.getByText(`Showing ${PAGES} pages.`, { exact: true }).waitFor();
   const doneMs = Math.round(performance.now() - started);
   // Pictures drawn for the cards on screen arrive just after; let them land before counting.
   await page.waitForTimeout(1500);
-  clearInterval(sampler);
-  peakMb = Math.max(peakMb, treeRssMb(pid));
+  const peakMb = Math.max(sampler.stop(), idleMb);
   const pictures = await page.evaluate(() => window.__pictures);
   const shownPictures = await page.locator('main img[src^="blob:"]').count();
   // Every page's words are copied, not only the pages whose cards are drawn.
