@@ -2,6 +2,8 @@
 // share one worker instead of starting one each. Counts the pdf.worker Web Workers made and
 // terminated across open, abort, not-a-PDF, locked, wrong-password, editor and compare paths,
 // all in one page load (client-side navigation only), then waits out the 30 s idle time.
+// It also counts open PDF.js documents (each open asks the worker for a document, each close
+// ends it), and checks that Header & Footer and Extract Text on a password PDF close theirs.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:worker-lease
@@ -32,6 +34,7 @@ await context.addInitScript(() => {
   localStorage.setItem('pdfchef.workspace.settings.v1', JSON.stringify({ onboardingComplete: true, keepLocalHistory: false, autoDownload: false, confirmLargeJobs: false }));
   sessionStorage.setItem('pdfchef.mobile-app-welcome.dismissed.v1', 'true');
   window.__pdfWorkers = { made: 0, ended: 0 };
+  window.__pdfDocs = { opened: 0, closed: 0 };
   const Native = window.Worker;
   window.Worker = class extends Native {
     constructor(url, options) {
@@ -43,6 +46,13 @@ await context.addInitScript(() => {
       if (this.__pdf) window.__pdfWorkers.ended += 1;
       return super.terminate();
     }
+    postMessage(message, transfer) {
+      if (this.__pdf && message && typeof message === 'object') {
+        if (message.action === 'GetDocRequest') window.__pdfDocs.opened += 1;
+        if (message.action === 'Terminate') window.__pdfDocs.closed += 1;
+      }
+      return super.postMessage(message, transfer);
+    }
   };
 });
 
@@ -50,7 +60,8 @@ const page = await context.newPage();
 page.setDefaultTimeout(30_000);
 const pageErrors = [];
 page.on('pageerror', (error) => pageErrors.push(String(error)));
-const counts = () => page.evaluate(() => ({ ...window.__pdfWorkers }));
+const counts = () => page.evaluate(() => ({ ...window.__pdfWorkers, openDocs: window.__pdfDocs.opened - window.__pdfDocs.closed }));
+const openDocs = () => page.evaluate(() => window.__pdfDocs.opened - window.__pdfDocs.closed);
 const go = async (route) => {
   await page.evaluate((to) => { window.history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
   await page.waitForFunction((to) => location.pathname === to, route);
@@ -60,6 +71,31 @@ const choose = async (file) => {
   const input = page.locator('input[type=file]').first();
   await input.waitFor({ state: 'attached' });
   await input.setInputFiles(file);
+};
+
+const failures = [];
+// A screen that opens a PDF must close it again once it is left: the open-document count on
+// Home after the screen equals the count on Home before it.
+// The count is read once it has held for 1.5 s: a document from an earlier step that closes late
+// must not cancel out one this screen leaves open.
+const settledDocs = async () => {
+  let last = await openDocs();
+  let since = Date.now();
+  for (const end = Date.now() + 15_000; Date.now() < end && Date.now() - since < 1500;) {
+    await page.waitForTimeout(250);
+    const now = await openDocs();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+const leavesNoDocumentOpen = async (name, visit) => {
+  await go('/');
+  const before = await settledDocs();
+  await visit();
+  await go('/');
+  const after = await settledDocs();
+  console.log(`${name}: open documents on Home before ${before}, after ${after}`);
+  if (after > before) failures.push(`${name} left ${after - before} PDF document(s) open`);
 };
 
 const steps = {
@@ -99,6 +135,32 @@ const steps = {
     await go('/crop'); await choose(locked);
     await page.waitForTimeout(2500);
   },
+  async headerFooterReleases() {
+    await leavesNoDocumentOpen('Header & Footer', async () => {
+      await go('/header-footer'); await choose(pages48);
+      await page.waitForTimeout(2500);
+    });
+  },
+  async extractTextLockedReleases() {
+    await leavesNoDocumentOpen('Extract Text on a password PDF', async () => {
+      // Read keeps the locked PDF from the step above open, so its picker shows only when it does not.
+      await go('/view');
+      const picker = page.locator('input[type=file]');
+      const tools = page.getByRole('button', { name: 'Tools', exact: true });
+      const field = page.locator('input[type=password]').first();
+      // Wait for the screen to show its picker, its password box or the open PDF before asking which.
+      await picker.or(tools).or(field).first().waitFor({ state: 'attached' });
+      if (await picker.count()) await picker.first().setInputFiles(locked);
+      if (await field.waitFor({ timeout: 5000 }).then(() => true, () => false)) {
+        await field.fill('pdfchef-qa');
+        await field.press('Enter');
+      }
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Extract text' }).click();
+      await page.waitForFunction(() => location.pathname === '/ocr');
+      await page.getByRole('button', { name: /Copy all/ }).first().waitFor({ timeout: 60_000 });
+    });
+  },
   async compareTwo() {
     await go('/compare');
     const inputs = page.locator('input[type=file]');
@@ -109,7 +171,6 @@ const steps = {
   },
 };
 
-const failures = [];
 try {
   await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(800);
@@ -126,7 +187,7 @@ try {
   const end = await counts();
   console.log(`after ${IDLE_WAIT_MS / 1000} s on Home: ${JSON.stringify(end)}`);
   if (end.made < 1) failures.push('no PDF.js worker was started, so the check did not run');
-  if (end.made > 2) failures.push(`${end.made} workers were started for 8 screens; documents should share one`);
+  if (end.made > 2) failures.push(`${end.made} workers were started for 10 screens; documents should share one`);
   if (end.made !== end.ended) failures.push(`${end.made - end.ended} worker(s) still alive after the idle time`);
   if (pageErrors.length) failures.push(`page errors: ${pageErrors.slice(0, 3).join(' || ')}`);
 } finally {

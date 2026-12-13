@@ -200,12 +200,21 @@ export const OCRPDF: React.FC = () => {
   const pageResultsRef = useRef<OCRPageResult[]>([]);
   const activeRunRef = useRef(0);
   const activeWorkerRef = useRef<OCRWorker | null>(null);
+  // Password opens are not in the File cache. Cancellation can leave a pending
+  // recognize() promise, so release the document even if that promise never settles.
+  const protectedDocRef = useRef<{ destroy(): Promise<void> } | null>(null);
+  const closeProtectedDoc = () => {
+    const doc = protectedDocRef.current;
+    protectedDocRef.current = null;
+    if (doc) void doc.destroy().catch(() => undefined);
+  };
   const protectedPasswordRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
       activeRunRef.current += 1;
       protectedPasswordRef.current = null;
+      closeProtectedDoc();
       const worker = activeWorkerRef.current;
       activeWorkerRef.current = null;
       if (worker) void Promise.resolve(worker.terminate()).catch(() => undefined);
@@ -221,6 +230,7 @@ export const OCRPDF: React.FC = () => {
 
   const invalidateActiveRun = () => {
     activeRunRef.current += 1;
+    closeProtectedDoc();
     const worker = activeWorkerRef.current;
     activeWorkerRef.current = null;
     if (worker) void Promise.resolve(worker.terminate()).catch(() => undefined);
@@ -273,8 +283,7 @@ export const OCRPDF: React.FC = () => {
     ? loadPDFDocument(inputFile)
     : loadProtectedPDFDocument(inputFile, protectedPassword));
 
-  const extractTextLayer = async (inputFile: File, runId: number, protectedPassword: string | null, openedDoc?: any) => {
-    const pdfDoc = openedDoc ?? await openPdf(inputFile, protectedPassword);
+  const extractTextLayer = async (pdfDoc: any, runId: number) => {
     if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     const totalPages = pdfDoc.numPages || 0;
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
@@ -325,8 +334,7 @@ export const OCRPDF: React.FC = () => {
     setResultMeta({ processedPages: totalPages, totalPages });
   };
 
-  const extractWithOCR = async (inputFile: File, runId: number, protectedPassword: string | null, openedDoc?: any) => {
-    const pdfDoc = openedDoc ?? await openPdf(inputFile, protectedPassword);
+  const extractWithOCR = async (pdfDoc: any, runId: number) => {
     if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     const totalPages = pdfDoc.numPages || 0;
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
@@ -419,19 +427,20 @@ export const OCRPDF: React.FC = () => {
       message: extractionMode === 'ocr' ? t("ocrpdf.getting.ready.to.read.the.pages.on.ceb774") : t("ocrpdf.opening.the.pdf.c4c2f5"),
     });
 
+    let openedDoc: any;
     try {
-      let openedDoc: any;
+      openedDoc = await openPdf(selectedFile.file, protectedPassword);
+      if (activeRunRef.current !== runId) return;
+      if (protectedPassword !== null) protectedDocRef.current = openedDoc;
       if (followFile && extractionMode === 'ocr') {
-        openedDoc = await openPdf(selectedFile.file, protectedPassword);
-        if (activeRunRef.current !== runId) return;
         extractionMode = await modeForNewFile(extractionMode, openedDoc);
         if (activeRunRef.current !== runId) return;
         setMode(extractionMode);
       }
       if (extractionMode === 'ocr') {
-        await extractWithOCR(selectedFile.file, runId, protectedPassword, openedDoc);
+        await extractWithOCR(openedDoc, runId);
       } else {
-        await extractTextLayer(selectedFile.file, runId, protectedPassword, openedDoc);
+        await extractTextLayer(openedDoc, runId);
       }
       if (activeRunRef.current !== runId) return;
 
@@ -458,6 +467,12 @@ export const OCRPDF: React.FC = () => {
             ? localizeError(error)
             : t("ocrpdf.the.words.could.not.be.read.from.f9fba8")),
       });
+    } finally {
+      // destroy is idempotent. An earlier cancelled run must not close its successor.
+      if (protectedPassword !== null && openedDoc) {
+        if (protectedDocRef.current === openedDoc) protectedDocRef.current = null;
+        await openedDoc.destroy().catch(() => undefined);
+      }
     }
   };
 

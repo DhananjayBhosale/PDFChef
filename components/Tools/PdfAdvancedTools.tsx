@@ -820,6 +820,7 @@ export const HeaderFooterPDF: React.FC = () => {
   const [fontSize, setFontSize] = useRemembered<number>('size', 10, (value) => value >= 8 && value <= 48);
   const [includePageNumbers, setIncludePageNumbers] = useRemembered<boolean>('pageNumbers', true);
   const [pageTotal, setPageTotal] = useState(0);
+  useReleasePdfDocument(file?.file);
   const hfSettingsRef = useRef<HTMLDivElement>(null);
   const hasContent = Boolean(headerText.trim() || footerText.trim() || includePageNumbers);
   const hfStatusNotice = useStatusNotice(status);
