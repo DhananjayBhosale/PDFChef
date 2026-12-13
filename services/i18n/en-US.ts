@@ -2510,6 +2510,7 @@ export default {
   "tool.removed": "{v0} removed.",
   "queue-row.preview.file": "Preview {v0}",
   "tool.leave.title": "Leave this tool and discard your files?",
+  "tool.handoff.title": "Stop the current job and open the new PDF?",
   "sign-pdf.stamp.removed": "Signature stamp removed.",
   "sign-pdf.fit.page": "Fit page",
   "hiddenInfo.heading": "Hidden info in this file",

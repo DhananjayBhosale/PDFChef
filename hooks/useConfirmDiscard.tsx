@@ -8,6 +8,8 @@ import { ConfirmSheet } from '../components/UI/Primitives';
  */
 export const useDiscardPrompt = (options: {
   readonly title?: string;
+  /** The button that goes on; "Discard" by default. */
+  readonly confirmLabel?: string;
   /**
    * Offers Save as the main way out. Resolves true when everything was saved: only then does the
    * prompt go on to leave. Otherwise the sheet closes and the work and the save's message stay.
@@ -22,7 +24,7 @@ export const useDiscardPrompt = (options: {
       open={pending !== null}
       title={options.title ?? t('edit-pdf.discard.your.unsaved.edits.1575c6')}
       description=""
-      confirmLabel={t('edit-pdf.discard.eb1a70')}
+      confirmLabel={options.confirmLabel ?? t('edit-pdf.discard.eb1a70')}
       onConfirm={() => {
         setPending(null);
         pending?.discard();

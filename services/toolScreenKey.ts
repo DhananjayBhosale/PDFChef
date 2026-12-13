@@ -39,6 +39,35 @@ export const handOverOpenedPdf = (currentPathname: string, path: string, openedP
   state: { useOpenedPdf: true, openedPdfId },
 });
 
+/**
+ * True when a navigation hands a PDF to the screen it opens: the share sheet and Open with (iPhone
+ * and Android, `handOverOpenedPdf`), Recent, Read PDF and a tool's own link. Taking the file on that
+ * screen (`takenOpenedPdfState`) is not a handoff.
+ */
+export const handsOverPdf = (state: unknown): boolean => {
+  const handed = state as OpenedPdfRouteState | null | undefined;
+  return Boolean(handed && typeof handed === 'object' && handed.useOpenedPdf === true && handed.openedPdfId);
+};
+
+/**
+ * Whether a navigation must first ask "Stop the current job and open the new PDF?" (owner, 14 Dec
+ * 2026, item 4): a PDF is handed over while this screen's job runs, to this tool (a new screen on
+ * the same path) or to another tool (Back would then come back to an emptied screen). Only while a
+ * job runs: a loaded file with nothing running gives way without a question, as before. Back and
+ * Forward keep the leave question. Should the job finish after the person chose the new PDF, its
+ * result still reaches only its own screen (toolScreenSession.ts, item 5).
+ */
+export const handoffAsks = (
+  current: { pathname: string; state?: unknown },
+  next: { pathname: string; state?: unknown },
+  historyAction: 'POP' | 'PUSH' | 'REPLACE' | `${string}`,
+  running: boolean,
+): boolean => running
+  // Back or Forward to an entry that once handed a file over is a way out, asked as one.
+  && historyAction !== 'POP'
+  && handsOverPdf(next.state)
+  && !sameToolScreen(current, next);
+
 /** The screen changed but the path did not: a new file was handed to the tool that was open. */
 export const isNewFileOnSameTool = (
   before: { key: string; path: string },

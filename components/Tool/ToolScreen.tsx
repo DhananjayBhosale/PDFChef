@@ -13,7 +13,7 @@ import { SOURCE_PART, setWorkPart } from '../UI/workSignature';
 import { activeLeaveGuard, leaveGuarded, useDiscardPrompt } from '../../hooks/useConfirmDiscard';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
 import { shouldWarnForBytes } from '../../services/workspace';
-import { sameToolScreen } from '../../services/toolScreenKey';
+import { handoffAsks, sameToolScreen } from '../../services/toolScreenKey';
 import { NavigationType, useBlocker, useLocation, type BlockerFunction } from 'react-router-dom';
 
 type BlockerArgs = Parameters<BlockerFunction>[0];
@@ -215,6 +215,12 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   leaveState.current = { holdsWork, running };
   const leavePrompt = useDiscardPrompt({ title: t('tool.leave.title') });
   const askDiscard = leavePrompt.ask;
+  // A PDF shared in or handed over while the job runs (owner, 14 Dec 2026, item 4): its own
+  // question, since the new PDF is what the person goes on to; "Cancel" keeps the job running.
+  const handoffPrompt = useDiscardPrompt({ title: t('tool.handoff.title'), confirmLabel: t('output-center.open.pdf.5b1034') });
+  const askHandoff = handoffPrompt.ask;
+  // Set by the blocker when what it stopped is such a handoff.
+  const blockedHandoff = useRef(false);
   // Whether leaving now would lose the screen's work (the rule reload uses).
   const wouldLose = useCallback(() => {
     const { holdsWork: holds, running } = leaveState.current;
@@ -239,11 +245,14 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   // same rule (fix round 2, item 2). This is the app's one navigation blocker: a tool's own guard
   // ("Discard your unsaved edits?") asks through it for every way out, as its own blocker did.
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation, historyAction }: BlockerArgs) => {
+    blockedHandoff.current = false;
     if (leaving.current) return false;
     if (leaveGuarded()) return true;
     // A file handed to this tool starts a new screen on the same path; Back from it asks like any
     // other way out (taking the file keeps the same screen, see services/toolScreenKey).
     if (sameToolScreen(currentLocation, nextLocation)) return false;
+    blockedHandoff.current = handoffAsks(currentLocation, nextLocation, historyAction, leaveState.current.running);
+    if (blockedHandoff.current) return true;
     // Back and Forward, a replace with Home (the Android Back from a tool that is the first entry goes
     // there by replacing it) and a push that says it leaves the work (Open PDF from the result
     // sheet) ask by the same rule (fix review, finding 7). Links ask before they navigate.
@@ -256,12 +265,16 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
     if (blocker.state !== 'blocked') return;
     const leave = () => { leaving.current = true; blocker.proceed(); };
     const stay = () => blocker.reset();
+    if (blockedHandoff.current) {
+      askHandoff(leave, stay);
+      return;
+    }
     const guard = activeLeaveGuard();
     if (guard?.ask) guard.ask(leave, stay);
     else askDiscard(leave, stay);
-  }, [askDiscard, blocker]);
+  }, [askDiscard, askHandoff, blocker]);
 
-  return { askLeave, sheet: leavePrompt.sheet };
+  return { askLeave, sheet: <>{leavePrompt.sheet}{handoffPrompt.sheet}</> };
 };
 
 /**
