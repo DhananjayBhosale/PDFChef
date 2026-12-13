@@ -161,6 +161,17 @@ const steps = {
       await page.getByRole('button', { name: /Copy all/ }).first().waitFor({ timeout: 60_000 });
     });
   },
+  async extractTextLeftWhilePicturesDraw() {
+    // Extract Text draws its cards' pictures after the words are in: leaving then must not reopen
+    // the PDF for the next picture.
+    await leavesNoDocumentOpen('Extract Text left while its pictures draw', async () => {
+      await go('/ocr'); await choose(pages48);
+      await page.getByRole('button', { name: /Copy all/ }).first().waitFor({ timeout: 60_000 });
+      // Only a leave while pictures are still to come checks anything.
+      const drawn = await page.locator('main img[src^="blob:"]').count();
+      if (drawn >= 12) failures.push(`Extract Text left while its pictures draw: all ${drawn} pictures were drawn before leaving, so nothing was checked`);
+    });
+  },
   async compareTwo() {
     await go('/compare');
     const inputs = page.locator('input[type=file]');

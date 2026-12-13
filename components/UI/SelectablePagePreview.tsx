@@ -17,6 +17,8 @@ interface SelectablePagePreviewProps {
   pageNumber: number;
   previewWidth: number;
   previewHeight: number;
+  /** The picture is still being drawn: an empty page, not "Preview unavailable". */
+  pending?: boolean;
   lines: SelectableTextLine[];
 }
 
@@ -34,11 +36,12 @@ const getScaleX = (text: string, fontSize: number, targetWidth: number) => {
   return Math.min(6, Math.max(0.7, targetWidth / measuredWidth));
 };
 
-export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
+const PagePreview: React.FC<SelectablePagePreviewProps> = ({
   imageUrl,
   pageNumber,
   previewWidth,
   previewHeight,
+  pending = false,
   lines,
 }) => {
   useI18n();
@@ -105,7 +108,7 @@ export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
                 className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
                 draggable={false}
               />
-            ) : (
+            ) : pending ? null : (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-[var(--text-secondary)]">{t("selectable-page-preview.preview.unavailable.b99fa6")}</div>
             )}
 
@@ -138,3 +141,7 @@ export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
     </div>
   );
 };
+
+// Memoised: Extract Text draws its cards' pictures one at a time, and each picture would otherwise
+// draw every card on screen again.
+export const SelectablePagePreview = React.memo(PagePreview);

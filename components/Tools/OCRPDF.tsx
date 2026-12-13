@@ -22,6 +22,7 @@ import { SelectablePagePreview, type SelectableTextLine } from '../UI/Selectable
 import { usePagePreview } from '../Tool/PagePeek';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, renderPageAsImage } from '../../services/pdfLazy';
+import { exportCanvasScale, getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile, revokeObjectUrl } from '../../services/pdfShared';
 import { textFromSelectionTargets } from '../../services/pdfToolResults';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
@@ -53,6 +54,8 @@ interface OCRPageResult {
   previewUrl: string | null;
   previewWidth: number;
   previewHeight: number;
+  /** The page's picture is drawn only once its card is on screen (Normal PDF). */
+  previewPending?: boolean;
   selectionLines: SelectableTextLine[];
 }
 
@@ -65,6 +68,12 @@ const PAGE_PREVIEW_CONFIG = {
   format: 'image/jpeg' as const,
   quality: 0.82,
   scale: 0.95,
+};
+
+/** The size renderPageAsImage draws a page's preview at, known before it is drawn. */
+const previewSize = (page: { getViewport: (options: { scale: number }) => { width: number; height: number } }) => {
+  const viewport = page.getViewport({ scale: exportCanvasScale(page, getPdfRenderScale(page, PAGE_PREVIEW_CONFIG.scale)) });
+  return { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
 };
 
 const OCR_RENDER_CONFIG = {
@@ -209,11 +218,19 @@ export const OCRPDF: React.FC = () => {
     if (doc) void doc.destroy().catch(() => undefined);
   };
   const protectedPasswordRef = useRef<string | null>(null);
+  // The document a Normal PDF read came from, kept open to draw its pages' pictures as their cards
+  // come on screen. A password PDF stays open with it (protectedDocRef) until the next read,
+  // Choose another file, or leaving the tool.
+  const previewDocRef = useRef<{ doc: any; file: File; locked: boolean } | null>(null);
+  // Bumped when the results are replaced, so drawing a picture does not start the cards again.
+  const [resultsGeneration, setResultsGeneration] = useState(0);
 
   useEffect(() => {
     return () => {
       activeRunRef.current += 1;
       protectedPasswordRef.current = null;
+      // Stops drawing pictures: a picture made after leaving would reopen the file's document.
+      previewDocRef.current = null;
       closeProtectedDoc();
       const worker = activeWorkerRef.current;
       activeWorkerRef.current = null;
@@ -226,10 +243,12 @@ export const OCRPDF: React.FC = () => {
     revokePageResults(pageResultsRef.current);
     pageResultsRef.current = nextResults;
     setPageResults(nextResults);
+    setResultsGeneration((generation) => generation + 1);
   };
 
   const invalidateActiveRun = () => {
     activeRunRef.current += 1;
+    previewDocRef.current = null;
     closeProtectedDoc();
     const worker = activeWorkerRef.current;
     activeWorkerRef.current = null;
@@ -265,7 +284,8 @@ export const OCRPDF: React.FC = () => {
     void runExtraction(file, 'ocr');
   };
 
-  const createPagePreview = async (pdfDoc: any, pageIndex: number): Promise<PreviewAsset | null> => {
+  /** `unwanted` says the picture is no longer wanted (the tool was left): its cancelled render is not an error. */
+  const createPagePreview = async (pdfDoc: any, pageIndex: number, unwanted?: () => boolean): Promise<PreviewAsset | null> => {
     try {
       const rendered = await renderPageAsImage(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG);
       return {
@@ -274,7 +294,7 @@ export const OCRPDF: React.FC = () => {
         height: rendered.height,
       };
     } catch (error) {
-      console.error('Preview generation failed', error);
+      if (!unwanted?.()) console.error('Preview generation failed', error);
       return null;
     }
   };
@@ -283,7 +303,7 @@ export const OCRPDF: React.FC = () => {
     ? loadPDFDocument(inputFile)
     : loadProtectedPDFDocument(inputFile, protectedPassword));
 
-  const extractTextLayer = async (pdfDoc: any, runId: number) => {
+  const extractTextLayer = async (pdfDoc: any, runId: number, inputFile: File, locked: boolean) => {
     if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     const totalPages = pdfDoc.numPages || 0;
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
@@ -298,14 +318,13 @@ export const OCRPDF: React.FC = () => {
           message: t("ocrpdf.reading.page.of.71ef9b", { v0: pageIndex + 1, v1: totalPages }),
         });
 
-        const [preview, textLines] = await Promise.all([
-          createPagePreview(pdfDoc, pageIndex),
+        // Only the words here: a page's picture is drawn when its card comes on screen, so a
+        // 500-page file draws the dozen on screen instead of 500 (12 Dec review, item 8).
+        const [size, textLines] = await Promise.all([
+          pdfDoc.getPage(pageIndex + 1).then(previewSize),
           getPageSelectableTextLines(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG.scale),
         ]);
-        if (activeRunRef.current !== runId) {
-          if (preview?.url) revokeObjectUrl(preview.url);
-          throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-        }
+        if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
 
         const selectionLines = buildPdfSelectionLines(pageIndex + 1, textLines);
         // From the builder's own words: they carry the page's reading turn, so a page turned with
@@ -315,9 +334,10 @@ export const OCRPDF: React.FC = () => {
         nextResults.push({
           pageNumber: pageIndex + 1,
           text: pageText,
-          previewUrl: preview?.url ?? null,
-          previewWidth: preview?.width ?? 0,
-          previewHeight: preview?.height ?? 0,
+          previewUrl: null,
+          previewWidth: size.width,
+          previewHeight: size.height,
+          previewPending: true,
           selectionLines,
         });
       }
@@ -330,6 +350,7 @@ export const OCRPDF: React.FC = () => {
       revokePageResults(nextResults);
       throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     }
+    previewDocRef.current = { doc: pdfDoc, file: inputFile, locked };
     replacePageResults(nextResults);
     setResultMeta({ processedPages: totalPages, totalPages });
   };
@@ -413,6 +434,9 @@ export const OCRPDF: React.FC = () => {
   ) => {
     const runId = activeRunRef.current + 1;
     activeRunRef.current = runId;
+    // The last read's document was kept open for its pictures; this read opens its own.
+    previewDocRef.current = null;
+    closeProtectedDoc();
     let extractionMode = modeOverride ?? mode;
     const operationId = uuidv4();
     extractionOperationIdRef.current = operationId;
@@ -440,7 +464,7 @@ export const OCRPDF: React.FC = () => {
       if (extractionMode === 'ocr') {
         await extractWithOCR(openedDoc, runId);
       } else {
-        await extractTextLayer(openedDoc, runId);
+        await extractTextLayer(openedDoc, runId, selectedFile.file, protectedPassword !== null);
       }
       if (activeRunRef.current !== runId) return;
 
@@ -468,8 +492,9 @@ export const OCRPDF: React.FC = () => {
             : t("ocrpdf.the.words.could.not.be.read.from.f9fba8")),
       });
     } finally {
-      // destroy is idempotent. An earlier cancelled run must not close its successor.
-      if (protectedPassword !== null && openedDoc) {
+      // destroy is idempotent. An earlier cancelled run must not close its successor. A Normal PDF
+      // read keeps its document open while its pages' pictures are still to be drawn.
+      if (protectedPassword !== null && openedDoc && previewDocRef.current?.doc !== openedDoc) {
         if (protectedDocRef.current === openedDoc) protectedDocRef.current = null;
         await openedDoc.destroy().catch(() => undefined);
       }
@@ -553,7 +578,7 @@ export const OCRPDF: React.FC = () => {
   const [moreCardsMarker, setMoreCardsMarker] = useState<HTMLElement | null>(null);
   const canDrawMoreLater = typeof IntersectionObserver !== 'undefined';
   const drawnPageResults = canDrawMoreLater ? visiblePageResults.slice(0, shownCards) : visiblePageResults;
-  useEffect(() => { setShownCards(PAGE_CARD_BATCH); }, [visiblePageResults]);
+  useEffect(() => { setShownCards(PAGE_CARD_BATCH); }, [pageFilter, resultsGeneration]);
   useEffect(() => {
     const marker = moreCardsMarker;
     if (!marker || !canDrawMoreLater || shownCards >= visiblePageResults.length) return;
@@ -563,6 +588,53 @@ export const OCRPDF: React.FC = () => {
     observer.observe(marker);
     return () => observer.disconnect();
   }, [canDrawMoreLater, moreCardsMarker, shownCards, visiblePageResults.length]);
+
+  // Draws the pictures of the cards on screen, one page at a time, from the document the words came
+  // from. A newer read, Choose another file or leaving the tool stops it (previewDocRef is cleared).
+  const drawingPicturesRef = useRef(false);
+  // The cards on screen now: a page that left the screen while others were drawn (Jump to page, a
+  // filter) is skipped, and the pages now on screen are drawn next.
+  const drawnPagesRef = useRef(new Set<number>());
+  drawnPagesRef.current = new Set(drawnPageResults.map((page) => page.pageNumber));
+  const [picturesDrawn, setPicturesDrawn] = useState(0);
+  useEffect(() => {
+    const source = previewDocRef.current;
+    if (!source || drawingPicturesRef.current) return;
+    const waiting = drawnPageResults.filter((page) => page.previewPending).map((page) => page.pageNumber);
+    if (waiting.length === 0) return;
+    drawingPicturesRef.current = true;
+    void (async () => {
+      try {
+        for (const pageNumber of waiting) {
+          if (previewDocRef.current !== source) return;
+          if (!drawnPagesRef.current.has(pageNumber)) continue;
+          const preview = await createPagePreview(source.doc, pageNumber - 1, () => previewDocRef.current !== source);
+          if (previewDocRef.current !== source) {
+            if (preview) revokeObjectUrl(preview.url);
+            return;
+          }
+          const next = pageResultsRef.current.map((page) => (page.pageNumber !== pageNumber ? page : {
+            ...page,
+            previewUrl: preview?.url ?? null,
+            previewWidth: preview?.width ?? page.previewWidth,
+            previewHeight: preview?.height ?? page.previewHeight,
+            previewPending: false,
+          }));
+          pageResultsRef.current = next;
+          setPageResults(next);
+        }
+        // Every picture of a password PDF is drawn: close it, so the PDF worker can stop when idle.
+        if (source.locked && previewDocRef.current === source && !pageResultsRef.current.some((page) => page.previewPending)) {
+          previewDocRef.current = null;
+          closeProtectedDoc();
+        }
+      } finally {
+        drawingPicturesRef.current = false;
+        // Cards drawn while these pictures were made are looked at again.
+        setPicturesDrawn((count) => count + 1);
+      }
+    })();
+  }, [drawnPageResults, picturesDrawn]);
 
   const exportText = useMemo(
     () => pageResults
@@ -792,6 +864,7 @@ export const OCRPDF: React.FC = () => {
                     pageNumber={page.pageNumber}
                     previewWidth={page.previewWidth}
                     previewHeight={page.previewHeight}
+                    pending={page.previewPending}
                     lines={page.selectionLines}
                   />
                   {page.previewUrl && pagePreview.peek(page.pageNumber - 1)}

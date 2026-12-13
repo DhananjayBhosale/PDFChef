@@ -152,7 +152,7 @@ test('Extract Text gets its words from the shared builder that sets the reading 
   // the boxes and would drop the reading turn).
   const ocr = readFileSync(resolve(root, 'components/Tools/OCRPDF.tsx'), 'utf8');
   const textLayer = ocr.slice(ocr.indexOf('const extractTextLayer'), ocr.indexOf('const extractWithOCR'));
-  assert.match(textLayer, /const \[preview, textLines\] = await Promise\.all\(\[[\s\S]*?getPageSelectableTextLines\(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG\.scale\),/);
+  assert.match(textLayer, /const \[size, textLines\] = await Promise\.all\(\[[\s\S]*?getPageSelectableTextLines\(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG\.scale\),/);
   assert.match(textLayer, /const pageText = textFromSelectionTargets\(textLines\) \|\| NO_TEXT_LAYER_PLACEHOLDER;/);
   assert.doesNotMatch(textLayer, /textFromSelectionTargets\(selectionLines\)/);
 });
