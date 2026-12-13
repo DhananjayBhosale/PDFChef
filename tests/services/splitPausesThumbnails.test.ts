@@ -63,6 +63,8 @@ for (const end of ['done', 'cancelled', 'failed'] as const) {
   });
 }
 
+// Only the stand-in loop is aborted here. In getPdfPagePreviews the wait sits inside the try whose
+// catch revokes the drawn pages and whose finally closes the document; that is read, not tested.
 test('a held pause still lets a cancelled preview batch stop, and holds stack', async () => {
   const pause = createRenderPause();
   const outer = pause.hold();
@@ -82,13 +84,15 @@ test('a held pause still lets a cancelled preview batch stop, and holds stack', 
   await pause.wait();
 });
 
-test('500-page split: thumbnail draws while it runs, before and after the pause', async (t) => {
+// What this shows: the stand-in drawing loop gets no turns while a real pdf-lib split holds the
+// pause. It is not a time or memory figure: the stand-in draws nothing and allocates nothing.
+test('500-page split: stand-in draw turns while it runs, without and with the pause', async (t) => {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   for (let page = 1; page <= 500; page += 1) doc.addPage([595, 842]).drawText(`Page ${page}`, { x: 50, y: 780, size: 12, font });
   const source = await PDFDocument.load(await doc.save());
-  // Split into one page per file, saving each part the way splitPDFByPagesPerFile does, yielding
-  // between parts as its progress reports do.
+  // One page per part: a pdf-lib copy and save per part, yielding between parts (the real split
+  // also strips unused objects, zips, and yields with setTimeout).
   const split = async () => {
     for (let index = 0; index < 500; index += 1) {
       const part = await PDFDocument.create();
@@ -113,14 +117,15 @@ test('500-page split: thumbnail draws while it runs, before and after the pause'
   };
   const without = await drawsDuringSplit();
   const withPause = await drawsDuringSplit(createRenderPause());
-  t.diagnostic(`thumbnail draws during a 500-page split: ${without} without the pause, ${withPause} with it`);
+  t.diagnostic(`stand-in draw turns during a 500-page split: ${without} without the pause, ${withPause} with it`);
   assert.ok(without >= 400, `${without} draws without the pause`);
   assert.ok(withPause <= 1, `${withPause} draws with the pause`);
 });
 
 test('the real preview loop and the Split screen use the pause', () => {
   const browser = read('services/pdfBrowser.ts');
-  // The batch waits between pages, after the abort check and before it asks for the next page.
+  // The batch waits before it opens the file, and between pages before it asks for the next one.
+  assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*\/\/[^\n]*\n\s*await options\?\.pause\?\.wait\(options\.signal\);\s*\/\/[^\n]*\n[^\n]*\n\s*const pdf = await loadDisposablePDFDocument\(file\);/);
   assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*await options\?\.pause\?\.wait\(options\.signal\);\s*const page = await pdf\.getPage\(index \+ 1\);/);
   const split = read('components/Tools/SplitPDF.tsx');
   assert.match(split, /const \[previewPause\] = useState\(createRenderPause\);/);

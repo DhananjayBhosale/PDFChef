@@ -413,6 +413,8 @@ export const getPdfPagePreviews = async (
   },
 ): Promise<string[]> => {
   options?.signal?.throwIfAborted();
+  // A batch started during a split opens no second copy of the file until the split lets go.
+  await options?.pause?.wait(options.signal);
   // A preview batch owns its worker. The shared cache has other consumers whose documents
   // must remain usable when this batch finishes or the user chooses a different file.
   const pdf = await loadDisposablePDFDocument(file);
