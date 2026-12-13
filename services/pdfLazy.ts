@@ -46,6 +46,7 @@ export const loadEditablePDFDocument = lazy(browser, 'loadEditablePDFDocument');
 export const loadPDFDocument = lazy(browser, 'loadPDFDocument');
 export const loadProtectedPDFDocument = lazy(browser, 'loadProtectedPDFDocument');
 export const opensWithoutPassword = lazy(browser, 'opensWithoutPassword');
+export const pageHasPicture = lazy(browser, 'pageHasPicture');
 export const needsOpenPassword = lazy(browser, 'needsOpenPassword');
 export const renderPageAsImage = lazy(browser, 'renderPageAsImage');
 export const renderPdfPageToBlob = lazy(browser, 'renderPdfPageToBlob');

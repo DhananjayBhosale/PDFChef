@@ -735,6 +735,19 @@ export const getPageTextBackgroundPatch = async (
   return dataUrl;
 };
 
+const PICTURE_OPS = new Set([
+  pdfjs.OPS.paintImageXObject,
+  pdfjs.OPS.paintImageXObjectRepeat,
+  pdfjs.OPS.paintInlineImageXObject,
+  pdfjs.OPS.paintInlineImageXObjectGroup,
+]);
+
+/** Whether a page draws a picture (a scanned page is one). */
+export const pageHasPicture = async (pdfDoc: any, pageIndex: number): Promise<boolean> => {
+  const { fnArray } = await (await pdfDoc.getPage(pageIndex + 1)).getOperatorList();
+  return fnArray.some((fn: number) => PICTURE_OPS.has(fn));
+};
+
 export const renderPageAsImage = async (
   pdfDoc: any,
   pageIndex: number,

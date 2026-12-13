@@ -29,15 +29,20 @@ const textCharacters = (value: string) => {
 const pageCharacters = (items: ReadonlyArray<{ str?: unknown }>) => items.reduce(
   (count, item) => count + (typeof item.str === 'string' ? textCharacters(item.str) : 0), 0);
 
+/** Fewer words than a page of text carries: at most a stamp, a title or a line. */
+export const nearlyWordless = (text: string) => textCharacters(text) < WORDED_PAGE_CHARACTERS;
+
 /**
- * Whether most pages read as "Normal PDF" carry almost no words: a scan stamped with page numbers,
- * Bates numbers or a fax header. Those words are all Normal PDF finds, so Extract Text offers OCR
- * as it does for a scan with no words at all. `pageTexts` holds each page's words ('' for none).
+ * Whether at least half the pages read as "Normal PDF" look like a stamped scan: a picture with at
+ * most a line of words on it (page numbers, a Bates number, a fax header). Those words are all
+ * Normal PDF finds, so Extract Text offers OCR as it does for a scan with no words at all. A short
+ * page without a picture (a one-page note, a slide with a title) is not a scan, so it never asks.
+ * `text` is a page's words ('' for none); `picture` whether the page draws an image.
  */
-export const mostPagesNearlyWordless = (pageTexts: readonly string[]): boolean => {
-  if (pageTexts.length === 0) return false;
-  const worded = pageTexts.filter((text) => textCharacters(text) >= WORDED_PAGE_CHARACTERS).length;
-  return worded * 2 <= pageTexts.length;
+export const mostPagesLookScanned = (pages: ReadonlyArray<{ text: string; picture: boolean }>): boolean => {
+  if (pages.length === 0) return false;
+  const scanned = pages.filter((page) => page.picture && nearlyWordless(page.text)).length;
+  return scanned * 2 >= pages.length;
 };
 
 /**

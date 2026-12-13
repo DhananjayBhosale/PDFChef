@@ -21,7 +21,7 @@ import { EnterCloses } from '../Tool/Popover';
 import { SelectablePagePreview, type SelectableTextLine } from '../UI/SelectablePagePreview';
 import { usePagePreview } from '../Tool/PagePeek';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, renderPageAsImage } from '../../services/pdfLazy';
+import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, pageHasPicture, renderPageAsImage } from '../../services/pdfLazy';
 import { exportCanvasScale, getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile, revokeObjectUrl } from '../../services/pdfShared';
 import { textFromSelectionTargets } from '../../services/pdfToolResults';
@@ -32,7 +32,7 @@ import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
-import { modeForNewFile, mostPagesNearlyWordless, type ExtractionMode } from '../../services/ocrStartMode.ts';
+import { modeForNewFile, mostPagesLookScanned, nearlyWordless, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 /**
  * Written by a page that found nothing. It is a placeholder for the on-screen preview only and
@@ -56,6 +56,8 @@ interface OCRPageResult {
   previewHeight: number;
   /** The page's picture is drawn only once its card is on screen (Normal PDF). */
   previewPending?: boolean;
+  /** Normal PDF only: the page draws a picture and carries at most a line of words. */
+  stampedScan?: boolean;
   selectionLines: SelectableTextLine[];
 }
 
@@ -330,10 +332,14 @@ export const OCRPDF: React.FC = () => {
         // From the builder's own words: they carry the page's reading turn, so a page turned with
         // /Rotate is read along its lines (the selection lines keep only the on-screen boxes).
         const pageText = textFromSelectionTargets(textLines) || NO_TEXT_LAYER_PLACEHOLDER;
+        const words = pageText === NO_TEXT_LAYER_PLACEHOLDER ? '' : pageText;
+        // Only a page with almost no words is looked at for a picture: a scan with a stamp on it.
+        const stampedScan = nearlyWordless(words) && await pageHasPicture(pdfDoc, pageIndex).catch(() => false);
 
         nextResults.push({
           pageNumber: pageIndex + 1,
           text: pageText,
+          stampedScan,
           previewUrl: null,
           previewWidth: size.width,
           previewHeight: size.height,
@@ -652,10 +658,13 @@ export const OCRPDF: React.FC = () => {
     () => pageResults.some(pageHasExtractedText),
     [pageResults],
   );
-  // Normal PDF found words on only a few pages, or only a line on each (page numbers stamped on a
-  // scan): offer OCR as for a scan with no words, and keep the words found.
-  const offerOcr = mode === 'text-layer' && pageResults.length > 0
-    && mostPagesNearlyWordless(pageResults.map((page) => (pageHasExtractedText(page) ? page.text : '')));
+  // Normal PDF found only a stamp on most pages of a scan (page numbers, Bates numbers): offer OCR
+  // as for a scan with no words, and keep the words found. Only a Normal PDF read marks pages.
+  const offerOcr = mode === 'text-layer' && pageResults.some((page) => page.stampedScan !== undefined)
+    && mostPagesLookScanned(pageResults.map((page) => ({
+      text: pageHasExtractedText(page) ? page.text : '',
+      picture: Boolean(page.stampedScan),
+    })));
 
   const downloadExtractedText = async () => {
     if (!file || !hasExtractedText) return;
