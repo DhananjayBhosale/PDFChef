@@ -14,6 +14,7 @@ import { useWide } from '../../hooks/useMediaQuery';
 import { PDFFile, PDFMetadata, ProcessingStatus } from '../../types';
 import { getPDFMetadata, loadPDFDocument, setPDFMetadata } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { formatBytes, toolOutputName } from '../UI/format';
 
 type MetadataTextField = 'title' | 'author' | 'subject' | 'keywords' | 'creator' | 'producer';
@@ -34,6 +35,8 @@ const placeholderOf = (hint: string) => hint.split(/[,;،，、；(（]/)[0].tri
 const emptyStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
 
 export const MetadataPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const [file, setFile] = useState<PDFFile | null>(null);
@@ -121,6 +124,7 @@ export const MetadataPDF: React.FC = () => {
         new Blob([pdfBytes], { type: 'application/pdf' }),
         toolOutputName('metadata', file.name, 'pdf'),
         'application/pdf',
+        { screen },
       );
       setStatus({
         isProcessing: false,

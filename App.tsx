@@ -1,6 +1,6 @@
 import { t } from './services/i18n/core';
 import { useI18n } from './services/i18n/react';
-import React, { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/Layout/AppShell';
@@ -25,6 +25,8 @@ import { isMobileAppWelcomeRoute, mobileAppWelcomeDismissedKey, smartphonePlatfo
 import { getWorkspaceSettings, rememberToolUse } from './services/workspace';
 import { INCOMING_FILE_SETTLE_MS, beginIncomingFile, firstRunSheetMayShow, incomingFileOpening, subscribeIncomingFile } from './services/incomingFileFlow';
 import { toolScreenKey } from './services/toolScreenKey';
+import { newToolScreen, showToolScreen } from './services/toolScreenSession';
+import { ToolScreenContext } from './hooks/useToolScreen';
 
 const MergePDF = React.lazy(() => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF })));
 const ViewPDF = React.lazy(() => import('./components/Tools/ViewPDF').then((module) => ({ default: module.ViewPDF })));
@@ -85,9 +87,14 @@ const PageLoader = () => { useI18n(); return (
 
 const AppRoutes = () => {
   const location = useLocation();
+  const screenKey = toolScreenKey(location.pathname, location.state);
+  // Each screen gets its own id, so a job keeps track of the screen it started on (toolScreenSession).
+  const screen = useMemo(() => newToolScreen(location.pathname), [screenKey]);
+  useLayoutEffect(() => { showToolScreen(screen); }, [screen]);
 
   return (
-    <div key={toolScreenKey(location.pathname, location.state)} className="chef-enter flex-1">
+    <ToolScreenContext.Provider value={screen}>
+    <div key={screenKey} className="chef-enter flex-1">
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>
             <Route path="/" element={<Dashboard />} />
@@ -145,6 +152,7 @@ const AppRoutes = () => {
           </Routes>
         </Suspense>
     </div>
+    </ToolScreenContext.Provider>
   );
 };
 

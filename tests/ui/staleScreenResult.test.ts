@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { downloadBlob, installOutputDeliveryHandler, outputScreen, type OutputReadyRecord } from '../../services/pdfShared.ts';
+import { newToolScreen, replacedOnItsTool, showToolScreen } from '../../services/toolScreenSession.ts';
+import { OUTPUT_EVENT } from '../../services/workspace.ts';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+
+// A file shared into the tool that is already open starts a new screen on the same path. The ten
+// tools below did not stop a running job, so its result arrived on the new file's screen as the
+// new file's result (12 Dec review, item 5). Grouped by how each tool makes its result.
+const families = {
+  'page tools with a page preview': ['/delete-pages', '/reorder', '/rotate'],
+  'password tools': ['/protect', '/unlock'],
+  'one-pass rewrites': ['/flatten', '/metadata', '/page-numbers', '/repair', '/watermark'],
+} as const;
+const toolFiles: Record<string, string> = {
+  '/delete-pages': 'DeletePages', '/reorder': 'ReorderPDF', '/rotate': 'RotatePDF',
+  '/protect': 'SecurityPDF', '/unlock': 'UnlockPDF',
+  '/flatten': 'FlattenPDF', '/metadata': 'MetadataPDF', '/page-numbers': 'PageNumbersPDF', '/repair': 'RepairPDF', '/watermark': 'WatermarkPDF',
+};
+
+const installBrowser = (pathname: string, settings = { keepLocalHistory: false, autoDownload: true }) => {
+  const saved = {
+    window: Object.getOwnPropertyDescriptor(globalThis, 'window'),
+    document: Object.getOwnPropertyDescriptor(globalThis, 'document'),
+    createObjectURL: Object.getOwnPropertyDescriptor(URL, 'createObjectURL'),
+    revokeObjectURL: Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL'),
+  };
+  const results: OutputReadyRecord[] = [];
+  const downloads: string[] = [];
+  const location = { pathname };
+  const link = { href: '', download: '', click() { downloads.push(link.download); } };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      location,
+      localStorage: { getItem: () => JSON.stringify(settings) },
+      dispatchEvent(event: CustomEvent) {
+        if (event.type === OUTPUT_EVENT) results.push(event.detail);
+        return true;
+      },
+      setTimeout,
+    },
+  });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => link } });
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => undefined });
+  return {
+    results,
+    downloads,
+    restore() {
+      for (const [key, descriptor] of Object.entries(saved)) {
+        const target = key === 'createObjectURL' || key === 'revokeObjectURL' ? URL : globalThis;
+        if (descriptor) Object.defineProperty(target, key, descriptor);
+        else delete (target as unknown as Record<string, unknown>)[key];
+      }
+    },
+  };
+};
+
+const deferred = () => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+};
+const settle = () => new Promise((done) => setTimeout(done, 0));
+
+/** What each of the ten tools does: start on its screen, wait for the work, then deliver. */
+const startSlowJob = (screen: ReturnType<typeof newToolScreen>, name: string) => {
+  const work = deferred();
+  const finished = (async () => {
+    await work.promise;
+    downloadBlob(new Blob([new Uint8Array([37, 80, 68, 70])], { type: 'application/pdf' }), name, 'application/pdf', { screen });
+  })();
+  return { finish: async () => { work.resolve(); await finished; await settle(); } };
+};
+
+for (const [family, paths] of Object.entries(families)) {
+  test(`${family}: a job's result is ignored once a second file arrives in the same tool`, async () => {
+    for (const path of paths) {
+      const browser = installBrowser(path);
+      try {
+        const first = newToolScreen(path);
+        showToolScreen(first);
+        const job = startSlowJob(first, 'first-file.pdf');
+        // The second file arrives: the tool starts a new screen on the same path.
+        showToolScreen(newToolScreen(path));
+        await job.finish();
+        assert.deepEqual(browser.results, [], `${path}: the first file's result is not announced`);
+        assert.deepEqual(browser.downloads, [], `${path}: and not saved`);
+
+        // A job on the screen that is showing still delivers.
+        const second = newToolScreen(path);
+        showToolScreen(second);
+        const current = startSlowJob(second, 'second-file.pdf');
+        await current.finish();
+        assert.deepEqual(browser.results.map((record) => record.filename), ['second-file.pdf'], path);
+      } finally {
+        browser.restore();
+      }
+    }
+  });
+}
+
+test('a job whose tool was left for another screen still delivers, as before', async () => {
+  const browser = installBrowser('/rotate');
+  try {
+    const rotate = newToolScreen('/rotate');
+    showToolScreen(rotate);
+    const job = startSlowJob(rotate, 'rotated.pdf');
+    showToolScreen(newToolScreen('/'));
+    await job.finish();
+    assert.deepEqual(browser.results.map((record) => record.filename), ['rotated.pdf']);
+    assert.equal(replacedOnItsTool(outputScreen(browser.results[0])), false);
+  } finally {
+    browser.restore();
+  }
+});
+
+// Android writes a large result for a while after downloadBlob returns. If a second file arrives
+// during the write, the finished save must not be announced as the new file's result.
+test('Android: a save that finishes after a second file arrives is the earlier file\'s result', async () => {
+  const browser = installBrowser('/watermark', { keepLocalHistory: false, autoDownload: true });
+  const write = deferred();
+  const uninstall = installOutputDeliveryHandler(async () => {
+    await write.promise;
+    return { externallyExported: true };
+  });
+  try {
+    const first = newToolScreen('/watermark');
+    showToolScreen(first);
+    // Any tool: this one does not pass its screen, so the screen showing at delivery is used.
+    downloadBlob(new Blob([new Uint8Array([1, 2, 3])], { type: 'application/pdf' }), 'first-file.pdf');
+    showToolScreen(newToolScreen('/watermark'));
+    write.resolve();
+    await settle();
+    assert.equal(browser.results.length, 1, 'the completed save is still reported');
+    const [record] = browser.results;
+    assert.equal(record.filename, 'first-file.pdf');
+    assert.equal(record.externallyExported, true, 'and its file was saved');
+    assert.equal(replacedOnItsTool(outputScreen(record)), true, 'the result strip can tell it is not the new file\'s');
+  } finally {
+    uninstall();
+    browser.restore();
+  }
+});
+
+test('each of the ten tools passes the screen it runs on, and the strip keeps a replaced screen\'s result as earlier', () => {
+  for (const [path, file] of Object.entries(toolFiles)) {
+    const source = read(`components/Tools/${file}.tsx`);
+    assert.match(source, /const screen = useToolScreen\(\);/, path);
+    const calls = source.match(/downloadBlob\([\s\S]*?\);/g) ?? [];
+    assert.ok(calls.length > 0, `${path} delivers with downloadBlob`);
+    for (const call of calls) assert.match(call, /\{ screen \}/, `${path}: ${call}`);
+  }
+  const app = read('App.tsx');
+  assert.match(app, /<ToolScreenContext\.Provider value=\{screen\}>\s*<div key=\{screenKey\}/);
+  const strip = read('components/UI/OutputCenter.tsx');
+  assert.match(strip, /const earlier = replacedOnItsTool\(outputScreen\(next\)\);/);
+  assert.match(strip, /setStale\(earlier\);/);
+  assert.match(strip, /if \(earlierIdRef\.current === recordId\) \{ setStale\(true\); return; \}/);
+});

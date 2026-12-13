@@ -9,6 +9,7 @@ import {
   recordOutput,
   type OutputRecord,
 } from './workspace.ts';
+import { replacedOnItsTool, shownToolScreen, type ToolScreen } from './toolScreenSession.ts';
 
 interface InstalledOutputDeliveryHandler {
   handler: OutputDeliveryHandler;
@@ -76,10 +77,22 @@ export interface OutputDeliveryOptions {
   readonly accessScope?: 'generated' | 'source';
   /** Keep and announce the result without saving it; its parts are saved separately (Split). */
   readonly separateSave?: SeparateSaveRequest;
+  /**
+   * The screen whose job made this result (`useToolScreen`). If a new file has since been handed to
+   * that tool, the result is dropped instead of arriving as the new file's (toolScreenSession.ts).
+   */
+  readonly screen?: ToolScreen;
 }
 
 let outputAccessHandler: OutputAccessHandler | null = null;
 const outputOperationIds = new WeakMap<Blob, string>();
+// The screen each delivered result came from. Every record announced for a delivery carries the
+// same Blob, so the result strip can tell a result whose save finished after its screen was replaced.
+const outputScreens = new WeakMap<Blob, ToolScreen>();
+
+/** The screen whose job made this announced result, when it was delivered through this module. */
+export const outputScreen = (record: { blob?: Blob | null }): ToolScreen | undefined =>
+  record.blob ? outputScreens.get(record.blob) : undefined;
 
 const outputOperationId = (blob: Blob): string => {
   const existing = outputOperationIds.get(blob);
@@ -338,10 +351,13 @@ export const downloadBlob = (
   mimeType = blob.type,
   options?: OutputDeliveryOptions,
 ) => {
+  // The job's screen gave way to a new file on the same tool: this is not the new file's result.
+  if (replacedOnItsTool(options?.screen)) return null;
   const resolvedMimeType = mimeType || blob.type || 'application/octet-stream';
   const toolPath = typeof window !== 'undefined' ? window.location.pathname : '';
   const installation = outputDeliveryHandler;
   assertOutputSize(blob.size, installation?.maximumBytes);
+  outputScreens.set(blob, options?.screen ?? shownToolScreen());
   const separateSave = options?.separateSave;
   const access = options?.accessScope === 'source' ? null : outputAccessHandler;
   if (access) {
@@ -419,6 +435,7 @@ export const deliverBlob = async (
   const toolPath = typeof window !== 'undefined' ? window.location.pathname : '';
   const installation = outputDeliveryHandler;
   assertOutputSize(blob.size, installation?.maximumBytes);
+  outputScreens.set(blob, options?.screen ?? shownToolScreen());
   const access = await checkOutputAccess(blob, filename, resolvedMimeType, toolPath, options);
   if (access.disposition.status === 'preview') {
     announceOutput(access.preview!);

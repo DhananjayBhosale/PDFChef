@@ -26,6 +26,7 @@ import { addWatermarkToPDF, loadPDFDocument, pdfFileProblem, renderPageAsImage }
 import { WATERMARK_DEVANAGARI_FONT } from '../../services/pdfDevanagari';
 import { devanagariCssFamily, devanagariFontsReady, firstUnshapedDevanagariCharacter, hasDevanagari, loadDevanagariFonts, measureDevanagariText } from '../../services/pdfDevanagari';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { getPdfPreviewLayoutSize } from '../../services/pdfPageGeometry';
 import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont';
 import type { PDFFont } from 'pdf-lib';
@@ -109,6 +110,8 @@ const WatermarkPreviewSurface: React.FC<{
 };
 
 export const WatermarkPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -224,7 +227,7 @@ export const WatermarkPDF: React.FC = () => {
         yPercent,
       });
       const outputName = toolOutputName('watermark', file.name, 'pdf');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setStatus({
         isProcessing: false,
         progress: 100,

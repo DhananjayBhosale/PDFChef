@@ -7,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { pdfFileProblem, protectPDF } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { FileUpload } from '../UI/FileUpload';
 import { ErrorText } from '../UI/ErrorText';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -20,6 +21,8 @@ import { isConfirmEnter } from '../UI/keys';
 const EMPTY_STATUS: ProcessingStatus = { isProcessing: false, progress: 0, message: '' };
 
 export const SecurityPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [password, setPassword] = useState('');
@@ -94,7 +97,7 @@ export const SecurityPDF: React.FC = () => {
     try {
       const pdfBytes = await protectPDF(file.file, password);
       const outputName = toolOutputName('protect', file.name, 'pdf');
-      downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
 
       // Credentials are needed only for this operation. Do not keep them in the finished screen.
       setPassword('');

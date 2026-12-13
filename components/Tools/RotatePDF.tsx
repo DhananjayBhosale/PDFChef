@@ -8,6 +8,7 @@ import { PDFLoadingProgress } from '../UI/PDFLoadingProgress';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { getPdfPagePreviews, rotateSpecificPages, type PdfPreviewProgress } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { RotateCw, Save } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PageThumbnail } from '../UI/PageThumbnail';
@@ -52,6 +53,8 @@ const PREVIEW_SCALES = [0.3, 0.6, 1, 1.5] as const;
 const SHARP_PREVIEW_LIMIT = 24;
 
 export const RotatePDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   // Two fingers on a page, or its eye, open it large (pass 5).
@@ -245,6 +248,8 @@ export const RotatePDF: React.FC = () => {
       downloadBlob(
         new Blob([pdfBytes], { type: 'application/pdf' }),
         toolOutputName('rotate', file.name, 'pdf'),
+        'application/pdf',
+        { screen },
       );
       setStatus({ isProcessing: false, progress: 100, message: t("rotate-pdf.rotated.pdf.ready.d9ab7a") });
     } catch (error) {
