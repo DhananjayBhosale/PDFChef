@@ -24,6 +24,7 @@ import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
+import type { RenderPause } from './renderPause.ts';
 
 export {
   calculateTargetSize,
@@ -408,9 +409,13 @@ export const getPdfPagePreviews = async (
      * batch: they are the start of the array it resolves with, and are revoked if it is aborted or fails.
      */
     onDrawn?: (previews: readonly string[]) => void;
+    /** Drawing waits here between pages while a heavier job holds it (Split, speed item 11). */
+    pause?: Pick<RenderPause, 'wait'>;
   },
 ): Promise<string[]> => {
   options?.signal?.throwIfAborted();
+  // A batch started during a split opens no second copy of the file until the split lets go.
+  await options?.pause?.wait(options.signal);
   // A preview batch owns its worker. The shared cache has other consumers whose documents
   // must remain usable when this batch finishes or the user chooses a different file.
   const pdf = await loadDisposablePDFDocument(file);
@@ -426,6 +431,7 @@ export const getPdfPagePreviews = async (
     let nextDrawn = 1;
     for (let index = 0; index < pageLimit; index += 1) {
       options?.signal?.throwIfAborted();
+      await options?.pause?.wait(options.signal);
       const page = await pdf.getPage(index + 1);
       // Never above the page canvas cap: an A0 or larger page asked for more canvas than a phone has (s4-04).
       const { blob } = await renderPageToBlob(page, getPdfRenderScale(page, scale), 'image/jpeg', 0.7, options?.signal);

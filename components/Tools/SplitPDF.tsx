@@ -29,6 +29,7 @@ import { ToggleValue } from '../Tool/ToggleValue';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { getWorkspaceSettings } from '../../services/workspace';
 import { pickSeparateFolder, separatePath } from '../../services/saveSeparately';
+import { createRenderPause, withRenderPaused } from '../../services/renderPause.ts';
 import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, resolveSplitDelivery, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
 
 type SplitMode = 'pageCount' | 'maximumSize';
@@ -91,6 +92,8 @@ export const SplitPDF: React.FC = () => {
   const activeJobControllerRef = useRef<AbortController | null>(null);
   const fileInspectionRef = useRef(false);
   const [inspectingFile, setInspectingFile] = useState(false);
+  // Thumbnails wait while a split runs, then carry on from the page they reached (speed item 11).
+  const [previewPause] = useState(createRenderPause);
 
   useEffect(() => () => {
     activeJobControllerRef.current?.abort();
@@ -134,6 +137,7 @@ export const SplitPDF: React.FC = () => {
       signal: controller.signal,
       onProgress: (progress) => { if (!cancelled) setPreviewProgress(progress); },
       onDrawn: (drawn) => { if (!cancelled) setDrawnSoFar(drawn); },
+      pause: previewPause,
     })
       .then((urls) => {
         if (cancelled) {
@@ -156,7 +160,7 @@ export const SplitPDF: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [file, previewReloadKey]);
+  }, [file, previewPause, previewReloadKey]);
 
   useEffect(() => {
     return () => {
@@ -354,8 +358,9 @@ export const SplitPDF: React.FC = () => {
     });
 
     try {
-      const result = mode === 'pageCount'
-        ? await splitPDFByPagesPerFile(
+      // Done, cancelled or failed, the thumbnails carry on once the split settles.
+      const result = await withRenderPaused(previewPause, () => mode === 'pageCount'
+        ? splitPDFByPagesPerFile(
           sourceFile.file,
           parsedPagesPerSplit,
           pageSelection,
@@ -370,7 +375,7 @@ export const SplitPDF: React.FC = () => {
           controller.signal,
           separately,
         )
-        : await splitPDFByMaximumSize(
+        : splitPDFByMaximumSize(
           sourceFile.file,
           parsedMaximumSizeMb,
           pageSelection,
@@ -384,7 +389,7 @@ export const SplitPDF: React.FC = () => {
           },
           controller.signal,
           separately,
-        );
+        ));
 
       if (controller.signal.aborted || activeJobControllerRef.current !== controller) return;
       deliverSplitResult(result, sourceFile, separately, folder);
@@ -489,7 +494,7 @@ export const SplitPDF: React.FC = () => {
     const controller = new AbortController();
     let cancelled = false;
     const scale = wantedScale;
-    getPdfPagePreviews(file.file, { scale, signal: controller.signal })
+    getPdfPagePreviews(file.file, { scale, signal: controller.signal, pause: previewPause })
       .then((urls) => {
         if (cancelled) { revokeObjectUrls(urls); return; }
         loadedScaleRef.current = scale;
