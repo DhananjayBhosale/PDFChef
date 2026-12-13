@@ -7,6 +7,9 @@
 // file's result must never be announced on the second file's screen, and the second file's own
 // job must still deliver its result there.
 //
+// PDF to JPG stops its page loop when its screen goes, so its window is the ZIP packing after the
+// last page: there the second file is handed over once the packing line shows (cross-check 1, row 2).
+//
 // The handoff is a history entry the router did not make (no index), as the share sheet's is: the
 // router then replaces the screen without asking to leave the running job.
 //
@@ -43,6 +46,13 @@ const secondBytes = await makePdf(3, 'Second');
 const second = pdfFile('second-file.pdf', secondBytes);
 const secondLocked = pdfFile('second-file.pdf', await qpdf(secondBytes, ['--encrypt', PASSWORD, PASSWORD, '256', '--']));
 
+const convertPages = async (page) => {
+  const button = page.getByRole('button', { name: /^Convert \d+ pages?$/ });
+  await button.waitFor();
+  return (await button.textContent()).trim();
+};
+const pagesForZip = { name: 'first-file.pdf', mimeType: 'application/pdf', buffer: await makePdf(Number(process.env.PDF_CHEF_JPG_PAGES || 200), 'First') };
+
 const tools = [
   { path: '/delete-pages', start: async (page) => { await page.getByRole('button', { name: 'Mark page 1', exact: true }).click(); return 'Save without those pages'; } },
   { path: '/reorder', start: async (page) => { await page.getByRole('button', { name: 'Move page 1 down', exact: true }).click(); return 'Save reordered PDF'; } },
@@ -61,6 +71,7 @@ const tools = [
   { path: '/page-numbers', start: async () => 'Save numbered PDF' },
   { path: '/repair', start: async () => 'Save repaired PDF' },
   { path: '/watermark', start: async () => 'Save stamped PDF' },
+  { path: '/pdf-to-jpg', firstFile: pagesForZip, swapOn: 'Putting the pictures into one zip file', start: convertPages },
 ];
 
 const browser = await chromium.launch();
@@ -90,7 +101,7 @@ try {
       timing.setDefaultTimeout(60_000);
       try {
         await timing.goto(`${origin}${tool.path}`, { waitUntil: 'domcontentloaded' });
-        await timing.locator('input[type=file]').first().setInputFiles(tool.locked ? firstLocked : first);
+        await timing.locator('input[type=file]').first().setInputFiles(tool.firstFile ?? (tool.locked ? firstLocked : first));
         const alone = await tool.start(timing);
         await timing.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), alone);
         const aloneAt = Date.now();
@@ -105,13 +116,16 @@ try {
         await timing.close();
       }
       await page.goto(`${origin}${tool.path}`, { waitUntil: 'domcontentloaded' });
-      await page.locator('input[type=file]').first().setInputFiles(tool.locked ? firstLocked : first);
+      await page.locator('input[type=file]').first().setInputFiles(tool.firstFile ?? (tool.locked ? firstLocked : first));
       const action = await tool.start(page);
       const run = page.getByRole('button', { name: action, exact: true });
       await run.waitFor();
       await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), action);
       await run.click();
       const startedAt = Date.now();
+      if (tool.swapOn) {
+        await page.waitForFunction((text) => document.body.innerText.includes(text), tool.swapOn, { timeout: WAIT_MS, polling: 'raf' });
+      }
       // A second file is handed to the same tool while the job runs: a new screen on the same path.
       handoffs += 1;
       const swapAt = await page.evaluate(({ path, id }) => {

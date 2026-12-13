@@ -28,6 +28,7 @@ import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
 import { useOpenedPdf, type OpenedPdfRouteState } from '../../hooks/useOpenedPdf';
 import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
@@ -174,6 +175,7 @@ const buildOcrSelectionLines = (
 
 export const OCRPDF: React.FC = () => {
   useI18n();
+  const screen = useToolScreen();
   const heavy = useHeavyJobCheck();
   const wide = useWide();
   const location = useLocation();
@@ -572,7 +574,7 @@ export const OCRPDF: React.FC = () => {
     const operationId = extractionOperationIdRef.current;
     if (!operationId) return;
     const download = async () => {
-      downloadBlob(new Blob([exportText], { type: 'text/plain;charset=utf-8' }), outputName, 'text/plain', { operationId });
+      downloadBlob(new Blob([exportText], { type: 'text/plain;charset=utf-8' }), outputName, 'text/plain', { operationId, screen });
       setStatus({ isProcessing: false, progress: 100, message: t("ocrpdf.text.file.ready.8917e3") });
     };
     if (extractionGrantRef.current !== 'preview-only') {
