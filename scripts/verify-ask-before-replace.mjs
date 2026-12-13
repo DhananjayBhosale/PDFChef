@@ -16,6 +16,8 @@
 //      job runs, a handoff asks this question instead.
 //   6. A PDF opened in Read PDF from outside (Open with in the installed web app, a drop) while the
 //      job runs: the question shows.
+//   7. Flatten's job succeeds while the question is open: nothing is left to stop or lose, so the
+//      new PDF opens, with no "Discard your unsaved edits?" for the work just saved.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 node scripts/verify-ask-before-replace.mjs
@@ -201,6 +203,18 @@ try {
     await questionShown(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     if (await screenId(page) !== before) throw new Error('Cancel did not keep the screen');
     lines.push('6 Read PDF: asked; Cancel kept the screen');
+    return page;
+  });
+
+  await scenario('7 Flatten job ends under the question', async (keep) => {
+    const page = keep(await startJob(true, '/flatten', 'Lock the answers and save'));
+    await page.evaluate(() => window.__handOver('/flatten', 'second-7', true));
+    await questionShown(page).waitFor({ timeout: 5000 });
+    const opened = await page.waitForFunction(() => history.state?.usr?.openedPdfId === 'second-7', null, { timeout: 120_000 }).then(() => true, () => false);
+    const dialogs = await page.getByRole('dialog').allInnerTexts();
+    if (!opened) throw new Error(`the new PDF did not open after the job ended${dialogs.length ? ` (open: ${dialogs[0].split('\n')[0]})` : ''}`);
+    if (dialogs.length) throw new Error(`a question was left open: ${dialogs[0].split('\n')[0]}`);
+    lines.push('7 Flatten: the job ended under the question; the new PDF opened with no other question');
     return page;
   });
 } finally {

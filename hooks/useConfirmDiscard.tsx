@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../services/i18n/core.ts';
 import { ConfirmSheet } from '../components/UI/Primitives';
 
@@ -69,7 +69,9 @@ export const useLeaveGuarded = (active: boolean, ask?: LeaveGuard['ask']) => {
     guards.push(own);
     return () => { guards.splice(guards.indexOf(own), 1); own.active = false; };
   }, []);
-  useEffect(() => {
+  // Before passive effects: the tool screen (a child) reads it in its own effects in the same
+  // commit, e.g. when a job ends and saves the work together.
+  useLayoutEffect(() => {
     guard.current.active = active;
     guard.current.ask = ask;
   }, [active, ask]);
