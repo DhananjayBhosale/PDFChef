@@ -124,7 +124,8 @@ for (let run = 1; run <= runs; run += 1) {
     if (!allText) failures.push(`run ${run}: Copy all did not hold every page's words`);
     if (picturesAfterScroll <= shownPictures) failures.push(`run ${run}: scrolling drew no more pictures (${shownPictures} → ${picturesAfterScroll})`);
   } finally {
-    sampler?.stop();
+    // The browser may have died, and ps then fails: that must not hide the run's own error.
+    try { sampler?.stop(); } catch { /* already stopped */ }
     await browser.close().catch(() => undefined);
     await server.close().catch(() => undefined);
   }

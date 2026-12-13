@@ -33,7 +33,7 @@ test('pictures are drawn only for the cards on screen, from the same document', 
   // Leaving the tool stops it too: a picture made after that would reopen the released document.
   assert.match(source, /activeRunRef\.current \+= 1;\s*protectedPasswordRef\.current = null;\s*\/\/[^\n]*\n\s*previewDocRef\.current = null;\s*closeProtectedDoc\(\);/);
   // Only from the document the words came from, never reopened from the file.
-  assert.match(draw, /const preview = await createPagePreview\(source\.doc, pageNumber - 1\);/);
+  assert.match(draw, /const preview = await createPagePreview\(source\.doc, pageNumber - 1, \(\) => previewDocRef\.current !== source\);/);
   assert.doesNotMatch(draw, /loadPDFDocument\(/);
   // A page that left the screen while others were drawn is skipped.
   assert.match(draw, /if \(!drawnPagesRef\.current\.has\(pageNumber\)\) continue;/);

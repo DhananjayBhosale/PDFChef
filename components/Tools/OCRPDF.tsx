@@ -284,7 +284,8 @@ export const OCRPDF: React.FC = () => {
     void runExtraction(file, 'ocr');
   };
 
-  const createPagePreview = async (pdfDoc: any, pageIndex: number): Promise<PreviewAsset | null> => {
+  /** `unwanted` says the picture is no longer wanted (the tool was left): its cancelled render is not an error. */
+  const createPagePreview = async (pdfDoc: any, pageIndex: number, unwanted?: () => boolean): Promise<PreviewAsset | null> => {
     try {
       const rendered = await renderPageAsImage(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG);
       return {
@@ -293,7 +294,7 @@ export const OCRPDF: React.FC = () => {
         height: rendered.height,
       };
     } catch (error) {
-      console.error('Preview generation failed', error);
+      if (!unwanted?.()) console.error('Preview generation failed', error);
       return null;
     }
   };
@@ -607,7 +608,7 @@ export const OCRPDF: React.FC = () => {
         for (const pageNumber of waiting) {
           if (previewDocRef.current !== source) return;
           if (!drawnPagesRef.current.has(pageNumber)) continue;
-          const preview = await createPagePreview(source.doc, pageNumber - 1);
+          const preview = await createPagePreview(source.doc, pageNumber - 1, () => previewDocRef.current !== source);
           if (previewDocRef.current !== source) {
             if (preview) revokeObjectUrl(preview.url);
             return;
