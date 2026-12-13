@@ -28,7 +28,7 @@ import { SOURCE_PART, sameWork, subscribeWork, workPart, workSignature, type Wor
 import { tools } from '../Tools/toolCatalog';
 import { MiddleName } from './MiddleName';
 import { isNewFileOnSameTool, toolScreenKey } from '../../services/toolScreenKey';
-import { placeFinishedResult } from '../../services/toolScreenSession';
+import { placeFinishedResult, replacedOnItsTool, shownToolScreen } from '../../services/toolScreenSession';
 // The result's pages over the tool (Open PDF on a tool screen), loaded only when asked for.
 const PDFPreviewModal = React.lazy(() => import('./PDFPreviewModal').then((module) => ({ default: module.PDFPreviewModal })));
 
@@ -165,8 +165,9 @@ export const OutputCenter: React.FC = () => {
   }, [abandonPendingSave]);
 
   // A result whose save finished after a new file was handed to its tool (Android writes a large
-  // result for a while). It is the earlier file's: never the new file's own result.
-  const earlierIdRef = useRef<string | null>(null);
+  // result for a while). It is the earlier file's: never the new file's own result. Kept with the
+  // screen it was placed on: it outlives that screen only as any other result does (unsaved or failed).
+  const earlierRef = useRef<{ id: string; screenId: number } | null>(null);
   useEffect(() => {
     const onOutput = (event: Event) => {
       const next = (event as CustomEvent<OutputReadyRecord>).detail;
@@ -179,13 +180,17 @@ export const OutputCenter: React.FC = () => {
       // As when the screen changes: a failed save, or a result kept nowhere, stays as "Earlier
       // result" unless the strip already holds one; any other gives way to the new file.
       const placement = placeFinishedResult(outputScreen(next), {
-        stripHoldsResult: Boolean(recordRef.current),
+        // A held result that is about to give way to the new screen (saved, from a replaced screen)
+        // does not count: the earlier result would otherwise be lost with it.
+        stripHoldsResult: Boolean(recordRef.current) && !(
+          replacedOnItsTool(outputScreen(recordRef.current!)) && !recordRef.current!.deliveryIssue && !unsavedRef.current
+        ),
         saveFailed: Boolean(next.deliveryIssue),
         keptNowhere: Boolean(next.blob && !next.recentRecord && !next.accessLocked && !retainedNow && !exportedNow),
       });
       if (placement === 'drop') return;
       const earlier = placement === 'earlier';
-      earlierIdRef.current = earlier ? next.id : null;
+      earlierRef.current = earlier ? { id: next.id, screenId: shownToolScreen().id } : null;
       abandonPendingSave();
       setRecord(next);
       setNote('');
@@ -271,7 +276,7 @@ export const OutputCenter: React.FC = () => {
     };
     const check = () => {
       // Made on a screen that a new file replaced: no input of this screen made it.
-      if (earlierIdRef.current === recordId) { setStale(true); return; }
+      if (earlierRef.current?.id === recordId) { setStale(true); return; }
       const now = workSignature();
       if (sameWork(now, base.baseline)) { setStale(false); return; }
       if (!base.touched) {
@@ -347,7 +352,9 @@ export const OutputCenter: React.FC = () => {
     if (!keep) abandonPendingSave();
     // An earlier file's result can land in the same moment as the new screen: it stays, as "Earlier
     // result" (it was only placed because it is kept nowhere else).
-    setRecord(current => keep || (current && current.id === earlierIdRef.current) ? current : null);
+    const earlier = earlierRef.current;
+    const landedHere = Boolean(earlier && earlier.screenId === shownToolScreen().id);
+    setRecord(current => keep || (landedHere && current?.id === earlier?.id) ? current : null);
     setMoreOpen(false);
     setRenameOpen(false);
     // A new file handed to the same tool: a result kept from the last file is that file's, so it

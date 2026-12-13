@@ -178,7 +178,8 @@ export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) 
 
   useEffect(() => {
     const onOutput = (event: Event) => {
-      // An earlier file's result that the result strip does not show: this screen's message stays.
+      // A result from a screen this tool has since replaced is the earlier file's: this screen's
+      // message is not handed to it.
       if (replacedOnItsTool(outputScreen((event as CustomEvent<OutputReadyRecord>).detail))) return;
       const now = Date.now();
       outputAt.current = now;

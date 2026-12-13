@@ -27,6 +27,7 @@ import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../s
 import { createJpegPhotoPdf } from '../../services/jpegPhotoPdf';
 import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { downloadBlob, type OutputReadyRecord } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { OUTPUT_RENAMED_EVENT, announceOutput, announceOutputRenamed, announceRecordsChanged } from '../../services/workspace';
 import { StatusToast } from '../UI/StatusToast';
 import { ToolScreen } from '../Tool/ToolScreen';
@@ -118,6 +119,7 @@ const recordFor = (document: StoredDocument): RecentRecord => ({
 });
 
 export const MakePDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const navigationType = useNavigationType();
   // Back returns to the pages left here; any other way in starts empty.
@@ -443,7 +445,7 @@ export const MakePDF: React.FC = () => {
       const pdf = await createJpegPhotoPdf(files)
         ?? new Blob([await createPDFFromImages(files)], { type: 'application/pdf' });
       const fallback = `${photosPdfName()}.pdf`;
-      downloadBlob(pdf, renameKeepingExtension(pdfName, '.pdf', fallback));
+      downloadBlob(pdf, renameKeepingExtension(pdfName, '.pdf', fallback), 'application/pdf', { screen });
       setExportedImages(images);
       setStatus({ isProcessing: false, progress: 100, message: t("make-pdf.scanned.pdf.ready.with.page.02e105", { count: images.length }) });
     } catch (error) {

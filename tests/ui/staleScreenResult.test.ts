@@ -185,24 +185,36 @@ test('Android: a save that finishes after a second file arrives is the earlier f
 
 test('each of the ten tools passes the screen it runs on, and the strip keeps a replaced screen\'s result as earlier', () => {
   // Sign and Edit stop their own work for a new file; they pass the screen too, for the Android save.
-  for (const [path, file] of Object.entries({ ...toolFiles, '/sign': 'SignPDF', '/edit': 'EditPDF' })) {
+  // Make Fillable kept running like the ten; the others delivered a job left for Home on the same
+  // tool's next screen (tool → Home → the tool again).
+  const others = {
+    '/sign': 'SignPDF', '/edit': 'EditPDF', '/make-fillable': 'MakeFillable', '/image-to-pdf': 'ImageToPDF',
+    '/scan': 'MakePDF', '/batch': 'BatchPDF', 'Remove metadata, Crop, Header & Footer, Remove blank pages, Extract images': 'PdfAdvancedTools',
+  };
+  for (const [path, file] of Object.entries({ ...toolFiles, ...others })) {
     const source = read(`components/Tools/${file}.tsx`);
     assert.match(source, /const screen = useToolScreen\(\);/, path);
-    const calls = source.match(/(?:downloadBlob|deliverBlob)\([\s\S]*?\);/g) ?? [];
+    // A saved picture tapped in Extract Images is saved by the person on the screen showing.
+    const calls = (source.match(/(?:downloadBlob|downloadBytes|deliverBlob)\([\s\S]*?\);/g) ?? [])
+      .filter((call) => !call.startsWith('downloadBlob(image.blob,'));
     assert.ok(calls.length > 0, `${path} delivers its result`);
-    for (const call of calls) assert.match(call, /\{ screen \}/, `${path}: ${call}`);
+    for (const call of calls) assert.match(call, /\{ (?:operationId, )?screen \}/, `${path}: ${call}`);
   }
   const app = read('App.tsx');
   assert.match(app, /<ToolScreenContext\.Provider value=\{screen\}>\s*<div key=\{screenKey\}/);
-  // One id per screen: kept in a ref keyed by the screen, not a memo React may make again.
-  assert.match(app, /if \(screenRef\.current\?\.key !== screenKey\) screenRef\.current = \{ key: screenKey, screen: newToolScreen\(location\.pathname\) \};/);
+  // One id per screen: state set while rendering, so an abandoned render's id is dropped with it.
+  assert.match(app, /if \(shownScreen\.key !== screenKey\) \{\s*shownScreen = \{ key: screenKey, screen: newToolScreen\(location\.pathname\) \};\s*setShownScreen\(shownScreen\);/);
   const strip = read('components/UI/OutputCenter.tsx');
   assert.match(strip, /const placement = placeFinishedResult\(outputScreen\(next\), \{/);
   assert.match(strip, /if \(placement === 'drop'\) return;\s*const earlier = placement === 'earlier';/);
   assert.match(strip, /setStale\(earlier\);/);
-  assert.match(strip, /if \(earlierIdRef\.current === recordId\) \{ setStale\(true\); return; \}/);
-  // An earlier result that lands as the new screen opens is not cleared with the screen's results.
-  assert.match(strip, /setRecord\(current => keep \|\| \(current && current\.id === earlierIdRef\.current\) \? current : null\);/);
+  assert.match(strip, /if \(earlierRef\.current\?\.id === recordId\) \{ setStale\(true\); return; \}/);
+  // An earlier result that lands as the new screen opens is not cleared with the screen's results,
+  // and later screens treat it as any other result.
+  assert.match(strip, /earlierRef\.current = earlier \? \{ id: next\.id, screenId: shownToolScreen\(\)\.id \} : null;/);
+  assert.match(strip, /const landedHere = Boolean\(earlier && earlier\.screenId === shownToolScreen\(\)\.id\);\s*setRecord\(current => keep \|\| \(landedHere && current\?\.id === earlier\?\.id\) \? current : null\);/);
+  // A saved result of a replaced screen, about to give way, does not keep out an unsaved earlier one.
+  assert.match(strip, /stripHoldsResult: Boolean\(recordRef\.current\) && !\(\s*replacedOnItsTool\(outputScreen\(recordRef\.current!\)\) && !recordRef\.current!\.deliveryIssue && !unsavedRef\.current\s*\),/);
   // The status message of the new file's screen is not handed to the earlier file's result.
-  assert.match(read('components/UI/StatusToast.tsx'), /const onOutput = \(event: Event\) => \{\s*\/\/[^\n]*\n\s*if \(replacedOnItsTool\(outputScreen\(\(event as CustomEvent<OutputReadyRecord>\)\.detail\)\)\) return;/);
+  assert.match(read('components/UI/StatusToast.tsx'), /const onOutput = \(event: Event\) => \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(replacedOnItsTool\(outputScreen\(\(event as CustomEvent<OutputReadyRecord>\)\.detail\)\)\) return;/);
 });

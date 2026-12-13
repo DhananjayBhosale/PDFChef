@@ -79,7 +79,9 @@ export interface OutputDeliveryOptions {
   readonly separateSave?: SeparateSaveRequest;
   /**
    * The screen whose job made this result (`useToolScreen`). If a new file has since been handed to
-   * that tool, the result is dropped instead of arriving as the new file's (toolScreenSession.ts).
+   * that tool, downloadBlob drops the result instead of delivering it as the new file's
+   * (toolScreenSession.ts). deliverBlob only marks the result with it: its callers check their own
+   * run, and the result strip shows a replaced screen's result only as an earlier one.
    */
   readonly screen?: ToolScreen;
 }
@@ -484,7 +486,8 @@ export const downloadBytes = (
   bytes: Uint8Array | ArrayBuffer,
   filename: string,
   mimeType = 'application/octet-stream',
+  options?: OutputDeliveryOptions,
 ) => {
   const payload = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  return downloadBlob(new Blob([payload], { type: mimeType }), filename, mimeType);
+  return downloadBlob(new Blob([payload], { type: mimeType }), filename, mimeType, options);
 };

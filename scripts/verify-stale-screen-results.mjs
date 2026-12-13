@@ -22,7 +22,7 @@ const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const shots = process.env.PDF_CHEF_SHOTS || '';
 // How long the first file's result is waited for after the second file is in: longer than the
 // first file's job takes.
-const WAIT_MS = Number(process.env.PDF_CHEF_WAIT_MS || 60_000);
+const WAIT_MS = Number(process.env.PDF_CHEF_WAIT_MS || 90_000);
 const PASSWORD = 'stale-check';
 
 const makePdf = async (pages, label) => {
@@ -84,6 +84,26 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
     try {
+      // First the job alone, to the end: "not seen" below means something only if this job delivers,
+      // and well inside the wait.
+      const timing = await context.newPage();
+      timing.setDefaultTimeout(60_000);
+      try {
+        await timing.goto(`${origin}${tool.path}`, { waitUntil: 'domcontentloaded' });
+        await timing.locator('input[type=file]').first().setInputFiles(tool.locked ? firstLocked : first);
+        const alone = await tool.start(timing);
+        await timing.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), alone);
+        const aloneAt = Date.now();
+        await timing.getByRole('button', { name: alone, exact: true }).click();
+        const done = await timing.waitForFunction(() => window.__results.some((r) => r.filename.includes('first-file')), null, { timeout: WAIT_MS })
+          .then(() => true, () => false);
+        const jobMs = Date.now() - aloneAt;
+        if (!done) throw new Error(`the first file's job alone did not deliver within ${WAIT_MS / 1000} s: nothing can be checked`);
+        if (jobMs > WAIT_MS / 2) throw new Error(`the first file's job alone took ${jobMs} ms, too close to the ${WAIT_MS} ms wait: raise PDF_CHEF_WAIT_MS`);
+        lines.push(`${tool.path}: the first file's job alone delivers in ${jobMs} ms`);
+      } finally {
+        await timing.close();
+      }
       await page.goto(`${origin}${tool.path}`, { waitUntil: 'domcontentloaded' });
       await page.locator('input[type=file]').first().setInputFiles(tool.locked ? firstLocked : first);
       const action = await tool.start(page);

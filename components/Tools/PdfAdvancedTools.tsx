@@ -11,6 +11,7 @@ import { addHeaderFooterToPDF, cropPDFMargins, extractEmbeddedImagesFromPDF, fin
 import { headerFooterFontSize, headerFooterLines, interpolateHeaderFooterText } from '../../services/headerFooterText';
 import { PAGE_NUMBER_FORMAT_PRESETS } from '../../services/androidParity';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { formatBytes, formatTimestampLong, toolOutputName } from '../UI/format';
 import type { HiddenInfoItem, HiddenInfoKey } from '../../services/pdfDocument';
 import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
@@ -146,6 +147,7 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
   outputPrefix,
   transform,
 }) => {
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
@@ -173,7 +175,7 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
     try {
       const bytes = await transform(file.file);
       const outputName = toolOutputName(outputPrefix, file.name, 'pdf');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.created.21ab7c", { v0: outputName }) });
     } catch (error) {
       console.error(error);
@@ -266,6 +268,7 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
 };
 
 export const RemoveMetadataPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
@@ -304,7 +307,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       const outputName = toolOutputName('remove-hidden-info', file.name, 'pdf');
       // What the saved file still holds, read from its own bytes before it is handed over.
       const remaining = await readHiddenInfo(bytes).catch(() => null);
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setLeft(remaining);
       setStatus({ isProcessing: false, progress: 100, message: t('pdf-advanced-tools.created.21ab7c', { v0: outputName }) });
     } catch (error) {
@@ -383,6 +386,7 @@ const dropLeadingZeros = (input: HTMLInputElement) => {
 };
 
 export const CropPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
@@ -466,7 +470,7 @@ export const CropPDF: React.FC = () => {
     try {
       const bytes = await cropPDFMargins(file.file, margins);
       const outputName = toolOutputName('crop', file.name, 'pdf');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.created.21ab7c", { v0: outputName }) });
     } catch (error) {
       console.error(error);
@@ -811,6 +815,7 @@ const HeaderFooterPreview: React.FC<{ file: File; name: string; options: HeaderF
 };
 
 export const HeaderFooterPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const [file, setFile] = useState<PDFFile | null>(null);
@@ -855,7 +860,7 @@ export const HeaderFooterPDF: React.FC = () => {
     try {
       const bytes = await addHeaderFooterToPDF(file.file, { headerText, footerText, fontSize, includePageNumbers });
       const outputName = toolOutputName('header-footer', file.name, 'pdf');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.created.21ab7c", { v0: outputName }) });
     } catch (error) {
       console.error(error);
@@ -1139,6 +1144,7 @@ const sameIndexes = (left: number[], right: number[]) =>
   left.length === right.length && left.every((index) => right.includes(index));
 
 export const RemoveBlankPagesPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   // Two fingers on a page, or its eye, open it large (pass 5).
@@ -1236,7 +1242,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
       const result = await removeBlankPagesFromPDF(file.file, { pages: marked.map((index) => index + 1) });
       setRemovedPages(result.removedPages);
       const outputName = toolOutputName('remove-blank-pages', file.name, 'pdf');
-      downloadBlob(new Blob([result.bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([result.bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setStatus({
         isProcessing: false,
         progress: 100,
@@ -1353,6 +1359,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
 };
 
 export const ExtractImagesPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   useReleasePdfDocument(file?.file);
@@ -1446,7 +1453,7 @@ export const ExtractImagesPDF: React.FC = () => {
       });
       const outputName = toolOutputName('images', file.name, 'zip');
       const download = async () => {
-        downloadBlob(blob, outputName, 'application/zip', { operationId });
+        downloadBlob(blob, outputName, 'application/zip', { operationId, screen });
       };
       if (imageGrantRef.current === 'preview-only') {
         try {

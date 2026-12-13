@@ -9,6 +9,7 @@ import { getContainedImageSize, preparePdfImageAsset, rotatePreparedPdfImageAsse
 import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../services/imageIntake';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { AlertTriangle, X, ArrowDown, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
@@ -280,6 +281,7 @@ const CanvasPage: React.FC<{
 };
 
 export const ImageToPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const [pages, setPages] = useState<PageData[]>([]);
   const announce = useToolAnnounce();
@@ -577,6 +579,7 @@ export const ImageToPDF: React.FC = () => {
         new Blob([pdfBytes], { type: 'application/pdf' }),
         photoOutputName(firstImage?.file.name, t("tool-catalog.image.to.pdf.966eba")),
         'application/pdf',
+        { screen },
       );
       setSavedPages(pages);
       setStatus({ isProcessing: false, progress: 100, message: t("image-to-pdf.pdf.is.ready.34a5a8") });

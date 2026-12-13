@@ -1,6 +1,6 @@
 import { t } from './services/i18n/core';
 import { useI18n } from './services/i18n/react';
-import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/Layout/AppShell';
@@ -25,7 +25,7 @@ import { isMobileAppWelcomeRoute, mobileAppWelcomeDismissedKey, smartphonePlatfo
 import { getWorkspaceSettings, rememberToolUse } from './services/workspace';
 import { INCOMING_FILE_SETTLE_MS, beginIncomingFile, firstRunSheetMayShow, incomingFileOpening, subscribeIncomingFile } from './services/incomingFileFlow';
 import { toolScreenKey } from './services/toolScreenKey';
-import { newToolScreen, showToolScreen, type ToolScreen } from './services/toolScreenSession';
+import { newToolScreen, showToolScreen } from './services/toolScreenSession';
 import { ToolScreenContext } from './hooks/useToolScreen';
 
 const MergePDF = React.lazy(() => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF })));
@@ -89,10 +89,14 @@ const AppRoutes = () => {
   const location = useLocation();
   const screenKey = toolScreenKey(location.pathname, location.state);
   // Each screen gets its own id, so a job keeps track of the screen it started on (toolScreenSession).
-  // A ref, not useMemo: React may drop a memo and make it again, which would give one screen two ids.
-  const screenRef = useRef<{ key: string; screen: ToolScreen } | null>(null);
-  if (screenRef.current?.key !== screenKey) screenRef.current = { key: screenKey, screen: newToolScreen(location.pathname) };
-  const { screen } = screenRef.current;
+  // State set while rendering, not a memo or a ref: React may drop a memo, and a ref written by a
+  // render that is then abandoned would give the screen still showing a second id.
+  let [shownScreen, setShownScreen] = useState(() => ({ key: screenKey, screen: newToolScreen(location.pathname) }));
+  if (shownScreen.key !== screenKey) {
+    shownScreen = { key: screenKey, screen: newToolScreen(location.pathname) };
+    setShownScreen(shownScreen);
+  }
+  const { screen } = shownScreen;
   useLayoutEffect(() => { showToolScreen(screen); }, [screen]);
 
   return (
