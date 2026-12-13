@@ -60,7 +60,9 @@ test('the reader keeps swapping its file in place (Open PDF from a result is not
 });
 
 test('the route screen, the result strip, focus and both share handlers use the key', () => {
-  assert.match(read('App.tsx'), /<div key=\{toolScreenKey\(location\.pathname, location\.state\)\} className="chef-enter flex-1">/);
+  const app = read('App.tsx');
+  assert.match(app, /const screenKey = toolScreenKey\(location\.pathname, location\.state\);/);
+  assert.match(app, /<div key=\{screenKey\} className="chef-enter flex-1">/);
   assert.match(read('components/UI/OutputCenter.tsx'), /\}, \[abandonPendingSave, screenKey, location\.pathname\]\);/);
   assert.match(read('components/Tool/ToolScreen.tsx'), /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
   const shell = read('components/Layout/AppShell.tsx');

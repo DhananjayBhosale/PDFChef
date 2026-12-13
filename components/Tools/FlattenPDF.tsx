@@ -6,6 +6,7 @@ import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { flattenPDF } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { Eye, Maximize } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFPreviewModal } from '../UI/PDFPreviewModal';
@@ -19,6 +20,8 @@ import { FilePreview } from '../Tool/FilePreview';
 import { useWide } from '../../hooks/useMediaQuery';
 
 export const FlattenPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [savedFile, setSavedFile] = useState<PDFFile | null>(null);
@@ -50,6 +53,7 @@ export const FlattenPDF: React.FC = () => {
         new Blob([pdfBytes], { type: 'application/pdf' }),
         toolOutputName('flatten', file.name, 'pdf'),
         'application/pdf',
+        { screen },
       );
       setSavedFile(file);
       setStatus({ isProcessing: false, progress: 100, message: t("flatten-pdf.flattened.pdf.is.ready.642c71") });

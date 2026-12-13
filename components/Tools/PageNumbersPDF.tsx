@@ -13,6 +13,7 @@ import { getPdfPreviewLayoutSize } from '../../services/pdfPageGeometry';
 import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont';
 import type { PDFFont } from 'pdf-lib';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { DEFAULT_PAGE_NUMBER_FONT_SIZE, DEFAULT_PAGE_NUMBER_FORMAT, DEFAULT_PAGE_NUMBER_X_PERCENT, DEFAULT_PAGE_NUMBER_Y_PERCENT, MAX_PAGE_NUMBER_FONT_SIZE, MAX_PDF_TEXT_LENGTH, MIN_PAGE_NUMBER_FONT_SIZE, PAGE_NUMBER_FORMAT_PRESETS, buildPageNumberText, pageNumberLayout } from '../../services/androidParity';
 import { StatusToast } from '../UI/StatusToast';
@@ -68,6 +69,8 @@ const parsePageInput = (value: string) => {
 
 
 export const PageNumbersPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -325,6 +328,8 @@ export const PageNumbersPDF: React.FC = () => {
       downloadBlob(
         new Blob([bytes], { type: 'application/pdf' }),
         toolOutputName('page-numbers', file.name, 'pdf'),
+        'application/pdf',
+        { screen },
       );
       setStatus({ isProcessing: false, progress: 100, message: t("page-numbers-pdf.numbered.pdf.ready.ff0828") });
     } catch (error) {

@@ -19,6 +19,7 @@ import { quoted, clipLength } from '../Tool/values';
 import { useWide } from '../../hooks/useMediaQuery';
 import { addPageNumbersToPDF, addWatermarkToPDF, analyzePDF, compressPDFAdaptive, convertPDFToDocx, extractTextFromPDF, flattenPDF, loadJSZip, loadPDFDocument, needsOpenPassword, pdfFileProblem, protectPDF, releasePDFDocument, removePDFMetadata, renderPageAsImage, repairPDF, rotatePDF, splitPDFByPagesPerFile, unlockPDF } from '../../services/pdfLazy';
 import { downloadBlob, revokeObjectUrl } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { recordSavings } from '../../services/workspace';
 import type { ProcessingStatus } from '../../types';
 import { formatBytes, keptPdfName, toolOutputName, datedOutputName } from '../UI/format';
@@ -80,6 +81,7 @@ const phaseClasses: Record<BatchItemPhase, string> = {
 };
 
 export const BatchPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const [files, setFiles] = useState<File[]>([]);
@@ -393,7 +395,7 @@ export const BatchPDF: React.FC = () => {
         return;
       }
       const outputName = datedOutputName(t("tool-catalog.batch.processing.36bf5b"), 'zip');
-      downloadBlob(archive, outputName, 'application/zip');
+      downloadBlob(archive, outputName, 'application/zip', { screen });
       setStatus({
         isProcessing: false,
         progress: 100,

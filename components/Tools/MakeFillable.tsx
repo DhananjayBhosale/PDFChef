@@ -21,6 +21,7 @@ import { ZoomControls } from '../UI/ZoomControls';
 import { createFillablePdf, getPageSelectableTextLines, getPdfFormFields, getPdfPagePreviews, loadPDFDocument, renderPdfPagePixels, type PdfPreviewProgress } from '../../services/pdfLazy';
 import { type FillableFieldKind, type FillableFieldPlacement, type PageRect } from '../../services/fillableForms';
 import { downloadBytes, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { getWorkspaceSettings } from '../../services/workspace';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
 import { useDiscardPrompt } from '../../hooks/useConfirmDiscard';
@@ -40,6 +41,7 @@ const makeId = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 const validFieldName = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 
 export const MakeFillable: React.FC = () => {
+  const screen = useToolScreen();
   const { locale } = useI18n();
   const [file, setFile] = useState<File | null>(null);
   const wide = useWide();
@@ -318,7 +320,7 @@ export const MakeFillable: React.FC = () => {
     setStatus({ isProcessing: true, progress: 20, message: t("make-fillable.adding.the.boxes.to.the.pdf.a8caa8") });
     try {
       const bytes = await createFillablePdf(file, fields);
-      downloadBytes(bytes, toolOutputName('fillable', file.name, 'pdf'), 'application/pdf');
+      downloadBytes(bytes, toolOutputName('fillable', file.name, 'pdf'), 'application/pdf', { screen });
       setExportedFields(fields);
       // "Downloaded" only when the app saved it on its own; otherwise the file waits in the
       // result strip until Download is pressed (round 6, gpt-sol-01).

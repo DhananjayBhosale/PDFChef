@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { ProcessingStatus } from '../../types';
 import { OUTPUT_EVENT } from '../../services/workspace';
+import { outputScreen, type OutputReadyRecord } from '../../services/pdfShared';
+import { replacedOnItsTool } from '../../services/toolScreenSession';
 import { announceOutputNote } from './outputNote';
 import { dropZoneShown, setDropZoneError } from './dropZone';
 import { useAlertSlotTarget } from './alertSlot';
@@ -175,7 +177,10 @@ export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) 
   const footStyle = footInset !== null ? { bottom: footInset } : undefined;
 
   useEffect(() => {
-    const onOutput = () => {
+    const onOutput = (event: Event) => {
+      // A result from a screen this tool has since replaced is the earlier file's: this screen's
+      // message is not handed to it.
+      if (replacedOnItsTool(outputScreen((event as CustomEvent<OutputReadyRecord>).detail))) return;
       const now = Date.now();
       outputAt.current = now;
       setDismissedSuccess(true);

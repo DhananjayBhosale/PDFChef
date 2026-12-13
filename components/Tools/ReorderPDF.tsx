@@ -10,6 +10,7 @@ import { PDFFile, ProcessingStatus } from '../../types';
 import { getPdfPagePreviews, reorderPDFPages, type PdfPreviewProgress } from '../../services/pdfLazy';
 import { useWide } from '../../hooks/useMediaQuery';
 import { downloadBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Save, Undo2, Redo2, GripVertical, Eye, RotateCcw } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
@@ -51,6 +52,8 @@ interface PageItem {
 }
 
 export const ReorderPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [items, setItems] = useState<PageItem[]>([]);
@@ -272,6 +275,8 @@ export const ReorderPDF: React.FC = () => {
       downloadBlob(
         new Blob([pdfBytes], { type: 'application/pdf' }),
         toolOutputName('reorder', file.name, 'pdf'),
+        'application/pdf',
+        { screen },
       );
       setStatus({ isProcessing: false, progress: 100, message: t("reorder-pdf.reordered.pdf.ready.cef728") });
     } catch (error) {

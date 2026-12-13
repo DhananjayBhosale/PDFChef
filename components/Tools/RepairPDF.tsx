@@ -8,6 +8,7 @@ import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { repairPDF } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { formatBytes, toolOutputName } from '../UI/format';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
@@ -18,6 +19,8 @@ import { FilePreview } from '../Tool/FilePreview';
 const emptyStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
 
 export const RepairPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>(emptyStatus);
@@ -59,6 +62,7 @@ export const RepairPDF: React.FC = () => {
         new Blob([bytes], { type: 'application/pdf' }),
         toolOutputName('repair', file.name, 'pdf'),
         'application/pdf',
+        { screen },
       );
       setStatus({
         isProcessing: false,

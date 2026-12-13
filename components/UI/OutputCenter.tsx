@@ -5,7 +5,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Clock, Download, ExternalLink, MoreHorizontal, Pencil, Share2, Wrench, X } from 'lucide-react';
-import type { OutputReadyRecord } from '../../services/pdfShared';
+import { outputScreen, type OutputReadyRecord } from '../../services/pdfShared';
 import { OUTPUT_DISMISS_EVENT, OUTPUT_EVENT, OUTPUT_RENAMED_EVENT, announceOutputRenamed, announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
 import { Button, Sheet, StatusLine, cx } from './Primitives';
 import { isConfirmEnter } from './keys';
@@ -28,6 +28,7 @@ import { SOURCE_PART, sameWork, subscribeWork, workPart, workSignature, type Wor
 import { tools } from '../Tools/toolCatalog';
 import { MiddleName } from './MiddleName';
 import { isNewFileOnSameTool, toolScreenKey } from '../../services/toolScreenKey';
+import { placeFinishedResult, replacedOnItsTool, shownToolScreen } from '../../services/toolScreenSession';
 // The result's pages over the tool (Open PDF on a tool screen), loaded only when asked for.
 const PDFPreviewModal = React.lazy(() => import('./PDFPreviewModal').then((module) => ({ default: module.PDFPreviewModal })));
 
@@ -163,32 +164,52 @@ export const OutputCenter: React.FC = () => {
     setDetail('');
   }, [abandonPendingSave]);
 
+  // A result whose save finished after a new file was handed to its tool (Android writes a large
+  // result for a while). It is the earlier file's: never the new file's own result. Kept with the
+  // screen it was placed on: it outlives that screen only as any other result does (unsaved or failed).
+  const earlierRef = useRef<{ id: string; screenId: number } | null>(null);
   useEffect(() => {
     const onOutput = (event: Event) => {
       const next = (event as CustomEvent<OutputReadyRecord>).detail;
       if (!next?.blob && !next?.recentRecord) return;
       const settings = getWorkspaceSettings();
+      const retainedNow = next.historyRetained ?? settings.keepLocalHistory;
+      const exportedNow = next.externallyExported ?? (
+        settings.autoDownload && !next.recentRecord && !next.deliveryIssue && !next.accessLocked
+      );
+      // As when the screen changes: a failed save, or a result kept nowhere, stays as "Earlier
+      // result" unless the strip already holds one; any other gives way to the new file.
+      const placement = placeFinishedResult(outputScreen(next), {
+        // A held result that is about to give way to the new screen (saved, from a replaced screen)
+        // does not count: the earlier result would otherwise be lost with it.
+        stripHoldsResult: Boolean(recordRef.current) && !(
+          replacedOnItsTool(outputScreen(recordRef.current!)) && !recordRef.current!.deliveryIssue && !unsavedRef.current
+        ),
+        saveFailed: Boolean(next.deliveryIssue),
+        keptNowhere: Boolean(next.blob && !next.recentRecord && !next.accessLocked && !retainedNow && !exportedNow),
+      });
+      if (placement === 'drop') return;
+      const earlier = placement === 'earlier';
+      earlierRef.current = earlier ? { id: next.id, screenId: shownToolScreen().id } : null;
       abandonPendingSave();
       setRecord(next);
+      // Now, not at the next render: a second result in the same moment sees this one held.
+      recordRef.current = next;
       setNote('');
       setDetail(takeOutputDetail(next.filename));
       setSaved(next.savedCopy ?? null);
       setShared(false);
       // Downloads adds " (1)" to a name that is taken; show the name the file really has.
       setName(next.savedCopy?.savedName ?? (typeof next.filename === 'string' ? next.filename : ''));
-      const retainedNow = next.historyRetained ?? settings.keepLocalHistory;
-      const exportedNow = next.externallyExported ?? (
-        settings.autoDownload && !next.recentRecord && !next.deliveryIssue && !next.accessLocked
-      );
       setRetained(retainedNow);
       setExported(exportedNow);
-      setStale(false);
+      setStale(earlier);
       openerRef.current = lastPressedRef.current;
       // The sheet opens by itself only when the person must act (Q1). A result that is saved and
       // placed (in the app's folder, or kept in Recent) stays on the strip; More actions opens it.
       // A failed or cancelled save, a preview only, and separate parts always open it.
       const placed = exportedNow && (Boolean(folder) || retainedNow);
-      setMoreOpen(!placed || Boolean(next.deliveryIssue || next.accessLocked || next.separateSave));
+      setMoreOpen(!earlier && (!placed || Boolean(next.deliveryIssue || next.accessLocked || next.separateSave)));
       setRenameOpen(false);
       setError(next.deliveryIssue === 'cancelled'
         ? t("output-center.save.cancelled.your.result.is.still.available.79e0fc")
@@ -256,6 +277,8 @@ export const OutputCenter: React.FC = () => {
       base.touched = true;
     };
     const check = () => {
+      // Made on a screen that a new file replaced: no input of this screen made it.
+      if (earlierRef.current?.id === recordId) { setStale(true); return; }
       const now = workSignature();
       if (sameWork(now, base.baseline)) { setStale(false); return; }
       if (!base.touched) {
@@ -329,7 +352,11 @@ export const OutputCenter: React.FC = () => {
   useEffect(() => {
     const keep = Boolean(recordRef.current?.deliveryIssue) || unsavedRef.current;
     if (!keep) abandonPendingSave();
-    setRecord(current => keep ? current : null);
+    // An earlier file's result can land in the same moment as the new screen: it stays, as "Earlier
+    // result" (it was only placed because it is kept nowhere else).
+    const earlier = earlierRef.current;
+    const landedHere = Boolean(earlier && earlier.screenId === shownToolScreen().id);
+    setRecord(current => keep || (landedHere && current?.id === earlier?.id) ? current : null);
     setMoreOpen(false);
     setRenameOpen(false);
     // A new file handed to the same tool: a result kept from the last file is that file's, so it

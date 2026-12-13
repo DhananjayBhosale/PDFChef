@@ -10,6 +10,8 @@ import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
 import { extractEmbeddedImagesFromPDF, loadJSZip, loadPDFDocument, renderPageAsImage, renderPdfPageToBlob, type EmbeddedPdfImageAsset, type ImageExportConfig } from '../../services/pdfLazy';
 import { deliverBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
+import { replacedOnItsTool } from '../../services/toolScreenSession';
 import { parseBoundedPageRange } from '../../services/pageRange';
 import { shouldWarnForBytes } from '../../services/workspace';
 import { DEFAULT_IMAGE_EXPORT_QUALITY, DEFAULT_IMAGE_EXPORT_SCALE, MAX_IMAGE_EXPORT_SCALE, MIN_IMAGE_EXPORT_QUALITY, MIN_IMAGE_EXPORT_SCALE, imageExportExtension, imageExportPageFileName, imageExportRenderScale, resolveOptionalPageSelection } from '../../services/androidParity';
@@ -128,6 +130,7 @@ const PageImagePreview: React.FC<{
 
 export const PDFToImage: React.FC = () => {
   useI18n();
+  const screen = useToolScreen();
   const wide = useWide();
   const settingsRef = useRef<HTMLDivElement>(null);
   const [file, setFile] = useState<PDFFile | null>(null);
@@ -331,11 +334,13 @@ export const PDFToImage: React.FC = () => {
    * saying "Done!" and freeing Convert before then was not true.
    */
   const saveResult = async (blob: Blob, name: string, mimeType?: string) => {
+    // A new file was handed to this tool while the pictures were drawn or packed: they are not its result.
+    if (replacedOnItsTool(screen)) return;
     // Writing the file is not stopped half way: Cancel ends with the rendering.
     setExportCancellable(false);
     setStatus({ isProcessing: true, progress: 0, message: t("pdfto-image.saving.23e392") });
     try {
-      await deliverBlob(blob, name, mimeType);
+      await deliverBlob(blob, name, mimeType, { screen });
     } catch (error) {
       // A closed save picker is a choice; the result strip already offers the file again.
       if (error instanceof Error && error.name === 'AbortError') {

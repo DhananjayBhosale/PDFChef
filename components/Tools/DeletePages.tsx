@@ -9,6 +9,7 @@ import { PDFLoadingProgress } from '../UI/PDFLoadingProgress';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { deletePagesFromPDF, getPdfPagePreviews, type PdfPreviewProgress } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { StatusToast } from '../UI/StatusToast';
@@ -42,6 +43,8 @@ type Message = { text: string; tone: 'error' | 'caution' | 'outcome' };
 const NOTICE_ID = 'delete-pages-notice';
 
 export const DeletePages: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   // Two fingers on a page, or its eye, open it large (pass 5).
@@ -181,6 +184,8 @@ export const DeletePages: React.FC = () => {
       downloadBlob(
         new Blob([pdfBytes], { type: 'application/pdf' }),
         toolOutputName('delete-pages', file.name, 'pdf'),
+        'application/pdf',
+        { screen },
       );
       setStatus({ isProcessing: false, progress: 100, message: t("delete-pages.trimmed.pdf.ready.fb86b7") });
     } catch (error) {

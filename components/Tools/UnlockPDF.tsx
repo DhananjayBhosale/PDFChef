@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { opensWithoutPassword, unlockPDF } from '../../services/pdfLazy';
 import { pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { FileUpload } from '../UI/FileUpload';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -18,6 +19,8 @@ import { isConfirmEnter } from '../UI/keys';
 const EMPTY_STATUS: ProcessingStatus = { isProcessing: false, progress: 0, message: '' };
 
 export const UnlockPDF: React.FC = () => {
+  // A result reaches only this screen, not a newer file's screen on the same tool.
+  const screen = useToolScreen();
   useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [password, setPassword] = useState('');
@@ -64,7 +67,7 @@ export const UnlockPDF: React.FC = () => {
     try {
       const pdfBytes = await unlockPDF(file.file, needsPassword ? password : '');
       const outputName = toolOutputName('unlock', file.name, 'pdf');
-      downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
 
       setPassword('');
       setShowPassword(false);
