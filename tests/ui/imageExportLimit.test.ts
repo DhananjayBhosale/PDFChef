@@ -32,6 +32,11 @@ test('both picture ZIP screens show the save\'s reason instead of a vague failur
     read('components/Tools/PdfAdvancedTools.tsx'),
     /error: pdfFailureMessage\(error, t\("pdf-advanced-tools\.the\.pictures\.could\.not\.be\.put\.into\.d67287"\)\)/,
   );
+  // Also when the download first waited for access (a preview-only result).
+  assert.match(
+    read('components/Tools/PdfAdvancedTools.tsx'),
+    /catch \(error\) \{\s*\/\/ [^\n]*\n\s*if \(error instanceof LocalizedError && error\.translationKey === 'error\.outputTooLarge'\) throw error;/,
+  );
   assert.match(
     read('components/Tools/PDFToImage.tsx'),
     /error: pdfFailureMessage\(error, t\("pdfto-image\.embedded\.image\.export\.failed\.e49cf7"\)\)/,

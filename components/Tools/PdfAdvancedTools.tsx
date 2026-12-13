@@ -1455,7 +1455,9 @@ export const ExtractImagesPDF: React.FC = () => {
             setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.image.preview.ready.unlock.to.download.all.d120b3") });
             return;
           }
-        } catch {
+        } catch (error) {
+          // A ZIP too big to save says so, even when the download waited for access first.
+          if (error instanceof LocalizedError && error.translationKey === 'error.outputTooLarge') throw error;
           setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.image.preview.ready.unlock.to.download.all.d120b3") });
           return;
         }
