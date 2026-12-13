@@ -29,7 +29,25 @@ export const shownToolScreen = (): ToolScreen => shown;
 /**
  * True when `screen` was replaced by a newer screen of the same tool: a new file was handed to
  * that tool. A screen left for Home or another tool is not replaced, so its result still arrives
- * as before, as that tool's result.
+ * as before, as that tool's result. Going back to the tool makes a new screen there, so from then
+ * on the job is replaced too: its result belongs to a screen that no longer shows, and the tool
+ * now holds another start (or another file).
  */
 export const replacedOnItsTool = (screen: ToolScreen | undefined | null): boolean =>
   Boolean(screen && screen.id !== shown.id && screen.path === shown.path);
+
+/**
+ * What the result strip does with a finished result (OutputCenter):
+ * - 'show': the result of the screen showing, or of a tool that was left: shown as before.
+ * - 'earlier': a replaced screen's result whose save failed, or that is kept nowhere else, while
+ *   the strip holds nothing: shown as "Earlier result", so it is not lost.
+ * - 'drop': a replaced screen's result that is saved or kept elsewhere, or when the strip already
+ *   holds a result: the new file's screen does not show it.
+ */
+export const placeFinishedResult = (
+  screen: ToolScreen | undefined | null,
+  { stripHoldsResult, saveFailed, keptNowhere }: { stripHoldsResult: boolean; saveFailed: boolean; keptNowhere: boolean },
+): 'show' | 'earlier' | 'drop' => {
+  if (!replacedOnItsTool(screen)) return 'show';
+  return !stripHoldsResult && (saveFailed || keptNowhere) ? 'earlier' : 'drop';
+};

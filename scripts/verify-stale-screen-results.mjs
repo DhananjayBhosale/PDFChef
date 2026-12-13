@@ -4,7 +4,11 @@
 // Flatten, Metadata, Page Numbers, Reorder, Repair, Rotate, Protect, Unlock, Watermark): choose a
 // large first file, start the job, hand a second file to the same tool while the job runs (a new
 // screen on the same path, as a share does), choose the second file there, then wait. The first
-// file's result must never be announced on the second file's screen.
+// file's result must never be announced on the second file's screen, and the second file's own
+// job must still deliver its result there.
+//
+// The handoff is a history entry the router did not make (no index), as the share sheet's is: the
+// router then replaces the screen without asking to leave the running job.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 node scripts/verify-stale-screen-results.mjs
@@ -34,7 +38,9 @@ const lockedBig = await qpdf(bigBytes, ['--encrypt', PASSWORD, PASSWORD, '256', 
 const pdfFile = (name, buffer) => ({ name, mimeType: 'application/pdf', buffer });
 const first = pdfFile('first-file.pdf', bigBytes);
 const firstLocked = pdfFile('first-file.pdf', lockedBig);
-const second = pdfFile('second-file.pdf', await makePdf(3, 'Second'));
+const secondBytes = await makePdf(3, 'Second');
+const second = pdfFile('second-file.pdf', secondBytes);
+const secondLocked = pdfFile('second-file.pdf', await qpdf(secondBytes, ['--encrypt', PASSWORD, PASSWORD, '256', '--']));
 
 const tools = [
   { path: '/delete-pages', start: async (page) => { await page.getByRole('button', { name: 'Mark page 1', exact: true }).click(); return 'Save without those pages'; } },
@@ -87,23 +93,32 @@ try {
       const startedAt = Date.now();
       // A second file is handed to the same tool while the job runs: a new screen on the same path.
       handoffs += 1;
-      await page.evaluate(({ path, id }) => {
-        window.history.replaceState({ usr: { useOpenedPdf: true, openedPdfId: id }, key: id, idx: window.history.state?.idx ?? 0 }, '', path);
+      const swapAt = await page.evaluate(({ path, id }) => {
+        window.history.replaceState({ usr: { useOpenedPdf: true, openedPdfId: id }, key: id }, '', path);
         window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+        return window.__results.length;
       }, { path: tool.path, id: `second-${handoffs}` });
-      // Leaving a running job asks first; the share sheet's handoff replaces the screen without asking.
-      const discard = page.getByRole('button', { name: 'Discard', exact: true });
-      await discard.click({ timeout: 5000 }).catch(() => undefined);
-      await page.locator('input[type=file]').first().setInputFiles(second);
+      const finishedEarly = await page.evaluate((at) => window.__results.slice(0, at).some((r) => r.filename.includes('first-file')), swapAt);
+      if (finishedEarly) throw new Error('the first file\'s job finished before the second file arrived: nothing was checked');
+      await page.locator('input[type=file]').first().setInputFiles(tool.locked ? secondLocked : second);
       const swappedMs = Date.now() - startedAt;
-      const arrived = await page.waitForFunction(() => window.__results.find((r) => r.filename.includes('first-file')), null, { timeout: WAIT_MS })
+      // Only results announced after the swap count: the second file's screen is showing.
+      const arrived = await page.waitForFunction((at) => window.__results.slice(at).find((r) => r.filename.includes('first-file')), swapAt, { timeout: WAIT_MS })
         .then((handle) => handle.jsonValue()).catch(() => null);
       const onScreen = arrived ? await page.locator('body').innerText() : '';
       if (arrived) {
         failures.push(`${tool.path}: the first file's result (${arrived.filename}) arrived on the second file's screen`);
         if (shots) await page.screenshot({ path: `${shots}/stale${tool.path.replace('/', '-')}.png` });
       }
-      lines.push(`${tool.path}: second file in after ${swappedMs} ms; first file's result ${arrived ? `ARRIVED (${arrived.filename}${onScreen.includes(arrived.filename) ? ', shown on the strip' : ''})` : `not seen in ${WAIT_MS / 1000} s`}`);
+      // The second file's own job still delivers on its screen.
+      const secondAction = await tool.start(page);
+      const secondRun = page.getByRole('button', { name: secondAction, exact: true });
+      await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), secondAction);
+      await secondRun.click();
+      const own = await page.waitForFunction((at) => window.__results.slice(at).find((r) => r.filename.includes('second-file')), swapAt, { timeout: 60_000 })
+        .then((handle) => handle.jsonValue()).catch(() => null);
+      if (!own) failures.push(`${tool.path}: the second file's own result did not arrive`);
+      lines.push(`${tool.path}: second file in after ${swappedMs} ms; first file's result ${arrived ? `ARRIVED (${arrived.filename}${onScreen.includes(arrived.filename) ? ', shown on the strip' : ''})` : `not seen in ${WAIT_MS / 1000} s`}; second file's result ${own ? 'arrived' : 'MISSING'}`);
     } catch (error) {
       failures.push(`${tool.path}: ${String(error).split('\n')[0]}`);
     } finally {

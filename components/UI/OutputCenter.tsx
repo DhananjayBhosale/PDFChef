@@ -28,7 +28,7 @@ import { SOURCE_PART, sameWork, subscribeWork, workPart, workSignature, type Wor
 import { tools } from '../Tools/toolCatalog';
 import { MiddleName } from './MiddleName';
 import { isNewFileOnSameTool, toolScreenKey } from '../../services/toolScreenKey';
-import { replacedOnItsTool } from '../../services/toolScreenSession';
+import { placeFinishedResult } from '../../services/toolScreenSession';
 // The result's pages over the tool (Open PDF on a tool screen), loaded only when asked for.
 const PDFPreviewModal = React.lazy(() => import('./PDFPreviewModal').then((module) => ({ default: module.PDFPreviewModal })));
 
@@ -176,13 +176,15 @@ export const OutputCenter: React.FC = () => {
       const exportedNow = next.externallyExported ?? (
         settings.autoDownload && !next.recentRecord && !next.deliveryIssue && !next.accessLocked
       );
-      const earlier = replacedOnItsTool(outputScreen(next));
-      if (earlier) {
-        // As when the screen changes: a failed save, or a result kept nowhere, stays as "Earlier
-        // result" unless the strip already holds one; any other gives way to the new file.
-        const keptNowhere = Boolean(next.blob && !next.recentRecord && !next.accessLocked && !retainedNow && !exportedNow);
-        if (recordRef.current || !(next.deliveryIssue || keptNowhere)) return;
-      }
+      // As when the screen changes: a failed save, or a result kept nowhere, stays as "Earlier
+      // result" unless the strip already holds one; any other gives way to the new file.
+      const placement = placeFinishedResult(outputScreen(next), {
+        stripHoldsResult: Boolean(recordRef.current),
+        saveFailed: Boolean(next.deliveryIssue),
+        keptNowhere: Boolean(next.blob && !next.recentRecord && !next.accessLocked && !retainedNow && !exportedNow),
+      });
+      if (placement === 'drop') return;
+      const earlier = placement === 'earlier';
       earlierIdRef.current = earlier ? next.id : null;
       abandonPendingSave();
       setRecord(next);
@@ -343,7 +345,9 @@ export const OutputCenter: React.FC = () => {
   useEffect(() => {
     const keep = Boolean(recordRef.current?.deliveryIssue) || unsavedRef.current;
     if (!keep) abandonPendingSave();
-    setRecord(current => keep ? current : null);
+    // An earlier file's result can land in the same moment as the new screen: it stays, as "Earlier
+    // result" (it was only placed because it is kept nowhere else).
+    setRecord(current => keep || (current && current.id === earlierIdRef.current) ? current : null);
     setMoreOpen(false);
     setRenameOpen(false);
     // A new file handed to the same tool: a result kept from the last file is that file's, so it

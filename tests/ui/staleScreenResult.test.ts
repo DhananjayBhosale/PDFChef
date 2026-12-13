@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { downloadBlob, installOutputDeliveryHandler, outputScreen, type OutputReadyRecord } from '../../services/pdfShared.ts';
-import { newToolScreen, replacedOnItsTool, showToolScreen } from '../../services/toolScreenSession.ts';
+import { newToolScreen, placeFinishedResult, replacedOnItsTool, showToolScreen } from '../../services/toolScreenSession.ts';
 import { OUTPUT_EVENT } from '../../services/workspace.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -122,6 +122,39 @@ test('a job whose tool was left for another screen still delivers, as before', a
   }
 });
 
+// Leaving the tool and coming back makes a new screen there: the job that was left now belongs to a
+// screen that no longer shows, so its result is not delivered to the new one either.
+test('a job left for Home is dropped once the person opens the same tool again', async () => {
+  const browser = installBrowser('/rotate');
+  try {
+    const rotate = newToolScreen('/rotate');
+    showToolScreen(rotate);
+    const job = startSlowJob(rotate, 'rotated.pdf');
+    showToolScreen(newToolScreen('/'));
+    showToolScreen(newToolScreen('/rotate'));
+    await job.finish();
+    assert.deepEqual(browser.results, []);
+    assert.deepEqual(browser.downloads, []);
+  } finally {
+    browser.restore();
+  }
+});
+
+test('the result strip shows a finished result, keeps a replaced screen\'s unsaved one as earlier, or drops it', () => {
+  const nothing = { stripHoldsResult: false, saveFailed: false, keptNowhere: false };
+  const rotate = newToolScreen('/rotate');
+  showToolScreen(rotate);
+  assert.equal(placeFinishedResult(rotate, nothing), 'show', 'the screen showing');
+  assert.equal(placeFinishedResult(undefined, nothing), 'show', 'a result delivered without a screen');
+  showToolScreen(newToolScreen('/'));
+  assert.equal(placeFinishedResult(rotate, { ...nothing, stripHoldsResult: true }), 'show', 'a tool that was left');
+  showToolScreen(newToolScreen('/rotate'));
+  assert.equal(placeFinishedResult(rotate, nothing), 'drop', 'saved or kept elsewhere: the new file\'s screen does not show it');
+  assert.equal(placeFinishedResult(rotate, { ...nothing, saveFailed: true }), 'earlier', 'a failed save is not lost');
+  assert.equal(placeFinishedResult(rotate, { ...nothing, keptNowhere: true }), 'earlier', 'nor a result kept nowhere');
+  assert.equal(placeFinishedResult(rotate, { stripHoldsResult: true, saveFailed: true, keptNowhere: true }), 'drop', 'the strip keeps what it holds');
+});
+
 // Android writes a large result for a while after downloadBlob returns. If a second file arrives
 // during the write, the finished save must not be announced as the new file's result.
 test('Android: a save that finishes after a second file arrives is the earlier file\'s result', async () => {
@@ -151,17 +184,25 @@ test('Android: a save that finishes after a second file arrives is the earlier f
 });
 
 test('each of the ten tools passes the screen it runs on, and the strip keeps a replaced screen\'s result as earlier', () => {
-  for (const [path, file] of Object.entries(toolFiles)) {
+  // Sign and Edit stop their own work for a new file; they pass the screen too, for the Android save.
+  for (const [path, file] of Object.entries({ ...toolFiles, '/sign': 'SignPDF', '/edit': 'EditPDF' })) {
     const source = read(`components/Tools/${file}.tsx`);
     assert.match(source, /const screen = useToolScreen\(\);/, path);
-    const calls = source.match(/downloadBlob\([\s\S]*?\);/g) ?? [];
-    assert.ok(calls.length > 0, `${path} delivers with downloadBlob`);
+    const calls = source.match(/(?:downloadBlob|deliverBlob)\([\s\S]*?\);/g) ?? [];
+    assert.ok(calls.length > 0, `${path} delivers its result`);
     for (const call of calls) assert.match(call, /\{ screen \}/, `${path}: ${call}`);
   }
   const app = read('App.tsx');
   assert.match(app, /<ToolScreenContext\.Provider value=\{screen\}>\s*<div key=\{screenKey\}/);
+  // One id per screen: kept in a ref keyed by the screen, not a memo React may make again.
+  assert.match(app, /if \(screenRef\.current\?\.key !== screenKey\) screenRef\.current = \{ key: screenKey, screen: newToolScreen\(location\.pathname\) \};/);
   const strip = read('components/UI/OutputCenter.tsx');
-  assert.match(strip, /const earlier = replacedOnItsTool\(outputScreen\(next\)\);/);
+  assert.match(strip, /const placement = placeFinishedResult\(outputScreen\(next\), \{/);
+  assert.match(strip, /if \(placement === 'drop'\) return;\s*const earlier = placement === 'earlier';/);
   assert.match(strip, /setStale\(earlier\);/);
   assert.match(strip, /if \(earlierIdRef\.current === recordId\) \{ setStale\(true\); return; \}/);
+  // An earlier result that lands as the new screen opens is not cleared with the screen's results.
+  assert.match(strip, /setRecord\(current => keep \|\| \(current && current\.id === earlierIdRef\.current\) \? current : null\);/);
+  // The status message of the new file's screen is not handed to the earlier file's result.
+  assert.match(read('components/UI/StatusToast.tsx'), /const onOutput = \(event: Event\) => \{\s*\/\/[^\n]*\n\s*if \(replacedOnItsTool\(outputScreen\(\(event as CustomEvent<OutputReadyRecord>\)\.detail\)\)\) return;/);
 });

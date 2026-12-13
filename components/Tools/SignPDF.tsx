@@ -32,6 +32,7 @@ import { useWorkInput } from '../UI/workSignature';
 import { applySignaturesToPDF, loadPDFDocument } from '../../services/pdfLazy';
 import { getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { normalizeImageFile } from '../../services/imageBrowser';
 import { imageProblemOf } from '../../services/imageIntake';
 import { planImageNormalization } from '../../services/imageNormalization';
@@ -457,6 +458,7 @@ const PDFPageCanvas: React.FC<{
 };
 
 export const SignPDF: React.FC = () => {
+  const screen = useToolScreen();
   useI18n();
   const wide = useWide();
   const dropBusy = useRef(false);
@@ -835,7 +837,7 @@ export const SignPDF: React.FC = () => {
     try {
       const bytes = await applySignaturesToPDF(file.file, signatures);
       const outputName = toolOutputName('sign', file.name, 'pdf');
-      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName);
+      downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setSavedSignatures(signatures);
       setStatus({ isProcessing: false, progress: 100, message: t("sign-pdf.signed.copy.ready.f2efbd", { v0: outputName }) });
     } catch {

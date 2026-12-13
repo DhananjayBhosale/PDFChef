@@ -84,6 +84,7 @@ import { PdfParagraphInspector } from './PdfParagraphInspector';
 import { PdfParagraphField } from './PdfParagraphField';
 import { PdfElementDock } from './PdfElementDock';
 import { deliverBlob } from '../../services/pdfShared';
+import { useToolScreen } from '../../hooks/useToolScreen';
 import { normalizeImageFileWithSize } from '../../services/imageBrowser';
 import { ArrowRight, ChevronLeft, ChevronRight, Circle, ImagePlus, Minus, Move, Redo2, Save, Search, Shapes, Square, Trash2, Type, Undo2, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1099,6 +1100,7 @@ const ResizableElement: React.FC<any> = ({ element, isSelected, onSelect, onUpda
 };
 
 export const EditPDF: React.FC = () => {
+  const screen = useToolScreen();
   const { locale } = useI18n();
   const [file, setFile] = useState<PDFFile | null>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
@@ -3105,7 +3107,7 @@ export const EditPDF: React.FC = () => {
         }
       }
       if (generation !== documentGeneration.current) return;
-      const delivery = await deliverBlob(new Blob([bytes], { type: 'application/pdf' }), toolOutputName('edit', file.name, 'pdf'));
+      const delivery = await deliverBlob(new Blob([bytes], { type: 'application/pdf' }), toolOutputName('edit', file.name, 'pdf'), 'application/pdf', { screen });
       if (generation !== documentGeneration.current) return;
       if (delivery.status === 'preview') {
         setStatus({
