@@ -20,6 +20,7 @@ import {
 import { flattenFormFields } from './pdfFormFlatten';
 import { loadPdfLib } from './pdfPageTree';
 import JSZip from 'jszip';
+import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
 import { copyPagesWithForms } from './pdfPageCopy';
 import { planSizeChunks } from './sizeChunks.ts';
 import type { PDFMetadata } from '../types';
@@ -256,7 +257,7 @@ export interface SplitResult {
 export interface SplitPart { name: string; blob: Blob }
 
 /** Zips the parts; with `keepParts`, also hands them back as PDFs. */
-const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>, keepParts: boolean, signal?: AbortSignal): Promise<SplitResult> => {
+const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>, keepParts: KeepSplitParts, signal?: AbortSignal): Promise<SplitResult> => {
   const zip = new JSZip();
   entries.forEach((entry) => zip.file(entry.name, entry.bytes));
   await pdfJobCheckpoint(signal, true);
@@ -266,7 +267,7 @@ const zipSplitParts = async (entries: Array<{ name: string; bytes: Uint8Array }>
     blob: archive,
     isArchive: true,
     partCount: entries.length,
-    ...(keepParts ? { parts: entries.map((entry) => ({ name: entry.name, blob: new Blob([entry.bytes], { type: 'application/pdf' }) })) } : {}),
+    ...(keepsSplitParts(keepParts, archive.size) ? { parts: entries.map((entry) => ({ name: entry.name, blob: new Blob([entry.bytes], { type: 'application/pdf' }) })) } : {}),
   };
 };
 
@@ -284,7 +285,7 @@ export const splitPDFByPagesPerFile = async (
   selectedPageIndices: number[] = [],
   onProgress?: (current: number, total: number) => void,
   signal?: AbortSignal,
-  keepParts = false,
+  keepParts: KeepSplitParts = false,
 ): Promise<SplitResult> => {
   await pdfJobCheckpoint(signal);
   const sanitizedPagesPerFile = Math.max(1, Math.floor(pagesPerFile || 1));
@@ -354,7 +355,7 @@ export const splitPDFByMaximumSize = async (
   selectedPageIndices: number[] = [],
   onProgress?: (current: number, total: number) => void,
   signal?: AbortSignal,
-  keepParts = false,
+  keepParts: KeepSplitParts = false,
 ): Promise<SplitResult> => {
   await pdfJobCheckpoint(signal);
   const maximumBytes = Math.floor(maximumSizeMb * 1024 * 1024);

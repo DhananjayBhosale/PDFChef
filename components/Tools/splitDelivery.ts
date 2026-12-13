@@ -70,7 +70,24 @@ interface SplitOutput {
   isArchive: boolean;
 }
 
-const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
+/**
+ * The parts to save as separate PDFs instead of a ZIP that is too big to keep (owner, 14 Dec 2026:
+ * "yes, separate PDFs"), or null. Only when the ZIP is over the platform's limit (Android: 256 MB)
+ * and every part fits it on its own; a ZIP that fits stays the result, and a part over the limit
+ * keeps today's refusal (`splitSizeRefusal`). The split hands its parts over for this
+ * (`keepParts` set to the limit), so they need not be read back out of the ZIP.
+ */
+export const oversizedZipParts = <Part extends { blob: { size: number } }>(
+  result: SplitOutput & { parts?: readonly Part[] },
+  maximumBytes: number | undefined,
+): readonly Part[] | null => {
+  if (maximumBytes === undefined || !result.isArchive || result.blob.size <= maximumBytes) return null;
+  if (!result.parts?.length || result.parts.some((part) => part.blob.size > maximumBytes)) return null;
+  return result.parts;
+};
+
+/** Whole megabytes, rounded up, as the size messages show them (and as `assertOutputSize` does). */
+export const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
 
 /**
  * Why a split cannot be kept on a platform with a file size limit (Android: 256 MB), said for Split,
@@ -90,4 +107,95 @@ export const splitSizeRefusal = (result: SplitOutput, maximumBytes: number | und
     { v0: megabytes(result.blob.size), v1: megabytes(maximumBytes), v2: english['split-pdf.pages.to.include.225127'] },
     { v2: 'split-pdf.pages.to.include.225127' },
   );
+};
+
+/** A part to save, under the name it is saved with, in the shape the platform's saves take. */
+export interface OversizedPart { name: string; blob: Blob }
+
+export interface OversizedSaveOptions {
+  parts: readonly OversizedPart[];
+  /** The person's settings: "Save results automatically" and "Keep results in Recent". */
+  settings: { autoDownload: boolean; keepLocalHistory: boolean };
+  /** Writes one file where results are saved (Android: Download/PDF Chef). */
+  saveFresh: (result: { blob: Blob; name: string; mimeType: string; toolPath?: string }) => Promise<unknown>;
+  /** Keeps one file in Recent, where the platform has it. */
+  keepFresh?: (result: { blob: Blob; name: string; mimeType: string; toolPath?: string }) => Promise<unknown>;
+  toolPath: string;
+  /** Cancel, or the screen closing: the parts not yet written are left. */
+  signal?: AbortSignal;
+  /** Before each part: its number and the total. */
+  onProgress?: (current: number, total: number) => void;
+}
+
+export interface OversizedSaveOutcome {
+  saved: number;
+  count: number;
+  /** Where the line says the parts are: Download/PDF Chef (`downloads`) or Recent. */
+  where: 'downloads' | 'recent';
+  /** Parts also (or only) kept in Recent: Recent is told to refresh. */
+  keptInRecent: number;
+  cancelled: boolean;
+  /** The first failure, said when nothing was saved. */
+  error?: unknown;
+}
+
+/**
+ * Saves the parts of a ZIP too big to keep (owner, 14 Dec 2026), one by one, as a result is saved:
+ * - "Save results automatically" on: each part is written to Download/PDF Chef, and also kept in
+ *   Recent when "Keep results in Recent" is on (a result is both saved and kept then).
+ * - off, with Recent on: each part is kept in Recent.
+ * - both off: each part is written to Download/PDF Chef all the same. Nothing else could hold
+ *   them: no ZIP is kept and the result strip shows none, so without it the run would be lost, as
+ *   with today's refusal. The line says where they went.
+ * A failed part is left out and the rest go on; Cancel, or the screen closing, leaves the rest.
+ */
+export const saveOversizedSplitParts = async (options: OversizedSaveOptions): Promise<OversizedSaveOutcome> => {
+  const { parts, settings, saveFresh, keepFresh, toolPath, signal, onProgress } = options;
+  const exporting = settings.autoDownload || !settings.keepLocalHistory || !keepFresh;
+  const keeping = settings.keepLocalHistory && Boolean(keepFresh);
+  const outcome: OversizedSaveOutcome = { saved: 0, count: parts.length, where: exporting ? 'downloads' : 'recent', keptInRecent: 0, cancelled: false };
+  for (const [index, part] of parts.entries()) {
+    if (signal?.aborted) { outcome.cancelled = true; break; }
+    onProgress?.(index + 1, parts.length);
+    const fresh = { blob: part.blob, name: part.name, mimeType: 'application/pdf', toolPath };
+    try {
+      if (exporting) await saveFresh(fresh);
+    } catch (error) {
+      outcome.error ??= error;
+      continue;
+    }
+    if (keeping) {
+      try {
+        await keepFresh!(fresh);
+        outcome.keptInRecent += 1;
+      } catch (error) {
+        // Written to Downloads, the part is saved; only kept in Recent, it is not.
+        if (!exporting) { outcome.error ??= error; continue; }
+        console.warn('A split part was saved but could not be kept in Recent.', error);
+      }
+    }
+    outcome.saved += 1;
+  }
+  return outcome;
+};
+
+/**
+ * The line after the parts were saved: what was saved and where. It stays on the screen
+ * (`lasting`), since no result strip follows to hold it. Some parts not saved, after a failure or
+ * a Cancel, is said as the split's error, which also stays; nothing saved throws the cause.
+ */
+export const oversizedSplitLine = (outcome: OversizedSaveOutcome, zipBytes: number, exportFolder: string | undefined): { message: string; lasting?: boolean } | { error: string } => {
+  const { saved, count } = outcome;
+  const folder = outcome.where === 'recent' ? t('app-shell.recent.690dbe') : exportFolder;
+  if (saved === count) {
+    return { message: folder ? t('split.tooLarge.savedSeparately', { count, v0: megabytes(zipBytes), folder }) : t('output.separate.saved', { count }), lasting: true };
+  }
+  if (saved === 0) {
+    if (outcome.cancelled) return { message: t('split-pdf.split.cancelled.14898b') };
+    if (outcome.error instanceof Error) throw outcome.error;
+    throw new LocalizedError('split-pdf.split.failed.81d4dd');
+  }
+  // No ZIP and no kept result: a retry would save every part again, so no "try again" here.
+  const line = folder ? t('split.tooLarge.savedSome', { saved, count, folder }) : t('output.separate.saved', { count: saved });
+  return { error: line };
 };
