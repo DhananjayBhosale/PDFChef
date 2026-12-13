@@ -193,6 +193,8 @@ export const OutputCenter: React.FC = () => {
       earlierRef.current = earlier ? { id: next.id, screenId: shownToolScreen().id } : null;
       abandonPendingSave();
       setRecord(next);
+      // Now, not at the next render: a second result in the same moment sees this one held.
+      recordRef.current = next;
       setNote('');
       setDetail(takeOutputDetail(next.filename));
       setSaved(next.savedCopy ?? null);
