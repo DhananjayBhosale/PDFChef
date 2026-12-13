@@ -1380,6 +1380,7 @@ export const SignPDF: React.FC = () => {
 
   return (
     <ToolScreen
+      running={status.isProcessing}
       title={title}
       kind={file ? 'editor' : 'file'}
       file={file ? { name: file.name } : undefined}

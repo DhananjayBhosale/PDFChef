@@ -25,4 +25,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'split.tooLarge.single',
   'split.tooLarge.savedSeparately',
   'split.tooLarge.savedSome',
+  'tool.handoff.title',
 ]);

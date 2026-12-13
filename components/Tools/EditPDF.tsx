@@ -3356,7 +3356,7 @@ export const EditPDF: React.FC = () => {
       // and the browser then scrolled the whole page to reveal the caret, sliding the paragraph
       // under the fixed header and the new text box under the bottom bar.
       // It draws its own screen, so it holds a tool screen's leave guards itself (s4-02).
-      <ToolLeaveGuard holdsWork={hasUnsavedEdits}>
+      <ToolLeaveGuard holdsWork={hasUnsavedEdits} running={status.isProcessing}>
       {/* A sticky bar pins to the layout viewport, but iOS scrolls the *visual* viewport to
           reveal a focused paragraph — which slid this bar up under the status bar and clipped
           the Save button. Sitting on the measured offset, like the bottom bar does, keeps the
@@ -3543,6 +3543,7 @@ export const EditPDF: React.FC = () => {
   if (!file) {
     return (
       <ToolScreen
+        running={status.isProcessing}
         title={t("edit-pdf.edit.pdf.e089a9")}
         kind="file"
         body={(
@@ -3664,6 +3665,7 @@ export const EditPDF: React.FC = () => {
 
   return (
     <ToolScreen
+      running={status.isProcessing}
       title={t("edit-pdf.edit.pdf.e089a9")}
       kind="editor"
       holdsWork={hasUnsavedEdits}

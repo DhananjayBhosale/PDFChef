@@ -2666,5 +2666,6 @@ export default {
     "one": "Saved {saved} of {count} PDF in {folder}. The rest were not saved.",
     "many": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
     "other": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved."
-  }
+  },
+  "tool.handoff.title": "Stop the current job and open the new PDF?"
 } satisfies Catalog;

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../services/i18n/core.ts';
 import { ConfirmSheet } from '../components/UI/Primitives';
 
@@ -13,16 +13,23 @@ export const useDiscardPrompt = (options: {
    * prompt go on to leave. Otherwise the sheet closes and the work and the save's message stay.
    */
   readonly save?: () => Promise<boolean>;
-} = {}): { ask: (discard: () => void, keep?: () => void) => void; sheet: React.ReactNode } => {
-  const [pending, setPending] = useState<{ discard: () => void; keep?: () => void } | null>(null);
-  const ask = useCallback((discard: () => void, keep?: () => void) => setPending({ discard, keep }), []);
+} = {}): {
+  /** Asks; `words` replaces the title and the "Discard" button for this question only. A new ask replaces an open one. */
+  ask: (discard: () => void, keep?: () => void, words?: PromptWords) => void;
+  /** Closes the question without either answer (what it asked about is gone). */
+  close: () => void;
+  sheet: React.ReactNode;
+} => {
+  const [pending, setPending] = useState<{ discard: () => void; keep?: () => void; words?: PromptWords } | null>(null);
+  const ask = useCallback((discard: () => void, keep?: () => void, words?: PromptWords) => setPending({ discard, keep, words }), []);
+  const close = useCallback(() => setPending(null), []);
   const save = options.save;
   const sheet = (
     <ConfirmSheet
       open={pending !== null}
-      title={options.title ?? t('edit-pdf.discard.your.unsaved.edits.1575c6')}
+      title={pending?.words?.title ?? options.title ?? t('edit-pdf.discard.your.unsaved.edits.1575c6')}
       description=""
-      confirmLabel={t('edit-pdf.discard.eb1a70')}
+      confirmLabel={pending?.words?.confirmLabel ?? t('edit-pdf.discard.eb1a70')}
       onConfirm={() => {
         setPending(null);
         pending?.discard();
@@ -40,8 +47,11 @@ export const useDiscardPrompt = (options: {
       } : undefined}
     />
   );
-  return { ask, sheet };
+  return { ask, close, sheet };
 };
+
+/** A question's own words in place of the prompt's title and its "Discard" button. */
+export interface PromptWords { readonly title: string; readonly confirmLabel: string }
 
 type LeaveGuard = { active: boolean; ask?: (leave: () => void, stay: () => void) => void };
 const guards: LeaveGuard[] = [];
@@ -59,7 +69,9 @@ export const useLeaveGuarded = (active: boolean, ask?: LeaveGuard['ask']) => {
     guards.push(own);
     return () => { guards.splice(guards.indexOf(own), 1); own.active = false; };
   }, []);
-  useEffect(() => {
+  // Before passive effects: the tool screen (a child) reads it in its own effects in the same
+  // commit, e.g. when a job ends and saves the work together.
+  useLayoutEffect(() => {
     guard.current.active = active;
     guard.current.ask = ask;
   }, [active, ask]);

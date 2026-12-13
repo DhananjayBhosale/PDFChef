@@ -13,7 +13,7 @@ import { SOURCE_PART, setWorkPart } from '../UI/workSignature';
 import { activeLeaveGuard, leaveGuarded, useDiscardPrompt } from '../../hooks/useConfirmDiscard';
 import { useHeavyJobCheck } from '../../hooks/useHeavyJobCheck';
 import { shouldWarnForBytes } from '../../services/workspace';
-import { sameToolScreen } from '../../services/toolScreenKey';
+import { handoffAsks, sameToolScreen } from '../../services/toolScreenKey';
 import { NavigationType, useBlocker, useLocation, type BlockerFunction } from 'react-router-dom';
 
 type BlockerArgs = Parameters<BlockerFunction>[0];
@@ -89,6 +89,11 @@ export interface ToolScreenProps {
    * screen holds work while no drop zone is on it, that is, once a file is loaded.
    */
   holdsWork?: boolean;
+  /**
+   * A job runs, for a tool that draws no `progress` line while it does (Compare, Make Fillable,
+   * Sign). The leave and handoff questions ask while either is set.
+   */
+  running?: boolean;
   /**
    * The size of the work the main action does (fix round 2, item 7). Above the "Warn before a heavy
    * job" threshold, the main action asks first in the app's own sheet; Cancel keeps the files.
@@ -215,6 +220,11 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   leaveState.current = { holdsWork, running };
   const leavePrompt = useDiscardPrompt({ title: t('tool.leave.title') });
   const askDiscard = leavePrompt.ask;
+  const closePrompt = leavePrompt.close;
+  // Set by the blocker when what it stopped is a PDF handed over while the job runs (owner, 14 Dec
+  // 2026, item 4). It gets its own words in the same sheet, so a later navigation's question
+  // replaces it rather than opening a second one; "Cancel" keeps the job running.
+  const blockedHandoff = useRef(false);
   // Whether leaving now would lose the screen's work (the rule reload uses).
   const wouldLose = useCallback(() => {
     const { holdsWork: holds, running } = leaveState.current;
@@ -239,7 +249,11 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   // same rule (fix round 2, item 2). This is the app's one navigation blocker: a tool's own guard
   // ("Discard your unsaved edits?") asks through it for every way out, as its own blocker did.
   const blocker = useBlocker(useCallback(({ currentLocation, nextLocation, historyAction }: BlockerArgs) => {
+    blockedHandoff.current = false;
     if (leaving.current) return false;
+    // Asked before a tool's own "Discard your unsaved edits?": the job is what the handoff stops.
+    blockedHandoff.current = handoffAsks(currentLocation, nextLocation, historyAction, leaveState.current.running);
+    if (blockedHandoff.current) return true;
     if (leaveGuarded()) return true;
     // A file handed to this tool starts a new screen on the same path; Back from it asks like any
     // other way out (taking the file keeps the same screen, see services/toolScreenKey).
@@ -252,14 +266,42 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
       || Boolean((nextLocation.state as { leavesWork?: boolean } | null)?.leavesWork);
     return asks && wouldLose();
   }, [wouldLose]));
+  // The sheet shows the handoff question (it closes with its navigation, or gives way to the next).
+  const handoffShown = useRef(false);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
+    const leave = () => { handoffShown.current = false; leaving.current = true; blocker.proceed(); };
+    const stay = () => { handoffShown.current = false; blocker.reset(); };
+    if (blockedHandoff.current) {
+      handoffShown.current = true;
+      askDiscard(leave, stay, { title: t('tool.handoff.title'), confirmLabel: t('output-center.open.pdf.5b1034') });
+      return;
+    }
+    if (handoffShown.current) { handoffShown.current = false; closePrompt(); }
+    const guard = activeLeaveGuard();
+    if (guard?.ask) guard.ask(leave, stay);
+    else askDiscard(leave, stay);
+  }, [askDiscard, blocker, closePrompt]);
+  // The handoff question lasts only while its navigation is held and the job runs. When the job
+  // ends while it is open, there is no job left to stop: the navigation goes on as it would from a
+  // screen with nothing running, through the tool's own question when its guard holds unsaved
+  // work (a failed save in Edit PDF keeps the edits), otherwise straight to the new PDF.
+  useEffect(() => {
+    if (blocker.state !== 'blocked') {
+      if (handoffShown.current) { handoffShown.current = false; closePrompt(); }
+      return;
+    }
+    if (!handoffShown.current || running) return;
+    handoffShown.current = false;
+    blockedHandoff.current = false;
+    closePrompt();
     const leave = () => { leaving.current = true; blocker.proceed(); };
+    if (!leaveGuarded()) { leave(); return; }
     const stay = () => blocker.reset();
     const guard = activeLeaveGuard();
     if (guard?.ask) guard.ask(leave, stay);
     else askDiscard(leave, stay);
-  }, [askDiscard, blocker]);
+  }, [askDiscard, blocker, closePrompt, running]);
 
   return { askLeave, sheet: leavePrompt.sheet };
 };
@@ -268,8 +310,8 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
  * The guards of a tool screen around an editor that draws its own screen (Edit PDF on a phone and
  * in the Android app; overnight 2026-11-24, s4-02). It must never sit inside a ToolScreen.
  */
-export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; children: React.ReactNode }> = ({ holdsWork, children }) => {
-  const { askLeave, sheet } = useScreenLeaveGuard(holdsWork, false);
+export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; running?: boolean; children: React.ReactNode }> = ({ holdsWork, running, children }) => {
+  const { askLeave, sheet } = useScreenLeaveGuard(holdsWork, Boolean(running));
   return (
     <LeaveAskContext.Provider value={askLeave}>
       {children}
@@ -280,7 +322,7 @@ export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; children: React.Rea
 
 export const ToolScreen: React.FC<ToolScreenProps> = ({
   title, beta, file, change, leading, homeLabel, kind, body, bodyLabelledBy, bodyLabel, side, lead, sentence, chips, notice,
-  action: ownAction, onRun, runLabel, runDisabled, runDescribedBy, secondary, endControl, progress, toast, extra, className, holdsWork, heavyJob,
+  action: ownAction, onRun, runLabel, runDisabled, runDescribedBy, secondary, endControl, progress, toast, extra, className, holdsWork, heavyJob, running,
 }) => {
   useI18n();
   useShellOwnChrome(true);
@@ -300,7 +342,7 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
   // The action is drawn in the band's row at the foot all the same (`data-tail`).
   const tail = wide && !editor && Boolean(side);
 
-  const leaveGuard = useScreenLeaveGuard(holdsWork, Boolean(progress));
+  const leaveGuard = useScreenLeaveGuard(holdsWork, Boolean(progress) || Boolean(running));
 
   // The file this screen works on, for the result strip's "earlier result" (final fix, item 3).
   const sourceName = file?.name ?? '';
