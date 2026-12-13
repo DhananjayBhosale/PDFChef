@@ -350,7 +350,8 @@ export const OCRPDF: React.FC = () => {
       const wordsOf = (page: OCRPageResult) => (page.text === NO_TEXT_LAYER_PLACEHOLDER ? '' : page.text);
       const nearlyWordlessPages = nextResults.filter((page) => nearlyWordless(wordsOf(page)));
       let scanLike = false;
-      if (nearlyWordlessPages.length > 0 && nextResults.some((page) => wordsOf(page) !== '')) {
+      // Only when such pages are at least half the PDF: otherwise the offer cannot show.
+      if (nearlyWordlessPages.length * 2 >= nextResults.length && nextResults.some((page) => wordsOf(page) !== '')) {
         const sample = spreadSample(nearlyWordlessPages, 10);
         let pictured = 0;
         for (const page of sample) {

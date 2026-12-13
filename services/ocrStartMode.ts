@@ -48,7 +48,9 @@ export const PAGE_SIZED_PICTURE = 0.5;
  * How much of the page its pictures cover (0 to 1), from the page's operator list. A picture is
  * drawn into a unit square under the current transform, so its area is that transform's
  * determinant; the transform's other parts do not change the area. One-bit scans (CCITT, JBIG2)
- * are image masks and count too. A repeated or grouped picture counts once.
+ * are image masks and count too. PDF.js folds a run of small pictures (strips of a scan) into one
+ * repeat or group operation that carries each picture's own scale; those are summed. Matrices
+ * arrive as arrays or Float32Arrays.
  */
 export const pictureShareOfPage = (
   fnArray: ArrayLike<number>,
@@ -60,7 +62,22 @@ export const pictureShareOfPage = (
     ops.paintImageXObject, ops.paintImageXObjectRepeat, ops.paintInlineImageXObject, ops.paintInlineImageXObjectGroup,
     ops.paintImageMaskXObject, ops.paintImageMaskXObjectGroup, ops.paintImageMaskXObjectRepeat,
   ]);
-  const determinant = (m: unknown) => (Array.isArray(m) && m.length >= 4 ? m[0] * m[3] - m[1] * m[2] : 1);
+  const determinant = (m: unknown) => {
+    const matrix = m as ArrayLike<number> | null | undefined;
+    return matrix && typeof matrix === 'object' && matrix.length >= 4 ? matrix[0] * matrix[3] - matrix[1] * matrix[2] : 1;
+  };
+  const count = (positions: unknown) => ((positions as ArrayLike<number> | undefined)?.length ?? 0) / 2;
+  const ownAreas = (fn: number, args: unknown[] | null): number => {
+    if (fn === ops.paintImageXObjectRepeat) return Math.abs(Number(args?.[1]) * Number(args?.[2])) * count(args?.[3]);
+    if (fn === ops.paintImageMaskXObjectRepeat) return Math.abs(determinant(args?.slice(1, 5))) * count(args?.[5]);
+    if (fn === ops.paintImageMaskXObjectGroup) {
+      return ((args?.[0] as { transform?: unknown }[] | undefined) ?? []).reduce((sum, image) => sum + Math.abs(determinant(image.transform)), 0);
+    }
+    if (fn === ops.paintInlineImageXObjectGroup) {
+      return ((args?.[1] as { transform?: unknown }[] | undefined) ?? []).reduce((sum, image) => sum + Math.abs(determinant(image.transform)), 0);
+    }
+    return 1;
+  };
   let scale = 1;
   const saved: number[] = [];
   let area = 0;
@@ -72,7 +89,7 @@ export const pictureShareOfPage = (
     else if (fn === ops.transform) scale *= determinant(args);
     else if (fn === ops.paintFormXObjectBegin) { saved.push(scale); scale *= determinant(args?.[0]); }
     else if (fn === ops.paintFormXObjectEnd) scale = saved.pop() ?? scale;
-    else if (pictures.has(fn)) area += Math.abs(scale);
+    else if (pictures.has(fn)) area += Math.abs(scale) * ownAreas(fn, args);
   }
   const pageArea = Math.abs((view[2] - view[0]) * (view[3] - view[1]));
   return pageArea > 0 ? Math.min(1, area / pageArea) : 0;

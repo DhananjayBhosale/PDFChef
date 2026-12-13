@@ -743,7 +743,8 @@ export const getPageTextBackgroundPatch = async (
 export const pageIsPicture = async (pdfDoc: any, pageIndex: number): Promise<boolean> => {
   const page = await pdfDoc.getPage(pageIndex + 1);
   try {
-    const { fnArray, argsArray } = await page.getOperatorList();
+    // Annotations' appearances are drawn with transforms this does not follow: left out.
+    const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
     return pictureShareOfPage(fnArray, argsArray, pdfjs.OPS, page.view) >= PAGE_SIZED_PICTURE;
   } finally {
     page.cleanup();

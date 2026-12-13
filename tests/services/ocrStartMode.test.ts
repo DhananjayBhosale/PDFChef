@@ -256,16 +256,29 @@ test('Normal PDF on a scan with page numbers offers OCR; text PDFs, short notes 
   assert.equal(mostPagesLookScanned(await pagesRead(await shortTextPdf(8, (n) => `Q${(n % 4) + 1} results`))), false, 'a deck of title slides');
   assert.equal(mostPagesLookScanned(await pagesRead(await logoDeck(6))), false, 'title slides with a small logo');
   assert.equal(mostPagesLookScanned([]), false);
+
+  // PDF.js hands a form's matrix over as a Float32Array; a scan drawn through a shrinking form is small.
+  const ops = pdfjs.OPS;
+  const view = [0, 0, 100, 100];
+  const fullPicture = [ops.transform, ops.paintImageXObject];
+  assert.equal(pictureShareOfPage(fullPicture, [[100, 0, 0, 100, 0, 0], ['img']], ops, view), 1);
+  const inShrinkingForm = pictureShareOfPage([ops.paintFormXObjectBegin, ...fullPicture, ops.paintFormXObjectEnd],
+    [[new Float32Array([0.1, 0, 0, 0.1, 0, 0]), null], [100, 0, 0, 100, 0, 0], ['img'], []], ops, view);
+  assert.ok(Math.abs(inShrinkingForm - 0.01) < 1e-6, String(inShrinkingForm));
+  // A scan in strips: PDF.js folds them into one repeat or group operation, each strip counted.
+  assert.equal(pictureShareOfPage([ops.paintImageXObjectRepeat], [['img', 100, 10, new Float32Array(20)]], ops, view), 1);
+  assert.equal(pictureShareOfPage([ops.paintImageMaskXObjectRepeat], [['img', 100, 0, 0, 10, new Float32Array(10)]], ops, view), 0.5);
+  assert.equal(pictureShareOfPage([ops.paintImageMaskXObjectGroup], [[Array.from({ length: 6 }, () => ({ transform: [100, 0, 0, 10, 0, 0] }))]], ops, view), 0.6);
   assert.deepEqual(spreadSample([1, 2, 3], 10), [1, 2, 3]);
   assert.deepEqual(spreadSample(Array.from({ length: 500 }, (_, index) => index), 10), [0, 55, 111, 166, 222, 277, 333, 388, 444, 499], 'at most 10 pages are looked at, spread through the PDF');
 
   // The app measures a page's pictures with the same function, and lets the decoded pictures go.
   const browser = read('services/pdfBrowser.ts');
-  assert.match(browser, /return pictureShareOfPage\(fnArray, argsArray, pdfjs\.OPS, page\.view\) >= PAGE_SIZED_PICTURE;\s*\} finally \{\s*page\.cleanup\(\);/);
+  assert.match(browser, /getOperatorList\(\{ annotationMode: pdfjs\.AnnotationMode\.DISABLE \}\);\s*return pictureShareOfPage\(fnArray, argsArray, pdfjs\.OPS, page\.view\) >= PAGE_SIZED_PICTURE;\s*\} finally \{\s*page\.cleanup\(\);/);
 
   const source = read('components/Tools/OCRPDF.tsx');
   // Up to 10 nearly wordless pages are looked at, and only when the PDF has some words.
-  assert.match(source, /if \(nearlyWordlessPages\.length > 0 && nextResults\.some\(\(page\) => wordsOf\(page\) !== ''\)\) \{\s*const sample = spreadSample\(nearlyWordlessPages, 10\);/);
+  assert.match(source, /if \(nearlyWordlessPages\.length \* 2 >= nextResults\.length && nextResults\.some\(\(page\) => wordsOf\(page\) !== ''\)\) \{\s*const sample = spreadSample\(nearlyWordlessPages, 10\);/);
   assert.match(source, /for \(const page of nextResults\) page\.stampedScan = scanLike && nearlyWordless\(wordsOf\(page\)\);/);
   assert.match(source, /const offerOcr = mode === 'text-layer' && pageResults\.some\(\(page\) => page\.stampedScan !== undefined\)\s*&& mostPagesLookScanned\(pageResults\.map\(\(page\) => \(\{\s*text: pageHasExtractedText\(page\) \? page\.text : '',\s*picture: Boolean\(page\.stampedScan\),\s*\}\)\)\);/);
   // The same notice and button as for a scan with no words; the words found stay below it.
