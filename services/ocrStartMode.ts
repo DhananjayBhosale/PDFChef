@@ -21,11 +21,24 @@ const WORDED_PAGE_CHARACTERS = 100;
 /** Chinese, Japanese and Korean characters: one carries about a word, so each counts as three. */
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
 
-const pageCharacters = (items: ReadonlyArray<{ str?: unknown }>) => items.reduce((count, item) => {
-  if (typeof item.str !== 'string') return count;
-  const text = item.str.replace(/\s+/g, '');
-  return count + text.length + 2 * (text.match(CJK)?.length ?? 0);
-}, 0);
+const textCharacters = (value: string) => {
+  const text = value.replace(/\s+/g, '');
+  return text.length + 2 * (text.match(CJK)?.length ?? 0);
+};
+
+const pageCharacters = (items: ReadonlyArray<{ str?: unknown }>) => items.reduce(
+  (count, item) => count + (typeof item.str === 'string' ? textCharacters(item.str) : 0), 0);
+
+/**
+ * Whether most pages read as "Normal PDF" carry almost no words: a scan stamped with page numbers,
+ * Bates numbers or a fax header. Those words are all Normal PDF finds, so Extract Text offers OCR
+ * as it does for a scan with no words at all. `pageTexts` holds each page's words ('' for none).
+ */
+export const mostPagesNearlyWordless = (pageTexts: readonly string[]): boolean => {
+  if (pageTexts.length === 0) return false;
+  const worded = pageTexts.filter((text) => textCharacters(text) >= WORDED_PAGE_CHARACTERS).length;
+  return worded * 2 <= pageTexts.length;
+};
 
 /**
  * Whether most of the PDF's first pages carry text. A text PDF has text on nearly every page; a scan

@@ -32,7 +32,7 @@ import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
-import { modeForNewFile, type ExtractionMode } from '../../services/ocrStartMode.ts';
+import { modeForNewFile, mostPagesNearlyWordless, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 /**
  * Written by a page that found nothing. It is a placeholder for the on-screen preview only and
@@ -652,6 +652,10 @@ export const OCRPDF: React.FC = () => {
     () => pageResults.some(pageHasExtractedText),
     [pageResults],
   );
+  // Normal PDF found words on only a few pages, or only a line on each (page numbers stamped on a
+  // scan): offer OCR as for a scan with no words, and keep the words found.
+  const offerOcr = mode === 'text-layer' && pageResults.length > 0
+    && mostPagesNearlyWordless(pageResults.map((page) => (pageHasExtractedText(page) ? page.text : '')));
 
   const downloadExtractedText = async () => {
     if (!file || !hasExtractedText) return;
@@ -829,7 +833,7 @@ export const OCRPDF: React.FC = () => {
             </label>
           )}
 
-          {pageResults.length > 0 && !hasExtractedText && (
+          {pageResults.length > 0 && (offerOcr || !hasExtractedText) && (
             <div className="rounded-[var(--radius-field)] border border-[var(--status-caution-text)] bg-[var(--status-caution-quiet)] px-3 py-2.5 text-sm font-medium text-[var(--status-caution-text)]">
               {mode === 'text-layer' ? (
                 <div className="flex flex-col gap-3">
