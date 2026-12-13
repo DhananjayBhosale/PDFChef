@@ -212,7 +212,9 @@ try {
     await questionShown(page).waitFor({ timeout: 5000 });
     const opened = await page.waitForFunction(() => history.state?.usr?.openedPdfId === 'second-7', null, { timeout: 120_000 }).then(() => true, () => false);
     // The finished result's own sheet may open (automatic saving is off here, so it asks to be
-    // saved, as item 5 keeps an earlier result); a question about leaving must not.
+    // saved, as item 5 keeps an earlier result); a question about leaving must not. The words are
+    // English: the init script above sets the locale to en-US.
+    if (await questionShown(page).count()) throw new Error('the handoff question was left open');
     const questions = (await page.getByRole('dialog').allInnerTexts()).filter((text) => /Discard|Stop the current job|Leave this tool/.test(text));
     if (!opened) throw new Error(`the new PDF did not open after the job ended${questions.length ? ` (open: ${questions[0].split('\n')[0]})` : ''}`);
     if (questions.length) throw new Error(`a question was left open: ${questions[0].split('\n')[0]}`);
