@@ -131,7 +131,9 @@ try {
         failures.push(`${tool.path}: the first file's result (${arrived.filename}) arrived on the second file's screen`);
         if (shots) await page.screenshot({ path: `${shots}/stale${tool.path.replace('/', '-')}.png` });
       }
-      // The second file's own job still delivers on its screen.
+      // The second file's own job still delivers on its screen. A result sheet opened by a stale
+      // result (before the fix) would cover the button: close it first.
+      if (arrived) await page.keyboard.press('Escape');
       const secondAction = await tool.start(page);
       const secondRun = page.getByRole('button', { name: secondAction, exact: true });
       await page.waitForFunction((name) => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === name && !b.disabled), secondAction);
