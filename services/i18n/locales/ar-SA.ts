@@ -2947,5 +2947,21 @@ export default {
   "pdfto-word.noWords": "This PDF has no words in it to convert.",
   "pdfto-image.originalJpeg": "original JPEG",
   "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
-  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs."
+  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
+  "split.tooLarge.savedSeparately": {
+    "zero": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "one": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDF was saved in {folder}.",
+    "two": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "few": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "many": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "other": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}."
+  },
+  "split.tooLarge.savedSome": {
+    "zero": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "one": "Saved {saved} of {count} PDF in {folder}. The rest were not saved.",
+    "two": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "few": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "many": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "other": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved."
+  }
 } satisfies Catalog;

@@ -27,10 +27,10 @@ import { formatBytes, toolOutputName } from '../UI/format';
 import { useRemembered } from '../Tool/useRemembered';
 import { ToggleValue } from '../Tool/ToggleValue';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
-import { getWorkspaceSettings } from '../../services/workspace';
-import { pickSeparateFolder, separatePath } from '../../services/saveSeparately';
+import { announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
+import { pickSeparateFolder, separatePartName, separatePath } from '../../services/saveSeparately';
 import { createRenderPause, withRenderPaused } from '../../services/renderPause.ts';
-import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, resolveSplitDelivery, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
+import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, oversizedSplitLine, oversizedZipParts, resolveSplitDelivery, saveOversizedSplitParts, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
 
 type SplitMode = 'pageCount' | 'maximumSize';
 
@@ -78,6 +78,10 @@ export const SplitPDF: React.FC = () => {
   const separateSavePath = useMemo(() => separatePath(platform), [platform]);
   const deliveryRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  // What a split too big for one ZIP saved, and where: it stays until the next run or file, as no
+  // result strip holds it (owner, 14 Dec 2026).
+  const [savedLine, setSavedLine] = useState<string | null>(null);
+  useEffect(() => { setSavedLine(null); }, [file?.id]);
   const [activeJob, setActiveJob] = useState<ActiveJob>(null);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
@@ -285,9 +289,41 @@ export const SplitPDF: React.FC = () => {
   // The choice in effect: the person's own pick, or (untouched) one ZIP above 10 downloads or share items.
   const delivery = resolveSplitDelivery(storedDelivery, separateSavePath, deliveryPartCount);
 
-  const deliverSplitResult = (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder?: FileSystemDirectoryHandle) => {
+  /**
+   * A ZIP too big to keep whose parts each fit (Android, owner 14 Dec 2026): the parts are saved
+   * as separate PDFs instead, for this run only, and the line says what was saved and where
+   * (`saveOversizedSplitParts`). No ZIP is kept or shown on the strip.
+   */
+  const saveOversizedSplit = async (
+    parts: NonNullable<SplitResult['parts']>,
+    zipBytes: number,
+    sourceFile: PDFFile,
+    controller: AbortController,
+  ) => {
+    const zipName = toolOutputName('split', sourceFile.name, 'zip');
+    const outcome = await saveOversizedSplitParts({
+      parts: parts.map((part) => ({ name: separatePartName(zipName, part.name), blob: part.blob })),
+      settings: getWorkspaceSettings(),
+      saveFresh: (result) => platform.saveFresh(result),
+      keepFresh: platform.keepFresh?.bind(platform),
+      toolPath: window.location.pathname,
+      signal: controller.signal,
+      onProgress: (current, total) => {
+        if (activeJobControllerRef.current !== controller || controller.signal.aborted) return;
+        setStatus({ isProcessing: true, progress: 95, message: t('output.separate.saving', { current, total }) });
+      },
+    });
+    if (outcome.keptInRecent > 0) announceRecordsChanged();
+    return oversizedSplitLine(outcome, zipBytes, platform.capabilities.exportFolder);
+  };
+
+  /** Delivers the split; resolves with the line that says what happened. */
+  const deliverSplitResult = async (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder: FileSystemDirectoryHandle | undefined, controller: AbortController): Promise<{ message: string; lasting?: boolean } | { error: string }> => {
+    const maximumBytes = platform.capabilities.maximumOutputBytes;
+    const oversized = oversizedZipParts(result, maximumBytes);
+    if (oversized) return saveOversizedSplit([...oversized], result.blob.size, sourceFile, controller);
     // Said for Split, before the generic "too big to save… split the PDF first" of the delivery.
-    const refusal = splitSizeRefusal(result, platform.capabilities.maximumOutputBytes);
+    const refusal = splitSizeRefusal(result, maximumBytes);
     if (refusal) throw refusal;
     if (result.isArchive) {
       // The ZIP stays the result (strip, sheet, Recent); with "separate PDFs" its parts are saved
@@ -298,9 +334,10 @@ export const SplitPDF: React.FC = () => {
         undefined,
         separately ? { separateSave: { ...(folder ? { folder } : {}), ...(result.parts ? { parts: result.parts } : {}) } } : undefined,
       );
-      return;
+    } else {
+      downloadBlob(result.blob, toolOutputName('split', sourceFile.name, 'pdf'), 'application/pdf');
     }
-    downloadBlob(result.blob, toolOutputName('split', sourceFile.name, 'pdf'), 'application/pdf');
+    return { message: t('split.ready', { count: result.partCount }) };
   };
 
   const reportFailure = (error: unknown, fallback: string, controller: AbortController) => {
@@ -346,7 +383,12 @@ export const SplitPDF: React.FC = () => {
     const sourceFile = file;
     const pageSelection = selectedPages.length === 0 ? [] : [...effectiveSelectedPages];
     const mode = splitMode;
+    // The parts come back besides the ZIP when they are saved one by one, and where a ZIP over the
+    // platform's limit is saved as its parts instead (only then, so memory is spent only then).
+    const keepParts = separately || (platform.capabilities.maximumOutputBytes ?? false);
     const controller = new AbortController();
+    let delivering = false;
+    setSavedLine(null);
     activeJobControllerRef.current = controller;
     setActiveJob('split');
     setStatus({
@@ -373,7 +415,7 @@ export const SplitPDF: React.FC = () => {
             });
           },
           controller.signal,
-          separately,
+          keepParts,
         )
         : splitPDFByMaximumSize(
           sourceFile.file,
@@ -388,20 +430,24 @@ export const SplitPDF: React.FC = () => {
             });
           },
           controller.signal,
-          separately,
+          keepParts,
         ));
 
       if (controller.signal.aborted || activeJobControllerRef.current !== controller) return;
-      deliverSplitResult(result, sourceFile, separately, folder);
+      delivering = true;
+      const outcome = await deliverSplitResult(result, sourceFile, separately, folder, controller);
+      if (activeJobControllerRef.current !== controller) return;
       setActiveJob(null);
-      setStatus({
-        isProcessing: false,
-        progress: 100,
-        message: t('split.ready', { count: result.partCount }),
-      });
+      // Parts already saved stay saved: a Cancel while they were written says how many.
+      setStatus('error' in outcome
+        ? { isProcessing: false, progress: 0, message: '', error: outcome.error }
+        // A lasting line is said once, by the notice that keeps it, not also by a passing toast.
+        : { isProcessing: false, progress: 100, message: 'lasting' in outcome && outcome.lasting ? '' : outcome.message });
+      if ('lasting' in outcome && outcome.lasting) setSavedLine(outcome.message);
     } catch (error) {
       if (activeJobControllerRef.current !== controller) return;
-      if (controller.signal.aborted) {
+      // Once its parts are being saved, a split's outcome is what was saved, not "cancelled".
+      if (controller.signal.aborted && !delivering) {
         setActiveJob(null);
         setStatus({ ...idleStatus(), message: t("split-pdf.split.cancelled.14898b") });
       } else {
@@ -421,6 +467,7 @@ export const SplitPDF: React.FC = () => {
     const controller = new AbortController();
     activeJobControllerRef.current = controller;
     setActiveJob('extract');
+    setSavedLine(null);
     setStatus({ isProcessing: true, progress: 15, message: t("split-pdf.extracting.selected.pages.3ee72b") });
 
     try {
@@ -712,10 +759,14 @@ export const SplitPDF: React.FC = () => {
     : '';
   // Today's caution stays on the screen while Max file size is on (M-10), under the choice.
   const caution = <Notice tone="caution" id={deliveryChoice ? undefined : noticeId}>{t("split-pdf.if.one.page.is.larger.than.the.098718")}</Notice>;
-  const notice = editorLine
+  const settingsNotice = editorLine
     ?? (splitMode === 'maximumSize'
       ? (deliveryChoice ? <>{deliveryChoice}{caution}</> : caution)
       : deliveryChoice || (outcome ? <Notice id={noticeId}>{outcome}</Notice> : null));
+  const notice = savedLine && !editorLine
+    // data-live: it stays beside an earlier result's strip, which would otherwise take it (tool.css).
+    ? <><Notice role="status"><span data-live>{savedLine}</span></Notice>{settingsNotice}</>
+    : settingsNotice;
 
   const chips = (
     <>

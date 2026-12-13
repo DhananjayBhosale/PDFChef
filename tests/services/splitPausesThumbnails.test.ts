@@ -132,5 +132,5 @@ test('the real preview loop and the Split screen use the pause', () => {
   // Both preview batches (the first one and the sharper redraw) wait on it.
   assert.equal(split.match(/pause: previewPause/g)?.length, 2);
   // Both kinds of split run inside it, so it lets go when the split is done, cancelled or failed.
-  assert.match(split, /await withRenderPaused\(previewPause, \(\) => mode === 'pageCount'\s*\? splitPDFByPagesPerFile\([\s\S]*?: splitPDFByMaximumSize\([\s\S]*?separately,\s*\)\);/);
+  assert.match(split, /await withRenderPaused\(previewPause, \(\) => mode === 'pageCount'\s*\? splitPDFByPagesPerFile\([\s\S]*?: splitPDFByMaximumSize\([\s\S]*?keepParts,\s*\)\);/);
 });
