@@ -19,7 +19,7 @@ test('PDF to Image stays busy until the file is written, then says Done', () => 
   assert.doesNotMatch(source, /\bdownloadBlob\(/, 'fire-and-forget delivery reports Done before the file exists');
   const save = between('const saveResult = async', 'const handlePageExport');
   const saving = save.indexOf('isProcessing: true');
-  const written = save.indexOf('await deliverBlob(blob, name, mimeType)');
+  const written = save.indexOf('await deliverBlob(blob, name, mimeType, { screen })');
   const done = save.indexOf('t("pdfto-image.done.b4e19e")');
   assert.ok(saving > -1 && written > saving, 'Saving is shown before the delivery starts');
   assert.ok(done > written, 'Done is shown only after the delivery resolves');
