@@ -2559,5 +2559,6 @@ export default {
   "pdfto-word.noWords": "This PDF has no words in it to convert.",
   "pdfto-image.originalJpeg": "original JPEG",
   "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
-  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs."
+  "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
+  "tool.handoff.title": "Stop the current job and open the new PDF?"
 } satisfies Catalog;
