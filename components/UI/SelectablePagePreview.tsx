@@ -36,7 +36,7 @@ const getScaleX = (text: string, fontSize: number, targetWidth: number) => {
   return Math.min(6, Math.max(0.7, targetWidth / measuredWidth));
 };
 
-export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
+const PagePreview: React.FC<SelectablePagePreviewProps> = ({
   imageUrl,
   pageNumber,
   previewWidth,
@@ -141,3 +141,7 @@ export const SelectablePagePreview: React.FC<SelectablePagePreviewProps> = ({
     </div>
   );
 };
+
+// Memoised: Extract Text draws its cards' pictures one at a time, and each picture would otherwise
+// draw every card on screen again.
+export const SelectablePagePreview = React.memo(PagePreview);

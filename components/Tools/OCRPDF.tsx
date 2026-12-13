@@ -229,6 +229,8 @@ export const OCRPDF: React.FC = () => {
     return () => {
       activeRunRef.current += 1;
       protectedPasswordRef.current = null;
+      // Stops drawing pictures: a picture made after leaving would reopen the file's document.
+      previewDocRef.current = null;
       closeProtectedDoc();
       const worker = activeWorkerRef.current;
       activeWorkerRef.current = null;
@@ -589,6 +591,10 @@ export const OCRPDF: React.FC = () => {
   // Draws the pictures of the cards on screen, one page at a time, from the document the words came
   // from. A newer read, Choose another file or leaving the tool stops it (previewDocRef is cleared).
   const drawingPicturesRef = useRef(false);
+  // The cards on screen now: a page that left the screen while others were drawn (Jump to page, a
+  // filter) is skipped, and the pages now on screen are drawn next.
+  const drawnPagesRef = useRef(new Set<number>());
+  drawnPagesRef.current = new Set(drawnPageResults.map((page) => page.pageNumber));
   const [picturesDrawn, setPicturesDrawn] = useState(0);
   useEffect(() => {
     const source = previewDocRef.current;
@@ -600,10 +606,8 @@ export const OCRPDF: React.FC = () => {
       try {
         for (const pageNumber of waiting) {
           if (previewDocRef.current !== source) return;
-          // A file's shared document can be closed by another part of the screen; asking for it
-          // again reopens it. A password PDF is not shared, so its own document is used.
-          const doc = source.locked ? source.doc : await loadPDFDocument(source.file).catch(() => null);
-          const preview = doc ? await createPagePreview(doc, pageNumber - 1) : null;
+          if (!drawnPagesRef.current.has(pageNumber)) continue;
+          const preview = await createPagePreview(source.doc, pageNumber - 1);
           if (previewDocRef.current !== source) {
             if (preview) revokeObjectUrl(preview.url);
             return;
@@ -617,6 +621,11 @@ export const OCRPDF: React.FC = () => {
           }));
           pageResultsRef.current = next;
           setPageResults(next);
+        }
+        // Every picture of a password PDF is drawn: close it, so the PDF worker can stop when idle.
+        if (source.locked && previewDocRef.current === source && !pageResultsRef.current.some((page) => page.previewPending)) {
+          previewDocRef.current = null;
+          closeProtectedDoc();
         }
       } finally {
         drawingPicturesRef.current = false;

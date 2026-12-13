@@ -27,10 +27,16 @@ test('Normal PDF reads every page\'s words but draws no page pictures while it r
 test('pictures are drawn only for the cards on screen, from the same document', () => {
   const draw = between('const drawingPicturesRef', 'const exportText');
   assert.match(draw, /drawnPageResults\.filter\(\(page\) => page\.previewPending\)/);
-  assert.match(draw, /createPagePreview\(doc, pageNumber - 1\)/);
   // A newer read, Choose another file or leaving the tool stops it and frees a late picture.
   assert.match(draw, /if \(previewDocRef\.current !== source\) \{\s*if \(preview\) revokeObjectUrl\(preview\.url\);/);
   assert.match(between('const invalidateActiveRun', 'const clearExtraction'), /previewDocRef\.current = null;/);
+  // Leaving the tool stops it too: a picture made after that would reopen the released document.
+  assert.match(source, /activeRunRef\.current \+= 1;\s*protectedPasswordRef\.current = null;\s*\/\/[^\n]*\n\s*previewDocRef\.current = null;\s*closeProtectedDoc\(\);/);
+  // Only from the document the words came from, never reopened from the file.
+  assert.match(draw, /const preview = await createPagePreview\(source\.doc, pageNumber - 1\);/);
+  assert.doesNotMatch(draw, /loadPDFDocument\(/);
+  // A page that left the screen while others were drawn is skipped.
+  assert.match(draw, /if \(!drawnPagesRef\.current\.has\(pageNumber\)\) continue;/);
   // Drawing a picture does not start the cards again from the first 12.
   assert.match(source, /useEffect\(\(\) => \{ setShownCards\(PAGE_CARD_BATCH\); \}, \[pageFilter, resultsGeneration\]\);/);
 });
@@ -43,4 +49,11 @@ test('a password PDF stays open for its pictures until the next read or leaving,
   const run = between('const runExtraction', 'const handleFilesSelected');
   assert.match(run, /previewDocRef\.current = null;\s*closeProtectedDoc\(\);/);
   assert.match(run, /if \(protectedPassword !== null && openedDoc && previewDocRef\.current\?\.doc !== openedDoc\)/);
+  // Once every page has its picture, it closes then, so the PDF worker can stop when idle.
+  assert.match(between('const drawingPicturesRef', 'const exportText'), /if \(source\.locked && previewDocRef\.current === source && !pageResultsRef\.current\.some\(\(page\) => page\.previewPending\)\) \{\s*previewDocRef\.current = null;\s*closeProtectedDoc\(\);/);
+});
+
+test('drawing one picture does not draw every card again', () => {
+  const preview = readFileSync(resolve(root, 'components/UI/SelectablePagePreview.tsx'), 'utf8');
+  assert.match(preview, /export const SelectablePagePreview = React\.memo\(PagePreview\);/);
 });
