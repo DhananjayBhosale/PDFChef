@@ -1,6 +1,7 @@
 import { LocalizedError, classifyPdfError, hasPdfHeader } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { pictureShareOfPage, PAGE_SIZED_PICTURE } from './ocrStartMode.ts';
 import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
@@ -735,17 +736,18 @@ export const getPageTextBackgroundPatch = async (
   return dataUrl;
 };
 
-const PICTURE_OPS = new Set([
-  pdfjs.OPS.paintImageXObject,
-  pdfjs.OPS.paintImageXObjectRepeat,
-  pdfjs.OPS.paintInlineImageXObject,
-  pdfjs.OPS.paintInlineImageXObjectGroup,
-]);
-
-/** Whether a page draws a picture (a scanned page is one). */
-export const pageHasPicture = async (pdfDoc: any, pageIndex: number): Promise<boolean> => {
-  const { fnArray } = await (await pdfDoc.getPage(pageIndex + 1)).getOperatorList();
-  return fnArray.some((fn: number) => PICTURE_OPS.has(fn));
+/**
+ * Whether a picture covers most of the page, as on a scanned page. The page's decoded pictures are
+ * let go afterwards (`cleanup`): the document stays open for the pages' previews.
+ */
+export const pageIsPicture = async (pdfDoc: any, pageIndex: number): Promise<boolean> => {
+  const page = await pdfDoc.getPage(pageIndex + 1);
+  try {
+    const { fnArray, argsArray } = await page.getOperatorList();
+    return pictureShareOfPage(fnArray, argsArray, pdfjs.OPS, page.view) >= PAGE_SIZED_PICTURE;
+  } finally {
+    page.cleanup();
+  }
 };
 
 export const renderPageAsImage = async (

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PDFDocument, StandardFonts, TextRenderingMode, setTextRenderingMode } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { modeForNewFile, mostPagesLookScanned, pdfHasTextLayer, type ExtractionMode } from '../../services/ocrStartMode.ts';
+import { modeForNewFile, mostPagesLookScanned, PAGE_SIZED_PICTURE, pdfHasTextLayer, pictureShareOfPage, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -201,18 +201,16 @@ test('Extract Text follows the file unless the mode or page count was chosen for
   assert.match(between(source, 'const switchToOcr', 'const createPagePreview'), /modeChosenRef\.current = true;\s*setMode\('ocr'\);/);
 });
 
-const PICTURE_OPS = new Set([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintImageXObjectRepeat, pdfjs.OPS.paintInlineImageXObject, pdfjs.OPS.paintInlineImageXObjectGroup]);
-
-/** Each page as Normal PDF reads it: its words ('' for none) and whether it draws a picture. */
+/** Each page as Normal PDF reads it: its words ('' for none) and whether a picture covers it. */
 const pagesRead = (bytes: Uint8Array) => withPdfJs(bytes, async (doc) => {
   const pages: { text: string; picture: boolean }[] = [];
   for (let number = 1; number <= doc.numPages; number += 1) {
     const page = await doc.getPage(number);
     const { items } = await page.getTextContent();
-    const { fnArray } = await page.getOperatorList();
+    const { fnArray, argsArray } = await page.getOperatorList();
     pages.push({
       text: items.map((item: { str?: string }) => item.str ?? '').join(' ').trim(),
-      picture: fnArray.some((fn: number) => PICTURE_OPS.has(fn)),
+      picture: pictureShareOfPage(fnArray, argsArray, pdfjs.OPS, page.view) >= PAGE_SIZED_PICTURE,
     });
   }
   return pages;
@@ -224,6 +222,19 @@ const shortTextPdf = async (pages: number, words: (pageNumber: number) => string
   const font = await doc.embedFont(StandardFonts.Helvetica);
   for (let number = 1; number <= pages; number += 1) {
     doc.addPage([960, 540]).drawText(words(number), { x: 60, y: 300, size: 32, font });
+  }
+  return doc.save();
+};
+
+/** Title slides with a small logo: a picture, but not one that covers the page. */
+const logoDeck = async (pages: number) => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const [logo] = await doc.embedPdf(await PDFDocument.load(scanned()), [0]);
+  for (let number = 1; number <= pages; number += 1) {
+    const page = doc.addPage([960, 540]);
+    page.drawPage(logo, { x: 860, y: 440, width: 70, height: 80 });
+    page.drawText(`Q${number} results`, { x: 60, y: 300, size: 32, font });
   }
   return doc.save();
 };
@@ -243,16 +254,19 @@ test('Normal PDF on a scan with page numbers offers OCR; text PDFs, short notes 
   assert.equal(mostPagesLookScanned(await pagesRead(await textPdf(6, true))), false, 'a text PDF with a blank first page');
   assert.equal(mostPagesLookScanned(await pagesRead(await shortTextPdf(1, () => 'Back at 3 pm. Keys are on the desk.'))), false, 'a one-page note');
   assert.equal(mostPagesLookScanned(await pagesRead(await shortTextPdf(8, (n) => `Q${(n % 4) + 1} results`))), false, 'a deck of title slides');
+  assert.equal(mostPagesLookScanned(await pagesRead(await logoDeck(6))), false, 'title slides with a small logo');
   assert.equal(mostPagesLookScanned([]), false);
+  assert.deepEqual(spreadSample([1, 2, 3], 10), [1, 2, 3]);
+  assert.deepEqual(spreadSample(Array.from({ length: 500 }, (_, index) => index), 10), [0, 55, 111, 166, 222, 277, 333, 388, 444, 499], 'at most 10 pages are looked at, spread through the PDF');
 
-  // The app looks for pictures with the same drawing operations as above.
+  // The app measures a page's pictures with the same function, and lets the decoded pictures go.
   const browser = read('services/pdfBrowser.ts');
-  assert.match(browser, /const PICTURE_OPS = new Set\(\[\s*pdfjs\.OPS\.paintImageXObject,\s*pdfjs\.OPS\.paintImageXObjectRepeat,\s*pdfjs\.OPS\.paintInlineImageXObject,\s*pdfjs\.OPS\.paintInlineImageXObjectGroup,\s*\]\);/);
-  assert.match(browser, /export const pageHasPicture = async \(pdfDoc: any, pageIndex: number\): Promise<boolean> => \{\s*const \{ fnArray \} = await \(await pdfDoc\.getPage\(pageIndex \+ 1\)\)\.getOperatorList\(\);\s*return fnArray\.some\(\(fn: number\) => PICTURE_OPS\.has\(fn\)\);/);
+  assert.match(browser, /return pictureShareOfPage\(fnArray, argsArray, pdfjs\.OPS, page\.view\) >= PAGE_SIZED_PICTURE;\s*\} finally \{\s*page\.cleanup\(\);/);
 
   const source = read('components/Tools/OCRPDF.tsx');
-  // Only pages with almost no words are looked at for a picture.
-  assert.match(source, /const stampedScan = nearlyWordless\(words\) && await pageHasPicture\(pdfDoc, pageIndex\)\.catch\(\(\) => false\);/);
+  // Up to 10 nearly wordless pages are looked at, and only when the PDF has some words.
+  assert.match(source, /if \(nearlyWordlessPages\.length > 0 && nextResults\.some\(\(page\) => wordsOf\(page\) !== ''\)\) \{\s*const sample = spreadSample\(nearlyWordlessPages, 10\);/);
+  assert.match(source, /for \(const page of nextResults\) page\.stampedScan = scanLike && nearlyWordless\(wordsOf\(page\)\);/);
   assert.match(source, /const offerOcr = mode === 'text-layer' && pageResults\.some\(\(page\) => page\.stampedScan !== undefined\)\s*&& mostPagesLookScanned\(pageResults\.map\(\(page\) => \(\{\s*text: pageHasExtractedText\(page\) \? page\.text : '',\s*picture: Boolean\(page\.stampedScan\),\s*\}\)\)\);/);
   // The same notice and button as for a scan with no words; the words found stay below it.
   assert.match(source, /\{pageResults\.length > 0 && \(offerOcr \|\| !hasExtractedText\) && \(/);

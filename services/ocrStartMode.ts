@@ -32,12 +32,65 @@ const pageCharacters = (items: ReadonlyArray<{ str?: unknown }>) => items.reduce
 /** Fewer words than a page of text carries: at most a stamp, a title or a line. */
 export const nearlyWordless = (text: string) => textCharacters(text) < WORDED_PAGE_CHARACTERS;
 
+/** PDF.js's drawing operation ids this file reads (`pdfjs.OPS`), passed in so it needs no PDF.js. */
+export interface DrawingOps {
+  save: number; restore: number; transform: number;
+  paintFormXObjectBegin: number; paintFormXObjectEnd: number;
+  paintImageXObject: number; paintImageXObjectRepeat: number;
+  paintInlineImageXObject: number; paintInlineImageXObjectGroup: number;
+  paintImageMaskXObject: number; paintImageMaskXObjectGroup: number; paintImageMaskXObjectRepeat: number;
+}
+
+/** A scanned page's picture covers the page: at least half of it. A logo or a photo in a slide does not. */
+export const PAGE_SIZED_PICTURE = 0.5;
+
 /**
- * Whether at least half the pages read as "Normal PDF" look like a stamped scan: a picture with at
- * most a line of words on it (page numbers, a Bates number, a fax header). Those words are all
- * Normal PDF finds, so Extract Text offers OCR as it does for a scan with no words at all. A short
- * page without a picture (a one-page note, a slide with a title) is not a scan, so it never asks.
- * `text` is a page's words ('' for none); `picture` whether the page draws an image.
+ * How much of the page its pictures cover (0 to 1), from the page's operator list. A picture is
+ * drawn into a unit square under the current transform, so its area is that transform's
+ * determinant; the transform's other parts do not change the area. One-bit scans (CCITT, JBIG2)
+ * are image masks and count too. A repeated or grouped picture counts once.
+ */
+export const pictureShareOfPage = (
+  fnArray: ArrayLike<number>,
+  argsArray: ArrayLike<unknown>,
+  ops: DrawingOps,
+  view: readonly number[],
+): number => {
+  const pictures = new Set([
+    ops.paintImageXObject, ops.paintImageXObjectRepeat, ops.paintInlineImageXObject, ops.paintInlineImageXObjectGroup,
+    ops.paintImageMaskXObject, ops.paintImageMaskXObjectGroup, ops.paintImageMaskXObjectRepeat,
+  ]);
+  const determinant = (m: unknown) => (Array.isArray(m) && m.length >= 4 ? m[0] * m[3] - m[1] * m[2] : 1);
+  let scale = 1;
+  const saved: number[] = [];
+  let area = 0;
+  for (let index = 0; index < fnArray.length; index += 1) {
+    const fn = fnArray[index];
+    const args = argsArray[index] as unknown[] | null;
+    if (fn === ops.save) saved.push(scale);
+    else if (fn === ops.restore) scale = saved.pop() ?? scale;
+    else if (fn === ops.transform) scale *= determinant(args);
+    else if (fn === ops.paintFormXObjectBegin) { saved.push(scale); scale *= determinant(args?.[0]); }
+    else if (fn === ops.paintFormXObjectEnd) scale = saved.pop() ?? scale;
+    else if (pictures.has(fn)) area += Math.abs(scale);
+  }
+  const pageArea = Math.abs((view[2] - view[0]) * (view[3] - view[1]));
+  return pageArea > 0 ? Math.min(1, area / pageArea) : 0;
+};
+
+/** Up to `most` items spread evenly through `items`, first and last included. */
+export const spreadSample = <T>(items: readonly T[], most: number): T[] => {
+  if (items.length <= most) return [...items];
+  return Array.from({ length: most }, (_, index) => items[Math.round((index * (items.length - 1)) / (most - 1))]);
+};
+
+/**
+ * Whether at least half the pages read as "Normal PDF" look like a stamped scan: a page-sized
+ * picture with at most a line of words on it (page numbers, a Bates number, a fax header). Those
+ * words are all Normal PDF finds, so Extract Text offers OCR as it does for a scan with no words at
+ * all. A short page without a page-sized picture (a one-page note, a slide with a title or a logo)
+ * is not a scan, so it never asks. `text` is a page's words ('' for none); `picture` whether the
+ * page is covered by a picture.
  */
 export const mostPagesLookScanned = (pages: ReadonlyArray<{ text: string; picture: boolean }>): boolean => {
   if (pages.length === 0) return false;

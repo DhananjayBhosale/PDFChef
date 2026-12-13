@@ -47,6 +47,8 @@ const read = async (file) => {
   page.setDefaultTimeout(60_000);
   try {
     await page.goto(`${origin}/ocr`, { waitUntil: 'domcontentloaded' });
+    // Normal PDF, chosen here: a remembered "Scanned pages" would read with OCR and check nothing.
+    await page.getByRole('radio', { name: 'Normal PDF', exact: true }).first().click();
     await page.locator('input[type=file]').first().setInputFiles(file);
     await page.getByText(/^Showing \d+ pages?\.$/).first().waitFor();
     const offer = await page.getByRole('button', { name: 'Use OCR on this PDF', exact: true }).isVisible();

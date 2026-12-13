@@ -21,7 +21,7 @@ import { EnterCloses } from '../Tool/Popover';
 import { SelectablePagePreview, type SelectableTextLine } from '../UI/SelectablePagePreview';
 import { usePagePreview } from '../Tool/PagePeek';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, pageHasPicture, renderPageAsImage } from '../../services/pdfLazy';
+import { getPageSelectableTextLines, loadPDFDocument, loadProtectedPDFDocument, pageIsPicture, renderPageAsImage } from '../../services/pdfLazy';
 import { exportCanvasScale, getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile, revokeObjectUrl } from '../../services/pdfShared';
 import { textFromSelectionTargets } from '../../services/pdfToolResults';
@@ -32,7 +32,7 @@ import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
-import { modeForNewFile, mostPagesLookScanned, nearlyWordless, type ExtractionMode } from '../../services/ocrStartMode.ts';
+import { modeForNewFile, mostPagesLookScanned, nearlyWordless, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 /**
  * Written by a page that found nothing. It is a placeholder for the on-screen preview only and
@@ -56,7 +56,7 @@ interface OCRPageResult {
   previewHeight: number;
   /** The page's picture is drawn only once its card is on screen (Normal PDF). */
   previewPending?: boolean;
-  /** Normal PDF only: the page draws a picture and carries at most a line of words. */
+  /** Normal PDF only: the page carries at most a line of words, on a scan-like PDF (a page-sized picture). */
   stampedScan?: boolean;
   selectionLines: SelectableTextLine[];
 }
@@ -332,14 +332,10 @@ export const OCRPDF: React.FC = () => {
         // From the builder's own words: they carry the page's reading turn, so a page turned with
         // /Rotate is read along its lines (the selection lines keep only the on-screen boxes).
         const pageText = textFromSelectionTargets(textLines) || NO_TEXT_LAYER_PLACEHOLDER;
-        const words = pageText === NO_TEXT_LAYER_PLACEHOLDER ? '' : pageText;
-        // Only a page with almost no words is looked at for a picture: a scan with a stamp on it.
-        const stampedScan = nearlyWordless(words) && await pageHasPicture(pdfDoc, pageIndex).catch(() => false);
 
         nextResults.push({
           pageNumber: pageIndex + 1,
           text: pageText,
-          stampedScan,
           previewUrl: null,
           previewWidth: size.width,
           previewHeight: size.height,
@@ -347,6 +343,23 @@ export const OCRPDF: React.FC = () => {
           selectionLines,
         });
       }
+
+      // A scan stamped with page numbers: some words, but at most a line on most pages. Up to 10 of
+      // the nearly wordless pages are looked at for a page-sized picture, and their answer stands for
+      // the rest. A PDF with no words at all already gets the scan notice, so it is not looked at.
+      const wordsOf = (page: OCRPageResult) => (page.text === NO_TEXT_LAYER_PLACEHOLDER ? '' : page.text);
+      const nearlyWordlessPages = nextResults.filter((page) => nearlyWordless(wordsOf(page)));
+      let scanLike = false;
+      if (nearlyWordlessPages.length > 0 && nextResults.some((page) => wordsOf(page) !== '')) {
+        const sample = spreadSample(nearlyWordlessPages, 10);
+        let pictured = 0;
+        for (const page of sample) {
+          if (await pageIsPicture(pdfDoc, page.pageNumber - 1).catch(() => false)) pictured += 1;
+          if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+        }
+        scanLike = pictured * 2 >= sample.length;
+      }
+      for (const page of nextResults) page.stampedScan = scanLike && nearlyWordless(wordsOf(page));
     } catch (error) {
       revokePageResults(nextResults);
       throw error;
