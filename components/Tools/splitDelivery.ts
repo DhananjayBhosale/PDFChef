@@ -70,6 +70,22 @@ interface SplitOutput {
   isArchive: boolean;
 }
 
+/**
+ * The parts to save as separate PDFs instead of a ZIP that is too big to keep (owner, 14 Dec 2026:
+ * "yes, separate PDFs"), or null. Only when the ZIP is over the platform's limit (Android: 256 MB)
+ * and every part fits it on its own; a ZIP that fits stays the result, and a part over the limit
+ * keeps today's refusal (`splitSizeRefusal`). The split hands its parts over for this
+ * (`keepParts` set to the limit), so they need not be read back out of the ZIP.
+ */
+export const oversizedZipParts = <Part extends { blob: { size: number } }>(
+  result: SplitOutput & { parts?: readonly Part[] },
+  maximumBytes: number | undefined,
+): readonly Part[] | null => {
+  if (maximumBytes === undefined || !result.isArchive || result.blob.size <= maximumBytes) return null;
+  if (!result.parts?.length || result.parts.some((part) => part.blob.size > maximumBytes)) return null;
+  return result.parts;
+};
+
 const megabytes = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
 
 /**

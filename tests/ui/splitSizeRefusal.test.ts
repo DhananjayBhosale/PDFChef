@@ -61,7 +61,8 @@ test('a split that fits, or a platform with no limit (iPhone, web), is not refus
 test('Split checks before delivering, against the limit the Android delivery enforces', () => {
   const screen = read('components/Tools/SplitPDF.tsx');
   const deliver = screen.slice(screen.indexOf('const deliverSplitResult'), screen.indexOf('const reportFailure'));
-  assert.match(deliver, /const refusal = splitSizeRefusal\(result, platform\.capabilities\.maximumOutputBytes\);\s*if \(refusal\) throw refusal;/);
+  assert.match(deliver, /const maximumBytes = platform\.capabilities\.maximumOutputBytes;/);
+  assert.match(deliver, /const refusal = splitSizeRefusal\(result, maximumBytes\);\s*if \(refusal\) throw refusal;/);
   assert.ok(deliver.indexOf('splitSizeRefusal') < deliver.indexOf('downloadBlob('), 'before the generic refusal in downloadBlob');
   // The capability Split reads is the same number the delivery handler and the native writer refuse at.
   const android = read('services/platform/android/androidWorkspacePlatform.ts');
