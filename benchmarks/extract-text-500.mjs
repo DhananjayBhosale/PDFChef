@@ -71,8 +71,10 @@ const memorySampler = (pids) => {
 
 const results = [];
 for (let run = 1; run <= runs; run += 1) {
-  const browser = await chromium.launch();
-  const pid = browser.process()?.pid;
+  // Started as a server so its process id is known: memory is that process and its children.
+  const server = await chromium.launchServer();
+  const pid = server.process().pid;
+  const browser = await chromium.connect(server.wsEndpoint());
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
   await context.addInitScript(() => {
     localStorage.setItem('pdfchef.locale.v1', 'en-US');
@@ -113,6 +115,7 @@ for (let run = 1; run <= runs; run += 1) {
   console.log(JSON.stringify(result));
   results.push(result);
   await browser.close();
+  await server.close();
 }
 const median = (key) => results.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(results.length / 2)];
 console.log(`median: done ${median('doneMs')} ms, peak ${median('peakMb')} MB (${median('peakOverIdleMb')} MB over idle), ${median('pictures')} page pictures drawn`);
