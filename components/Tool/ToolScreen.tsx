@@ -266,32 +266,42 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
       || Boolean((nextLocation.state as { leavesWork?: boolean } | null)?.leavesWork);
     return asks && wouldLose();
   }, [wouldLose]));
+  // The sheet shows the handoff question (it closes with its navigation, or gives way to the next).
+  const handoffShown = useRef(false);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    const leave = () => { leaving.current = true; blocker.proceed(); };
-    const stay = () => blocker.reset();
+    const leave = () => { handoffShown.current = false; leaving.current = true; blocker.proceed(); };
+    const stay = () => { handoffShown.current = false; blocker.reset(); };
     if (blockedHandoff.current) {
+      handoffShown.current = true;
       askDiscard(leave, stay, { title: t('tool.handoff.title'), confirmLabel: t('output-center.open.pdf.5b1034') });
       return;
     }
+    if (handoffShown.current) { handoffShown.current = false; closePrompt(); }
     const guard = activeLeaveGuard();
     if (guard?.ask) guard.ask(leave, stay);
     else askDiscard(leave, stay);
-  }, [askDiscard, blocker]);
-  // The handoff question lasts only while its navigation is held and the job runs. A job that
-  // ends while it is open leaves nothing to stop: the new PDF opens, as it does on an idle screen.
+  }, [askDiscard, blocker, closePrompt]);
+  // The handoff question lasts only while its navigation is held and the job runs. When the job
+  // ends while it is open, there is no job left to stop: the navigation goes on as it would from a
+  // screen with nothing running, through the tool's own question when its guard holds unsaved
+  // work (a failed save in Edit PDF keeps the edits), otherwise straight to the new PDF.
   useEffect(() => {
     if (blocker.state !== 'blocked') {
-      if (blockedHandoff.current) { blockedHandoff.current = false; closePrompt(); }
+      if (handoffShown.current) { handoffShown.current = false; closePrompt(); }
       return;
     }
-    if (blockedHandoff.current && !running) {
-      blockedHandoff.current = false;
-      closePrompt();
-      leaving.current = true;
-      blocker.proceed();
-    }
-  }, [blocker, closePrompt, running]);
+    if (!handoffShown.current || running) return;
+    handoffShown.current = false;
+    blockedHandoff.current = false;
+    closePrompt();
+    const leave = () => { leaving.current = true; blocker.proceed(); };
+    if (!leaveGuarded()) { leave(); return; }
+    const stay = () => blocker.reset();
+    const guard = activeLeaveGuard();
+    if (guard?.ask) guard.ask(leave, stay);
+    else askDiscard(leave, stay);
+  }, [askDiscard, blocker, closePrompt, running]);
 
   return { askLeave, sheet: leavePrompt.sheet };
 };

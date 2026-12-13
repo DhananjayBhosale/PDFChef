@@ -80,8 +80,12 @@ test('the screen\'s one blocker asks the handoff question first, in the one shee
   // One sheet: the handoff gets its own words; a later question replaces it.
   assert.equal(screen.match(/useDiscardPrompt\(/g)?.length, 1);
   assert.match(blocker, /askDiscard\(leave, stay, \{ title: t\('tool\.handoff\.title'\), confirmLabel: t\('output-center\.open\.pdf\.5b1034'\) \}\);/);
-  // The question goes with its navigation, and a job that ends while it is open lets the PDF open.
-  assert.match(blocker, /if \(blockedHandoff\.current && !running\) \{\s*blockedHandoff\.current = false;\s*closePrompt\(\);\s*leaving\.current = true;\s*blocker\.proceed\(\);/);
+  // The question goes with its navigation, and gives way to a later navigation's question.
+  assert.match(blocker, /if \(blocker\.state !== 'blocked'\) \{\s*if \(handoffShown\.current\) \{ handoffShown\.current = false; closePrompt\(\); \}/);
+  assert.match(blocker, /if \(handoffShown\.current\) \{ handoffShown\.current = false; closePrompt\(\); \}\s*const guard = activeLeaveGuard\(\);/);
+  // A job that ends while it is open: on to the new PDF, unless the tool's own guard holds unsaved
+  // work (a failed save keeps Edit PDF's edits), which then asks its own question.
+  assert.match(blocker, /if \(!handoffShown\.current \|\| running\) return;[\s\S]*?if \(!leaveGuarded\(\)\) \{ leave\(\); return; \}[\s\S]*?if \(guard\?\.ask\) guard\.ask\(leave, stay\);/);
   // Running: the progress line, or `running` for tools that draw none.
   assert.match(screen, /const leaveGuard = useScreenLeaveGuard\(holdsWork, Boolean\(progress\) \|\| Boolean\(running\)\);/);
   for (const tool of ['ComparePDF', 'MakeFillable', 'SignPDF', 'EditPDF']) {
