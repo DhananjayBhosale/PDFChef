@@ -1,5 +1,5 @@
 import { formatBytes, toolOutputName, splitFilename } from '../UI/format';
-import { localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { localizeError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { t, formatNumber } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -468,7 +468,7 @@ export const PDFToImage: React.FC = () => {
       await saveResult(content, toolOutputName('images', file.name, 'zip'));
     } catch (error) {
       console.error(error);
-      setStatus({ isProcessing: false, progress: 0, message: '', error: t("pdfto-image.embedded.image.export.failed.e49cf7") });
+      setStatus({ isProcessing: false, progress: 0, message: '', error: pdfFailureMessage(error, t("pdfto-image.embedded.image.export.failed.e49cf7")) });
     }
   };
 

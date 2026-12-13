@@ -1469,7 +1469,7 @@ export const ExtractImagesPDF: React.FC = () => {
       });
     } catch (error) {
       console.error(error);
-      setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.the.pictures.could.not.be.put.into.d67287") });
+      setStatus({ ...idleStatus(), error: pdfFailureMessage(error, t("pdf-advanced-tools.the.pictures.could.not.be.put.into.d67287")) });
     }
   };
 
