@@ -117,11 +117,12 @@ test('progress names the part being written; Cancel leaves the rest', async () =
 test('the line says what was saved and where; a failure is said without a "try again" that would save twice', () => {
   const line = named('oversizedSplitLine');
   const all = { saved: 6, count: 6, where: 'downloads' as const, keptInRecent: 0, cancelled: false };
-  assert.deepEqual(line(all, 267 * MB - 100, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Download/PDF Chef.' });
-  assert.deepEqual(line({ ...all, where: 'recent' }, 267 * MB, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Recent.' });
-  assert.deepEqual(line(all, 267 * MB, undefined), { message: '6 files saved' }, 'no folder name: never "saved in ."');
-  assert.deepEqual(line({ ...all, saved: 4, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), { error: '4 of 6 PDFs were saved in Download/PDF Chef. The rest were not saved.' });
-  assert.deepEqual(line({ ...all, saved: 2, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: '2 of 6 PDFs were saved in Download/PDF Chef. The rest were not saved.' });
+  assert.deepEqual(line(all, 267 * MB - 100, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Download/PDF Chef.', lasting: true });
+  assert.deepEqual(line({ ...all, where: 'recent' }, 267 * MB, 'Download/PDF Chef'), { message: 'These parts came to 267 MB, too big for one ZIP, so 6 separate PDFs were saved in Recent.', lasting: true });
+  assert.deepEqual(line(all, 267 * MB, undefined), { message: '6 files saved', lasting: true }, 'no folder name: never "saved in ."');
+  assert.deepEqual(line({ ...all, saved: 4, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), { error: 'Saved 4 of 6 PDFs in Download/PDF Chef. The rest were not saved.' });
+  // A Cancel part way: said as the error, which stays (a toast would vanish after 3.5 s).
+  assert.deepEqual(line({ ...all, saved: 2, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { error: 'Saved 2 of 6 PDFs in Download/PDF Chef. The rest were not saved.' });
   assert.deepEqual(line({ ...all, saved: 0, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: 'Split cancelled.' });
   // Nothing saved: the cause itself (a full disk), as the split's error.
   assert.throws(() => line({ ...all, saved: 0, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), /disk full/);
@@ -152,6 +153,10 @@ test('Split saves the parts of a ZIP too big to keep before refusing it, and sto
   assert.match(save, /settings: getWorkspaceSettings\(\),/);
   assert.match(save, /if \(outcome\.keptInRecent > 0\) announceRecordsChanged\(\);/);
   assert.match(save, /oversizedSplitLine\(outcome, zipBytes, platform\.capabilities\.exportFolder\)/);
+  // The line stays on the screen until the next run or file: no result strip follows to hold it.
+  assert.match(screen, /if \('lasting' in outcome && outcome\.lasting\) setSavedLine\(outcome\.message\);/);
+  assert.match(screen, /useEffect\(\(\) => \{ setSavedLine\(null\); \}, \[file\?\.id\]\);/);
+  assert.match(screen, /<Notice role="status">\{savedLine\}<\/Notice>/);
   // The parts are named as "Save N files separately" names them.
   assert.match(save, /separatePartName\(zipName, part\.name\)/);
 });

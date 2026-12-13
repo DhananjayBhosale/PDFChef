@@ -78,6 +78,10 @@ export const SplitPDF: React.FC = () => {
   const separateSavePath = useMemo(() => separatePath(platform), [platform]);
   const deliveryRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  // What a split too big for one ZIP saved, and where: it stays until the next run or file, as no
+  // result strip holds it (owner, 14 Dec 2026).
+  const [savedLine, setSavedLine] = useState<string | null>(null);
+  useEffect(() => { setSavedLine(null); }, [file?.id]);
   const [activeJob, setActiveJob] = useState<ActiveJob>(null);
   const [loadingPreviews, setLoadingPreviews] = useState(false);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
@@ -314,7 +318,7 @@ export const SplitPDF: React.FC = () => {
   };
 
   /** Delivers the split; resolves with the line that says what happened. */
-  const deliverSplitResult = async (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder: FileSystemDirectoryHandle | undefined, controller: AbortController): Promise<{ message: string } | { error: string }> => {
+  const deliverSplitResult = async (result: SplitResult, sourceFile: PDFFile, separately: boolean, folder: FileSystemDirectoryHandle | undefined, controller: AbortController): Promise<{ message: string; lasting?: boolean } | { error: string }> => {
     const maximumBytes = platform.capabilities.maximumOutputBytes;
     const oversized = oversizedZipParts(result, maximumBytes);
     if (oversized) return saveOversizedSplit([...oversized], result.blob.size, sourceFile, controller);
@@ -384,6 +388,7 @@ export const SplitPDF: React.FC = () => {
     const keepParts = separately || (platform.capabilities.maximumOutputBytes ?? false);
     const controller = new AbortController();
     let delivering = false;
+    setSavedLine(null);
     activeJobControllerRef.current = controller;
     setActiveJob('split');
     setStatus({
@@ -437,6 +442,7 @@ export const SplitPDF: React.FC = () => {
       setStatus('error' in outcome
         ? { isProcessing: false, progress: 0, message: '', error: outcome.error }
         : { isProcessing: false, progress: 100, message: outcome.message });
+      if ('lasting' in outcome && outcome.lasting) setSavedLine(outcome.message);
     } catch (error) {
       if (activeJobControllerRef.current !== controller) return;
       // Once its parts are being saved, a split's outcome is what was saved, not "cancelled".
@@ -751,10 +757,13 @@ export const SplitPDF: React.FC = () => {
     : '';
   // Today's caution stays on the screen while Max file size is on (M-10), under the choice.
   const caution = <Notice tone="caution" id={deliveryChoice ? undefined : noticeId}>{t("split-pdf.if.one.page.is.larger.than.the.098718")}</Notice>;
-  const notice = editorLine
+  const settingsNotice = editorLine
     ?? (splitMode === 'maximumSize'
       ? (deliveryChoice ? <>{deliveryChoice}{caution}</> : caution)
       : deliveryChoice || (outcome ? <Notice id={noticeId}>{outcome}</Notice> : null));
+  const notice = savedLine && !editorLine
+    ? <><Notice role="status">{savedLine}</Notice>{settingsNotice}</>
+    : settingsNotice;
 
   const chips = (
     <>

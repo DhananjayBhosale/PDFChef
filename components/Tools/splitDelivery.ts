@@ -171,6 +171,7 @@ export const saveOversizedSplitParts = async (options: OversizedSaveOptions): Pr
       } catch (error) {
         // Written to Downloads, the part is saved; only kept in Recent, it is not.
         if (!exporting) { outcome.error ??= error; continue; }
+        console.warn('A split part was saved but could not be kept in Recent.', error);
       }
     }
     outcome.saved += 1;
@@ -179,14 +180,15 @@ export const saveOversizedSplitParts = async (options: OversizedSaveOptions): Pr
 };
 
 /**
- * The line after the parts were saved: what was saved and where. A failure throws (shown as the
- * split's error); a Cancel says how many were saved before it.
+ * The line after the parts were saved: what was saved and where. It stays on the screen
+ * (`lasting`), since no result strip follows to hold it. Some parts not saved, after a failure or
+ * a Cancel, is said as the split's error, which also stays; nothing saved throws the cause.
  */
-export const oversizedSplitLine = (outcome: OversizedSaveOutcome, zipBytes: number, exportFolder: string | undefined): { message: string } | { error: string } => {
+export const oversizedSplitLine = (outcome: OversizedSaveOutcome, zipBytes: number, exportFolder: string | undefined): { message: string; lasting?: boolean } | { error: string } => {
   const { saved, count } = outcome;
   const folder = outcome.where === 'recent' ? t('app-shell.recent.690dbe') : exportFolder;
   if (saved === count) {
-    return { message: folder ? t('split.tooLarge.savedSeparately', { count, v0: megabytes(zipBytes), folder }) : t('output.separate.saved', { count }) };
+    return { message: folder ? t('split.tooLarge.savedSeparately', { count, v0: megabytes(zipBytes), folder }) : t('output.separate.saved', { count }), lasting: true };
   }
   if (saved === 0) {
     if (outcome.cancelled) return { message: t('split-pdf.split.cancelled.14898b') };
@@ -195,5 +197,5 @@ export const oversizedSplitLine = (outcome: OversizedSaveOutcome, zipBytes: numb
   }
   // No ZIP and no kept result: a retry would save every part again, so no "try again" here.
   const line = folder ? t('split.tooLarge.savedSome', { saved, count, folder }) : t('output.separate.saved', { count: saved });
-  return outcome.cancelled ? { message: line } : { error: line };
+  return { error: line };
 };
