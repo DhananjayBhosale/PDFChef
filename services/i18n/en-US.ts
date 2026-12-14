@@ -1188,7 +1188,7 @@ export default {
   "split-pdf.processing.your.pdf.b14adc": "Processing your PDF",
   "split-pdf.cancelling.7b2613": "Cancelling...",
   "split-pdf.cancel.19766e": "Cancel",
-  "split-pdf.save.the.split.files.33c422": "Save the split files",
+  "split-pdf.save.the.split.files.33c422": "Split PDF",
   "split-pdf.save.the.pdf": "Save the PDF",
   "verify-signatures.appOnly": "Checking signatures works in the PDF Chef app for Android and iPhone.",
   "split-pdf.pages.to.include.225127": "Pages to include",
