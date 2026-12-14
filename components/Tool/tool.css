@@ -2011,7 +2011,8 @@
 /* Positioned for the photo's eye (fable-2 item 2). */
 .tk-mtile-page { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: var(--surface-sunken); }
 .tk-mtile-page img { display: block; width: 100%; height: 100%; padding: 8px; object-fit: contain; }
-.tk-mtile .tk-tile-label { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+/* Make PDF's page and size line is a detail, so it uses the UI sans footnote style like file lines elsewhere (ui14 PDF-F-079). */
+.tk-mtile .tk-tile-label { overflow: hidden; font-family: var(--font-ui); font-weight: 400; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .tk-mtile-name { display: block; overflow: hidden; padding: 6px 8px 0; font-size: 0.8125rem; font-weight: 600; text-align: center; white-space: nowrap; text-overflow: ellipsis; color: var(--text-primary); }
 .tk-makepdf-namefield { flex: 0 1 24rem; }
 .tk-makepdf-namefield .tk-field { flex: 1 1 auto; }
