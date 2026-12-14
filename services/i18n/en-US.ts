@@ -436,7 +436,7 @@ export default {
   "batch-pdf.watermark.text.9429e8": "Watermark text",
   "batch-pdf.canceling.7d0901": "Canceling…",
   "batch-pdf.cancel.batch.db540a": "Cancel batch",
-  "batch-pdf.ordered.queue.0d6495": "Ordered queue",
+  "batch-pdf.ordered.queue.0d6495": "Files",
   "batch-pdf.remove.9fc927": "Remove {v0}",
   "batch-pdf.move.up.6cabe2": "Move {v0} up",
   "batch-pdf.move.up.c66feb": "Move up",
