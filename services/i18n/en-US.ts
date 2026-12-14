@@ -2196,7 +2196,7 @@ export default {
   "error.pdfNotPdfNamed": "{v0} is not a PDF. Remove it.",
   "error.pdfUnreadableNamed": "{v0} could not be read. Remove it, or try Repair PDF.",
   "android-incoming-pdf-handler.this.pdf.is.too.large.to.open.080096": "This PDF is too large to open here. The limit is 256 MB.",
-  "android-incoming-pdf-handler.this.file.could.not.be.opened.bf6e8b": "This file could not be opened.",
+  "android-incoming-pdf-handler.this.file.could.not.be.opened.bf6e8b": "That file could not be opened. Try sharing it again.",
   "compareReport.title": "PDF Chef Compare Summary",
   "compareReport.generated": "Generated: {v0}",
   "compareReport.file": "File {v0}: {v1}",
