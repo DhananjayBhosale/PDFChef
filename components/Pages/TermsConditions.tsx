@@ -36,7 +36,7 @@ export const TermsConditions: React.FC = () => {
           </div>
         </header>
 
-        <div className="space-y-6 px-4 py-6 leading-7 sm:space-y-8 sm:px-8 sm:py-10">
+        <div className="space-y-6 px-4 py-6 leading-7 [overflow-wrap:anywhere] sm:space-y-8 sm:px-8 sm:py-10">
           <Section title={t("terms-conditions.1.acceptance.of.terms.5cf3cf")}>
             <p>{t("terms-conditions.these.terms.and.conditions.apply.to.your.0c1773")}</p>
           </Section>

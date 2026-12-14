@@ -46,7 +46,7 @@ export const PrivacyPolicy: React.FC = () => {
           </div>
         </div>
 
-        <div className="space-y-6 px-4 py-6 leading-7 sm:space-y-8 sm:px-8 sm:py-10">
+        <div className="space-y-6 px-4 py-6 leading-7 [overflow-wrap:anywhere] sm:space-y-8 sm:px-8 sm:py-10">
           <Section title={t("privacy-policy.1.who.we.are.78bb62")}>
             <p>{t("privacy-policy.pdf.chef.is.provided.by.dhananjay.tech.cbfd48")}</p>
           </Section>
