@@ -2363,3 +2363,9 @@
 /* Make Fillable's and Sign's zoom pill at the largest text: only minus and plus, so the pill does not
    crowd the page; the percent and the reset come back at smaller sizes (ui14 PDF-F-138). */
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) :is(.tk-fill-zoom, .tk-sign-zoom) > :not(:first-child):not(:nth-child(3)) { display: none; }
+/* Sign at the largest text: the Document / Stamps switch stays on one row and the page pill stops
+   growing at 1.25x; stacked buttons keep their reading order (ui14 PDF-F-151). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-toolbar .chef-chip-strip { flex-wrap: nowrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-toolbar .chef-chip-strip > button { min-width: 0; font-size: min(0.875rem, 17.5px); }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-pagebar .tabular { font-size: min(0.75rem, 15px); }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:has(.tk-sign-toolbar) .tk-actions[data-stacked] { flex-direction: column; }
