@@ -720,7 +720,7 @@ export const ImageToPDF: React.FC = () => {
                         {addPagesControl('tk-btn', 18)}
                         <button type="button" onClick={addEmptyPage} className="tk-btn chef-pressable">
                            <Plus aria-hidden size={18}/>{t("image-to-pdf.blank.page.81bf3a")}</button>
-                        <button type="button" onClick={clearAll} disabled={addingImages} className="tk-btn tk-btn-danger chef-pressable">{t("image-to-pdf.clear.all.29a390")}</button>
+                        <button type="button" onClick={clearAll} disabled={addingImages} className="tk-change chef-pressable">{t("image-to-pdf.clear.all.29a390")}</button>
                      </div>
                      <span role="status" aria-live="polite" className="sr-only">{addingImages ? t("image-to-pdf.adding.images.8a4d34") : ''}</span>
                   </section>
