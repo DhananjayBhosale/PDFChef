@@ -1679,7 +1679,7 @@ export default {
   "edit-pdf.this.paragraph.cannot.be.changed.add.a.7395b4": "This paragraph {v0} cannot be changed. Add a text box over it instead.",
   "edit-pdf.paragraphs.cannot.be.changed.add.text.boxes.8c54bf": "{v0} paragraphs {v1} cannot be changed. Add text boxes over them instead.",
   "edit-pdf.this.pdf.is.password.protected.so.its.61949e": "This PDF is password-protected, so its text cannot be read for editing. Remove the password with the Unlock PDF tool first, then open the result here.",
-  "edit-pdf.this.file.could.not.be.read.as.bba069": "This file could not be read as a PDF. It may be damaged or incomplete; the Repair PDF tool can sometimes recover one.",
+  "edit-pdf.this.file.could.not.be.read.as.bba069": "This file is not a PDF. Choose another file, or try Repair PDF.",
   "edit-pdf.unable.to.open.this.pdf.9c2826": "Unable to open this PDF.",
   "edit-pdf.choose.a.png.or.jpeg.image.e86113": "Choose a PNG or JPEG image.",
   "edit-pdf.rotated.or.skewed.text.cannot.be.restyled.258b98": "rotated or skewed text cannot be restyled, because redrawing it would not follow its baseline",
