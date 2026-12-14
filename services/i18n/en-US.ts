@@ -1813,7 +1813,7 @@ export default {
   "reorder-pdf.reset.to.the.original.page.order.471087": "Reset to the original page order",
   "repair-pdf.choose.a.pdf.file.c2a7df": "Choose a PDF file.",
   "repair-pdf.this.pdf.could.not.be.repaired.if.d256c8": "This PDF could not be repaired. If it has a password, remove it with Unlock PDF first; otherwise the file is too damaged to fix here.",
-  "repair-pdf.first.page.preview.is.unavailable.but.you.652fb7": "First-page preview is unavailable, but you can still re-save this PDF.",
+  "repair-pdf.first.page.preview.is.unavailable.but.you.652fb7": "No preview, but you can still try to repair it.",
   "rotate-pdf.select.at.least.one.page.to.rotate.0729e0": "Select at least one page to rotate.",
   "rotate-pdf.all.rotation.changes.reset.6ccc9a": "All rotation changes reset.",
   "rotate-pdf.select.at.least.one.page.and.a.18a7e9": "Select at least one page and a rotation before exporting.",
