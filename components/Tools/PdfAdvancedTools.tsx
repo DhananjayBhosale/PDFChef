@@ -62,12 +62,14 @@ interface FileToolScreenProps {
   className?: string;
   /** The action is off for a file the tool already knows it cannot change (a locked file). */
   runDisabled?: boolean;
+  /** Offered on the progress line while a long job can be stopped (Extract images' scan). */
+  onCancel?: () => void;
 }
 
 /** The one-action file tools (plan 2.17): the file's first page, a statement, one notice line and the action. */
 const FileToolScreen: React.FC<FileToolScreenProps> = ({
   title, uploadLabel, statement, file, status, onFilesSelected, onReset, actionLabel, onAction, body, outcome, notice,
-  side, className, runDisabled,
+  side, className, runDisabled, onCancel,
 }) => {
   useI18n();
   const statusNotice = useStatusNotice(status);
@@ -116,6 +118,11 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
           label={status.message || t("pdf-advanced-tools.processing.on.this.device.83aab2")}
           percent={formatPercent(Math.max(0, Math.min(100, status.progress)))}
           value={status.progress}
+          cancel={onCancel ? (
+            <button type="button" onClick={onCancel} className="tk-btn chef-pressable">
+              {t("output-center.cancel.19766e")}
+            </button>
+          ) : undefined}
         />
       ) : undefined}
     />
@@ -1370,6 +1377,8 @@ export const ExtractImagesPDF: React.FC = () => {
   const [foundNone, setFoundNone] = useState(false);
   const imageOperationIdRef = useRef<string | null>(null);
   const imageGrantRef = useRef<JobAccessGrant | null>(null);
+  // The scan's own document, so Cancel can stop it mid-way (ui14 PDF-F-302).
+  const scanDocRef = useRef<{ destroy: () => Promise<void> } | null>(null);
   const { completeJob, runWithExportAccess } = useMonetization();
 
   useEffect(() => {
@@ -1386,6 +1395,8 @@ export const ExtractImagesPDF: React.FC = () => {
       // A document of its own (B-022): the shared one is also drawing the page preview, whose
       // cleanup drops page 1's decoded pictures while this scan still waits for them.
       const pdfDoc = await loadDisposablePDFDocument(selected.file);
+      if (imageOperationIdRef.current !== operationId) { await pdfDoc.destroy(); return; }
+      scanDocRef.current = pdfDoc;
       if (!pdfDoc.numPages) {
         await pdfDoc.destroy();
         setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
@@ -1396,11 +1407,17 @@ export const ExtractImagesPDF: React.FC = () => {
         extracted = await extractEmbeddedImagesFromPDF(pdfDoc, {
           file: selected.file,
           onProgress: (current, total) => {
+            if (imageOperationIdRef.current !== operationId) return;
             setStatus({ isProcessing: true, progress: Math.round((current / total) * 90), message: t("pdf-advanced-tools.scanning.page.of.0f093b", { v0: current, v1: total }) });
           },
         });
       } finally {
-        await pdfDoc.destroy();
+        if (scanDocRef.current === pdfDoc) scanDocRef.current = null;
+        await pdfDoc.destroy().catch(() => undefined);
+      }
+      if (imageOperationIdRef.current !== operationId) {
+        extracted.forEach((image) => URL.revokeObjectURL(image.objectUrl));
+        return;
       }
       setImages(extracted);
       const grant = await completeJob(operationId).catch(() => 'preview-only' as const);
@@ -1415,6 +1432,7 @@ export const ExtractImagesPDF: React.FC = () => {
           : t("pdf-advanced-tools.this.pdf.has.no.pictures.stored.in.fa5b86"),
       });
     } catch (error) {
+      if (imageOperationIdRef.current !== operationId) return;
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t("pdf-advanced-tools.the.pictures.could.not.be.saved.try.7b1ada") });
     }
@@ -1502,6 +1520,13 @@ export const ExtractImagesPDF: React.FC = () => {
       }}
       actionLabel={images.length > 0 ? t("pdf-advanced-tools.download.all.images.c7daa4") : t("pdf-advanced-tools.scan.images.fc2418")}
       onAction={images.length > 0 ? downloadAll : () => file && scanImages(file)}
+      onCancel={images.length === 0 ? () => {
+        imageOperationIdRef.current = null;
+        const doc = scanDocRef.current;
+        scanDocRef.current = null;
+        void doc?.destroy().catch(() => undefined);
+        setStatus(idleStatus());
+      } : undefined}
       outcome={images.length > 9 ? (
         <Notice>{t("pdf-advanced-tools.message.6e168770e3", { v0: images.length })}</Notice>
       ) : undefined}
