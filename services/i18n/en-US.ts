@@ -522,7 +522,7 @@ export default {
   "compress-pdf.compress.pdf.932c3c": "Compress PDF",
   "compress-pdf.choose.pdfs.to.compress.8399ff": "Choose PDFs to compress",
   "compress-pdf.already.as.small.as.it.gets.c4d3a1": "Already as small as it gets",
-  "compress-pdf.compressing.this.file.would.have.made.it.346a00": "Compressing this file would have made it bigger, so it was left alone. Your original is unchanged.",
+  "compress-pdf.compressing.this.file.would.have.made.it.346a00": "Your file was left unchanged.",
   "compress-pdf.to.make.it.smaller.turn.off.pages.4ef0d4": "To make it smaller, turn off “{v0}”. Pages then become pictures, and their text can’t be selected or searched.",
   "compress-pdf.discard.cdbc8d": " Discard",
   "compress-pdf.analysing.095f29": "Analyzing…",
