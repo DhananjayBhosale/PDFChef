@@ -30,7 +30,7 @@ import { useOpenedPdf, type OpenedPdfRouteState } from '../../hooks/useOpenedPdf
 import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { toolOutputName } from '../UI/format';
+import { formatBytes, toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
 import { modeForNewFile, mostPagesLookScanned, nearlyWordless, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
@@ -717,7 +717,9 @@ export const OCRPDF: React.FC = () => {
     : '';
 
   const title = t("ocrpdf.extract.text.9ab592");
-  const modeLabel = mode === 'ocr' ? t("ocrpdf.scanned.pages.5e7ba2") : t("ocrpdf.normal.pdf.d68bc0");
+  // The file line has the same meta as Repair: page count (once read) · size. The reading mode is in
+  // the sentence only (ui14 PDF-F-254).
+  const fileMeta = <>{resultMeta && <>{t('format.pageCount', { count: resultMeta.totalPages })} · </>}{formatBytes(file?.size ?? 0)}</>;
 
   if (!file) {
     const modeText = mode === 'ocr' ? t('sentence.ocr.mode.scanned') : t('sentence.ocr.mode.normal');
@@ -984,7 +986,7 @@ export const OCRPDF: React.FC = () => {
   return (
     <ToolScreen
       title={title}
-      file={{ name: file.name, meta: modeLabel }}
+      file={{ name: file.name, meta: fileMeta }}
       change={(
         // While the text is read, Cancel is on the progress line only (U13); the header control
         // waits, as in the other tools.
