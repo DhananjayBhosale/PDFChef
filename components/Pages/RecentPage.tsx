@@ -1089,7 +1089,8 @@ export const RecentPage: React.FC = () => {
 
         {!platform.capabilities.durableDocuments && state.status === 'ready' && records.length > 0 && !selectionMode && (
           <div className="mb-3">
-            <StatusLine tone="caution" icon={<AlertTriangle size={15} />}>{t("recent-page.results.are.kept.in.browser.storage.save.22ee8b")}</StatusLine>
+            {/* Always on, so a quiet grey note, not a warning (ui14 PDF-F-024). */}
+            <StatusLine tone="info">{t("recent-page.results.are.kept.in.browser.storage.save.22ee8b")}</StatusLine>
           </div>
         )}
 

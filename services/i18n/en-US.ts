@@ -151,7 +151,7 @@ export default {
   "recent-page.clear.selection.cea4d2": "Clear selection",
   "recent-page.select.all.1fc9a3": "Select all",
   "recent-page.delete.selected.d2ab5d": "Delete selected",
-  "recent-page.results.are.kept.in.browser.storage.save.22ee8b": "Results are kept in browser storage. Save anything you need to keep.",
+  "recent-page.results.are.kept.in.browser.storage.save.22ee8b": "Kept in this browser only. Save what you need.",
   "recent-page.loading.recent.results.989937": "Loading recent results",
   "recent-page.try.again.d8b839": "Try again",
   "recent-page.no.files.yet.cb922b": "No files yet",
