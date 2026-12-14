@@ -1079,7 +1079,7 @@ export default {
   "repair-pdf.repair.pdf.43faa0": "Repair PDF",
   "repair-pdf.choose.a.pdf.to.re.save.02a5c9": "Choose a PDF to repair",
   "repair-pdf.selected.pdf.ed0ff3": "Selected PDF",
-  "repair-pdf.re.saving.fixes.minor.compatibility.issues.it.48a32c": "Re-saving fixes minor compatibility issues; it cannot recover missing content or badly damaged files.",
+  "repair-pdf.re.saving.fixes.minor.compatibility.issues.it.48a32c": "Fixes small faults that stop a PDF opening. It can't bring back lost pages.",
   "repair-pdf.save.repaired.pdf.ac389a": "Save repaired PDF",
   "rotate-pdf.applying.rotations.dbe0c1": "Applying rotations...",
   "rotate-pdf.rotating.page.of.c99b01": "Rotating page {v0} of {v1}...",
