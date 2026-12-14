@@ -187,7 +187,7 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       const bytes = await transform(file.file);
       const outputName = toolOutputName(outputPrefix, file.name, 'pdf');
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
-      setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.created.21ab7c", { v0: outputName }) });
+      setStatus({ isProcessing: false, progress: 100, message: "" }); // the result sheet already names the file (PDF-F-310)
     } catch (error) {
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t("pdf-advanced-tools.this.pdf.could.not.be.changed.if.82905a") });
@@ -323,7 +323,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       const remaining = await readHiddenInfo(bytes).catch(() => null);
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setLeft(remaining);
-      setStatus({ isProcessing: false, progress: 100, message: t('pdf-advanced-tools.created.21ab7c', { v0: outputName }) });
+      setStatus({ isProcessing: false, progress: 100, message: "" }); // the result sheet already names the file (PDF-F-310)
     } catch (error) {
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t('pdf-advanced-tools.this.pdf.could.not.be.changed.if.82905a') });
