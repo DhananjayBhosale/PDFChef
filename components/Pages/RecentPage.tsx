@@ -1087,7 +1087,7 @@ export const RecentPage: React.FC = () => {
           <p className="tabular mb-3 font-semibold text-[var(--status-success-text)]">{t("recent-page.message.77c9aabdbc", { v0: formatBytes(savings.bytes) })}</p>
         )}
 
-        {!platform.capabilities.durableDocuments && state.status === 'ready' && records.length > 0 && (
+        {!platform.capabilities.durableDocuments && state.status === 'ready' && records.length > 0 && !selectionMode && (
           <div className="mb-3">
             <StatusLine tone="caution" icon={<AlertTriangle size={15} />}>{t("recent-page.results.are.kept.in.browser.storage.save.22ee8b")}</StatusLine>
           </div>
