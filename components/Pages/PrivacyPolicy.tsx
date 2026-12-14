@@ -4,7 +4,7 @@ import { useI18n } from '../../services/i18n/react';
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link } from 'react-router-dom';
-import { Info, Shield } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 // Android's optional support is not offered in the iOS app, so the iOS app does not describe it.
 const isIOSApp = Capacitor.getPlatform() === 'ios';
@@ -20,21 +20,11 @@ export const PrivacyPolicy: React.FC = () => {
   useI18n();
   return (
     <div className="chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
-
-
+      {/* The same plain page title as Open-source licences, with the date as one footnote line (ui14 PDF-F-050). */}
+      <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("privacy-policy.privacy.policy.506ff3")}</h1>
+      <p className="chef-wrap-words type-footnote mb-4 mt-1 text-[var(--text-secondary)]">{t("privacy-policy.effective.date.september.13.2026.3614b6")}</p>
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <header className="border-b border-slate-200 bg-slate-50 px-4 py-6 sm:px-8 sm:py-10 dark:border-slate-800 dark:bg-slate-800/50">
-          <div className="chef-legal-head flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]">
-              <Shield aria-hidden size={24} />
-            </div>
-            <div className="min-w-0">
-              <h1 className="chef-wrap-words text-3xl font-bold text-slate-900 dark:text-white">{t("privacy-policy.privacy.policy.506ff3")}</h1>
-              <p className="chef-wrap-words mt-2 text-slate-500 dark:text-slate-400">{t("privacy-policy.effective.date.september.13.2026.3614b6")}</p>
-            </div>
-          </div>
-        </header>
 
         <div className="chef-privacy-summary border-b border-[var(--border-hairline)] bg-[var(--accent-quiet)] px-4 py-5 sm:px-8 sm:py-6">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--accent-on-quiet)]">

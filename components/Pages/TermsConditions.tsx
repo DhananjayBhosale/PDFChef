@@ -4,7 +4,6 @@ import { useI18n } from '../../services/i18n/react';
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link } from 'react-router-dom';
-import { FileText } from 'lucide-react';
 
 // Android's optional support is not offered in the iOS app, so the iOS app does not describe it.
 const isIOSApp = Capacitor.getPlatform() === 'ios';
@@ -20,21 +19,11 @@ export const TermsConditions: React.FC = () => {
   useI18n();
   return (
     <div className="chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
-
-
+      {/* The same plain page title as Open-source licences, with the date as one footnote line (ui14 PDF-F-050). */}
+      <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>
+      <p className="chef-wrap-words type-footnote mb-4 mt-1 text-[var(--text-secondary)]">{t("terms-conditions.effective.date.september.13.2026.3614b6")}</p>
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <header className="border-b border-slate-200 bg-slate-50 px-4 py-6 sm:px-8 sm:py-10 dark:border-slate-800 dark:bg-slate-800/50">
-          <div className="chef-legal-head flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]">
-              <FileText size={24} />
-            </div>
-            <div className="min-w-0">
-              <h1 className="chef-wrap-words text-3xl font-bold text-slate-900 dark:text-white">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>
-              <p className="chef-wrap-words mt-2 text-slate-500 dark:text-slate-400">{t("terms-conditions.effective.date.september.13.2026.3614b6")}</p>
-            </div>
-          </div>
-        </header>
 
         <div className="space-y-6 px-4 py-6 leading-7 [overflow-wrap:anywhere] sm:space-y-8 sm:px-8 sm:py-10">
           <Section title={t("terms-conditions.1.acceptance.of.terms.5cf3cf")}>
