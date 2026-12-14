@@ -1933,8 +1933,6 @@ export default {
   "recent.collection.shareUnknown": "Bagikan file",
   "batch.queued": "Dalam antrean",
   "settings.availableBytes": " · {size} tersedia",
-  "compare.documentA": "Dokumen A",
-  "compare.documentB": "Dokumen B",
   "business.invoice.title": "Faktur",
   "business.invoice.reference": "Nomor faktur",
   "business.invoice.issued": "Tanggal",

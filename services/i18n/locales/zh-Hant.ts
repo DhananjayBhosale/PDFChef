@@ -1933,8 +1933,6 @@ export default {
   "recent.collection.shareUnknown": "分享檔案",
   "batch.queued": "已排入佇列",
   "settings.availableBytes": " · {size} 可用",
-  "compare.documentA": "文件 A",
-  "compare.documentB": "文件 B",
   "business.invoice.title": "發票",
   "business.invoice.reference": "發票號碼",
   "business.invoice.issued": "日期",

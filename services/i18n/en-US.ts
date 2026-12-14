@@ -2014,8 +2014,6 @@ export default {
   "recent.collection.shareUnknown": "Share files",
   "batch.queued": "Queued",
   "settings.availableBytes": " · {size} free",
-  "compare.documentA": "Document A",
-  "compare.documentB": "Document B",
   "business.invoice.title": "Invoice",
   "business.invoice.reference": "Invoice number",
   "business.invoice.issued": "Date",

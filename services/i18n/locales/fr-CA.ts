@@ -2025,8 +2025,6 @@ export default {
   "recent.collection.shareUnknown": "Partager les fichiers",
   "batch.queued": "En file d'attente",
   "settings.availableBytes": " · {size} libres",
-  "compare.documentA": "Document A",
-  "compare.documentB": "Document B",
   "business.invoice.title": "Facture",
   "business.invoice.reference": "Numéro de facture",
   "business.invoice.issued": "Date",

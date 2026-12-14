@@ -1966,8 +1966,6 @@ export default {
   "recent.collection.shareUnknown": "ファイルを共有",
   "batch.queued": "待機中",
   "settings.availableBytes": " · 空き容量 {size}",
-  "compare.documentA": "ドキュメント A",
-  "compare.documentB": "ドキュメント B",
   "business.invoice.title": "請求書",
   "business.invoice.reference": "請求書番号",
   "business.invoice.issued": "日付",

@@ -1979,8 +1979,6 @@ export default {
   "recent.collection.shareUnknown": "Bestanden delen",
   "batch.queued": "In wachtrij",
   "settings.availableBytes": " · {size} beschikbaar",
-  "compare.documentA": "Document A",
-  "compare.documentB": "Document B",
   "business.invoice.title": "Factuur",
   "business.invoice.reference": "Factuurnummer",
   "business.invoice.issued": "Datum",

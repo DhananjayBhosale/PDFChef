@@ -1979,8 +1979,6 @@ export default {
   "recent.collection.shareUnknown": "Dela filer",
   "batch.queued": "I kö",
   "settings.availableBytes": " · {size} ledigt",
-  "compare.documentA": "Dokument A",
-  "compare.documentB": "Dokument B",
   "business.invoice.title": "Faktura",
   "business.invoice.reference": "Fakturanummer",
   "business.invoice.issued": "Datum",

@@ -1979,8 +1979,6 @@ export default {
   "recent.collection.shareUnknown": "Del filer",
   "batch.queued": "I kø",
   "settings.availableBytes": " · {size} ledig plads",
-  "compare.documentA": "Dokument A",
-  "compare.documentB": "Dokument B",
   "business.invoice.title": "Faktura",
   "business.invoice.reference": "Fakturanummer",
   "business.invoice.issued": "Dato",

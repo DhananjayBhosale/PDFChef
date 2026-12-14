@@ -2163,8 +2163,6 @@ export default {
   "recent.collection.shareUnknown": "مشاركة الملفات",
   "batch.queued": "قيد الانتظار",
   "settings.availableBytes": " · {size} متوفر",
-  "compare.documentA": "المستند أ",
-  "compare.documentB": "المستند ب",
   "business.invoice.title": "فاتورة",
   "business.invoice.reference": "رقم الفاتورة",
   "business.invoice.issued": "التاريخ",

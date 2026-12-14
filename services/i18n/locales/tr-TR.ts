@@ -1979,8 +1979,6 @@ export default {
   "recent.collection.shareUnknown": "Dosyaları paylaş",
   "batch.queued": "Kuyrukta",
   "settings.availableBytes": " · {size} boş",
-  "compare.documentA": "Belge A",
-  "compare.documentB": "Belge B",
   "business.invoice.title": "Fatura",
   "business.invoice.reference": "Fatura numarası",
   "business.invoice.issued": "Tarih",

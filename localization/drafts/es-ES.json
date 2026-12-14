@@ -2021,8 +2021,6 @@
   "recent.collection.shareUnknown": "Compartir archivos",
   "batch.queued": "En cola",
   "settings.availableBytes": " · {size} libre",
-  "compare.documentA": "Documento A",
-  "compare.documentB": "Documento B",
   "business.invoice.title": "Factura",
   "business.invoice.reference": "Número de factura",
   "business.invoice.issued": "Fecha",

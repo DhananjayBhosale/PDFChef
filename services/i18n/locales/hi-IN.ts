@@ -2023,8 +2023,6 @@ export default {
   "recent.collection.shareUnknown": "फ़ाइलें शेयर करें",
   "batch.queued": "कतार में है",
   "settings.availableBytes": " · {size} खाली",
-  "compare.documentA": "दस्तावेज़ A",
-  "compare.documentB": "दस्तावेज़ B",
   "business.invoice.title": "इनवॉइस",
   "business.invoice.reference": "इनवॉइस नंबर",
   "business.invoice.issued": "दिनांक",

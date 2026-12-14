@@ -1962,8 +1962,6 @@
   "recent.collection.shareUnknown": "分享文件",
   "batch.queued": "排队中",
   "settings.availableBytes": " · 可用 {size}",
-  "compare.documentA": "文档 A",
-  "compare.documentB": "文档 B",
   "business.invoice.title": "发票",
   "business.invoice.reference": "发票号码",
   "business.invoice.issued": "日期",

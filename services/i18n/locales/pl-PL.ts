@@ -2071,8 +2071,6 @@ export default {
   "recent.collection.shareUnknown": "Udostępnij pliki",
   "batch.queued": "W kolejce",
   "settings.availableBytes": " · {size} wolnego",
-  "compare.documentA": "Dokument A",
-  "compare.documentB": "Dokument B",
   "business.invoice.title": "Faktura",
   "business.invoice.reference": "Numer faktury",
   "business.invoice.issued": "Data",

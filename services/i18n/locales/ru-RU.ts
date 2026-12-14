@@ -2069,8 +2069,6 @@ export default {
   "recent.collection.shareUnknown": "Поделиться файлами",
   "batch.queued": "В очереди",
   "settings.availableBytes": " · свободно: {size}",
-  "compare.documentA": "Документ A",
-  "compare.documentB": "Документ B",
   "business.invoice.title": "Счёт",
   "business.invoice.reference": "Номер счёта",
   "business.invoice.issued": "Дата",

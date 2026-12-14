@@ -1929,8 +1929,6 @@
   "recent.collection.shareUnknown": "파일 공유",
   "batch.queued": "대기 중",
   "settings.availableBytes": " · {size} 사용 가능",
-  "compare.documentA": "문서 A",
-  "compare.documentB": "문서 B",
   "business.invoice.title": "청구서",
   "business.invoice.reference": "청구서 번호",
   "business.invoice.issued": "날짜",

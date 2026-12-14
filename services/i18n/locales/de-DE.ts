@@ -2093,8 +2093,6 @@ export default {
   "recent.collection.shareUnknown": "Dateien teilen",
   "batch.queued": "In Warteschlange",
   "settings.availableBytes": " · {size} frei",
-  "compare.documentA": "Dokument A",
-  "compare.documentB": "Dokument B",
   "business.invoice.title": "Rechnung",
   "business.invoice.reference": "Rechnungsnummer",
   "business.invoice.issued": "Datum",
