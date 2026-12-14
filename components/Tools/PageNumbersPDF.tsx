@@ -5,7 +5,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorText } from '../UI/ErrorText';
 import { v4 as uuidv4 } from 'uuid';
-import { Hash, Maximize2, Move, MoveDiagonal2, Type } from 'lucide-react';
+import { Hash, Maximize2, Move, MoveDiagonal2 } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { ChefSliderField } from '../UI/ChefSlider';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -510,7 +510,6 @@ export const PageNumbersPDF: React.FC = () => {
         size: {
           label: sizeLabel,
           text: points(fontSize, 1),
-          icon: <Type size={15} strokeWidth={2} />,
           quiet: true,
           ...settingSlot('size', sizeEditor),
         },
