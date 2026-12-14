@@ -673,7 +673,7 @@ export default {
   "image-to-pdf.pdf.is.ready.34a5a8": "PDF is ready.",
   "image-to-pdf.image.to.pdf.966eba": "Image to PDF",
   "image-to-pdf.choose.images.for.your.pdf.58f369": "Choose images for your PDF",
-  "image-to-pdf.back.to.dashboard.b59e0c": "Back to dashboard",
+  "image-to-pdf.back.to.dashboard.b59e0c": "Back to tools",
   "image-to-pdf.clear.all.29a390": "Clear all",
   "image-to-pdf.save.pdf.2462a8": "Save PDF",
   "image-to-pdf.document.actions.97fa07": "Document actions",
