@@ -1747,8 +1747,8 @@ export default {
     "other": "Showing {count} pages."
   },
   "ocrpdf.extracting.text.c3e98c": "Extracting text…",
-  "ocrpdf.copied.all.extracted.text.0c13a8": "Copied all extracted text",
-  "ocrpdf.copied.page.text.7fbe3c": "Copied page {v0} text",
+  "ocrpdf.copied.all.extracted.text.0c13a8": "Copied all text.",
+  "ocrpdf.copied.page.text.7fbe3c": "Copied page {v0}.",
   "pdfto-image.this.pdf.could.not.be.opened.choose.2b90a7": "This PDF could not be opened. Choose another file, or run Repair PDF on it first.",
   "pdfto-image.pages.to.convert.965608": "Pages to convert",
   "pdfto-image.check.the.page.range.use.values.such.4fe08b": "Check the page range. Use values such as 1,3-5.",
