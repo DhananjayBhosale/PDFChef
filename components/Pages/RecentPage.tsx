@@ -474,6 +474,8 @@ const RecentRow: React.FC<{
         >
           {selected ? (
             <Check size={19} strokeWidth={2.3} />
+          ) : selectable ? (
+            <span className="h-[18px] w-[18px] rounded-full border-2 border-[var(--border-strong)]" />
           ) : collection ? (
             <Folder size={19} strokeWidth={1.9} />
           ) : available ? (
@@ -1050,13 +1052,15 @@ export const RecentPage: React.FC = () => {
         )}
 
         {selectionMode && state.status === 'ready' && records.length > 0 && (
-          <div className="mb-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3">
-            <p className="font-semibold text-[var(--text-primary)]">
-              {selectedIds.size === 0
-                ? t("recent-page.select.results.c6bf21")
-                : t("recent-page.selected.d3387b", { v0: selectedIds.size, v1: formatBytes(selectedBytes) })}
-            </p>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          // The two buttons share one row, and the line above them appears once something is chosen;
+          // the empty rings in the rows show what can be picked (ui14 PDF-F-029).
+          <div role="group" aria-label={t("recent-page.select.results.c6bf21")} className="mb-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3">
+            {selectedIds.size > 0 && (
+              <p className="mb-2 font-semibold text-[var(--text-primary)]">
+                {t("recent-page.selected.d3387b", { v0: selectedIds.size, v1: formatBytes(selectedBytes) })}
+              </p>
+            )}
+            <div className="flex flex-row flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1">
               <Button tone="secondary" onClick={toggleAllVisible} disabled={selectableRecords.length === 0 || busy}>
                 {allVisibleSelected ? t("recent-page.clear.selection.cea4d2") : t("recent-page.select.all.1fc9a3")}
               </Button>
