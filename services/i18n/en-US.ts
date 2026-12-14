@@ -700,7 +700,7 @@ export default {
     "one": "Suggested {count} box. Check each one and keep or remove it before you save.",
     "other": "Suggested {count} boxes. Check each one and keep or remove it before you save."
   },
-  "make-fillable.noPlacesFound": "No likely places for a box were found. Use Draw to add them yourself.",
+  "make-fillable.noPlacesFound": "No fields found on this page. Use Draw to add one.",
   "make-fillable.adding.the.boxes.to.the.pdf.a8caa8": "Adding the boxes to the PDF…",
   "make-fillable.fillable.pdf.downloaded.with.reviewed.field.test.25220b": {
     "one": "Fillable PDF downloaded with {count} reviewed field. Test every field before sharing.",
