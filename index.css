@@ -1246,3 +1246,17 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
   .chef-slider__fill { background-color: Highlight !important; }
   .chef-slider__thumb { background-color: ButtonFace !important; border-color: ButtonText !important; }
 }
+
+/* A select's value clears the arrow, and at the largest text the field grows with its words
+   instead of clipping them inside a fixed height (ui14 PDF-F-042, PDF-F-139). */
+select.chef-field {
+  padding-inline-end: max(2.25rem, 36px);
+  text-overflow: ellipsis;
+}
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) select.chef-field {
+  height: auto;
+  min-height: var(--size-touch-target);
+  padding: 0.35em 36px 0.35em 14px;
+  font-size: min(max(16px, var(--type-body-size)), 24px);
+  line-height: 1.3;
+}
