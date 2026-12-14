@@ -1184,7 +1184,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "Desbloquear PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Escolha um PDF bloqueado",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "A cópia exportada perde sua senha e restrições de permissão; seu original permanece inalterado.",
-  "unlock-pdf.enter.password.7014af": "Digite a senha",
   "unlock-pdf.current.password.72ed2b": "Senha atual",
   "unlock-pdf.hide.password.a60a56": "Ocultar senha",
   "unlock-pdf.show.password.6aeaa6": "Mostrar senha",

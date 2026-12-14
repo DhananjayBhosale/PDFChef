@@ -1244,7 +1244,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "إلغاء قفل PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "اختر ملف PDF مقفلاً",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "تفقد النسخة المصدَّرة كلمة مرورها وقيود الأذونات؛ بينما يبقى الملف الأصلي دون تغيير.",
-  "unlock-pdf.enter.password.7014af": "أدخل كلمة المرور",
   "unlock-pdf.current.password.72ed2b": "كلمة المرور الحالية",
   "unlock-pdf.hide.password.a60a56": "إخفاء كلمة المرور",
   "unlock-pdf.show.password.6aeaa6": "إظهار كلمة المرور",

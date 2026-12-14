@@ -1177,7 +1177,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "PDF Kilidini Aç",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Kilitli bir PDF seçin",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Dışa aktarılan kopya parolasını ve izin kısıtlamalarını kaybeder; orijinaliniz değişmez.",
-  "unlock-pdf.enter.password.7014af": "Parola girin",
   "unlock-pdf.current.password.72ed2b": "Mevcut parola",
   "unlock-pdf.hide.password.a60a56": "Parolayı gizle",
   "unlock-pdf.show.password.6aeaa6": "Parolayı göster",

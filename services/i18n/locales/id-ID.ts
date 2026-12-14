@@ -1144,7 +1144,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "Buka Kunci PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Pilih PDF yang terkunci",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Salinan yang diekspor kehilangan kata sandi dan pembatasan izinnya; file asli Anda tidak berubah.",
-  "unlock-pdf.enter.password.7014af": "Masukkan kata sandi",
   "unlock-pdf.current.password.72ed2b": "Kata sandi saat ini",
   "unlock-pdf.hide.password.a60a56": "Sembunyikan kata sandi",
   "unlock-pdf.show.password.6aeaa6": "Tampilkan kata sandi",

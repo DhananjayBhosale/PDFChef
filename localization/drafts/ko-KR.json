@@ -1140,7 +1140,6 @@
   "unlock-pdf.unlock.pdf.893947": "PDF 잠금 해제",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "잠긴 PDF 선택",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "내보낸 사본에서는 비밀번호 및 권한 제한이 제거되며 원본은 변경되지 않습니다.",
-  "unlock-pdf.enter.password.7014af": "비밀번호 입력",
   "unlock-pdf.current.password.72ed2b": "현재 비밀번호",
   "unlock-pdf.hide.password.a60a56": "비밀번호 숨기기",
   "unlock-pdf.show.password.6aeaa6": "비밀번호 표시",

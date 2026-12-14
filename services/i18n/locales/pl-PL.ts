@@ -1204,7 +1204,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "Odblokuj PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Wybierz zablokowany plik PDF",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Wyeksportowana kopia traci hasło i ograniczenia uprawnień; Twój oryginał pozostaje bez zmian.",
-  "unlock-pdf.enter.password.7014af": "Wprowadź hasło",
   "unlock-pdf.current.password.72ed2b": "Bieżące hasło",
   "unlock-pdf.hide.password.a60a56": "Ukryj hasło",
   "unlock-pdf.show.password.6aeaa6": "Pokaż hasło",

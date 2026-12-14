@@ -1164,7 +1164,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "PDF entsperren",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Gesperrtes PDF auswählen",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Die exportierte Kopie verliert ihr Passwort und ihre Berechtigungsbeschränkungen; Ihr Original bleibt unverändert.",
-  "unlock-pdf.enter.password.7014af": "Passwort eingeben",
   "unlock-pdf.current.password.72ed2b": "Aktuelles Passwort",
   "unlock-pdf.hide.password.a60a56": "Passwort ausblenden",
   "unlock-pdf.show.password.6aeaa6": "Passwort einblenden",

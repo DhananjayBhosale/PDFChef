@@ -1140,7 +1140,6 @@
   "unlock-pdf.unlock.pdf.893947": "PDFのロックを解除",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "ロックされたPDFを選択",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "エクスポートされたコピーからはパスワードと権限制限が解除されます。元のファイルは変更されません。",
-  "unlock-pdf.enter.password.7014af": "パスワードを入力",
   "unlock-pdf.current.password.72ed2b": "現在のパスワード",
   "unlock-pdf.hide.password.a60a56": "パスワードを非表示",
   "unlock-pdf.show.password.6aeaa6": "パスワードを表示",

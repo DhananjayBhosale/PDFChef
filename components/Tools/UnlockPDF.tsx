@@ -119,7 +119,7 @@ export const UnlockPDF: React.FC = () => {
   const form = needsPassword ? (
     <div className="tk-form">
       <div className="tk-field">
-        <label htmlFor="unlock-password">{t("unlock-pdf.enter.password.7014af")}</label>
+        <label htmlFor="unlock-password">{t("unlock-pdf.current.password.72ed2b")}</label>
         {/* Why Unlock waits, inside the field's box as on Protect (research r2, H2-03). */}
         <div className="tk-hintfield tk-pwhint">
         <div className="tk-pw">
@@ -135,7 +135,6 @@ export const UnlockPDF: React.FC = () => {
               // The same Enter must not also press the question's first button.
               if (isConfirmEnter(event) && password.length > 0 && pressMainAction(event.currentTarget)) event.preventDefault();
             }}
-            placeholder={t("unlock-pdf.current.password.72ed2b")}
             autoComplete="current-password"
             spellCheck={false}
             disabled={status.isProcessing}

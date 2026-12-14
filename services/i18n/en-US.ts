@@ -1203,7 +1203,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "Unlock PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Choose a locked PDF",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Saves a copy with no password or restrictions. Your original stays as it is.",
-  "unlock-pdf.enter.password.7014af": "Enter password",
   "unlock-pdf.current.password.72ed2b": "Current password",
   "unlock-pdf.hide.password.a60a56": "Hide password",
   "unlock-pdf.show.password.6aeaa6": "Show password",

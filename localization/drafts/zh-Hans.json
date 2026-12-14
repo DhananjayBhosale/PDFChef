@@ -1140,7 +1140,6 @@
   "unlock-pdf.unlock.pdf.893947": "解锁 PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "选择已锁定的 PDF",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "导出的副本将去除密码和权限限制；您的原始文件保持不变。",
-  "unlock-pdf.enter.password.7014af": "输入密码",
   "unlock-pdf.current.password.72ed2b": "当前密码",
   "unlock-pdf.hide.password.a60a56": "隐藏密码",
   "unlock-pdf.show.password.6aeaa6": "显示密码",

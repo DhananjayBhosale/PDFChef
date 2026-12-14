@@ -1182,7 +1182,6 @@ export default {
   "unlock-pdf.unlock.pdf.893947": "Lås upp PDF",
   "unlock-pdf.choose.a.locked.pdf.a2cdfa": "Välj en låst PDF",
   "unlock-pdf.the.exported.copy.loses.its.password.and.3b2f40": "Den exporterade kopian förlorar sitt lösenord och sina behörighetsbegränsningar; ditt original förblir oförändrat.",
-  "unlock-pdf.enter.password.7014af": "Ange lösenord",
   "unlock-pdf.current.password.72ed2b": "Nuvarande lösenord",
   "unlock-pdf.hide.password.a60a56": "Dölj lösenord",
   "unlock-pdf.show.password.6aeaa6": "Visa lösenord",
