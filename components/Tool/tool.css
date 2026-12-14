@@ -1651,19 +1651,21 @@
 /* A name too long for two lines beside the buttons (research r2, mobile-04), or a meta line too wide
    for its column (review 2, item 9): the name and the meta take the row's whole width, one line each
    under the other, and the buttons go to a line of their own at the end. */
-.tk-qrow-main[data-long] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
-.tk-qrow-main[data-long] > .tk-qrow-grab { grid-row: 1 / 4; }
-.tk-qrow-main[data-long] > .tk-qrow-handle { grid-row: 1 / 4; }
+/* One layout for the whole list: when any row needs the long layout, every row in that list uses
+   it, so the rows keep one rhythm (ui14 PDF-F-106, its smallest step). */
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-grab { grid-row: 1 / 4; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-handle { grid-row: 1 / 4; }
 /* Pass 5: the first page's eye, on the thumbnail's bottom-end corner (the number sits at the other). */
 .tk-qrow-handle { position: relative; display: flex; flex: none; }
 .tk-qrow-handle > .tk-qrow-peek { inset-block-end: 2px; inset-inline-start: auto; inset-inline-end: -8px; width: 24px; height: 24px; }
 .tk-qrow-handle > .tk-qrow-peek::after { inset: -12px; }
 /* The eye stands 8 px out past the thumbnail; the name and page count start clear of it (ui14 PDF-F-105). */
 .tk-qrow-handle { margin-inline-end: 8px; }
-.tk-qrow-main[data-long] > .tk-qrow-text { display: contents; }
-.tk-qrow-main[data-long] .tk-qrow-name { grid-column: 2 / 4; grid-row: 1; padding-block-start: 6px; }
-.tk-qrow-main[data-long] .tk-qrow-meta { grid-column: 2 / 4; grid-row: 2; }
-.tk-qrow-main[data-long] > .tk-qrow-btns { grid-column: 3; grid-row: 3; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-text { display: contents; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) .tk-qrow-name { grid-column: 2 / 4; grid-row: 1; padding-block-start: 6px; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) .tk-qrow-meta { grid-column: 2 / 4; grid-row: 2; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-btns { grid-column: 3; grid-row: 3; }
 .tk-qghost {
   position: fixed; z-index: 50; pointer-events: none;
   display: flex; align-items: center; gap: 12px; padding: 12px;
