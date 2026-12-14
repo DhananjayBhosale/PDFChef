@@ -23,6 +23,7 @@ import { Sentence } from '../Tool/Sentence';
 import { EnterCloses, FieldLabel } from '../Tool/Popover';
 import { ClampedNumberInput } from '../UI/ClampedNumberInput';
 import { Notice, ProgressLine, Stepper, TapChoices, useStatusNotice } from '../Tool/parts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { useSharpPreviews, PREVIEW_SCALES } from '../Tool/useSharpPreviews';
 import { ErrorText } from '../UI/ErrorText';
 import { CropFrame } from '../Tool/CropFrame';
@@ -1228,6 +1229,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
     reset();
     setFile(next);
   };
+  const notPdfGate = useNotPdfGate(choose);
 
   const totalPages = previews.length;
   const toggle = (index: number) => {
@@ -1271,7 +1273,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={choose} accept=".pdf,application/pdf" label={t('pdf-advanced-tools.choose.a.pdf.to.remove.blank.pages.56a840')} error={status.error} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf,application/pdf" label={t('pdf-advanced-tools.choose.a.pdf.to.remove.blank.pages.56a840')} error={notPdfGate.error ?? status.error} />
           </div>
         )}
       />
@@ -1282,9 +1284,9 @@ export const RemoveBlankPagesPDF: React.FC = () => {
   const allMarked = totalPages > 0 && marked.length >= totalPages;
   const markedPages = marked.map((index) => index + 1);
   // One line, the first that applies: an error, the run's outcome, the scan, then what Save will drop.
-  // A preview error is already the page area's message: the line below the sentence stays empty.
+  // A file that did not open says so in the foot notice, as Remove comments does (ui14 PDF-F-320).
   const notice = previewError
-    ? null
+    ? <Notice tone="error" role="alert"><ErrorText text={previewError} file={file.file} /></Notice>
     : removedPages.length > 0 && !status.isProcessing
       ? <Notice tone="caution" role="status">{t('pdf-advanced-tools.message.42c8b18305', { v0: numberList(removedPages) })}</Notice>
       : scanning
@@ -1307,9 +1309,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
       {previews.length === 0 && !previewError ? (
         <p role="status" className="tk-grid-state">{t('pdf-advanced-tools.scanning.pages.0ef4d2')}</p>
       ) : previewError ? (
-        <div role="alert" className="tk-grid-state tk-grid-error">
-          <p className="font-semibold"><ErrorText text={previewError} file={file.file} /></p>
-        </div>
+        <div aria-hidden className="tk-grid-state" />
       ) : (
         <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
           {previews.map((url, index) => {
