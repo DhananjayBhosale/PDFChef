@@ -656,6 +656,11 @@ export const WatermarkPDF: React.FC = () => {
         {textEditor}
       </div>
       <div data-setting="size" className="tk-side-setting">{sizeEditor}</div>
+      {/* The colour too, between Size and Opacity, as the sentence offers it (ui14 PDF-F-188). */}
+      <div data-setting="color" className="tk-side-setting">
+        <span className="tk-side-label">{colorLabel}</span>
+        <input type="color" value={color} aria-label={colorLabel} onChange={(event) => setColor(event.target.value)} disabled={status.isProcessing} className="tk-swatch" />
+      </div>
       <div data-setting="opacity" className="tk-side-setting">{opacityEditor}</div>
       <div data-setting="rotation" className="tk-side-setting">{rotationEditor}</div>
       <div data-setting="position" className="tk-side-setting">{positionEditor}</div>
