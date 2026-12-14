@@ -595,7 +595,7 @@ export const WatermarkPDF: React.FC = () => {
       <ChefSliderField label={t("watermark-pdf.vertical.727cd3")} suffix="%" decimals={1} min={0} max={100} step={0.1} keyStep={1} value={yPercent * 100} onChange={(next) => setYPercent(next / 100)} ariaLabel={t("watermark-pdf.watermark.vertical.position.793ba3")} row={!wide} />
     </div>
   );
-  const positionText = t("watermark-pdf.message.374fc52abe", { v0: formatNumber(xPercent * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), v1: formatNumber(yPercent * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+  const positionText = t("watermark-pdf.message.374fc52abe", { v0: formatNumber(xPercent * 100, { minimumFractionDigits: 0, maximumFractionDigits: 1 }), v1: formatNumber(yPercent * 100, { minimumFractionDigits: 0, maximumFractionDigits: 1 }) });
 
   const renderPreviewCanvas = (containerRef: React.RefObject<HTMLDivElement | null>) => (
     <FitStage width={previewDimensions.width} height={previewDimensions.height}>
