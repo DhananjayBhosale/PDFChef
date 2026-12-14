@@ -2695,7 +2695,6 @@ export default {
   "split-pdf.save.the.pdf": "Сохранить PDF",
   "verify-signatures.appOnly": "Проверка подписей работает в приложении PDF Chef для Android и iPhone.",
   "extract-pages.chooseToExport": "Выберите страницы для экспорта",
-  "pdf-advanced-tools.noImagesFound": "Изображения не найдены",
   "sentence.split.onePageAlone": "Сохраните {pages} как отдельный PDF.",
   "sentence.extract.noneExport": "Выберите {pages} для экспорта.",
   "sentence.extract.someExport": "Экспортируйте {pages} в один новый PDF.",

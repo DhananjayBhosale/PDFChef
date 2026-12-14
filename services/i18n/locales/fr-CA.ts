@@ -2604,7 +2604,6 @@ export default {
   "split-pdf.save.the.pdf": "Enregistrer le PDF",
   "verify-signatures.appOnly": "La vérification des signatures fonctionne dans l’application PDF Chef pour Android et iPhone.",
   "extract-pages.chooseToExport": "Choisissez les pages à exporter",
-  "pdf-advanced-tools.noImagesFound": "Aucune image trouvée",
   "sentence.split.onePageAlone": "Enregistrer {pages} comme PDF distinct.",
   "sentence.extract.noneExport": "Choisissez {pages} à exporter.",
   "sentence.extract.someExport": "Exporter {pages} dans un nouveau PDF.",

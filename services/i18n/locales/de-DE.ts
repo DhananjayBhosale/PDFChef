@@ -2511,7 +2511,6 @@ export default {
   "split-pdf.save.the.pdf": "PDF speichern",
   "verify-signatures.appOnly": "Signaturen lassen sich in der App PDF Chef für Android und iPhone prüfen.",
   "extract-pages.chooseToExport": "Seiten zum Exportieren auswählen",
-  "pdf-advanced-tools.noImagesFound": "Keine Bilder gefunden",
   "sentence.split.onePageAlone": "Speichern Sie {pages} als eigenes PDF.",
   "sentence.extract.noneExport": "Wählen Sie {pages} zum Exportieren aus.",
   "sentence.extract.someExport": "Exportieren Sie {pages} in ein neues PDF.",

@@ -2505,7 +2505,6 @@
   "split-pdf.save.the.pdf": "PDF सेव करें",
   "verify-signatures.appOnly": "हस्ताक्षर जाँचना Android और iPhone के लिए PDF Chef ऐप में काम करता है।",
   "extract-pages.chooseToExport": "एक्सपोर्ट करने के लिए पेज चुनें",
-  "pdf-advanced-tools.noImagesFound": "कोई इमेज नहीं मिली",
   "sentence.split.onePageAlone": "{pages} को अलग PDF के रूप में सेव करें।",
   "sentence.extract.noneExport": "एक्सपोर्ट करने के लिए {pages} चुनें।",
   "sentence.extract.someExport": "{pages} को एक नई PDF में एक्सपोर्ट करें।",

@@ -2418,7 +2418,6 @@ export default {
   "split-pdf.save.the.pdf": "PDFを保存",
   "verify-signatures.appOnly": "署名の確認は、Android・iPhone用のPDF Chefアプリで使えます。",
   "extract-pages.chooseToExport": "書き出すページを選択",
-  "pdf-advanced-tools.noImagesFound": "画像が見つかりません",
   "sentence.split.onePageAlone": "{pages}を単独のPDFとして保存します。",
   "sentence.extract.noneExport": "書き出す{pages}を選択してください。",
   "sentence.extract.someExport": "{pages}を新しい1つのPDFに書き出します。",

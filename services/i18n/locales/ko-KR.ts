@@ -2418,7 +2418,6 @@ export default {
   "split-pdf.save.the.pdf": "PDF 저장",
   "verify-signatures.appOnly": "서명 확인은 Android와 iPhone용 PDF Chef 앱에서 사용할 수 있습니다.",
   "extract-pages.chooseToExport": "내보낼 페이지 선택",
-  "pdf-advanced-tools.noImagesFound": "이미지를 찾지 못했습니다",
   "sentence.split.onePageAlone": "{pages}를 별도의 PDF로 저장합니다.",
   "sentence.extract.noneExport": "내보낼 {pages}를 선택하세요.",
   "sentence.extract.someExport": "{pages}를 새 PDF 하나로 내보냅니다.",

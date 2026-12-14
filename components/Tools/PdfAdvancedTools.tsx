@@ -1601,9 +1601,6 @@ export const ExtractImagesPDF: React.FC = () => {
         </div>
       ) : foundNone && file ? (
         <div className="tk-pics tk-pics-none">
-          <p className="tk-cap">
-            <Archive aria-hidden size={16} className="me-1.5 inline align-[-2px]" />{t('pdf-advanced-tools.noImagesFound')}
-          </p>
           <FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} />
         </div>
       ) : undefined}

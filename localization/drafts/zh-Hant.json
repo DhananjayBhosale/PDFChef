@@ -2412,7 +2412,6 @@
   "split-pdf.save.the.pdf": "儲存 PDF",
   "verify-signatures.appOnly": "簽名驗證可在適用於 Android 和 iPhone 的 PDF Chef App 中使用。",
   "extract-pages.chooseToExport": "選擇要匯出的頁面",
-  "pdf-advanced-tools.noImagesFound": "找不到圖片",
   "sentence.split.onePageAlone": "將{pages}儲存為單獨的 PDF。",
   "sentence.extract.noneExport": "選擇要匯出的{pages}。",
   "sentence.extract.someExport": "將{pages}匯出為一個新的 PDF。",

@@ -2883,7 +2883,6 @@ export default {
   "split-pdf.save.the.pdf": "حفظ ملف PDF",
   "verify-signatures.appOnly": "التحقق من التواقيع متاح في تطبيق PDF Chef لنظامي Android وiPhone.",
   "extract-pages.chooseToExport": "اختر الصفحات المراد تصديرها",
-  "pdf-advanced-tools.noImagesFound": "لم يتم العثور على صور",
   "sentence.split.onePageAlone": "حفظ {pages} كملف PDF مستقل.",
   "sentence.extract.noneExport": "اختر {pages} لتصديرها.",
   "sentence.extract.someExport": "تصدير {pages} إلى ملف PDF جديد واحد.",

@@ -2511,7 +2511,6 @@ export default {
   "split-pdf.save.the.pdf": "Gem PDF'en",
   "verify-signatures.appOnly": "Kontrol af signaturer fungerer i PDF Chef-appen til Android og iPhone.",
   "extract-pages.chooseToExport": "Vælg sider, der skal eksporteres",
-  "pdf-advanced-tools.noImagesFound": "Ingen billeder fundet",
   "sentence.split.onePageAlone": "Gem {pages} som en separat PDF.",
   "sentence.extract.noneExport": "Vælg {pages}, der skal eksporteres.",
   "sentence.extract.someExport": "Eksportér {pages} til én ny PDF.",

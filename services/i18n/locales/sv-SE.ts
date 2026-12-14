@@ -2511,7 +2511,6 @@ export default {
   "split-pdf.save.the.pdf": "Spara PDF:en",
   "verify-signatures.appOnly": "Det går att kontrollera signaturer i appen PDF Chef för Android och iPhone.",
   "extract-pages.chooseToExport": "Välj sidor att exportera",
-  "pdf-advanced-tools.noImagesFound": "Inga bilder hittades",
   "sentence.split.onePageAlone": "Spara {pages} som en egen PDF.",
   "sentence.extract.noneExport": "Välj {pages} att exportera.",
   "sentence.extract.someExport": "Exportera {pages} till en ny PDF.",

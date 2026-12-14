@@ -965,7 +965,7 @@ export default {
     "one": "{count} picture is used on more than one page and is saved once.",
     "other": "{count} pictures are used on more than one page. Each is saved once."
   },
-  "pdf-advanced-tools.this.pdf.has.no.pictures.stored.in.fa5b86": "This PDF has no pictures stored in it. If you want the pages themselves as pictures, use PDF to Image.",
+  "pdf-advanced-tools.this.pdf.has.no.pictures.stored.in.fa5b86": "No pictures are stored in this PDF. For the pages as pictures, use PDF to Image.",
   "pdf-advanced-tools.packing.images.e1a3a2": "Packing images…",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.all.d120b3": "Image preview ready. Unlock to download all images.",
   "pdf-advanced-tools.created.with.image.a61a29": {
@@ -1967,7 +1967,6 @@ export default {
     "one": "{count} image found",
     "other": "{count} images found"
   },
-  "pdf-advanced-tools.noImagesFound": "No images found",
   "pdf-advanced-tools.message.1fac9292db": "Pages {v0}",
   "pdf-advanced-tools.message.6e168770e3": "First 9 shown · Download all includes {v0}.",
   "readability-preview.message.849db32933": "File {v0} / {v1}",

@@ -2418,7 +2418,6 @@ export default {
   "split-pdf.save.the.pdf": "Simpan PDF",
   "verify-signatures.appOnly": "Pemeriksaan tanda tangan berfungsi di aplikasi PDF Chef untuk Android dan iPhone.",
   "extract-pages.chooseToExport": "Pilih halaman untuk diekspor",
-  "pdf-advanced-tools.noImagesFound": "Tidak ada gambar ditemukan",
   "sentence.split.onePageAlone": "Simpan {pages} sebagai PDF tersendiri.",
   "sentence.extract.noneExport": "Pilih {pages} untuk diekspor.",
   "sentence.extract.someExport": "Ekspor {pages} ke satu PDF baru.",

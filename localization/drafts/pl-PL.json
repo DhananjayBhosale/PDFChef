@@ -2691,7 +2691,6 @@
   "split-pdf.save.the.pdf": "Zapisz PDF",
   "verify-signatures.appOnly": "Sprawdzanie podpisów działa w aplikacji PDF Chef na Androida i iPhone’a.",
   "extract-pages.chooseToExport": "Wybierz strony do wyeksportowania",
-  "pdf-advanced-tools.noImagesFound": "Nie znaleziono obrazów",
   "sentence.split.onePageAlone": "Zapisz {pages} jako osobny plik PDF.",
   "sentence.extract.noneExport": "Wybierz {pages} do wyeksportowania.",
   "sentence.extract.someExport": "Wyeksportuj {pages} do jednego nowego pliku PDF.",

@@ -2505,7 +2505,6 @@
   "split-pdf.save.the.pdf": "PDF'yi kaydet",
   "verify-signatures.appOnly": "İmza denetimi, Android ve iPhone için PDF Chef uygulamasında çalışır.",
   "extract-pages.chooseToExport": "Dışa aktarılacak sayfaları seçin",
-  "pdf-advanced-tools.noImagesFound": "Görsel bulunamadı",
   "sentence.split.onePageAlone": "{pages} ayrı bir PDF olarak kaydedilir.",
   "sentence.extract.noneExport": "Dışa aktarılacak {pages} seçin.",
   "sentence.extract.someExport": "{pages} yeni tek bir PDF olarak dışa aktarılır.",

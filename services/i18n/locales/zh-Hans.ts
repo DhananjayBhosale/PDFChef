@@ -2418,7 +2418,6 @@ export default {
   "split-pdf.save.the.pdf": "保存 PDF",
   "verify-signatures.appOnly": "签名验证可在适用于 Android 和 iPhone 的 PDF Chef 应用中使用。",
   "extract-pages.chooseToExport": "选择要导出的页面",
-  "pdf-advanced-tools.noImagesFound": "未找到图片",
   "sentence.split.onePageAlone": "将{pages}保存为单独的 PDF。",
   "sentence.extract.noneExport": "选择要导出的{pages}。",
   "sentence.extract.someExport": "将{pages}导出为一个新 PDF。",

@@ -2505,7 +2505,6 @@
   "split-pdf.save.the.pdf": "PDF opslaan",
   "verify-signatures.appOnly": "Handtekeningen controleren werkt in de PDF Chef-app voor Android en iPhone.",
   "extract-pages.chooseToExport": "Kies pagina's om te exporteren",
-  "pdf-advanced-tools.noImagesFound": "Geen afbeeldingen gevonden",
   "sentence.split.onePageAlone": "Sla {pages} op als een eigen PDF.",
   "sentence.extract.noneExport": "Kies {pages} om te exporteren.",
   "sentence.extract.someExport": "Exporteer {pages} naar één nieuwe PDF.",
