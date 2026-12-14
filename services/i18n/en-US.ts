@@ -1931,7 +1931,7 @@ export default {
     "one": "Export {count} selected page",
     "other": "Export {count} selected pages"
   },
-  "extract-pages.chooseToExport": "Choose pages to export",
+  "extract-pages.chooseToExport": "Extract pages",
   "image-to-pdf.message.c140ba4857": "Page {v0}",
   "image-to-pdf.message.7647bcf3a2": " Page {v0}",
   "make-fillable.message.8380c2f3dd": {
