@@ -1858,7 +1858,6 @@ export default {
     "other": "{count} file · {v2}"
   },
   "compare-pdf.message.477c22095a": "Halaman {v0} dari {v1}",
-  "compare-pdf.message.c5898b3744": "Membuka {v0} di perangkat ini…",
   "delete-pages.message.c140ba4857": "Halaman {v0}",
   "edit-pdf.message.a37626224a": "{v0} Perubahan Anda lainnya akan tetap disimpan.",
   "edit-pdf.message.ef59ff32b8": "{v0} dari {v1}",

@@ -1937,7 +1937,6 @@ export default {
     "other": "{count} फ़ाइलें · {v2}"
   },
   "compare-pdf.message.477c22095a": "{v1} में से पेज {v0}",
-  "compare-pdf.message.c5898b3744": "इस डिवाइस पर {v0} खोला जा रहा है…",
   "delete-pages.message.c140ba4857": "पेज {v0}",
   "edit-pdf.message.a37626224a": "{v0} आपके अन्य बदलाव फिर भी सेव किए जाएंगे।",
   "edit-pdf.message.ef59ff32b8": "{v1} में से {v0}",

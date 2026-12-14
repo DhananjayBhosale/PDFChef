@@ -1854,7 +1854,6 @@
     "other": "파일 {count}개 · {v2}"
   },
   "compare-pdf.message.477c22095a": "{v1}페이지 중 {v0}페이지",
-  "compare-pdf.message.c5898b3744": "이 기기에서 {v0} 여는 중…",
   "delete-pages.message.c140ba4857": "{v0}페이지",
   "edit-pdf.message.a37626224a": "{v0} 다른 편집 내용은 계속 저장됩니다.",
   "edit-pdf.message.ef59ff32b8": "{v1} 중 {v0}",

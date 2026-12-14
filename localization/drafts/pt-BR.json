@@ -1924,7 +1924,6 @@
     "other": "{count} arquivos · {v2}"
   },
   "compare-pdf.message.477c22095a": "Página {v0} de {v1}",
-  "compare-pdf.message.c5898b3744": "Abrindo {v0} neste dispositivo…",
   "delete-pages.message.c140ba4857": "Página {v0}",
   "edit-pdf.message.a37626224a": "{v0} Suas outras edições ainda serão salvas.",
   "edit-pdf.message.ef59ff32b8": "{v0} de {v1}",

@@ -1961,7 +1961,6 @@ export default {
     "other": "{count} файла · {v2}"
   },
   "compare-pdf.message.477c22095a": "Страница {v0} из {v1}",
-  "compare-pdf.message.c5898b3744": "Открываем {v0} на этом устройстве…",
   "delete-pages.message.c140ba4857": "Страница {v0}",
   "edit-pdf.message.a37626224a": "{v0} Остальные ваши правки всё равно будут сохранены.",
   "edit-pdf.message.ef59ff32b8": "{v0} из {v1}",

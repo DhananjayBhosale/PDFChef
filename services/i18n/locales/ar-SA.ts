@@ -2033,7 +2033,6 @@ export default {
     "other": "{count} ملف · {v2}"
   },
   "compare-pdf.message.477c22095a": "الصفحة {v0} من أصل {v1}",
-  "compare-pdf.message.c5898b3744": "جارٍ فتح {v0} على هذا الجهاز…",
   "delete-pages.message.c140ba4857": "الصفحة {v0}",
   "edit-pdf.message.a37626224a": "{v0} ستظل تعديلاتك الأخرى محفوظة.",
   "edit-pdf.message.ef59ff32b8": "{v0} من أصل {v1}",

@@ -1983,7 +1983,6 @@ export default {
     "other": "{count} fichiers · {v2}"
   },
   "compare-pdf.message.477c22095a": "Page {v0} sur {v1}",
-  "compare-pdf.message.c5898b3744": "Ouverture de {v0} sur cet appareil…",
   "delete-pages.message.c140ba4857": "Page {v0}",
   "edit-pdf.message.a37626224a": "{v0} Vos autres modifications seront quand même enregistrées.",
   "edit-pdf.message.ef59ff32b8": "{v0} sur {v1}",

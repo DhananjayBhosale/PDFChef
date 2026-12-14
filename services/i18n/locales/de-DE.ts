@@ -1937,7 +1937,6 @@ export default {
     "other": "{count} Dateien · {v2}"
   },
   "compare-pdf.message.477c22095a": "Seite {v0} von {v1}",
-  "compare-pdf.message.c5898b3744": "{v0} wird auf diesem Gerät geöffnet …",
   "delete-pages.message.c140ba4857": "Seite {v0}",
   "edit-pdf.message.a37626224a": "{v0} Ihre übrigen Änderungen werden weiterhin gespeichert.",
   "edit-pdf.message.ef59ff32b8": "{v0} von {v1}",

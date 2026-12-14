@@ -1893,7 +1893,6 @@ export default {
     "other": "{count} filer · {v2}"
   },
   "compare-pdf.message.477c22095a": "Side {v0} af {v1}",
-  "compare-pdf.message.c5898b3744": "Åbner {v0} på denne enhed…",
   "delete-pages.message.c140ba4857": "Side {v0}",
   "edit-pdf.message.a37626224a": "{v0} Dine øvrige redigeringer vil stadig blive gemt.",
   "edit-pdf.message.ef59ff32b8": "{v0} af {v1}",

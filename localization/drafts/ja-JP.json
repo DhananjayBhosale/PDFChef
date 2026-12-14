@@ -1887,7 +1887,6 @@
     "other": "{count}件のファイル · {v2}"
   },
   "compare-pdf.message.477c22095a": "ページ {v0} / {v1}",
-  "compare-pdf.message.c5898b3744": "この端末で{v0}を開いています…",
   "delete-pages.message.c140ba4857": "ページ {v0}",
   "edit-pdf.message.a37626224a": "{v0} 他の編集内容は保存されます。",
   "edit-pdf.message.ef59ff32b8": "{v0} / {v1}",

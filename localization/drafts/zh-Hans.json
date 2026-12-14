@@ -1887,7 +1887,6 @@
     "other": "{count} 个文件 · {v2}"
   },
   "compare-pdf.message.477c22095a": "第 {v0} 页，共 {v1} 页",
-  "compare-pdf.message.c5898b3744": "正在此设备上打开 {v0}…",
   "delete-pages.message.c140ba4857": "第 {v0} 页",
   "edit-pdf.message.a37626224a": "{v0} 您的其他编辑内容仍将被保存。",
   "edit-pdf.message.ef59ff32b8": "{v0} / {v1}",

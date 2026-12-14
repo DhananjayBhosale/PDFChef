@@ -1959,7 +1959,6 @@
     "other": "{count} plików · {v2}"
   },
   "compare-pdf.message.477c22095a": "Strona {v0} z {v1}",
-  "compare-pdf.message.c5898b3744": "Otwieranie {v0} na tym urządzeniu…",
   "delete-pages.message.c140ba4857": "Strona {v0}",
   "edit-pdf.message.a37626224a": "{v0} Twoje pozostałe zmiany nadal zostaną zapisane.",
   "edit-pdf.message.ef59ff32b8": "{v0} z {v1}",

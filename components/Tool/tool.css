@@ -2168,7 +2168,6 @@
 .tk-compare-pickers { display: grid; gap: 16px; }
 @media (min-width: 768px) and (min-height: 480px) { .tk-compare-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tk-compare-cap { margin: 0 0 8px; font-family: var(--font-display); font-size: 1rem; font-weight: var(--font-display-weight); color: var(--text-secondary); }
-.tk-compare-opening { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); }
 .tk-compare { display: flex; flex-direction: column; gap: 8px; min-height: 100%; }
 .tk-compare-pagelabel { min-width: 7.5rem; text-align: center; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
 .tk-compare-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius-field); background: var(--status-danger-quiet); color: var(--status-danger-text); }

@@ -480,7 +480,7 @@ export default {
   "business-document-builder.see.it.first.04adbf": "Preview",
   "compare-pdf.document.a.e39e3d": "Document A",
   "compare-pdf.document.b.80d6f4": "Document B",
-  "compare-pdf.opening.on.this.device.c5898b": "Opening {v0} on this device…",
+  "compare-pdf.opening.on.this.device.c5898b": "Opening {v0}…",
   "compare-pdf.the.pdf.has.no.pages.264071": "The PDF has no pages.",
   "compare-pdf.ready.0f18e7": "{v0} ready.",
   "compare-pdf.both.pdfs.are.ready.to.compare.83c589": "Both PDFs are ready to compare.",
@@ -1927,7 +1927,6 @@ export default {
     "other": "{count} files · {v2}"
   },
   "compare-pdf.message.477c22095a": "Page {v0} of {v1}",
-  "compare-pdf.message.c5898b3744": "Opening {v0} on this device…",
   "delete-pages.message.c140ba4857": "Page {v0}",
   "edit-pdf.message.a37626224a": "{v0} Your other edits will still be saved.",
   "edit-pdf.message.ef59ff32b8": "{v0} of {v1}",

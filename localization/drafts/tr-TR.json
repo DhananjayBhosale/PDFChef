@@ -1889,7 +1889,6 @@
     "other": "{count} dosya · {v2}"
   },
   "compare-pdf.message.477c22095a": "Sayfa {v0} / {v1}",
-  "compare-pdf.message.c5898b3744": "{v0} bu cihazda açılıyor…",
   "delete-pages.message.c140ba4857": "Sayfa {v0}",
   "edit-pdf.message.a37626224a": "{v0} Diğer düzenlemeleriniz yine de kaydedilecektir.",
   "edit-pdf.message.ef59ff32b8": "{v0} / {v1}",

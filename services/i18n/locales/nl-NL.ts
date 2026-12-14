@@ -1893,7 +1893,6 @@ export default {
     "other": "{count} bestanden · {v2}"
   },
   "compare-pdf.message.477c22095a": "Pagina {v0} van {v1}",
-  "compare-pdf.message.c5898b3744": "{v0} openen op dit apparaat…",
   "delete-pages.message.c140ba4857": "Pagina {v0}",
   "edit-pdf.message.a37626224a": "{v0} Je overige bewerkingen worden nog steeds opgeslagen.",
   "edit-pdf.message.ef59ff32b8": "{v0} van {v1}",
