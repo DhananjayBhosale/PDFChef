@@ -341,7 +341,9 @@ export const MergePDF: React.FC = () => {
             type="button"
             onClick={clearFiles}
             disabled={status.isProcessing}
-            className="tk-btn tk-btn-danger chef-pressable"
+            // A quiet text button like the header's Change: the least-wanted action does not compete
+            // with the main one (ui14 PDF-F-108). It still asks first.
+            className="tk-change chef-pressable"
           >{t("merge-pdf.clear.all.29a390")}</button>
         </div>
       </div>
