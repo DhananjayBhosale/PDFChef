@@ -232,8 +232,8 @@ export default {
   "settings-page.download.automatically.when.a.job.finishes.dcf3b4": "Download when a job finishes",
   "settings-page.storage.used.19fc4d": "Storage used",
   "settings-page.reading.874bfa": "Reading…",
-  "settings-page.used.c41135": "{v0} used{v1}",
-  "settings-page.about.used.f25d44": "About {v0} used",
+  "settings-page.used.c41135": "{v0}{v1}",
+  "settings-page.about.used.f25d44": "About {v0}",
   "settings-page.clear.recent.36f2b8": "Clear Recent",
   "settings-page..24a420": {
     "one": "{count} result",
