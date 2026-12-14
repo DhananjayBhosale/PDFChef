@@ -1029,7 +1029,9 @@ export const SignPDF: React.FC = () => {
         ref={addSignatureRef}
         type="button"
         onClick={() => setShowModal(true)}
-        className="tk-btn chef-pressable"
+        // With no signature placed yet, adding one is the step to take: it is the filled button and
+        // Export waits off screen; after the first stamp Export takes over (ui14 PDF-F-147).
+        className={signatures.length === 0 ? 'tk-primary tk-primary-inline chef-pressable' : 'tk-btn chef-pressable'}
       >
         <Plus aria-hidden size={18} />{t("sign-pdf.add.signature.5f9ca2")}</button>
   );
@@ -1042,7 +1044,7 @@ export const SignPDF: React.FC = () => {
       >
         {status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <Save aria-hidden size={18} />}{t("sign-pdf.export.366489")}</button>
   );
-  const signButtons = <>{addSignatureButton}{exportButton}</>;
+  const signButtons = signatures.length === 0 ? addSignatureButton : <>{addSignatureButton}{exportButton}</>;
   const pager = (
                 <div className="flex items-center gap-1">
                   <button
@@ -1251,7 +1253,7 @@ export const SignPDF: React.FC = () => {
       {/* First in the document so the actions come before the page, drawn at the foot (verify V-01). */}
       <div className="tk-footbar">
         <ResultSlot />
-        <ActionRow>{addSignatureButton}{exportButton}</ActionRow>
+        <ActionRow>{signButtons}</ActionRow>
       </div>
       <div className="tk-sign-toolbar">
         <SegmentedControl
