@@ -902,7 +902,7 @@ export default {
   "pdfto-word.that.did.not.work.93a203": "That did not work",
   "pdfto-word.cancel.19766e": "Cancel",
   "pdfto-word.try.again.d8b839": "Try again",
-  "pdfto-word.save.word.file.document.c3f319": "Save Word document",
+  "pdfto-word.save.word.file.document.c3f319": "Save as Word",
   "page-numbers-pdf.applying.page.numbers.e12e84": "Applying page numbers...",
   "page-numbers-pdf.numbered.pdf.ready.ff0828": "Numbered PDF ready.",
   "page-numbers-pdf.page.numbers.78c8fa": "Page Numbers",
