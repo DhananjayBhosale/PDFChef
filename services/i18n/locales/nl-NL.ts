@@ -183,7 +183,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Maakt {v0} vrij. Dit kan niet ongedaan worden gemaakt.",
   "recent-page.frees.8d93c0": "Maakt {v0} vrij. {v1}",
   "recent-page.delete.every.file.17d4d8": "Alle bestanden verwijderen?",
-  "recent-page.clear.all.909f22": "Alles wissen?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Dit kan niet ongedaan worden gemaakt. Elders opgeslagen kopieën blijven behouden.{v1}",
   "recent-page.delete.files.d31462": "Bestanden verwijderen",
   "settings-page.system.6725e7": "Systeem",
@@ -2559,5 +2558,9 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

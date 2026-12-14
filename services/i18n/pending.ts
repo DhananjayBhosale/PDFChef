@@ -30,4 +30,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'shell.androidApp',
   'shell.iosApp',
   'batch-pdf.processFiles',
+  'recent-page.clearAllTitle',
 ]);

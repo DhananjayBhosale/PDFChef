@@ -177,7 +177,6 @@
   "recent-page.frees.this.cannot.be.undone.5d87d1": "可釋放 {v0}。此操作無法復原。",
   "recent-page.frees.8d93c0": "可釋放 {v0}。{v1}",
   "recent-page.delete.every.file.17d4d8": "要刪除所有檔案嗎？",
-  "recent-page.clear.all.909f22": "要全部清除嗎？",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}此操作無法復原。您已儲存在其他位置的複本不受影響。{v1}",
   "recent-page.delete.files.d31462": "刪除檔案",
   "settings-page.system.6725e7": "系統",
@@ -2456,5 +2455,8 @@
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "other": "Clear all {count} results?"
+  }
 }

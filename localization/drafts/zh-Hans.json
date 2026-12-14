@@ -177,7 +177,6 @@
   "recent-page.frees.this.cannot.be.undone.5d87d1": "释放 {v0}。此操作无法撤销。",
   "recent-page.frees.8d93c0": "释放 {v0}。{v1}",
   "recent-page.delete.every.file.17d4d8": "删除所有文件？",
-  "recent-page.clear.all.909f22": "全部清除？",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}此操作无法撤销。您保存在其他位置的副本不受影响。{v1}",
   "recent-page.delete.files.d31462": "删除文件",
   "settings-page.system.6725e7": "系统",
@@ -2456,5 +2455,8 @@
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "other": "Clear all {count} results?"
+  }
 }

@@ -186,7 +186,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Освободит {v0}. Это действие нельзя отменить.",
   "recent-page.frees.8d93c0": "Освободит {v0}. {v1}",
   "recent-page.delete.every.file.17d4d8": "Удалить все файлы?",
-  "recent-page.clear.all.909f22": "Очистить всё?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Это действие нельзя отменить. Копии, сохранённые в других местах, не затрагиваются.{v1}",
   "recent-page.delete.files.d31462": "Удалить файлы",
   "settings-page.system.6725e7": "Системная",
@@ -2751,5 +2750,11 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "few": "Clear all {count} results?",
+    "many": "Clear all {count} results?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

@@ -183,7 +183,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Gibt {v0} frei. Dies kann nicht rückgängig gemacht werden.",
   "recent-page.frees.8d93c0": "Gibt {v0} frei. {v1}",
   "recent-page.delete.every.file.17d4d8": "Jede Datei löschen?",
-  "recent-page.clear.all.909f22": "Alles leeren?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Dies kann nicht rückgängig gemacht werden. Kopien, die Sie an anderer Stelle gespeichert haben, sind nicht betroffen.{v1}",
   "recent-page.delete.files.d31462": "Dateien löschen",
   "settings-page.system.6725e7": "System",
@@ -2559,5 +2558,9 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

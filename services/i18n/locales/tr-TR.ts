@@ -184,7 +184,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "{v0} yer açar. Bu işlem geri alınamaz.",
   "recent-page.frees.8d93c0": "{v0} yer açar. {v1}",
   "recent-page.delete.every.file.17d4d8": "Tüm dosyalar silinsin mi?",
-  "recent-page.clear.all.909f22": "Tümü temizlensin mi?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Bu işlem geri alınamaz. Başka bir yere kaydettiğiniz kopyalar etkilenmez.{v1}",
   "recent-page.delete.files.d31462": "Dosyaları sil",
   "settings-page.system.6725e7": "Sistem",
@@ -2559,5 +2558,9 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

@@ -1361,7 +1361,7 @@ export const RecentPage: React.FC = () => {
 
       <ConfirmSheet
         open={Boolean(confirmClear)}
-        title={confirmClear === 'documents' ? t("recent-page.delete.every.file.17d4d8") : t("recent-page.clear.all.909f22")}
+        title={confirmClear === 'documents' ? t("recent-page.delete.every.file.17d4d8") : t("recent-page.clearAllTitle", { count: records.length })}
         // Deleting the files while keeping the list is the one outcome the title
         // cannot convey on its own, so that branch says it and the other does not.
         description={t("recent-page.this.cannot.be.undone.copies.you.saved.098cb0", { v0: confirmClear === 'documents' ? t("recent-page.the.list.of.what.you.made.stays.d6827e") : '', v1: hasLegacy ? t("recent-page.files.from.the.older.android.app.stay.610916") : '' })}

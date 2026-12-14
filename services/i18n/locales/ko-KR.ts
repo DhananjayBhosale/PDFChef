@@ -181,7 +181,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "{v0} 공간이 확보됩니다. 이 작업은 취소할 수 없습니다.",
   "recent-page.frees.8d93c0": "{v0} 공간이 확보됩니다. {v1}",
   "recent-page.delete.every.file.17d4d8": "모든 파일을 삭제하시겠습니까?",
-  "recent-page.clear.all.909f22": "모두 지우시겠습니까?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}이 작업은 취소할 수 없습니다. 다른 위치에 저장된 사본에는 영향을 주지 않습니다.{v1}",
   "recent-page.delete.files.d31462": "파일 삭제",
   "settings-page.system.6725e7": "시스템",
@@ -2462,5 +2461,8 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

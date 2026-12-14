@@ -159,7 +159,7 @@ export default {
   "recent-page.browse.tools.a4e6fa": "Browse tools",
   "recent-page.no.matching.files.7eaa32": "No matching files",
   "recent-page.clear.search.3b7ea5": "Clear search",
-  "recent-page.clear.all.29a390": "Clear all",
+  "recent-page.clear.all.29a390": "Clear Recent",
   "recent-page.delete.files.only.911496": "Delete files only",
   "recent-page..b6dda3": "{v0} · {v1} · {v2}",
   "recent-page..6a5b16": "{v0} · {v1}",
@@ -185,7 +185,10 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Frees {v0}. This cannot be undone.",
   "recent-page.frees.8d93c0": "Frees {v0}. {v1}",
   "recent-page.delete.every.file.17d4d8": "Delete every file?",
-  "recent-page.clear.all.909f22": "Clear all?",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "other": "Clear all {count} results?"
+  },
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}This cannot be undone. Copies you saved elsewhere are not affected.{v1}",
   "recent-page.delete.files.d31462": "Delete files",
   "settings-page.system.6725e7": "System",

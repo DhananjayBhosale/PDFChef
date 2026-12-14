@@ -181,7 +181,6 @@
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Libera {v0}. Questa operazione non può essere annullata.",
   "recent-page.frees.8d93c0": "Libera {v0}. {v1}",
   "recent-page.delete.every.file.17d4d8": "Eliminare tutti i file?",
-  "recent-page.clear.all.909f22": "Cancellare tutto?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Questa operazione non può essere annullata. Le copie salvate altrove non saranno modificate.{v1}",
   "recent-page.delete.files.d31462": "Elimina file",
   "settings-page.system.6725e7": "Sistema",
@@ -2650,5 +2649,10 @@
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "many": "Clear all {count} results?",
+    "other": "Clear all {count} results?"
+  }
 }

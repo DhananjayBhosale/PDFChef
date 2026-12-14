@@ -177,7 +177,6 @@
   "recent-page.frees.this.cannot.be.undone.5d87d1": "{v0}の空き容量が増えます。この操作は取り消せません。",
   "recent-page.frees.8d93c0": "{v0}の空き容量が増えます。{v1}",
   "recent-page.delete.every.file.17d4d8": "すべてのファイルを削除しますか？",
-  "recent-page.clear.all.909f22": "すべてクリアしますか？",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}この操作は取り消せません。別の場所に保存されたコピーには影響しません。{v1}",
   "recent-page.delete.files.d31462": "ファイルを削除",
   "settings-page.system.6725e7": "システム",
@@ -2456,5 +2455,8 @@
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "other": "Clear all {count} results?"
+  }
 }

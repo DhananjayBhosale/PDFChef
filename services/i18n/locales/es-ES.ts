@@ -185,7 +185,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "Libera {v0}. Esta acción no se puede deshacer.",
   "recent-page.frees.8d93c0": "Libera {v0}. {v1}",
   "recent-page.delete.every.file.17d4d8": "¿Eliminar todos los archivos?",
-  "recent-page.clear.all.909f22": "¿Borrar todo?",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}Esta acción no se puede deshacer. Las copias guardadas en otra ubicación no se verán afectadas.{v1}",
   "recent-page.delete.files.d31462": "Eliminar archivos",
   "settings-page.system.6725e7": "Sistema",
@@ -2656,5 +2655,10 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "one": "Clear {count} result?",
+    "many": "Clear all {count} results?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;

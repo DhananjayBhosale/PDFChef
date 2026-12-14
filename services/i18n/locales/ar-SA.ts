@@ -191,7 +191,6 @@ export default {
   "recent-page.frees.this.cannot.be.undone.5d87d1": "يحرر {v0}. لا يمكن التراجع عن هذا الإجراء.",
   "recent-page.frees.8d93c0": "يحرر {v0}. {v1}",
   "recent-page.delete.every.file.17d4d8": "حذف كل الملفات؟",
-  "recent-page.clear.all.909f22": "مسح الكل؟",
   "recent-page.this.cannot.be.undone.copies.you.saved.098cb0": "{v0}لا يمكن التراجع عن هذا الإجراء. لن تتأثر النسخ التي حفظتها في مكان آخر.{v1}",
   "recent-page.delete.files.d31462": "حذف الملفات",
   "settings-page.system.6725e7": "النظام",
@@ -2947,5 +2946,13 @@ export default {
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
   "shell.iosApp": "iOS app",
-  "batch-pdf.processFiles": "Process files"
+  "batch-pdf.processFiles": "Process files",
+  "recent-page.clearAllTitle": {
+    "zero": "Clear all {count} results?",
+    "one": "Clear {count} result?",
+    "two": "Clear all {count} results?",
+    "few": "Clear all {count} results?",
+    "many": "Clear all {count} results?",
+    "other": "Clear all {count} results?"
+  }
 } satisfies Catalog;
