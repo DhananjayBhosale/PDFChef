@@ -756,7 +756,7 @@ export const ViewPDF: React.FC = () => {
             <button type="button" onClick={clearOpenedPdf} className="chef-target chef-pressable mt-2 w-full rounded-[var(--radius-control)] px-4 font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)]">{t("view-pdf.close.7d9eb7")}</button>
           </div>
         ) : status.error && !pdfDoc ? (
-          <div role="alert" className="mx-auto mt-6 max-w-md rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-4 text-center">
+          <div role="alert" className="mx-3 mt-6 max-w-md min-[472px]:mx-auto rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-4 text-center">
             <h2 className="text-xl font-bold">{t("view-pdf.couldn.t.open.pdf.9b9355")}</h2>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]"><ErrorText text={status.error} file={openedPdf?.file ?? null} /></p>
             {/* An unreadable file reads the same the second time, so the way on is another file: the
