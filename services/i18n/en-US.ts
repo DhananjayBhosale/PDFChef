@@ -254,7 +254,7 @@ export default {
   "settings-page.source.code.bf046c": "Source code",
   "settings-page.reset.daee76": "Reset",
   "settings-page.reset.settings.d33a83": "Reset settings",
-  "settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f": "Clearing this browser’s data will delete results stored here.",
+  "settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f": "Clearing this browser’s data also deletes these results.",
   "settings-page.clear.recent.7b6aff": "Clear Recent?",
   "settings-page.copies.saved.elsewhere.are.not.affected.1ed2fd": "Copies saved elsewhere are not affected.",
   "settings-page.recent.cleared.598fd2": "Recent cleared.",

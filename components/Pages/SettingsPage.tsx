@@ -4,7 +4,7 @@ import { locales, type LocalePreference } from '../../services/i18n/locales.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 import { announceRecordsChanged, getWorkspaceSettings, updateWorkspaceSettings, type WorkspaceSettings } from '../../services/workspace';
 import { TabHeader } from '../Layout/AppShell';
 import { Button, ConfirmSheet, SegmentedControl, StatusLine, Switch, cx } from '../UI/Primitives';
@@ -335,7 +335,9 @@ export const SettingsPage: React.FC = () => {
               onChange={(autoDownload) => save({ autoDownload })}
             />
           )}
-          <Row label={t("settings-page.storage.used.19fc4d")}>
+          {/* Where it belongs: under the storage it is about, as a plain grey line, not an amber warning
+              under Reset (ui14 PDF-F-039). */}
+          <Row label={t("settings-page.storage.used.19fc4d")} detail={platform.capabilities.durableDocuments ? undefined : t("settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f")}>
             <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
               {storage.status === 'loading'
                 ? t("settings-page.reading.874bfa")
@@ -475,11 +477,6 @@ export const SettingsPage: React.FC = () => {
           </Row>
         </Group>
 
-        {!platform.capabilities.durableDocuments && (
-          <div className="mt-6">
-            <StatusLine tone="caution" icon={<AlertTriangle size={15} />}>{t("settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f")}</StatusLine>
-          </div>
-        )}
       </div>
 
       <ConfirmSheet
