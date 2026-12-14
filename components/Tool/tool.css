@@ -133,12 +133,14 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--accent-text);
+  /* Quiet: the least-used action in the header, above tiles that already use the accent for
+     selection. The accent stays for the main action (ui14 PDF-F-169). */
+  color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 650;
   white-space: nowrap;
 }
-@media (hover: hover) { .tk-change:hover { background: var(--accent-quiet); } }
+@media (hover: hover) { .tk-change:hover { background: var(--surface-sunken); color: var(--text-primary); } }
 .tk-change:disabled { opacity: 0.5; cursor: not-allowed; }
 .tk-change-word { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 48px; padding-inline: 10px 12px; }
 .tk-change-text { display: inline-flex; align-items: center; justify-content: center; flex: none; }
