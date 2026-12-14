@@ -365,8 +365,8 @@ export const Dashboard: React.FC = () => {
             width={50}
             height={50}
             style={{
-              width: 'clamp(32px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
-              height: 'clamp(32px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
+              width: 'clamp(40px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
+              height: 'clamp(40px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
             }}
             className="shrink-0 object-contain md:hidden"
           />
