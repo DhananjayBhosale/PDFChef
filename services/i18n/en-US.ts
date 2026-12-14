@@ -1781,7 +1781,7 @@ export default {
   "pdf-advanced-tools.increase.at.least.one.margin.559863": "Increase at least one margin.",
   "pdf-advanced-tools.add.header.text.footer.text.or.page.0b0900": "Add header text, footer text, or page numbers.",
   "pdf-advanced-tools.the.header.and.footer.could.not.be.90a336": "The header and footer could not be added. Try another file, or run Repair PDF on it first.",
-  "pdf-advanced-tools.choose.a.pdf.for.header.and.footer.a944a3": "Choose a PDF for header and footer",
+  "pdf-advanced-tools.choose.a.pdf.for.header.and.footer.a944a3": "Choose a PDF to add a header or footer",
   "pdf-advanced-tools.add.header.footer.532ade": "Add header and footer",
   "pdf-advanced-tools.addHeader": "Add header",
   "pdf-advanced-tools.addFooter": "Add footer",
