@@ -807,7 +807,7 @@ export default {
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Your changes have been undone. Nothing is saved until you press Save changes.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "All six boxes emptied. Nothing is saved until you press Save changes.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Creating the updated PDF on this device…",
-  "metadata-pdf.updated.pdf.created.with.the.details.shown.ad2e55": "Updated PDF created with the details shown above.",
+  "metadata-pdf.updated.pdf.created.with.the.details.shown.ad2e55": "Your PDF with the new details is ready.",
   "metadata-pdf.document.info.758cc7": "Document Info",
   "metadata-pdf.choose.a.pdf.to.see.its.details.182ae2": "Choose a PDF to see its details",
   "metadata-pdf.selected.pdf.ed0ff3": "Selected PDF",
