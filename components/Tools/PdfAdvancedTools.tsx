@@ -343,7 +343,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       onAction={run}
       className="tk-hidinfo-tool"
       side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
-      runDisabled={unreadable === 'locked'}
+      runDisabled={Boolean(unreadable)}
     />
   );
 };
@@ -1520,6 +1520,8 @@ export const ExtractImagesPDF: React.FC = () => {
       }}
       actionLabel={images.length > 0 ? t("pdf-advanced-tools.download.all.images.c7daa4") : t("pdf-advanced-tools.scan.images.fc2418")}
       onAction={images.length > 0 ? downloadAll : () => file && scanImages(file)}
+      // A file that is not a PDF cannot be scanned again: the main button waits for another file (ui14 PDF-F-303).
+      runDisabled={images.length === 0 && status.error === t('error.pdfNotPdf')}
       onCancel={images.length === 0 ? () => {
         imageOperationIdRef.current = null;
         const doc = scanDocRef.current;
