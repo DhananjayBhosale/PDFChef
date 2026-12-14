@@ -1313,7 +1313,9 @@ export const RemoveBlankPagesPDF: React.FC = () => {
       ) : (
         <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
           {previews.map((url, index) => {
-            const isMarked = marked.includes(index);
+            // After a save, the pages it dropped read as done, not as still waiting (ui14 PDF-F-322).
+            const isRemoved = !status.isProcessing && removedPages.includes(index + 1);
+            const isMarked = marked.includes(index) && !isRemoved;
             return (
               <div key={index} className="tk-peekbox" data-peek-page={index}>
               <button
@@ -1323,13 +1325,14 @@ export const RemoveBlankPagesPDF: React.FC = () => {
                 aria-pressed={isMarked}
                 aria-label={t('delete-pages.page.893387', { v0: isMarked ? t('delete-pages.restore.a76e13') : t('delete-pages.mark.d7cda0'), v1: index + 1 })}
                 data-marked={isMarked ? '' : undefined}
+                data-removed={isRemoved ? '' : undefined}
                 className="tk-tile chef-pressable"
               >
                 <span className="tk-tile-page">
                   <img src={url} alt={t('delete-pages.page.preview.7f7e5e', { v0: index + 1 })} loading="lazy" decoding="async" draggable={false} />
                   {isMarked && <span aria-hidden className="tk-tile-mark"><Trash2 size={22} /></span>}
                 </span>
-                <span className="tk-tile-label tabular">{t('delete-pages.message.c140ba4857', { v0: index + 1 })}</span>
+                <span className="tk-tile-label tabular">{t('delete-pages.message.c140ba4857', { v0: index + 1 })}{isRemoved && <> · {t('hiddenInfo.removed')}</>}</span>
               </button>
               {preview.peek(index)}
               </div>

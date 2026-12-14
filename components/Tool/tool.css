@@ -1464,6 +1464,8 @@
   color: var(--text-secondary);
 }
 .tk-tile[data-marked] .tk-tile-label { color: var(--status-danger-text); }
+.tk-tile[data-removed] .tk-tile-page img { opacity: 0.35; filter: grayscale(1); }
+.tk-tile[data-removed] .tk-tile-label { color: var(--text-tertiary); }
 
 /* Reorder pages (desktop grid). */
 .tk-rtile {
