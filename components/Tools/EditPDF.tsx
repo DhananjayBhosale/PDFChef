@@ -3511,7 +3511,7 @@ export const EditPDF: React.FC = () => {
             </div>
           )}
           {insertMode && (
-            <div aria-live="polite" className="mx-auto mb-1 max-w-md text-center text-xs font-semibold text-[var(--accent-text)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</div>
+            <div aria-live="polite" className="mx-auto mb-1 max-w-md text-center text-xs font-medium text-[var(--text-secondary)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</div>
           )}
           {/* Text, Image and Shape give their row to the page while the keyboard is up, and to a
               paragraph's or an added item's own controls while one is chosen. Done brings them back. */}
@@ -3593,7 +3593,7 @@ export const EditPDF: React.FC = () => {
              </div>
           )}
           {insertMode && (
-            <p role="status" className="px-2 py-1 text-sm font-semibold text-[var(--accent-text)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</p>
+            <p role="status" className="px-2 py-1 text-sm font-medium text-[var(--text-secondary)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</p>
           )}
           {findBar}
           {scannedNotice}
