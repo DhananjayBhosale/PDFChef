@@ -1627,6 +1627,8 @@
 .tk-qrow-handle { position: relative; display: flex; flex: none; }
 .tk-qrow-handle > .tk-qrow-peek { inset-block-end: 2px; inset-inline-start: auto; inset-inline-end: -8px; width: 24px; height: 24px; }
 .tk-qrow-handle > .tk-qrow-peek::after { inset: -12px; }
+/* The eye stands 8 px out past the thumbnail; the name and page count start clear of it (ui14 PDF-F-105). */
+.tk-qrow-handle { margin-inline-end: 8px; }
 .tk-qrow-main[data-long] > .tk-qrow-text { display: contents; }
 .tk-qrow-main[data-long] .tk-qrow-name { grid-column: 2 / 4; grid-row: 1; padding-block-start: 6px; }
 .tk-qrow-main[data-long] .tk-qrow-meta { grid-column: 2 / 4; grid-row: 2; }
