@@ -27,4 +27,6 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'split.tooLarge.single',
   'page-numbers-pdf.typeHint',
   'verify.notAvailableWeb',
+  'shell.androidApp',
+  'shell.iosApp',
 ]);

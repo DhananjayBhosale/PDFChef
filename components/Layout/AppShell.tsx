@@ -265,7 +265,7 @@ const SideRail: React.FC = () => {
               className="chef-pressable chef-target flex items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)]"
             >
               <Download aria-hidden size={18} className="shrink-0" />
-              <span className="chef-wrap-words py-1">{t(platform === 'android' ? 'mobileAppWelcome.android' : 'mobileAppWelcome.ios')}</span>
+              <span className="chef-wrap-words py-1">{t(platform === 'android' ? 'shell.androidApp' : 'shell.iosApp')}</span>
             </a>
           </li>
         ))}

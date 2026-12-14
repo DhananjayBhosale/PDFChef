@@ -16,6 +16,8 @@ export default {
   "mobileAppWelcome.description": "Choose an app, or continue in your browser.",
   "mobileAppWelcome.android": "Download the app for Android",
   "mobileAppWelcome.ios": "Download the app for iOS",
+  "shell.androidApp": "Android app",
+  "shell.iosApp": "iOS app",
   "mobileAppWelcome.visitWebsite": "Visit the website",
   "mobileAppWelcome.skip": "Skip",
   "siteVersion.title": "Website version",

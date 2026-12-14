@@ -2752,5 +2752,7 @@ export default {
   "pdf-advanced-tools.addHeader": "Add header",
   "pdf-advanced-tools.addFooter": "Add footer",
   "page-numbers-pdf.typeHint": "Type ",
-  "verify.notAvailableWeb": "Not available on the web"
+  "verify.notAvailableWeb": "Not available on the web",
+  "shell.androidApp": "Android app",
+  "shell.iosApp": "iOS app"
 } satisfies Catalog;
