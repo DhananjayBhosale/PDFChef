@@ -429,7 +429,7 @@ export default {
   "batch-pdf.canceling.after.the.current.file.step.52a454": "Canceling after the current file step…",
   "batch-pdf.batch.processing.36bf5b": "Batch Processing",
   "batch-pdf.add.pdfs.e2f591": "Add PDFs",
-  "batch-pdf.add.pdfs.to.the.batch.c7745d": "Add PDFs to the batch",
+  "batch-pdf.add.pdfs.to.the.batch.c7745d": "Add PDFs",
   "batch-pdf.operation.0f044f": "Operation",
   "batch-pdf.pages.per.part.889bc1": "Pages per part",
   "batch-pdf.rotation.57b5e2": "Rotation",
@@ -2428,7 +2428,7 @@ export default {
     "other": "the first {count} pages"
   },
   "sentence.ocr.limit.unset": "how many pages?",
-  "sentence.batch.empty": "Add PDFs to run {operation} on them.",
+  "sentence.batch.empty": "Run {operation} on your PDFs.",
   "sentence.batch.plain": "Run {operation} on {files}.",
   "sentence.batch.withOption": "Run {operation} on {files} with {option}.",
   "sentence.batch.rotate": "Run {operation} on {files}, turning each {option}.",
