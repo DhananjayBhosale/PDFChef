@@ -1116,7 +1116,7 @@ export const HeaderFooterPDF: React.FC = () => {
   const runLabel = (
     <>
       <FileCheck aria-hidden size={18} />
-      <span>{t("pdf-advanced-tools.add.header.footer.532ade")}</span>
+      <span>{hasHeader && hasFooterLine ? t("pdf-advanced-tools.add.header.footer.532ade") : hasHeader ? t("pdf-advanced-tools.addHeader") : t("pdf-advanced-tools.addFooter")}</span>
     </>
   );
 
