@@ -2523,7 +2523,7 @@ export default {
     "one": "Page {v0} will be removed.",
     "other": "Pages {v0} will be removed."
   },
-  "blankPages.none": "No blank pages found.",
+  "blankPages.none": "No blank pages found. Tap a page to remove it anyway.",
   "blankPages.foundSome": {
     "one": "{count} blank page found. {v0} will be removed.",
     "other": "{count} blank pages found. {v0} will be removed."
