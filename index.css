@@ -1285,6 +1285,9 @@ html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
    their default size, so the word "Search" fits beside the button (ui14 PDF-F-022). */
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-search { padding-inline: calc(0.75rem + 26px) 8px !important; }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-sort { padding-inline: 12px; }
+/* Recent rows at the largest text: the file bubble gives its 52 px to the name; it comes back in
+   select mode, where it carries the tick (ui14 PDF-F-023). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-bubble[data-quiet] { display: none; }
 
 /* The phone-browser welcome at the largest text: a smaller logo and title and tighter gaps, so the
    first button is on screen without scrolling (ui14 PDF-F-020). */

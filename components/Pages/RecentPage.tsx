@@ -461,8 +461,9 @@ const RecentRow: React.FC<{
       >
         <span
           aria-hidden
+          data-quiet={selectable ? undefined : ''}
           className={cx(
-            'grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-control)]',
+            'chef-recent-bubble grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-control)]',
             selected
               ? 'bg-[var(--accent-rest)] text-[var(--text-on-accent)]'
               : available
@@ -488,7 +489,7 @@ const RecentRow: React.FC<{
 
           <span className="type-footnote tabular mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             {toolName && (
-              <span className="rounded-[var(--radius-pill)] bg-[var(--accent-quiet)] px-2 py-0.5 font-semibold text-[var(--accent-on-quiet)]">
+              <span className="rounded-[var(--radius-pill)] bg-[var(--accent-quiet)] whitespace-nowrap px-2 py-0.5 font-semibold text-[var(--accent-on-quiet)]">
                 {toolName}
               </span>
             )}
