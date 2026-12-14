@@ -359,7 +359,7 @@ async function act(page, tool, limits, note, file) {
     return { kind: 'sign', ran: true, timedOut, state };
   }
   if (tool.action === 'ocr') {
-    if (await click(page, 'Use OCR on this PDF', { exact: true })) {
+    if (await click(page, 'Read it as a scan', { exact: true })) {
       note('OCR started');
       await waitQuiet(page, limits.action, { quiet: 3000 });
     }
