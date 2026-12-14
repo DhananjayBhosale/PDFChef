@@ -47,7 +47,12 @@ export const PDFToWord: React.FC = () => {
     const read = intake.current + 1;
     intake.current = read;
     setNotPdf(false);
-    fileHasPdfHeader(selected).then((ok) => { if (!ok && intake.current === read) setNotPdf(true); }, () => undefined);
+    // Not a PDF: back to the drop zone with one line in it, as Extract Pages does (ui14 PDF-F-236).
+    fileHasPdfHeader(selected).then((ok) => {
+      if (ok || intake.current !== read) return;
+      setFile(null);
+      setStatus({ ...idleStatus(), error: t('error.pdfNotPdf') });
+    }, () => undefined);
   };
 
   const handleConvert = async () => {
