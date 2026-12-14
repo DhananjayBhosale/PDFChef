@@ -45,7 +45,8 @@ interface FileToolScreenProps {
   title: string;
   uploadLabel: string;
   /** Today's consequence line, moved from under the title to the sentence position (plan D9). */
-  statement: TranslationKey;
+  /** Left out when there is nothing to say, e.g. Extract Images after it found no pictures. */
+  statement?: TranslationKey;
   file: PDFFile | null;
   status: ProcessingStatus;
   onFilesSelected: (files: File[]) => void;
@@ -106,7 +107,7 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
       bodyLabel={title}
       body={body ?? <FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} />}
       side={side}
-      sentence={<Sentence template={statement} groupLabel={t('sentence.groupLabel', { tool: title })} disabled={status.isProcessing} />}
+      sentence={statement ? <Sentence template={statement} groupLabel={t('sentence.groupLabel', { tool: title })} disabled={status.isProcessing} /> : undefined}
       notice={notice || noticeLine ? <>{notice}{noticeLine}</> : null}
       onRun={onAction}
       runDisabled={status.isProcessing || runDisabled}
@@ -1530,7 +1531,8 @@ export const ExtractImagesPDF: React.FC = () => {
   return (
     <FileToolScreen
       title={t("pdf-advanced-tools.extract.images.6a8eaf")}
-      statement="pdf-advanced-tools.embeddedImagesJpegOrPng"
+      // Nothing to save once the scan found no pictures (PDF-F-301).
+      statement={foundNone ? undefined : "pdf-advanced-tools.embeddedImagesJpegOrPng"}
       uploadLabel={t("pdf-advanced-tools.choose.a.pdf.to.extract.images.7201bd")}
       file={file}
       status={status}

@@ -973,7 +973,7 @@ export default {
     "other": "Created {v0} with {count} images."
   },
   "pdf-advanced-tools.extract.images.6a8eaf": "Extract Images",
-  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Saves the pictures stored inside this PDF as JPEG or PNG.",
   "pdf-advanced-tools.image.preview.ready.unlock.to.download.this.ff4fa3": "Image preview ready. Unlock to download this image.",
   "pdf-advanced-tools.extracted.image.a40163": "Extracted image {v0}",
   "pdf-find-replace.find.and.replace.9898ad": "Find and replace",
