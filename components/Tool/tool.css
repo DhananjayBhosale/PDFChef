@@ -2344,3 +2344,8 @@
 /* At the largest text a main button's icon grows with its words (about 1.1em) and stays beside them
    as one centred group (ui14 PDF-F-308). */
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-actions > :is(.tk-primary, .tk-btn) > svg { width: 1.1em; height: 1.1em; flex: none; }
+/* Flatten's preview button on a phone: the eye alone, with its words as its name; at the largest
+   text, where the buttons stack and the eye would sit alone in a full-width pill, the words show
+   (ui14 PDF-F-205). */
+.tk-word-when-large { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-when-large { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }

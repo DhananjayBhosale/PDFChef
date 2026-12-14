@@ -125,7 +125,7 @@ export const FlattenPDF: React.FC = () => {
       secondary={(
         <button type="button" disabled={status.isProcessing} onClick={() => setShowPreview(true)} title={wide ? undefined : t("flatten-pdf.preview.pdf.f53f8f")} className="tk-btn chef-pressable">
           <Eye aria-hidden size={18} />
-          <span className={wide ? undefined : 'sr-only'}>{t("flatten-pdf.preview.pdf.f53f8f")}</span>
+          <span className={wide ? undefined : 'tk-word-when-large'}>{t("flatten-pdf.preview.pdf.f53f8f")}</span>
         </button>
       )}
       onRun={() => void handleFlatten()}
