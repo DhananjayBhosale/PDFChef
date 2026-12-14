@@ -271,6 +271,7 @@ export const ViewPDF: React.FC = () => {
   // The reader draws its own header (plan 2.3); before a file it is an ordinary ToolScreen.
   useShellOwnChrome(true);
   const readerRef = useRef<HTMLDivElement>(null);
+  const anotherFileRef = useRef<HTMLInputElement>(null);
   const floatRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -758,9 +759,18 @@ export const ViewPDF: React.FC = () => {
           <div role="alert" className="mx-auto mt-6 max-w-md rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-4 text-center">
             <h2 className="text-xl font-bold">{t("view-pdf.couldn.t.open.pdf.9b9355")}</h2>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]"><ErrorText text={status.error} file={openedPdf?.file ?? null} /></p>
-            {/* An unreadable file reads the same the second time: Close is the one way on (T-09). */}
+            {/* An unreadable file reads the same the second time, so the way on is another file: the
+                button opens the file picker straight away, as the empty state's does (ui14 PDF-F-063). */}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <button type="button" onClick={clearOpenedPdf} className="chef-target chef-pressable rounded-[var(--radius-control)] bg-[var(--accent-rest)] px-5 font-bold text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)]">{t("view-pdf.close.7d9eb7")}</button>
+              <button type="button" onClick={() => anotherFileRef.current?.click()} className="chef-target chef-pressable rounded-[var(--radius-control)] bg-[var(--accent-rest)] px-5 font-bold text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)]">{t('tool.chooseAnotherFile')}</button>
+              <input
+                ref={anotherFileRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                hidden
+                tabIndex={-1}
+                onChange={(event) => { const picked: File[] = event.target.files ? Array.from(event.target.files) : []; event.target.value = ''; handleFilesSelected(picked); }}
+              />
             </div>
           </div>
         ) : !pdfDoc ? (
