@@ -3,7 +3,7 @@ import { classifyPdfError, fileHasPdfHeader, LocalizedError, pdfFailureMessage, 
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
+import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, Save, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
@@ -65,12 +65,14 @@ interface FileToolScreenProps {
   runDisabled?: boolean;
   /** Offered on the progress line while a long job can be stopped (Extract images' scan). */
   onCancel?: () => void;
+  /** The main button's icon: Save for a button that writes a file, none for one that only looks (ui14 PDF-F-240). */
+  actionIcon?: React.ReactNode;
 }
 
 /** The one-action file tools (plan 2.17): the file's first page, a statement, one notice line and the action. */
 const FileToolScreen: React.FC<FileToolScreenProps> = ({
   title, uploadLabel, statement, file, status, onFilesSelected, onReset, actionLabel, onAction, body, outcome, notice,
-  side, className, runDisabled, onCancel,
+  side, className, runDisabled, onCancel, actionIcon = <Save aria-hidden size={18} />,
 }) => {
   useI18n();
   const statusNotice = useStatusNotice(status);
@@ -110,7 +112,7 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
       runDisabled={status.isProcessing || runDisabled}
       runLabel={(
         <>
-          <Download aria-hidden size={18} />
+          {actionIcon}
           <span>{actionLabel}</span>
         </>
       )}
@@ -1535,6 +1537,7 @@ export const ExtractImagesPDF: React.FC = () => {
         setStatus(idleStatus());
       }}
       actionLabel={images.length > 0 ? t("pdf-advanced-tools.download.all.images.c7daa4") : t("pdf-advanced-tools.scan.images.fc2418")}
+      actionIcon={images.length > 0 ? undefined : null}
       onAction={images.length > 0 ? downloadAll : () => file && scanImages(file)}
       // A file that is not a PDF cannot be scanned again: the main button waits for another file (ui14 PDF-F-303).
       runDisabled={images.length === 0 && status.error === t('error.pdfNotPdf')}

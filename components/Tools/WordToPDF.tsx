@@ -2,7 +2,7 @@ import { fileHasZipHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileText, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { convertDocxToPdf } from '../../services/pdfLazy';
@@ -115,7 +115,7 @@ export const WordToPDF: React.FC = () => {
       tryAgainLabel={t("word-to-pdf.try.again.d8b839")}
       cancelLabel={t("word-to-pdf.cancel.19766e")}
       chooseAnotherLabel={t('tool.chooseAnotherFile')}
-      actionIcon={<FileText aria-hidden size={18} />}
+      actionIcon={<Save aria-hidden size={18} />}
       onConvert={() => void convert()}
       onCancel={cancel}
       onChooseAnother={chooseAnother}

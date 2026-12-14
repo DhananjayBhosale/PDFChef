@@ -3,7 +3,7 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { FileType2 } from 'lucide-react';
+import { FileType2, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -125,7 +125,7 @@ export const PDFToWord: React.FC = () => {
       tryAgainLabel={t("pdfto-word.try.again.d8b839")}
       cancelLabel={t("pdfto-word.cancel.19766e")}
       chooseAnotherLabel={t('tool.chooseAnotherFile')}
-      actionIcon={<FileType2 aria-hidden size={18} />}
+      actionIcon={<Save aria-hidden size={18} />}
       onConvert={() => void handleConvert()}
       onCancel={cancelConversion}
       onChooseAnother={chooseAnother}

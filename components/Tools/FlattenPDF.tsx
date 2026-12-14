@@ -7,7 +7,7 @@ import { PDFFile, ProcessingStatus } from '../../types';
 import { flattenPDF } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { Eye, Maximize } from 'lucide-react';
+import { Eye, Save } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFPreviewModal } from '../UI/PDFPreviewModal';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -132,7 +132,7 @@ export const FlattenPDF: React.FC = () => {
       runDisabled={status.isProcessing}
       runLabel={(
         <>
-          <Maximize aria-hidden size={18} />
+          <Save aria-hidden size={18} />
           <span>{t("flatten-pdf.lock.the.answers.and.save.264d62")}</span>
         </>
       )}

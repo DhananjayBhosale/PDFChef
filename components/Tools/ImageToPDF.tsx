@@ -10,7 +10,7 @@ import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../services/imageIntake';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { AlertTriangle, X, ArrowDown, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
+import { AlertTriangle, X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
@@ -647,7 +647,7 @@ export const ImageToPDF: React.FC = () => {
       disabled={status.isProcessing || pages.length === 0 || addingImages}
       className="tk-primary tk-primary-inline chef-pressable"
     >
-      {status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <ArrowDown aria-hidden size={18} />}
+      {status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <Save aria-hidden size={18} />}
       <span>{t("image-to-pdf.save.pdf.2462a8")}</span>
     </button>
   );

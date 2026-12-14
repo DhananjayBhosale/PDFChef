@@ -15,7 +15,7 @@ import { replacedOnItsTool } from '../../services/toolScreenSession';
 import { parseBoundedPageRange } from '../../services/pageRange';
 import { shouldWarnForBytes } from '../../services/workspace';
 import { DEFAULT_IMAGE_EXPORT_QUALITY, DEFAULT_IMAGE_EXPORT_SCALE, MAX_IMAGE_EXPORT_SCALE, MIN_IMAGE_EXPORT_QUALITY, MIN_IMAGE_EXPORT_SCALE, imageExportExtension, imageExportPageFileName, imageExportRenderScale, resolveOptionalPageSelection } from '../../services/androidParity';
-import { Download, FileImage, ImageIcon, Loader2 } from 'lucide-react';
+import { Download, FileImage, ImageIcon, Loader2, Save } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
@@ -771,7 +771,7 @@ export const PDFToImage: React.FC = () => {
 
   const runLabel = (
     <>
-      <Download aria-hidden size={18} />
+      <Save aria-hidden size={18} />
       <span>{primaryActionLabel}</span>
     </>
   );

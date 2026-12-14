@@ -3,7 +3,7 @@ import { useWide } from '../../hooks/useMediaQuery';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, FileSliders } from 'lucide-react';
+import { FileSliders, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { ToggleValue } from '../Tool/ToggleValue';
 import { Sentence } from '../Tool/Sentence';
@@ -179,7 +179,7 @@ export const PowerPointToPDF: React.FC = () => {
       tryAgainLabel={t("power-point-to-pdf.try.again.d8b839")}
       cancelLabel={t("power-point-to-pdf.cancel.19766e")}
       chooseAnotherLabel={t('tool.chooseAnotherFile')}
-      actionIcon={<Download aria-hidden size={18} />}
+      actionIcon={<Save aria-hidden size={18} />}
       onConvert={() => void convert()}
       onCancel={cancel}
       onChooseAnother={chooseAnother}
