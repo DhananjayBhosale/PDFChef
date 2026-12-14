@@ -80,6 +80,10 @@
   white-space: nowrap;
 }
 @media (hover: hover) { .tk-tools:hover { background: var(--text-primary); color: var(--surface-canvas); } }
+/* The pill word stops at 1.25x (17.5 px) and the grid icon grows with it, so at the largest text the
+   pill does not outweigh the title beside it (ui14 PDF-F-048). */
+.tk-tools { font-size: min(0.875rem, 17.5px); }
+.tk-tools > svg { width: 1em; height: 1em; }
 
 /* Desktop: Recent and Settings before Tools (research r1), quiet links beside the Tools pill. */
 .tk-topnav { display: flex; align-items: center; gap: 4px; flex: none; }
