@@ -150,7 +150,7 @@ export const QueueRow: React.FC<{
           aria-label={labels.drag}
           className="tk-qrow-grab"
         >
-          <GripVertical aria-hidden size={12} />
+          <GripVertical aria-hidden size={18} />
           <span className="tk-qrow-pic" aria-hidden>
             <FileThumb file={file} large={roomy} onPages={onPages} />
             <span className="tk-qrow-pos tabular">{formatNumber(index + 1)}</span>

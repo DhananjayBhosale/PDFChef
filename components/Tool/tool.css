@@ -1613,7 +1613,7 @@
   display: flex; align-items: center; gap: 1px; flex: none;
   min-height: 56px; padding-inline: 0 4px;
   border-radius: var(--radius-control);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   touch-action: none; cursor: grab;
 }
 .tk-qrow-grab:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-secondary); }
