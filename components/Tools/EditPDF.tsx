@@ -102,7 +102,7 @@ import { useDiscardPrompt, useLeaveGuarded } from '../../hooks/useConfirmDiscard
 import { useWorkInput } from '../UI/workSignature';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { usePdfPinchZoom } from '../../hooks/usePdfPinchZoom';
-import { MQ_LG, useMediaQuery } from '../../hooks/useMediaQuery';
+import { MQ_LG, useMediaQuery, useWide } from '../../hooks/useMediaQuery';
 import { useShellOwnChrome } from '../Layout/AppShell';
 import { PDF_TEXT_OVERFLOW_MESSAGE } from '../../services/pdfTextEditSafety';
 import { layoutTextBox, PdfTextBoxError, TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from '../../services/pdfTextBoxLayout';
@@ -1426,6 +1426,7 @@ export const EditPDF: React.FC = () => {
   useShellOwnChrome(isImmersiveEditor);
   const routeTool = useRouteTool();
   const narrowHeader = useMediaQuery('(max-width: 439.98px)');
+  const wideHeader = useWide();
 
   useEffect(() => {
     if (!isImmersiveEditor || !immersiveBottomBarRef.current) return undefined;
@@ -3388,6 +3389,10 @@ export const EditPDF: React.FC = () => {
           )}
           trailing={(
             <div className="tk-edit-tools">
+              {/* Desktop: the header's "Choose another file", as Split, Sign and Make Fillable have. It
+                  closes the editor the way Close does, asking first when there are edits. The editor's own
+                  drop handling stays, so this is the plain control, not ChangeFile (ui14 PDF-F-134). */}
+              {wideHeader && <button type="button" onClick={closeEditor} className="tk-change chef-pressable">{t('tool.chooseAnotherFile')}</button>}
               <button type="button" onClick={toggleFind} aria-pressed={findOpen} aria-label={t("edit-pdf.find.and.replace.9898ad")} className={`chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] ${findOpen ? 'bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]' : 'text-[var(--text-secondary)]'}`}><Search aria-hidden size={19} /></button>
               <button type="button" onClick={undo} onPointerDown={holdEditingFocus} disabled={undoStack.current.length === 0} aria-label={t("edit-pdf.undo")} className="chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] disabled:opacity-55"><Undo2 aria-hidden size={19} /></button>
               <button type="button" onClick={redo} onPointerDown={holdEditingFocus} disabled={redoStack.current.length === 0} aria-label={t("edit-pdf.redo")} className="chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] disabled:opacity-55"><Redo2 aria-hidden size={19} /></button>
