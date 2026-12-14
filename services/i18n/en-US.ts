@@ -229,7 +229,7 @@ export default {
   "settings-page.space.saved.12824d": "Space saved",
   "settings-page.documents.and.history.42a2ea": "Documents and history",
   "settings-page.keep.results.in.recent.bf522d": "Keep results in Recent",
-  "settings-page.download.automatically.when.a.job.finishes.dcf3b4": "Download automatically when a job finishes",
+  "settings-page.download.automatically.when.a.job.finishes.dcf3b4": "Download when a job finishes",
   "settings-page.storage.used.19fc4d": "Storage used",
   "settings-page.reading.874bfa": "Reading…",
   "settings-page.used.c41135": "{v0} used{v1}",
