@@ -117,7 +117,8 @@ test('the result line is visible as well as announced once a query exists', () =
   // A prompt disappears the moment someone types. This line stays, names the
   // query it is reporting on, and wraps instead of clipping at any text size.
   assert.match(dashboard, /role="status"\s*\n\s*aria-live="polite"/);
-  assert.match(dashboard, /searching\s*\n\s*\? 'chef-wrap-words mt-2/);
+  // With no match the empty state says it, so the line is only announced then (ui14 PDF-F-002).
+  assert.match(dashboard, /searching && filteredTools\.length > 0\s*\n\s*\? 'chef-wrap-words mt-2/);
   assert.match(dashboard, /: 'sr-only'/);
   assert.match(dashboard, /t\("dashboard\.\.357c24", \{ v2: trimmed, count: filteredTools\.length \}\)/);
 });
