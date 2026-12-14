@@ -128,6 +128,9 @@ const PageImagePreview: React.FC<{
 
 /** Comma and range syntax, as in the app's `pages=1,3-5` option token. */
 
+// Fixed names: "WebP" is not upper-cased (PDF-F-228).
+const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const;
+
 export const PDFToImage: React.FC = () => {
   useI18n();
   const screen = useToolScreen();
@@ -631,7 +634,7 @@ export const PDFToImage: React.FC = () => {
     <ChoiceRow
       label={formatLabel}
       value={config.format}
-      options={(['image/jpeg', 'image/png', 'image/webp'] as const).map((format) => ({ value: format, label: format.split('/')[1].toUpperCase() }))}
+      options={(['image/jpeg', 'image/png', 'image/webp'] as const).map((format) => ({ value: format, label: FORMAT_LABEL[format] }))}
       onChange={(format) => setConfig({ ...config, format })}
     />
   );
