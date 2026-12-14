@@ -673,7 +673,6 @@ export default {
   "image-to-pdf.back.to.dashboard.b59e0c": "Kontrol paneline dön",
   "image-to-pdf.clear.all.29a390": "Tümünü temizle",
   "image-to-pdf.save.pdf.2462a8": "PDF'i Kaydet",
-  "image-to-pdf.document.actions.97fa07": "Belge eylemleri",
   "image-to-pdf.add.pages.6a7668": " Sayfa ekle",
   "image-to-pdf.add.new.pages.from.images.b8c579": "Görsellerden yeni sayfalar ekle",
   "image-to-pdf.blank.page.81bf3a": " Boş sayfa",

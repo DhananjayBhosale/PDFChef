@@ -690,7 +690,6 @@ export default {
   "image-to-pdf.back.to.dashboard.b59e0c": "Powrót do panelu",
   "image-to-pdf.clear.all.29a390": "Wyczyść wszystko",
   "image-to-pdf.save.pdf.2462a8": "Zapisz PDF",
-  "image-to-pdf.document.actions.97fa07": "Działania na dokumencie",
   "image-to-pdf.add.pages.6a7668": " Dodaj strony",
   "image-to-pdf.add.new.pages.from.images.b8c579": "Dodaj nowe strony z obrazów",
   "image-to-pdf.blank.page.81bf3a": " Pusta strona",

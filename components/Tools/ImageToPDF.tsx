@@ -712,10 +712,6 @@ export const ImageToPDF: React.FC = () => {
             {wide && <div className="tk-i2p-side chef-scroller chef-edge-fade-y">
                <div className="tk-i2p-side-inner custom-scrollbar">
                   <section>
-                     <div className="tk-i2p-sechead">
-                       <h3 className="tk-i2p-cap">{t("image-to-pdf.document.actions.97fa07")}</h3>
-                       <span className="tk-i2p-count tabular">{t('format.pageCount', { count: pages.length })}</span>
-                     </div>
                      <div className="tk-i2p-actions">
                         {addPagesControl('tk-btn', 18)}
                         <button type="button" onClick={addEmptyPage} className="tk-btn chef-pressable">

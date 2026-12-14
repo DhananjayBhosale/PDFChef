@@ -657,7 +657,6 @@ export default {
   "image-to-pdf.back.to.dashboard.b59e0c": "대시보드로 돌아가기",
   "image-to-pdf.clear.all.29a390": "모두 지우기",
   "image-to-pdf.save.pdf.2462a8": "PDF 저장",
-  "image-to-pdf.document.actions.97fa07": "문서 작업",
   "image-to-pdf.add.pages.6a7668": " 페이지 추가",
   "image-to-pdf.add.new.pages.from.images.b8c579": "이미지에서 새 페이지 추가",
   "image-to-pdf.blank.page.81bf3a": " 빈 페이지",

@@ -657,7 +657,6 @@ export default {
   "image-to-pdf.back.to.dashboard.b59e0c": "返回首頁",
   "image-to-pdf.clear.all.29a390": "全部清除",
   "image-to-pdf.save.pdf.2462a8": "儲存 PDF",
-  "image-to-pdf.document.actions.97fa07": "文件動作",
   "image-to-pdf.add.pages.6a7668": " 新增頁面",
   "image-to-pdf.add.new.pages.from.images.b8c579": "從圖片新增頁面",
   "image-to-pdf.blank.page.81bf3a": " 空白頁",
