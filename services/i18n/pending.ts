@@ -29,4 +29,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'verify.notAvailableWeb',
   'shell.androidApp',
   'shell.iosApp',
+  'batch-pdf.processFiles',
 ]);

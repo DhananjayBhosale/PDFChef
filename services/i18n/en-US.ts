@@ -1917,6 +1917,7 @@ export default {
   "android-parity.this.pdf.is.too.big.to.remove.b67882": "This PDF is too big to remove pages from on a phone. Try it on a computer, or split it into smaller files first.",
   "android-parity.selected.pdf.has.no.pages.3882f9": "Selected PDF has no pages.",
   "recent-page.message.77c9aabdbc": "{v0} saved",
+  "batch-pdf.processFiles": "Process files",
   "batch-pdf.message.cc8a61d63f": {
     "one": "Process {count} file",
     "other": "Process {count} files"

@@ -2447,7 +2447,7 @@ export default {
   "native-document.failed": "うまくいきませんでした。もう一度お試しください。",
   "error.pdfTooLargeForQpdf": "This PDF is too large to protect or unlock on this device. Split it into smaller PDFs, then try each one.",
   "route-seo.embeddedImagesJpegOrPng": "Find embedded images in PDF files and download them as JPEG or PNG files in a ZIP archive.",
-  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Embedded images are exported as JPEG or PNG.",
+  "pdf-advanced-tools.embeddedImagesJpegOrPng": "Saves the pictures stored inside this PDF as JPEG or PNG.",
   "sentence.pdfToImage.embeddedJpegOrPng": "Save {what} as JPEG or PNG files.",
   "sentence.pdfToImage.embeddedOneJpeg": "Save {what} as a JPEG file.",
   "sentence.pdfToImage.embeddedNoneJpegOrPng": "Choose {what} to save as JPEG or PNG files.",
@@ -2461,5 +2461,6 @@ export default {
   "page-numbers-pdf.typeHint": "Type ",
   "verify.notAvailableWeb": "Not available on the web",
   "shell.androidApp": "Android app",
-  "shell.iosApp": "iOS app"
+  "shell.iosApp": "iOS app",
+  "batch-pdf.processFiles": "Process files"
 } satisfies Catalog;
