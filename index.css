@@ -1267,3 +1267,16 @@ select.chef-field {
   flex-direction: column;
   gap: 0.75rem;
 }
+
+/* Android draws the page under a see-through status bar, so a scrolled list ran through the clock
+   and the icons. On the tab roots a strip of the page colour sits under the bar (ui14 PDF-F-350). */
+html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--surface-canvas);
+  z-index: 40;
+  pointer-events: none;
+}
