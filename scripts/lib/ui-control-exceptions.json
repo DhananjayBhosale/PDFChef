@@ -252,7 +252,7 @@
       ],
       "role": "button",
       "from": "Export 0 selected pages",
-      "to": "Choose pages to export",
+      "to": "Extract pages",
       "reason": "Review 2, item 17: with no page chosen, Extract's main action says what to do (pass 6b, 2026-11-24). The same button, still off until a page is chosen."
     },
     {

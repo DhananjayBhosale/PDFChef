@@ -76,7 +76,7 @@ test('one notice names every picture that was left out, and why', () => {
   assert.equal(
     skippedImagesMessage([{ name: 'huge.png', problem: 'too-large' }, { name: 'broken.heic', problem: 'unreadable' }]),
     '1 picture is too large to open, so it was left out: huge.png. Try a smaller copy. '
-      + '1 picture could not be opened, so it was left out: broken.heic. Try a JPG or PNG copy.',
+      + '1 picture could not be opened, so it was left out: broken.heic. Try saving it again as JPG or PNG.',
   );
   const many = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png'].map((name) => ({ name, problem: 'too-large' as const }));
   assert.equal(
