@@ -1,4 +1,5 @@
 import { LocalizedError, localizeError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -192,6 +193,7 @@ export const PageNumbersPDF: React.FC = () => {
 
     void renderPreviewPage(selected, 0);
   };
+  const notPdfGate = useNotPdfGate(handleFilesSelected);
 
   const validationMessage = useMemo(() => {
     const start = parsePageInput(startPage);
@@ -371,7 +373,7 @@ export const PageNumbersPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf" label={t("page-numbers-pdf.choose.a.pdf.for.page.numbers.b73bd2")} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf" label={t("page-numbers-pdf.choose.a.pdf.for.page.numbers.b73bd2")} error={notPdfGate.error} />
           </div>
         )}
         toast={toast}

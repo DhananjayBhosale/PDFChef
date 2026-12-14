@@ -1,4 +1,5 @@
 import { localizeError } from '../../services/i18n/errors.ts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { t, formatNumber, formatPercent } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -212,6 +213,7 @@ export const WatermarkPDF: React.FC = () => {
     setShowLargePreview(false);
     setStatus({ isProcessing: false, progress: 0, message: '' });
   };
+  const notPdfGate = useNotPdfGate(handleFilesSelected);
 
   const handleApplyWatermark = async () => {
     if (!file || !previewFont || textValidationMessage || textPending || !sanitizeWatermarkText(text)) return;
@@ -443,7 +445,7 @@ export const WatermarkPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf" label={t("watermark-pdf.choose.a.pdf.to.watermark.a7c360")} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf" label={t("watermark-pdf.choose.a.pdf.to.watermark.a7c360")} error={notPdfGate.error} />
           </div>
         )}
         toast={toast}
