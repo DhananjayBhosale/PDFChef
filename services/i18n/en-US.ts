@@ -1655,7 +1655,7 @@ export default {
     "one": "{count} tool matches “{v2}”",
     "other": "{count} tools match “{v2}”"
   },
-  "dashboard.try.a.plainer.word.for.what.you.4c542c": "Try a plainer word for what you want to do — like smaller, sign, password, or photo.",
+  "dashboard.try.a.plainer.word.for.what.you.4c542c": "Try a simpler word, like smaller, sign, password or photo.",
   "delete-pages.at.least.one.page.must.remain.in.ba102e": "At least one page must remain in the PDF.",
   "delete-pages.that.range.would.delete.every.page.at.59f472": "That range would delete every page. At least one page must remain.",
   "delete-pages.page.marked.from.the.range.46e48c": {
