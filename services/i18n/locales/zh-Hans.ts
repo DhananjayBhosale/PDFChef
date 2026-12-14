@@ -768,7 +768,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "保存为 PDF 的工具",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "正在此设备上读取该 PDF 的详细信息…",
   "metadata-pdf.no.readable.pages.c37281": "没有可读取的页面",
-  "metadata-pdf.details.loaded.e7d90c": "详细信息已加载。",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "已撤销您的更改。在点击“保存更改”之前，任何内容均不会被保存。",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "已清空全部六个输入框。在点击“保存更改”之前，任何内容均不会被保存。",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "正在此设备上创建已更新的 PDF…",

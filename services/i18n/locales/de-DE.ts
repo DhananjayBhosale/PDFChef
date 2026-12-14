@@ -783,7 +783,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Als PDF gespeichert von",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "PDF-Details werden auf Ihrem Gerät gelesen…",
   "metadata-pdf.no.readable.pages.c37281": "Keine lesbaren Seiten",
-  "metadata-pdf.details.loaded.e7d90c": "Details geladen.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Ihre Änderungen wurden rückgängig gemacht. Es wird nichts gespeichert, bis Sie „Änderungen speichern“ drücken.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Alle sechs Felder geleert. Es wird nichts gespeichert, bis Sie „Änderungen speichern“ drücken.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Aktualisiertes PDF wird auf diesem Gerät erstellt…",

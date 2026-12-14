@@ -783,7 +783,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "इसके द्वारा PDF के रूप में सेव किया गया",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "आपके डिवाइस पर इस PDF की जानकारी पढ़ी जा रही है…",
   "metadata-pdf.no.readable.pages.c37281": "कोई पढ़ने योग्य पेज नहीं है",
-  "metadata-pdf.details.loaded.e7d90c": "जानकारी लोड हो गई।",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "आपके बदलाव पूर्ववत कर दिए गए हैं। जब तक आप 'बदलाव सेव करें' नहीं दबाते, तब तक कुछ भी सेव नहीं होगा।",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "सभी छह बॉक्स खाली कर दिए गए हैं। जब तक आप 'बदलाव सेव करें' नहीं दबाते, तब तक कुछ भी सेव नहीं होगा।",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "इस डिवाइस पर अपडेट किया गया PDF बनाया जा रहा है…",

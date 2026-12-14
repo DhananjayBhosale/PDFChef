@@ -830,7 +830,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Сохранено в PDF приложением",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Чтение сведений об этом PDF на вашем устройстве…",
   "metadata-pdf.no.readable.pages.c37281": "Нет читаемых страниц",
-  "metadata-pdf.details.loaded.e7d90c": "Сведения загружены.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Ваши изменения отменены. Ничего не сохранится, пока вы не нажмёте «Сохранить изменения».",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Все шесть полей очищены. Ничего не сохранится, пока вы не нажмёте «Сохранить изменения».",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Создание обновлённого PDF на этом устройстве…",

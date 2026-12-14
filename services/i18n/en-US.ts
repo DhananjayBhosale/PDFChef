@@ -807,7 +807,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Saved as PDF by",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Reading this PDF’s details on your device…",
   "metadata-pdf.no.readable.pages.c37281": "No readable pages",
-  "metadata-pdf.details.loaded.e7d90c": "Details loaded.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Changes undone.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Boxes cleared. Save changes to keep this.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Creating the updated PDF on this device…",

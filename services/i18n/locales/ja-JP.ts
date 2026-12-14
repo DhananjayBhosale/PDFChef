@@ -768,7 +768,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "PDF作成ソフト",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "お使いの端末でこのPDFの詳細情報を読み取り中…",
   "metadata-pdf.no.readable.pages.c37281": "読み取り可能なページがありません",
-  "metadata-pdf.details.loaded.e7d90c": "詳細情報を読み込みました。",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "変更を取り消しました。「変更を保存」を押すまで保存されません。",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "6つの項目をすべて空にしました。「変更を保存」を押すまで保存されません。",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "この端末で更新されたPDFを作成中…",

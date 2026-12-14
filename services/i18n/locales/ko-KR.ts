@@ -768,7 +768,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "PDF로 저장한 프로그램",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "이 기기에서 PDF 세부정보 읽는 중…",
   "metadata-pdf.no.readable.pages.c37281": "읽을 수 있는 페이지 없음",
-  "metadata-pdf.details.loaded.e7d90c": "세부정보를 불러왔습니다.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "변경사항이 실행 취소되었습니다. '변경사항 저장'을 누르기 전까지는 아무것도 저장되지 않습니다.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "6개 항목이 모두 비워졌습니다. '변경사항 저장'을 누르기 전까지는 아무것도 저장되지 않습니다.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "이 기기에서 업데이트된 PDF 생성 중…",

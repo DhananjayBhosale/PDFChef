@@ -783,7 +783,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Opgeslagen als PDF door",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "De details van deze PDF lezen op je apparaat…",
   "metadata-pdf.no.readable.pages.c37281": "Geen leesbare pagina's",
-  "metadata-pdf.details.loaded.e7d90c": "Details geladen.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Je wijzigingen zijn ongedaan gemaakt. Er wordt niets opgeslagen totdat je op Wijzigingen opslaan drukt.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Alle zes vakken leeggemaakt. Er wordt niets opgeslagen totdat je op Wijzigingen opslaan drukt.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "De bijgewerkte PDF maken op dit apparaat…",

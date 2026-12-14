@@ -813,7 +813,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Zapisano jako PDF za pomocą",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Odczytywanie informacji o pliku PDF na Twoim urządzeniu…",
   "metadata-pdf.no.readable.pages.c37281": "Brak czytelnych stron",
-  "metadata-pdf.details.loaded.e7d90c": "Wczytano szczegóły.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Twoje zmiany zostały cofnięte. Nic nie zostanie zapisane, dopóki nie naciśniesz Zapisz zmiany.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Wyczyszczono wszystkie sześć pól. Nic nie zostanie zapisane, dopóki nie naciśniesz Zapisz zmiany.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Tworzenie zaktualizowanego pliku PDF na tym urządzeniu…",

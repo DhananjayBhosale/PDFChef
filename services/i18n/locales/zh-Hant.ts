@@ -768,7 +768,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "PDF 轉換程式",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "正在您的裝置上讀取此 PDF 的詳細資訊…",
   "metadata-pdf.no.readable.pages.c37281": "沒有可讀取的頁面",
-  "metadata-pdf.details.loaded.e7d90c": "已載入詳細資訊。",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "已復原您的變更。在按下「儲存變更」之前，不會儲存任何內容。",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "已清空全部六個欄位。在按下「儲存變更」之前，不會儲存任何內容。",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "正在此裝置上建立更新的 PDF…",

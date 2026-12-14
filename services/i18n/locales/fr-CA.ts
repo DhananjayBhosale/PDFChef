@@ -798,7 +798,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Enregistré en PDF par",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Lecture des détails de ce PDF sur votre appareil…",
   "metadata-pdf.no.readable.pages.c37281": "Aucune page lisible",
-  "metadata-pdf.details.loaded.e7d90c": "Détails chargés.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Vos modifications ont été annulées. Rien n’est enregistré tant que vous n’appuyez pas sur Enregistrer les modifications.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Les six champs ont été vidés. Rien n’est enregistré tant que vous n’appuyez pas sur Enregistrer les modifications.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Création du PDF mis à jour sur cet appareil…",

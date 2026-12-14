@@ -70,7 +70,8 @@ export const MetadataPDF: React.FC = () => {
         name: selected.name,
         size: selected.size,
       });
-      setStatus({ isProcessing: false, progress: 100, message: t("metadata-pdf.details.loaded.e7d90c") });
+      // No status line after a successful read: the filled boxes already show it (ui14 PDF-F-268).
+      setStatus({ isProcessing: false, progress: 100, message: "" });
     } catch (error) {
       console.error(error);
       setStatus({

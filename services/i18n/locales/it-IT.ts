@@ -798,7 +798,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "Salvato come PDF da",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Lettura dei dettagli di questo PDF sul tuo dispositivo…",
   "metadata-pdf.no.readable.pages.c37281": "Nessuna pagina leggibile",
-  "metadata-pdf.details.loaded.e7d90c": "Dettagli caricati.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Le modifiche sono state annullate. Nulla viene salvato finché non premi Salva modifiche.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Tutti e sei i campi sono stati svuotati. Nulla viene salvato finché non premi Salva modifiche.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Creazione del PDF aggiornato su questo dispositivo…",

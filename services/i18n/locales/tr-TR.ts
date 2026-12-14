@@ -796,7 +796,6 @@ export default {
   "metadata-pdf.saved.as.pdf.by.854dda": "PDF olarak kaydeden",
   "metadata-pdf.reading.this.pdf.s.details.on.your.3b0103": "Bu PDF'in ayrıntıları cihazınızda okunuyor…",
   "metadata-pdf.no.readable.pages.c37281": "Okunabilir sayfa yok",
-  "metadata-pdf.details.loaded.e7d90c": "Ayrıntılar yüklendi.",
   "metadata-pdf.your.changes.have.been.undone.nothing.is.535615": "Değişiklikleriniz geri alındı. Değişiklikleri kaydet'e basana kadar hiçbir şey kaydedilmez.",
   "metadata-pdf.all.six.boxes.emptied.nothing.is.saved.64927c": "Altı kutunun tümü boşaltıldı. Değişiklikleri kaydet'e basana kadar hiçbir şey kaydedilmez.",
   "metadata-pdf.creating.the.updated.pdf.on.this.device.e2cac9": "Güncellenen PDF bu cihazda oluşturuluyor…",
