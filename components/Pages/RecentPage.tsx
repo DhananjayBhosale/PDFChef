@@ -988,7 +988,7 @@ export const RecentPage: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t("recent-page.search.files.179fed")}
+                placeholder={t("dashboard.search.49c266")}
                 className="chef-field ps-10"
                 style={{ paddingInlineStart: '2.5rem' }}
               />
