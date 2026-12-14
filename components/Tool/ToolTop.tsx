@@ -434,7 +434,9 @@ export const ChangeFile: React.FC<{
   label: string;
   onClick: () => void;
   disabled?: boolean;
-}> = ({ label, onClick, disabled }) => {
+  /** The compact icon. An open folder means "choose a file"; a reset action passes its own (ui14 PDF-F-091). */
+  icon?: React.ComponentType<{ 'aria-hidden'?: boolean; size?: number; strokeWidth?: number; className?: string }>;
+}> = ({ label, onClick, disabled, icon: Icon = FolderOpen }) => {
   useI18n();
   const wide = useWide();
   useReplaceOnDrop({ onReplace: onClick, busy: disabled });
@@ -452,21 +454,21 @@ export const ChangeFile: React.FC<{
       {asText ? (wide ? (
         // The words; the phone's icon only when the header is still too long (useNavFit level 3).
         <>
-          <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
+          <Icon aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
           <span>{label}</span>
         </>
       ) : (
         // A short word on a phone ("Change", Japanese "別のファイルを選択") still gives way to
         // its icon when the header row is too long, like the longer labels do.
         <>
-          <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
+          <Icon aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
           <span>{label}</span>
         </>
       )) : (
         // Phone (B-007): the icon and a short word, so the button says what it does;
         // the full label stays its name. The key is the tools' shared "Change".
         <>
-          <FolderOpen aria-hidden size={18} strokeWidth={1.75} />
+          <Icon aria-hidden size={18} strokeWidth={1.75} />
           <span aria-hidden>{t('pdf-advanced-tools.change.c0bf75')}</span>
         </>
       )}

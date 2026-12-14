@@ -709,7 +709,7 @@ export const CompressPDF: React.FC = () => {
     <ToolScreen
       title={title}
       file={files.length === 1 ? { name: files[0].name, meta: formatSize(files[0].size) } : { name: fileCountLabel, meta: analysis.done ? formatSize(totalOriginalSize) : undefined }}
-      change={<ChangeFile label={t("compress-pdf.clear.83b12c")} onClick={reset} disabled={status.isProcessing} />}
+      change={<ChangeFile label={t("compress-pdf.clear.83b12c")} onClick={reset} disabled={status.isProcessing} icon={X} />}
       heavyJob={{ bytes: files.reduce((sum, item) => sum + item.size, 0), files: files.length }}
       kind="file"
       className="tk-compress"
