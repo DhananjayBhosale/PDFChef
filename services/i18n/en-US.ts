@@ -250,7 +250,7 @@ export default {
   "settings-page.about.4efca0": "About",
   "settings-page.reading.version.8693f6": "Reading version…",
   "settings-page.version.bd0f7d": "Version {v0}{v1}",
-  "settings-page.version.unavailable.c0a7f6": "Version unavailable",
+  "settings-page.version.unavailable.c0a7f6": "Web app",
   "settings-page.open.source.licenses.c9f6d0": "Open-source licenses",
   "settings-page.source.code.bf046c": "Source code",
   "settings-page.reset.daee76": "Reset",
