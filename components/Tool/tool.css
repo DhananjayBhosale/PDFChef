@@ -966,9 +966,9 @@
 .tk-peek-badge { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--surface-raised); color: var(--text-secondary); box-shadow: 0 0 0 1px var(--border-hairline); pointer-events: none; }
 /* Reorder's eye on any small page: grid tiles, queue rows, page cards (pass 5). 36 px, 48 px to touch. */
 .tk-peekbox { position: relative; min-width: 0; }
-.tk-peek { position: absolute; z-index: 2; inset-block-end: 4px; inset-inline-start: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--surface-raised); color: var(--text-secondary); box-shadow: 0 0 0 1px var(--border-hairline); }
+.tk-peek { position: absolute; z-index: 2; inset-block-end: 4px; inset-inline-start: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #fff; color: #44403c; box-shadow: 0 0 0 1px rgba(0,0,0,.18); } /* on paper: the same in both themes (PDF-F-250) */
 .tk-peek::after { content: ""; position: absolute; inset: -6px; }
-.tk-peek:hover:not(:disabled) { color: var(--text-primary); }
+.tk-peek:hover:not(:disabled) { color: #1c1917; }
 .tk-peek:disabled { opacity: 0.55; }
 /* On a grid tile the eye sits on the page's bottom corner, above the tile's label. */
 .tk-pagegrid .tk-peekbox > .tk-peek { inset-block-end: 34px; inset-inline-start: 5px; }
