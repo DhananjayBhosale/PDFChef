@@ -682,6 +682,9 @@
 /* A statement (no slots) has no pills to make room for: one serif size and a reading line
    height, short or long, so Remove Blank Pages and Remove comments look alike (T-15). */
 .tk-sentence-group[data-form="statement"] .tk-sentence:not(.tk-measure) { font-size: 1.0625rem; line-height: 1.6rem; }
+/* DESIGN.md: a statement that needs more than two lines drops to body size. At the largest text it
+   always does, so more of Protect's and Unlock's fields stay above the sheet (ui14 PDF-F-168). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:not([data-wide]) .tk-sentence-group[data-form="statement"] .tk-sentence:not(.tk-measure) { font-family: var(--font-ui); font-size: 1rem; line-height: 1.4; }
 /* Clipped: a long value measured on one line (Create PDF's Russian file name) must not widen the
    page, or a phone zooms out and Tools ends up past the screen's edge (polish item 19). */
 .tk-measure { position: absolute; top: 0; inset-inline: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
