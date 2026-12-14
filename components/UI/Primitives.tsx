@@ -435,13 +435,15 @@ export const Sheet: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cx(
-          'chef-enter-sheet chef-safe-bottom chef-scroller w-full max-w-lg overflow-y-auto',
+          // Title and footer stay in sight and only the middle scrolls, so at the largest text the
+          // sheet never loses its heading or its button off an edge (ui14 PDF-F-014).
+          'chef-enter-sheet chef-safe-bottom flex w-full max-w-lg flex-col overflow-hidden',
           'max-h-[calc(100dvh-env(safe-area-inset-top)-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] overscroll-contain',
           'rounded-t-[var(--radius-sheet)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-4 shadow-[var(--elevation-sheet)] sm:p-5',
           'sm:max-h-[calc(100dvh-2rem-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] sm:rounded-[var(--radius-sheet)]',
         )}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3">
           <h2 id={titleId} className="type-title3 font-semibold text-[var(--text-primary)]">
             {title}
           </h2>
@@ -456,13 +458,17 @@ export const Sheet: React.FC<{
             </button>
           )}
         </div>
-        {description && (
-          <p id={descriptionId} className="mt-2 max-w-measure text-[var(--text-secondary)]">
-            {description}
-          </p>
+        {(description || children) && (
+          <div className="chef-scroller -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1">
+            {description && (
+              <p id={descriptionId} className="mt-2 max-w-measure text-[var(--text-secondary)]">
+                {description}
+              </p>
+            )}
+            {children && <div className="mt-3">{children}</div>}
+          </div>
         )}
-        {children && <div className="mt-3">{children}</div>}
-        {footer && <div data-sheet-primary-focus className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
+        {footer && <div data-sheet-primary-focus className="mt-5 flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
       </div>
     </div>,
     document.body,
