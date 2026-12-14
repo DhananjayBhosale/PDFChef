@@ -18,6 +18,7 @@ import android.text.InputType;
 import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -1402,6 +1403,19 @@ public final class PdfReaderActivity extends AppCompatActivity {
         session = null;
         pdfView = null;
         super.onDestroy();
+    }
+
+    /**
+     * Some touch drivers (seen on a Redmi 10A, Android 10) report a NaN coordinate. PdfView's
+     * scroll handler in androidx.pdf 1.0.0-beta01 rounds the resulting NaN distance and throws.
+     * Drop such events; the next ACTION_DOWN starts a clean gesture.
+     */
+    @Override
+    public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            if (!Float.isFinite(event.getX(i)) || !Float.isFinite(event.getY(i))) return true;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     /* ------------------------------------------------------------ fragment -- */

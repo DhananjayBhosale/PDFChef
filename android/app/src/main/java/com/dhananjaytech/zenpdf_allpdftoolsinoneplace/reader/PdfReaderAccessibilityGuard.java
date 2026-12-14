@@ -4,6 +4,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
@@ -21,12 +22,35 @@ import java.util.List;
  * bounds disappear. ExploreByTouchHelper then throws from createNodeForChild. Wrapping the provider
  * lets that one stale node resolve as absent while every valid page, link, form and action continues
  * through the original provider unchanged.
+ *
+ * PdfView sets a new delegate each time it loads a document, restores its state or sees
+ * accessibility turn on or off (initAccessibility in 1.0.0-beta01). The view has no delegate yet
+ * when the fragment hands it over, so the guard checks again before every frame and wraps each
+ * new delegate.
  */
 final class PdfReaderAccessibilityGuard {
     private PdfReaderAccessibilityGuard() { }
 
     static void install(@NonNull View view) {
         if (Build.VERSION.SDK_INT < 29) return;
+        wrap(view);
+        ViewTreeObserver.OnPreDrawListener rewrap = () -> {
+            wrap(view);
+            return true;
+        };
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(@NonNull View attached) {
+                attached.getViewTreeObserver().addOnPreDrawListener(rewrap);
+            }
+
+            @Override public void onViewDetachedFromWindow(@NonNull View detached) {
+                detached.getViewTreeObserver().removeOnPreDrawListener(rewrap);
+            }
+        });
+        if (view.isAttachedToWindow()) view.getViewTreeObserver().addOnPreDrawListener(rewrap);
+    }
+
+    private static void wrap(@NonNull View view) {
         View.AccessibilityDelegate original = view.getAccessibilityDelegate();
         if (original == null || original instanceof GuardedDelegate) return;
         view.setAccessibilityDelegate(new GuardedDelegate(original));
