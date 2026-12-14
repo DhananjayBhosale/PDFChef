@@ -55,6 +55,8 @@ export const CompressPDF: React.FC = () => {
   const [uploadWarning, setUploadWarning] = useState<string | null>(null);
   /** Chosen files with no PDF header: named when chosen, and Compress stays off until they are removed. */
   const [notPdfNames, setNotPdfNames] = useState<string[]>([]);
+  // One chosen file that is not a PDF is refused in the drop zone, as Split and Sign do (ui14 PDF-F-093).
+  const [refused, setRefused] = useState<string | null>(null);
 
   /**
    * The last run made nothing smaller, so nothing was written (T-01). The result itself goes
@@ -122,7 +124,13 @@ export const CompressPDF: React.FC = () => {
     let cancelled = false;
     setNotPdfNames([]);
     Promise.all(files.map((selectedFile) => fileHasPdfHeader(selectedFile.file).catch(() => true))).then((ok) => {
-      if (!cancelled) setNotPdfNames(files.filter((_, index) => !ok[index]).map((selectedFile) => selectedFile.name));
+      if (cancelled) return;
+      if (files.length === 1 && !ok[0]) {
+        setFiles([]);
+        setRefused(t('error.pdfNotPdf'));
+        return;
+      }
+      setNotPdfNames(files.filter((_, index) => !ok[index]).map((selectedFile) => selectedFile.name));
     });
 
     if (files.length > 0) {
@@ -168,6 +176,7 @@ export const CompressPDF: React.FC = () => {
   }, [files]);
 
   const handleFilesSelected = async (selected: File[]) => {
+    setRefused(null);
     const pdfFiles = selected.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
     const skippedCount = selected.length - pdfFiles.length;
 
@@ -349,7 +358,7 @@ export const CompressPDF: React.FC = () => {
         setNextOutputDetail(result.name, t('compress-pdf.size.change', {
           before: formatSize(result.originalSize),
           after: formatSize(result.blob.size),
-          change: formatPercent(-change),
+          change: formatPercent(change),
         }));
         downloadBlob(result.blob, result.name);
       }
@@ -390,6 +399,7 @@ export const CompressPDF: React.FC = () => {
 
   const reset = () => {
     setFiles([]);
+    setRefused(null);
     setSkipped(false);
     setCancelled(false);
     setUploadWarning(null);
@@ -412,7 +422,7 @@ export const CompressPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf,application/pdf" multiple label={t("compress-pdf.choose.pdfs.to.compress.8399ff")} />
+            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf,application/pdf" multiple label={t("compress-pdf.choose.pdfs.to.compress.8399ff")} error={refused ?? undefined} />
             {warning}
           </div>
         )}
@@ -666,7 +676,8 @@ export const CompressPDF: React.FC = () => {
       className="tk-btn chef-pressable"
     >
       <Eye aria-hidden size={18} />
-      <span className="sr-only">{t("compress-pdf.preview.74b76f").trim()}</span>
+      {/* The word beside the eye; a 360 px phone and the largest text keep the square icon button (ui14 PDF-F-095). */}
+      <span className="tk-preview-word">{t("compress-pdf.preview.74b76f").trim()}</span>
     </button>
   );
 
@@ -699,7 +710,7 @@ export const CompressPDF: React.FC = () => {
     <ToolScreen
       title={title}
       file={files.length === 1 ? { name: files[0].name, meta: formatSize(files[0].size) } : { name: fileCountLabel, meta: analysis.done ? formatSize(totalOriginalSize) : undefined }}
-      change={<ChangeFile label={t("compress-pdf.clear.83b12c")} onClick={reset} disabled={status.isProcessing} />}
+      change={<ChangeFile label={t("compress-pdf.clear.83b12c")} onClick={reset} disabled={status.isProcessing} icon={X} />}
       heavyJob={{ bytes: files.reduce((sum, item) => sum + item.size, 0), files: files.length }}
       kind="file"
       className="tk-compress"

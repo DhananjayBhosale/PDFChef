@@ -20,7 +20,7 @@ const LicenseText: React.FC<{ title: string; text: string }> = ({ title, text })
         className="shrink-0 text-[var(--text-secondary)] transition-transform group-open:rotate-180"
       />
     </summary>
-    <pre className="whitespace-pre-wrap break-words px-4 pb-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+    <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-words px-4 pb-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
       {text}
     </pre>
   </details>
@@ -58,12 +58,12 @@ export const OpenSourceLicenses: React.FC = () => {
       <ul aria-label={title} lang="en" dir="ltr" className={`${panel} px-4`}>
         {components.map((item) => (
           <li key={`${item.kind}:${item.name}@${item.version}`} className="py-2.5">
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="chef-wrap-words font-semibold text-[var(--text-primary)]">{item.name}</span>
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="min-w-0 max-w-full font-semibold text-[var(--text-primary)] [overflow-wrap:anywhere]">{item.name}</span>
               <span className="type-footnote tabular text-[var(--text-secondary)]">{item.version}</span>
               <span className="type-footnote ms-auto font-semibold text-[var(--text-secondary)]">{licenseLabel(item.license)}</span>
             </p>
-            <p className="type-footnote chef-wrap-words mt-0.5 text-[var(--text-secondary)]">{item.copyright}</p>
+            <p className="type-footnote mt-0.5 text-[var(--text-secondary)] [overflow-wrap:anywhere]">{item.copyright}</p>
           </li>
         ))}
       </ul>

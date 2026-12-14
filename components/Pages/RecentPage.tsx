@@ -15,6 +15,7 @@ import {
   FileText,
   FileWarning,
   FileX2,
+  Loader2,
   Folder,
   MoreVertical,
   Pencil,
@@ -461,8 +462,9 @@ const RecentRow: React.FC<{
       >
         <span
           aria-hidden
+          data-quiet={selectable ? undefined : ''}
           className={cx(
-            'grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-control)]',
+            'chef-recent-bubble grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-control)]',
             selected
               ? 'bg-[var(--accent-rest)] text-[var(--text-on-accent)]'
               : available
@@ -472,6 +474,8 @@ const RecentRow: React.FC<{
         >
           {selected ? (
             <Check size={19} strokeWidth={2.3} />
+          ) : selectable ? (
+            <span className="h-[18px] w-[18px] rounded-full border-2 border-[var(--border-strong)]" />
           ) : collection ? (
             <Folder size={19} strokeWidth={1.9} />
           ) : available ? (
@@ -488,7 +492,7 @@ const RecentRow: React.FC<{
 
           <span className="type-footnote tabular mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-secondary)]">
             {toolName && (
-              <span className="rounded-[var(--radius-pill)] bg-[var(--accent-quiet)] px-2 py-0.5 font-semibold text-[var(--accent-on-quiet)]">
+              <span className="rounded-[var(--radius-pill)] bg-[var(--accent-quiet)] whitespace-nowrap px-2 py-0.5 font-semibold text-[var(--accent-on-quiet)]">
                 {toolName}
               </span>
             )}
@@ -529,6 +533,34 @@ const RecentRow: React.FC<{
 };
 
 /* ---------------------------------------------------------------- Page --- */
+
+
+/** One action in a result's menu: a 48 px row with its icon, as on Home (ui14 PDF-F-027). With `primary` it is the filled button instead. */
+const SheetRow: React.FC<{
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  danger?: boolean;
+  primary?: boolean;
+}> = ({ icon, children, onClick, disabled, busy, danger, primary }) => primary ? (
+  <Button block tone="primary" icon={icon} busy={busy} disabled={disabled} onClick={onClick}>{children}</Button>
+) : (
+  <button
+    type="button"
+    aria-busy={busy || undefined}
+    disabled={disabled || busy}
+    onClick={onClick}
+    className={cx(
+      'chef-pressable chef-pressable-row flex min-h-12 w-full items-center gap-3 px-4 py-2 text-start font-semibold disabled:cursor-not-allowed disabled:opacity-55',
+      danger ? 'text-[var(--status-danger-text)]' : 'text-[var(--text-primary)]',
+    )}
+  >
+    {busy ? <Loader2 aria-hidden className="h-[18px] w-[18px] shrink-0 animate-spin" /> : <span className="shrink-0">{icon}</span>}
+    <span className="chef-wrap-words min-w-0 flex-1">{children}</span>
+  </button>
+);
 
 export const RecentPage: React.FC = () => {
   useI18n();
@@ -988,15 +1020,15 @@ export const RecentPage: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t("recent-page.search.files.179fed")}
-                className="chef-field ps-10"
+                placeholder={t("dashboard.search.49c266")}
+                className="chef-field chef-recent-search ps-10"
                 style={{ paddingInlineStart: '2.5rem' }}
               />
             </label>
             <div className="relative shrink-0">
               <span
                 aria-hidden
-                className="chef-field pointer-events-none flex items-center gap-2 px-3 text-[var(--text-secondary)]"
+                className="chef-field chef-recent-sort pointer-events-none flex items-center gap-2 px-3 text-[var(--text-secondary)]"
               >
                 <ArrowUpDown size={17} />
                 <span className="hidden whitespace-nowrap font-semibold sm:inline">
@@ -1020,13 +1052,15 @@ export const RecentPage: React.FC = () => {
         )}
 
         {selectionMode && state.status === 'ready' && records.length > 0 && (
-          <div className="mb-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3">
-            <p className="font-semibold text-[var(--text-primary)]">
-              {selectedIds.size === 0
-                ? t("recent-page.select.results.c6bf21")
-                : t("recent-page.selected.d3387b", { v0: selectedIds.size, v1: formatBytes(selectedBytes) })}
-            </p>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          // The two buttons share one row, and the line above them appears once something is chosen;
+          // the empty rings in the rows show what can be picked (ui14 PDF-F-029).
+          <div role="group" aria-label={t("recent-page.select.results.c6bf21")} className="mb-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3">
+            {selectedIds.size > 0 && (
+              <p className="mb-2 font-semibold text-[var(--text-primary)]">
+                {t("recent-page.selected.d3387b", { v0: selectedIds.size, v1: formatBytes(selectedBytes) })}
+              </p>
+            )}
+            <div className="flex flex-row flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1">
               <Button tone="secondary" onClick={toggleAllVisible} disabled={selectableRecords.length === 0 || busy}>
                 {allVisibleSelected ? t("recent-page.clear.selection.cea4d2") : t("recent-page.select.all.1fc9a3")}
               </Button>
@@ -1053,9 +1087,10 @@ export const RecentPage: React.FC = () => {
           <p className="tabular mb-3 font-semibold text-[var(--status-success-text)]">{t("recent-page.message.77c9aabdbc", { v0: formatBytes(savings.bytes) })}</p>
         )}
 
-        {!platform.capabilities.durableDocuments && state.status === 'ready' && records.length > 0 && (
+        {!platform.capabilities.durableDocuments && state.status === 'ready' && records.length > 0 && !selectionMode && (
           <div className="mb-3">
-            <StatusLine tone="caution" icon={<AlertTriangle size={15} />}>{t("recent-page.results.are.kept.in.browser.storage.save.22ee8b")}</StatusLine>
+            {/* Always on, so a quiet grey note, not a warning (ui14 PDF-F-024). */}
+            <StatusLine tone="info">{t("recent-page.results.are.kept.in.browser.storage.save.22ee8b")}</StatusLine>
           </div>
         )}
 
@@ -1172,10 +1207,12 @@ export const RecentPage: React.FC = () => {
               >{t("recent-page.open.ed077f")}</Button>
             )}
 
-            <Button
-              block
-              tone={isReopenable(active) ? undefined : 'primary'}
-              icon={<Download aria-hidden size={16} />}
+            {/* Open is the one filled button; the other four are a plain divided list, the Home
+                rows' pattern, with Delete in red (ui14 PDF-F-027). */}
+            <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)]">
+            <SheetRow
+              primary={!isReopenable(active)}
+              icon={<Download aria-hidden size={18} />}
               busy={busy}
               disabled={!active.available}
               onClick={() =>
@@ -1194,14 +1231,13 @@ export const RecentPage: React.FC = () => {
               }
             >
               {activeIsCollection ? collectionActionLabel('Save', activeItems) : t("recent-page.save.a.copy.2c2a76")}
-            </Button>
+            </SheetRow>
 
             {/* A device with no share sheet gets no Share button, rather than a
                 dead one and a sentence explaining it. */}
             {platform.share && (
-              <Button
-                block
-                icon={<Share2 aria-hidden size={16} />}
+              <SheetRow
+                icon={<Share2 aria-hidden size={18} />}
                 disabled={!active.available}
                 onClick={() =>
                   void run(
@@ -1212,12 +1248,11 @@ export const RecentPage: React.FC = () => {
                 }
               >
                 {activeIsCollection ? collectionActionLabel('Share', activeItems) : t("recent-page.share.29887a")}
-              </Button>
+              </SheetRow>
             )}
 
-            <Button
-              block
-              icon={<Pencil aria-hidden size={16} />}
+            <SheetRow
+              icon={<Pencil aria-hidden size={18} />}
               disabled={!activeAbilities?.rename}
               onClick={() => {
                 const current = displayName(active.entry.name);
@@ -1227,16 +1262,15 @@ export const RecentPage: React.FC = () => {
                 setRenaming(active);
                 closeActions();
               }}
-            >{t("recent-page.rename.3064d7")}</Button>
+            >{t("recent-page.rename.3064d7")}</SheetRow>
 
             {/* A deletion this app can genuinely take back does not earn a
                 second interruption: it happens, and the Undo waits in Recent.
                 A permanent one keeps its confirmation, because that is the
                 only chance to reconsider it. */}
-            <Button
-              block
-              tone="destructive"
-              icon={<Trash2 aria-hidden size={16} />}
+            <SheetRow
+              danger
+              icon={<Trash2 aria-hidden size={18} />}
               disabled={activeAbilities?.limitation === 'legacy-read-only'}
               onClick={() => {
                 const target = active;
@@ -1244,7 +1278,8 @@ export const RecentPage: React.FC = () => {
                 if (activeAbilities?.reversibleDelete) void deleteRecords([target], []);
                 else setConfirmDelete(target);
               }}
-            >{t("recent-page.delete.e2d0a5")}</Button>
+            >{t("recent-page.delete.e2d0a5")}</SheetRow>
+            </div>
 
             {/* The reason a control above is unavailable, in text, where a
                 finger and a screen reader both reach it. */}
@@ -1326,7 +1361,7 @@ export const RecentPage: React.FC = () => {
 
       <ConfirmSheet
         open={Boolean(confirmClear)}
-        title={confirmClear === 'documents' ? t("recent-page.delete.every.file.17d4d8") : t("recent-page.clear.all.909f22")}
+        title={confirmClear === 'documents' ? t("recent-page.delete.every.file.17d4d8") : t("recent-page.clearAllTitle", { count: records.length })}
         // Deleting the files while keeping the list is the one outcome the title
         // cannot convey on its own, so that branch says it and the other does not.
         description={t("recent-page.this.cannot.be.undone.copies.you.saved.098cb0", { v0: confirmClear === 'documents' ? t("recent-page.the.list.of.what.you.made.stays.d6827e") : '', v1: hasLegacy ? t("recent-page.files.from.the.older.android.app.stay.610916") : '' })}

@@ -86,7 +86,7 @@ import { PdfElementDock } from './PdfElementDock';
 import { deliverBlob } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { normalizeImageFileWithSize } from '../../services/imageBrowser';
-import { ArrowRight, ChevronLeft, ChevronRight, Circle, ImagePlus, Minus, Move, Redo2, Save, Search, Shapes, Square, Trash2, Type, Undo2, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Circle, FolderOpen, ImagePlus, Minus, Move, Redo2, Save, Search, Shapes, Square, Trash2, Type, Undo2, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { StatusLine } from '../UI/Primitives';
 import { ToolLeaveGuard, ToolScreen } from '../Tool/ToolScreen';
@@ -3506,7 +3506,7 @@ export const EditPDF: React.FC = () => {
             </div>
           )}
           {insertMode && (
-            <div aria-live="polite" className="mx-auto mb-1 max-w-md text-center text-xs font-semibold text-[var(--accent-text)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</div>
+            <div aria-live="polite" className="mx-auto mb-1 max-w-md text-center text-xs font-medium text-[var(--text-secondary)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</div>
           )}
           {/* Text, Image and Shape give their row to the page while the keyboard is up, and to a
               paragraph's or an added item's own controls while one is chosen. Done brings them back. */}
@@ -3589,7 +3589,7 @@ export const EditPDF: React.FC = () => {
              </div>
           )}
           {insertMode && (
-            <p role="status" className="px-2 py-1 text-sm font-semibold text-[var(--accent-text)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</p>
+            <p role="status" className="px-2 py-1 text-sm font-medium text-[var(--text-secondary)]">{elementAction(insertMode === 'text' ? 'text' : shapeKind, 'choose')}</p>
           )}
           {findBar}
           {scannedNotice}
@@ -3670,6 +3670,15 @@ export const EditPDF: React.FC = () => {
       kind="editor"
       holdsWork={hasUnsavedEdits}
       file={{ name: file.name }}
+      // The header's "Choose another file", as Split, Sign and Make Fillable have (ui14 PDF-F-134). It
+      // closes the editor the way Close does, asking first when there are edits. A plain button, not
+      // ChangeFile, because the editor already handles a dropped PDF itself (useFileDrop above).
+      change={(
+        <button type="button" onClick={closeEditor} disabled={status.isProcessing} data-tk-change="" className="tk-change tk-change-wide chef-pressable">
+          <FolderOpen aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
+          <span>{t('tool.chooseAnotherFile')}</span>
+        </button>
+      )}
       body={desktopEditor}
       extra={<>{discardSheet}{announcer}</>}
     />

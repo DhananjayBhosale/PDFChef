@@ -25,7 +25,9 @@
   align-items: center;
   gap: 8px;
   min-height: 48px;
-  padding-inline: 12px 8px;
+  /* 16 px at every width, so the Tools pill lines up with the main button and the mark with the
+     file name (ui14 PDF-F-361). */
+  padding-inline: 16px;
 }
 .tk-top-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tk-top-mark { color: var(--accent-text); flex: none; }
@@ -80,6 +82,10 @@
   white-space: nowrap;
 }
 @media (hover: hover) { .tk-tools:hover { background: var(--text-primary); color: var(--surface-canvas); } }
+/* The pill word stops at 1.25x (17.5 px) and the grid icon grows with it, so at the largest text the
+   pill does not outweigh the title beside it (ui14 PDF-F-048). */
+.tk-tools { font-size: min(0.875rem, 17.5px); }
+.tk-tools > svg { width: 1em; height: 1em; }
 
 /* Desktop: Recent and Settings before Tools (research r1), quiet links beside the Tools pill. */
 .tk-topnav { display: flex; align-items: center; gap: 4px; flex: none; }
@@ -127,12 +133,14 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--accent-text);
+  /* Quiet: the least-used action in the header, above tiles that already use the accent for
+     selection. The accent stays for the main action (ui14 PDF-F-169). */
+  color: var(--text-secondary);
   font-size: 0.875rem;
   font-weight: 650;
   white-space: nowrap;
 }
-@media (hover: hover) { .tk-change:hover { background: var(--accent-quiet); } }
+@media (hover: hover) { .tk-change:hover { background: var(--surface-sunken); color: var(--text-primary); } }
 .tk-change:disabled { opacity: 0.5; cursor: not-allowed; }
 .tk-change-word { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 48px; padding-inline: 10px 12px; }
 .tk-change-text { display: inline-flex; align-items: center; justify-content: center; flex: none; }
@@ -175,6 +183,10 @@
 }
 .tk-fname { min-width: 0; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-fmeta { color: var(--text-tertiary); white-space: nowrap; }
+/* At the largest text the pages and size go on their own line under the name, so the name keeps
+   the row (ui14 PDF-F-324). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-fileline { flex-wrap: wrap; row-gap: 2px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-fileline > .tk-fmeta { flex-basis: 100%; }
 /* The phone file line, and the desktop header's name (research r2, mobile-04): a long name wraps
    to two lines before it is cut (MASTER "Long filenames wrap", T-16). The full name is its tooltip. */
 .tk-fileline .tk-fname,
@@ -210,13 +222,14 @@
 }
 .tk-empty [data-file-upload] { min-height: 260px; display: flex; flex-direction: column; justify-content: center; }
 
+/* The UI sans, like the "5 PDFs" count line in Merge, not a third (italic serif) type style (PDF-F-116). */
 .tk-cap {
   display: block;
   margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 0.9375rem;
-  font-style: italic;
-  font-weight: 500;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--text-secondary);
@@ -670,6 +683,9 @@
 /* A statement (no slots) has no pills to make room for: one serif size and a reading line
    height, short or long, so Remove Blank Pages and Remove comments look alike (T-15). */
 .tk-sentence-group[data-form="statement"] .tk-sentence:not(.tk-measure) { font-size: 1.0625rem; line-height: 1.6rem; }
+/* DESIGN.md: a statement that needs more than two lines drops to body size. At the largest text it
+   always does, so more of Protect's and Unlock's fields stay above the sheet (ui14 PDF-F-168). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:not([data-wide]) .tk-sentence-group[data-form="statement"] .tk-sentence:not(.tk-measure) { font-family: var(--font-ui); font-size: 1rem; line-height: 1.4; }
 /* Clipped: a long value measured on one line (Create PDF's Russian file name) must not widen the
    page, or a phone zooms out and Tools ends up past the screen's edge (polish item 19). */
 .tk-measure { position: absolute; top: 0; inset-inline: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
@@ -763,6 +779,10 @@
 .tk-row-inline .tk-word-toggle { min-width: 0; flex-shrink: 1; }
 /* A word that is a switch (Compress text mode): the same pill, wraps when long, icon shows on/off. */
 .tk-word-switch { white-space: normal; text-align: start; line-height: 1.2; max-width: 100%; padding-block: 4px; padding-inline-start: 6px; gap: 8px; }
+/* A pill that wraps keeps its full stop beside it inside the line, and its lower edge clear of the
+   button row under the sentence (ui14 PDF-F-089). */
+.tk-glue > .tk-word-switch, .tk-glue > .tk-word-toggle { max-width: calc(100% - 0.5em); }
+.tk-sentence:has(.tk-word-switch, .tk-word-toggle) { padding-bottom: 8px; }
 /* A real switch inside the pill: a track and a knob that moves to the end when on. */
 .tk-switch-track {
   position: relative;
@@ -788,6 +808,10 @@
 .tk-word-switch[data-on='true'] .tk-switch-track { background: var(--accent-rest); }
 .tk-word-switch[data-on='true'] .tk-switch-knob { inset-inline-start: 16px; }
 @media (prefers-reduced-motion: reduce) { .tk-switch-track, .tk-switch-knob { transition: none; } }
+/* At the largest text the switch grows with its words instead of staying 34 px beside 2x text (ui14 PDF-F-090). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch .tk-switch-track { width: 2.2em; height: 1.3em; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch .tk-switch-knob { top: 0.125em; inset-inline-start: 0.125em; width: 1.05em; height: 1.05em; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch[data-on='true'] .tk-switch-knob { inset-inline-start: calc(2.2em - 1.175em); }
 /* Rows form: the row already names the setting, so the switch shows only its track instead of
    saying it a second time. Its name stays the setting's name. */
 /* A word in a settings row may take two lines rather than run past the sheet's edge (research r3,
@@ -943,9 +967,9 @@
 .tk-peek-badge { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--surface-raised); color: var(--text-secondary); box-shadow: 0 0 0 1px var(--border-hairline); pointer-events: none; }
 /* Reorder's eye on any small page: grid tiles, queue rows, page cards (pass 5). 36 px, 48 px to touch. */
 .tk-peekbox { position: relative; min-width: 0; }
-.tk-peek { position: absolute; z-index: 2; inset-block-end: 4px; inset-inline-start: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--surface-raised); color: var(--text-secondary); box-shadow: 0 0 0 1px var(--border-hairline); }
+.tk-peek { position: absolute; z-index: 2; inset-block-end: 4px; inset-inline-start: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #fff; color: #44403c; box-shadow: 0 0 0 1px rgba(0,0,0,.18); } /* on paper: the same in both themes (PDF-F-250) */
 .tk-peek::after { content: ""; position: absolute; inset: -6px; }
-.tk-peek:hover:not(:disabled) { color: var(--text-primary); }
+.tk-peek:hover:not(:disabled) { color: #1c1917; }
 .tk-peek:disabled { opacity: 0.55; }
 /* On a grid tile the eye sits on the page's bottom corner, above the tile's label. */
 .tk-pagegrid .tk-peekbox > .tk-peek { inset-block-end: 34px; inset-inline-start: 5px; }
@@ -1026,6 +1050,9 @@
 /* Low, Medium, High: three across, fewer when a word would not fit (research r3, mobile-03). */
 /* The three choices share the row equally, never "High" alone under the others at 360 px (review 2, item 13). */
 .tk-compress-presets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+/* At the largest text the three chips wrap 2 + 1 instead of running their words into each other (ui14 PDF-F-088). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-compress-presets { display: flex; flex-wrap: wrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-compress-presets > * { flex: 1 1 4.5rem; min-width: 0; overflow-wrap: break-word; }
 .tk-compress-page { display: flex; flex: 1 1 auto; min-height: 0; }
 .tk-compress-page > * { flex: 1 1 auto; min-height: 0; }
 /* The page fits the panel: a 0-based row lets the image's max-height resolve against it. */
@@ -1142,6 +1169,9 @@
   .tk-rtop-row[data-long] > .tk-rtitle { order: 1; flex: 1 1 100%; padding: 0 8px 8px; }
 }
 .tk-rtitle-page { margin: 0; overflow: hidden; font-size: 0.75rem; line-height: 1rem; color: var(--text-tertiary); white-space: nowrap; text-overflow: ellipsis; }
+/* Reader chrome stops growing at 1.3x so the document keeps the screen at the largest text (ui14 PDF-F-068). */
+.tk-rtitle-name { font-size: min(1rem, 20.8px); line-height: min(1.3rem, 27px); }
+.tk-rtitle-page { font-size: min(0.75rem, 15.6px); line-height: min(1rem, 20.8px); }
 .tk-ractions { display: flex; align-items: center; gap: 8px; flex: none; }
 .tk-rkey { display: grid; place-items: center; width: 40px; height: 48px; border-radius: 999px; color: var(--text-secondary); }
 .tk-rkey:hover { background: var(--surface-sunken); color: var(--text-primary); }
@@ -1169,6 +1199,9 @@
 .tk-rfloat .tk-rzoom button:hover:not(:disabled) { background: rgba(127, 127, 127, 0.22); }
 .tk-rfloat .tk-rzoom span { color: var(--surface-canvas); }
 .tk-rfloat .tk-rzoom span[aria-hidden] { background: rgba(127, 127, 127, 0.4); }
+/* At the largest text the pill keeps 12 px from each screen edge and its "100%" stops at 1.3x (ui14 PDF-F-067). */
+.tk-rfloat { max-width: calc(100% - 24px); }
+.tk-rfloat .tk-rzoom :is(button, span) { font-size: min(0.75rem, 15.6px); }
 .tk-rmenu-scrim { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; background: var(--surface-scrim); }
 .tk-rmenu {
   position: relative;
@@ -1289,6 +1322,10 @@
   .tk-split { flex-direction: row; align-items: stretch; justify-content: center; gap: 24px; max-width: 1040px; height: 100%; margin: 0 auto; }
   .tk-split-main { flex: 1 1 auto; min-width: 0; }
   .tk-split-side { flex: none; width: 400px; overflow: auto; }
+  /* The settings column ends clear of the band under it and fades at its foot, so a control cut
+     by the band reads as "more below" (ui14 PDF-F-194). */
+  .tk-split-side > .tk-side-settings { padding-bottom: 32px; }
+  .tk-split-side:has(> .tk-side-settings) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
   .tk-tool[data-kind="list"] .tk-canvas > * { max-width: 720px; margin-inline: auto; }
   /* A preview tool's settings beside the page (Watermark, Page Numbers, Header & Footer). */
   .tk-tool[data-kind="preview"] .tk-split { flex: 1 1 auto; width: 100%; max-width: 1240px; min-height: 0; }
@@ -1453,6 +1490,8 @@
   color: var(--text-secondary);
 }
 .tk-tile[data-marked] .tk-tile-label { color: var(--status-danger-text); }
+.tk-tile[data-removed] .tk-tile-page img { opacity: 0.35; filter: grayscale(1); }
+.tk-tile[data-removed] .tk-tile-label { color: var(--text-tertiary); }
 
 /* Reorder pages (desktop grid). */
 .tk-rtile {
@@ -1500,7 +1539,7 @@
 .tk-rtile-label { flex: 1 1 auto; text-align: center; font-family: var(--font-display); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
 .tk-move { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--text-secondary); }
 .tk-move:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-primary); }
-.tk-move:disabled { opacity: 0.35; cursor: not-allowed; }
+.tk-move:disabled { opacity: 0.55; cursor: not-allowed; }
 .tk-reorder-grid .tk-pagegrid { align-items: start; }
 /* Reorder on phones (T-03): three columns of tiles; the selected tile carries its arrows. Under
    360 px two columns, so each tile's Move up and Move down keep 48 px (research r2, mobile-09). */
@@ -1575,7 +1614,7 @@
   display: flex; align-items: center; gap: 1px; flex: none;
   min-height: 56px; padding-inline: 0 4px;
   border-radius: var(--radius-control);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   touch-action: none; cursor: grab;
 }
 .tk-qrow-grab:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-secondary); }
@@ -1613,17 +1652,21 @@
 /* A name too long for two lines beside the buttons (research r2, mobile-04), or a meta line too wide
    for its column (review 2, item 9): the name and the meta take the row's whole width, one line each
    under the other, and the buttons go to a line of their own at the end. */
-.tk-qrow-main[data-long] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
-.tk-qrow-main[data-long] > .tk-qrow-grab { grid-row: 1 / 4; }
-.tk-qrow-main[data-long] > .tk-qrow-handle { grid-row: 1 / 4; }
+/* One layout for the whole list: when any row needs the long layout, every row in that list uses
+   it, so the rows keep one rhythm (ui14 PDF-F-106, its smallest step). */
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-grab { grid-row: 1 / 4; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-handle { grid-row: 1 / 4; }
 /* Pass 5: the first page's eye, on the thumbnail's bottom-end corner (the number sits at the other). */
 .tk-qrow-handle { position: relative; display: flex; flex: none; }
 .tk-qrow-handle > .tk-qrow-peek { inset-block-end: 2px; inset-inline-start: auto; inset-inline-end: -8px; width: 24px; height: 24px; }
 .tk-qrow-handle > .tk-qrow-peek::after { inset: -12px; }
-.tk-qrow-main[data-long] > .tk-qrow-text { display: contents; }
-.tk-qrow-main[data-long] .tk-qrow-name { grid-column: 2 / 4; grid-row: 1; padding-block-start: 6px; }
-.tk-qrow-main[data-long] .tk-qrow-meta { grid-column: 2 / 4; grid-row: 2; }
-.tk-qrow-main[data-long] > .tk-qrow-btns { grid-column: 3; grid-row: 3; }
+/* The eye stands 8 px out past the thumbnail; the name and page count start clear of it (ui14 PDF-F-105). */
+.tk-qrow-handle { margin-inline-end: 8px; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-text { display: contents; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) .tk-qrow-name { grid-column: 2 / 4; grid-row: 1; padding-block-start: 6px; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) .tk-qrow-meta { grid-column: 2 / 4; grid-row: 2; }
+:is(.tk-qrow-main[data-long], .tk-queue:has(.tk-qrow-main[data-long]) .tk-qrow-main) > .tk-qrow-btns { grid-column: 3; grid-row: 3; }
 .tk-qghost {
   position: fixed; z-index: 50; pointer-events: none;
   display: flex; align-items: center; gap: 12px; padding: 12px;
@@ -1678,7 +1721,7 @@
 .tk-chip-danger:hover:not(:disabled) { background: var(--status-danger-quiet); }
 
 /* A file that cannot be drawn (Word, PowerPoint, a locked PDF): its card, centred in the canvas. */
-.tk-cardstage { display: grid; align-content: center; min-height: 100%; padding-block: 16px; }
+.tk-cardstage { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 100%; padding-block: 16px; } /* minmax(0,…): a long name ends in "…" inside the card, not off the screen (ui14 PDF-F-241). */
 .tk-cardstage .tk-filecard { width: 100%; margin-top: 0; }
 /* A form tool's card with no fields beside it (Unlock with a PDF that has no password): at the
    top, where the fields would start, not floating mid-screen. */
@@ -1692,6 +1735,7 @@
 .tk-form .tk-field > label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
 .tk-form .tk-field > label .tk-optional { font-weight: 400; color: var(--text-tertiary); }
 .tk-form .chef-field { height: 48px; min-height: 48px; padding-inline: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-field); background: var(--surface-raised); font-size: 1rem; box-shadow: none; }
+.tk-form .chef-field::placeholder { font-weight: 400; }
 /* Document Info: a value longer than its box ends in "…" instead of stopping mid-letter (pass 4). */
 .tk-tool.tk-info .tk-form .chef-field { text-overflow: ellipsis; }
 .tk-pw { position: relative; }
@@ -1816,6 +1860,9 @@
   .tk-top-name > .tk-top-beta,
   .tk-top-glue .tk-top-beta { display: inline-flex; vertical-align: 0.15em; margin-inline-start: 6px; }
   .tk-top-glue { white-space: nowrap; }
+  /* The BETA tag gives way first, before the word "Change" or the tool icon; Home still shows it
+     (ui14 PDF-F-243). */
+  .tk-top-row[data-compact] .tk-top-beta { display: none; }
   /* Still too long (German, large text): the change control shows only its icon (level 2); Tools
      keeps its word until level 4 (research r2, mobile-03). */
   .tk-top-row:not([data-compact="1"])[data-compact] .tk-change-word > span { display: none; }
@@ -1925,8 +1972,9 @@
 /* Create PDF: the start choices, the page tiles and the add tile. */
 .tk-makepdf-start { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 30rem; margin-inline: auto; }
 .tk-makepdf-starts { display: grid; gap: 12px; }
-.tk-makepdf-big { min-height: 64px; font-size: 1rem; }
-.tk-makepdf-big svg { width: 22px; height: 22px; }
+/* Camera and Gallery at the size of every other main button (ui14 PDF-F-074). */
+.tk-makepdf-big { min-height: 52px; font-size: 1rem; }
+.tk-makepdf-big svg { width: 18px; height: 18px; }
 .tk-makepdf-scanner { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
 .tk-makepdf-start .tk-makepdf-scanner { margin-bottom: 0; }
 .tk-makepdf-scan { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--surface-raised); }
@@ -1963,7 +2011,8 @@
 /* Positioned for the photo's eye (fable-2 item 2). */
 .tk-mtile-page { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: var(--surface-sunken); }
 .tk-mtile-page img { display: block; width: 100%; height: 100%; padding: 8px; object-fit: contain; }
-.tk-mtile .tk-tile-label { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+/* Make PDF's page and size line is a detail, so it uses the UI sans footnote style like file lines elsewhere (ui14 PDF-F-079). */
+.tk-mtile .tk-tile-label { overflow: hidden; font-family: var(--font-ui); font-weight: 400; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .tk-mtile-name { display: block; overflow: hidden; padding: 6px 8px 0; font-size: 0.8125rem; font-weight: 600; text-align: center; white-space: nowrap; text-overflow: ellipsis; color: var(--text-primary); }
 .tk-makepdf-namefield { flex: 0 1 24rem; }
 .tk-makepdf-namefield .tk-field { flex: 1 1 auto; }
@@ -2065,6 +2114,8 @@
 @media (min-width: 768px) and (min-height: 480px) {
   .tk-i2p { position: relative; }
   .tk-i2p > .tk-editor-result { position: absolute; z-index: 30; inset-block-start: 12px; inset-inline-end: 24px; width: min(480px, 40%); }
+  /* The canvas starts below the result strip, so the strip never covers the first page's buttons (ui14 PDF-F-218). */
+  .tk-i2p:has(> .tk-editor-result) .tk-i2p-canvas { padding-top: 112px; }
   .tk-i2p-main { flex-direction: row; }
   .tk-i2p-side { width: 18rem; max-height: none; height: 100%; border-bottom: 0; border-inline-end: 1px solid var(--border-hairline); }
   .tk-i2p-canvas { padding: 40px 48px; }
@@ -2101,6 +2152,8 @@
 .tk-biztotals-sum dd { font-weight: 700; color: var(--text-primary); }
 .tk-biztotal { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); }
 .tk-biztotal bdi { font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--font-display-weight); color: var(--text-primary); }
+/* Until a line has an amount the total is a placeholder, not a figure (PDF-F-344). */
+.tk-biztotal[data-empty] bdi { color: var(--text-secondary); font-weight: 400; }
 .tk-livedoc .tk-filepreview-page { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 @media (min-width: 768px) and (min-height: 480px) {
   .tk-tool.tk-biz .tk-split { max-width: 1240px; }
@@ -2115,7 +2168,6 @@
 .tk-compare-pickers { display: grid; gap: 16px; }
 @media (min-width: 768px) and (min-height: 480px) { .tk-compare-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tk-compare-cap { margin: 0 0 8px; font-family: var(--font-display); font-size: 1rem; font-weight: var(--font-display-weight); color: var(--text-secondary); }
-.tk-compare-opening { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font-size: 0.875rem; font-weight: 500; color: var(--text-secondary); }
 .tk-compare { display: flex; flex-direction: column; gap: 8px; min-height: 100%; }
 .tk-compare-pagelabel { min-width: 7.5rem; text-align: center; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
 .tk-compare-error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius-field); background: var(--status-danger-quiet); color: var(--status-danger-text); }
@@ -2127,12 +2179,12 @@
 .tk-compare-page { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--surface-sunken); }
 .tk-compare-page img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .tk-compare-synced { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-raised); font-size: 0.75rem; font-weight: 600; color: var(--text-primary); }
-.tk-compare-summary { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--status-success-text); border-radius: var(--radius-panel); background: var(--status-success-quiet); color: var(--status-success-text); }
+.tk-compare-summary { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--text-primary); } /* neutral, like the result strip (PDF-F-281) */
 .tk-compare-summary-head { display: flex; align-items: flex-start; gap: 8px; }
 .tk-compare-summary-title { margin: 0; font-size: 0.9375rem; font-weight: 650; }
 .tk-compare-summary-name { margin: 2px 0 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
 .tk-compare-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-.tk-compare-facts dt { font-size: 0.75rem; font-weight: 500; }
+.tk-compare-facts dt { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
 .tk-compare-facts dd { margin: 2px 0 0; font-weight: 650; }
 .tk-compare-summary-lines { margin: 0; font-size: 0.8125rem; line-height: 1.25rem; }
 @media (min-width: 768px) and (min-height: 480px) {
@@ -2147,6 +2199,9 @@
 /* Extract Text: "Jump to page" as a plain labelled field (T-02). */
 .tk-ocr-jump { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
 .tk-ocr-jump > select { flex: 0 1 14rem; min-width: 0; }
+/* At the largest text the label takes its own line above the box (ui14 PDF-F-255). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-ocr-jump { flex-wrap: wrap; row-gap: 4px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-ocr-jump > span { flex-basis: 100%; }
 
 /* A file that did not open: the reason inside the drop zone, under its label; the next tool as a link (T-09). */
 .tk-drop-error { display: flex; align-items: flex-start; justify-content: center; gap: 8px; max-width: 34rem; margin: 10px auto 0; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 500; color: var(--status-danger-text); text-align: start; overflow-wrap: anywhere; }
@@ -2158,6 +2213,10 @@
 .tk-foot-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr)); gap: 4px; }
 /* Compact: icon over one short word, 48 px tall (the touch minimum), a light highlight when on. */
 .tk-foot-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; padding: 4px; border-radius: var(--radius-control); color: var(--text-primary); font-size: 0.75rem; line-height: 1rem; font-weight: 600; text-align: center; overflow-wrap: break-word; cursor: pointer; }
+/* At the largest text the four tabs go two and two, never three and one, and their icons grow with
+   the words (ui14 PDF-F-216). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-foot-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-foot-tab svg { width: 1.25em; height: 1.25em; }
 .tk-foot-tab:disabled { opacity: 0.55; cursor: default; }
 .tk-foot-tab:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .tk-foot-tab[aria-pressed="true"], .tk-foot-tab[aria-expanded="true"] { background: var(--accent-quiet); color: var(--accent-on-quiet); }
@@ -2293,3 +2352,32 @@
 /* The handle that resizes the page number, on the corner of its box. */
 .tk-pn-resize { position: absolute; inset-inline-end: -11px; bottom: -11px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--accent-rest); color: var(--text-on-accent); touch-action: none; cursor: nwse-resize; }
 .tk-pn-resize::after { content: ""; position: absolute; inset: -13px; }
+
+/* Compress's Preview button: the word beside the eye, except on a 360 px phone and at the largest
+   text, where it stays a 48 px square icon button with the word as its name (ui14 PDF-F-095). */
+@media (max-width: 379.98px) {
+  .tk-preview-word { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+}
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-preview-word { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+/* At the largest text a main button's icon grows with its words (about 1.1em) and stays beside them
+   as one centred group (ui14 PDF-F-308). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-actions > :is(.tk-primary, .tk-btn) > svg { width: 1.1em; height: 1.1em; flex: none; }
+/* Flatten's preview button on a phone: the eye alone, with its words as its name; at the largest
+   text, where the buttons stack and the eye would sit alone in a full-width pill, the words show
+   (ui14 PDF-F-205). */
+.tk-word-when-large { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-when-large { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+/* Make Fillable's and Sign's zoom pill at the largest text: only minus and plus, so the pill does not
+   crowd the page; the percent and the reset come back at smaller sizes (ui14 PDF-F-138). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) :is(.tk-fill-zoom, .tk-sign-zoom) > :not(:first-child):not(:nth-child(3)) { display: none; }
+/* Sign at the largest text: the Document / Stamps switch stays on one row and the page pill stops
+   growing at 1.25x; stacked buttons keep their reading order (ui14 PDF-F-151). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-toolbar .chef-chip-strip { flex-wrap: nowrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-toolbar .chef-chip-strip > button { min-width: 0; font-size: min(0.875rem, 17.5px); }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-pagebar .tabular { font-size: min(0.75rem, 15px); }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:has(.tk-sign-toolbar) .tk-actions[data-stacked] { flex-direction: column; }
+/* Merge's "Add PDFs": in the foot at every size but the largest, where it moves up beside the count
+   (ui14 PDF-F-113). */
+.tk-add-head { display: none; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-add-head { display: inline-flex; align-items: center; gap: 4px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:has(.tk-add-head) .tk-add-btn { display: none; }

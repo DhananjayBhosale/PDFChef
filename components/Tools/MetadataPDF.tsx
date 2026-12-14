@@ -70,7 +70,8 @@ export const MetadataPDF: React.FC = () => {
         name: selected.name,
         size: selected.size,
       });
-      setStatus({ isProcessing: false, progress: 100, message: t("metadata-pdf.details.loaded.e7d90c") });
+      // No status line after a successful read: the filled boxes already show it (ui14 PDF-F-268).
+      setStatus({ isProcessing: false, progress: 100, message: "" });
     } catch (error) {
       console.error(error);
       setStatus({
@@ -197,12 +198,15 @@ export const MetadataPDF: React.FC = () => {
     </div>
   );
 
+  // Undo has nothing to do until a box differs from the file (PDF-F-266).
+  const changed = (['title', 'author', 'subject', 'keywords', 'creator', 'producer'] as const)
+    .some((key) => (metadata[key] ?? '') !== (sourceMetadata[key] ?? '')) || clearAllPending;
   const chips = (
     <>
-      <button type="button" onClick={resetToSource} disabled={status.isProcessing} className="tk-chip chef-pressable">
+      <button type="button" onClick={resetToSource} disabled={status.isProcessing || !changed} className="tk-chip chef-pressable">
         <RotateCcw aria-hidden size={15} />{t("metadata-pdf.undo.my.changes.9ed9fe")}
       </button>
-      <button type="button" onClick={clearSixProperties} disabled={status.isProcessing} aria-describedby="metadata-empties-note" className="tk-chip tk-chip-danger chef-pressable">
+      <button type="button" onClick={clearSixProperties} disabled={status.isProcessing} aria-describedby="metadata-empties-note" className="tk-chip chef-pressable">
         <Trash2 aria-hidden size={15} />{t("metadata-pdf.empty.all.six.boxes.2d84a6")}
       </button>
     </>

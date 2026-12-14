@@ -114,7 +114,7 @@ const HelpRow: React.FC<{ entry: HelpEntry }> = ({ entry }) => {
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((current) => !current)}
-        className="chef-target chef-pressable-row flex w-full items-center justify-between gap-3 px-4 text-start"
+        className="chef-target chef-pressable-row flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start"
       >
         <span className="min-w-0 font-semibold text-[var(--text-primary)]">{entry.question}</span>
         <ChevronDown

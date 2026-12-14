@@ -10,7 +10,7 @@ import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../services/imageIntake';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { AlertTriangle, X, ArrowDown, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
+import { AlertTriangle, X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
@@ -647,7 +647,7 @@ export const ImageToPDF: React.FC = () => {
       disabled={status.isProcessing || pages.length === 0 || addingImages}
       className="tk-primary tk-primary-inline chef-pressable"
     >
-      {status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <ArrowDown aria-hidden size={18} />}
+      {status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <Save aria-hidden size={18} />}
       <span>{t("image-to-pdf.save.pdf.2462a8")}</span>
     </button>
   );
@@ -712,15 +712,11 @@ export const ImageToPDF: React.FC = () => {
             {wide && <div className="tk-i2p-side chef-scroller chef-edge-fade-y">
                <div className="tk-i2p-side-inner custom-scrollbar">
                   <section>
-                     <div className="tk-i2p-sechead">
-                       <h3 className="tk-i2p-cap">{t("image-to-pdf.document.actions.97fa07")}</h3>
-                       <span className="tk-i2p-count tabular">{t('format.pageCount', { count: pages.length })}</span>
-                     </div>
                      <div className="tk-i2p-actions">
                         {addPagesControl('tk-btn', 18)}
                         <button type="button" onClick={addEmptyPage} className="tk-btn chef-pressable">
                            <Plus aria-hidden size={18}/>{t("image-to-pdf.blank.page.81bf3a")}</button>
-                        <button type="button" onClick={clearAll} disabled={addingImages} className="tk-btn tk-btn-danger chef-pressable">{t("image-to-pdf.clear.all.29a390")}</button>
+                        <button type="button" onClick={clearAll} disabled={addingImages} className="tk-change chef-pressable">{t("image-to-pdf.clear.all.29a390")}</button>
                      </div>
                      <span role="status" aria-live="polite" className="sr-only">{addingImages ? t("image-to-pdf.adding.images.8a4d34") : ''}</span>
                   </section>

@@ -71,6 +71,12 @@ export const PdfFindReplace: React.FC<Props> = ({
 
   const fieldClass = 'h-11 min-w-0 flex-1 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-rest)]';
   const iconClass = 'chef-pressable chef-target grid shrink-0 place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] disabled:opacity-55';
+  const stepButtons = (
+    <>
+      <button type="button" aria-label={t("pdf-find-replace.previous.match.daa2f8")} disabled={matchCount === 0} onPointerDown={keepFocus} onClick={() => onStep(-1)} className={iconClass}><ArrowUp aria-hidden size={19} /></button>
+      <button type="button" aria-label={t("pdf-find-replace.next.match.825e5a")} disabled={matchCount === 0} onPointerDown={keepFocus} onClick={() => onStep(1)} className={iconClass}><ArrowDown aria-hidden size={19} /></button>
+    </>
+  );
 
   return (
     <section
@@ -108,6 +114,8 @@ export const PdfFindReplace: React.FC<Props> = ({
           }}
           className={fieldClass}
         />
+        {/* Phone: previous and next sit beside the field, where the typing is (ui14 PDF-F-129). */}
+        {compact && stepButtons}
         {compact && (
           <button type="button" aria-label={t("pdf-find-replace.close.find.eb903c")} onClick={onClose} className={iconClass}><X aria-hidden size={19} /></button>
         )}
@@ -129,8 +137,7 @@ export const PdfFindReplace: React.FC<Props> = ({
           onClick={() => onCaseSensitiveChange(!caseSensitive)}
           className={`${iconClass} ${caseSensitive ? 'bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]' : ''}`}
         ><CaseSensitive aria-hidden size={19} /></button>
-        <button type="button" aria-label={t("pdf-find-replace.previous.match.daa2f8")} disabled={matchCount === 0} onPointerDown={keepFocus} onClick={() => onStep(-1)} className={iconClass}><ArrowUp aria-hidden size={19} /></button>
-        <button type="button" aria-label={t("pdf-find-replace.next.match.825e5a")} disabled={matchCount === 0} onPointerDown={keepFocus} onClick={() => onStep(1)} className={iconClass}><ArrowDown aria-hidden size={19} /></button>
+        {!compact && stepButtons}
         <button
           type="button"
           aria-label={t("pdf-find-replace.replace.95e154")}
@@ -138,8 +145,9 @@ export const PdfFindReplace: React.FC<Props> = ({
           aria-expanded={showReplace}
           onPointerDown={keepFocus}
           onClick={() => onShowReplaceChange(!showReplace)}
-          className={`${iconClass} ${showReplace ? 'bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]' : ''}`}
-        ><Replace aria-hidden size={19} /></button>
+          // The toggle carries its word on a phone, where the row has room for it (ui14 PDF-F-129).
+          className={`${iconClass} ${compact ? '!flex items-center gap-1.5 px-2.5 text-sm font-semibold' : ''} ${showReplace ? 'bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]' : ''}`}
+        ><Replace aria-hidden size={19} />{compact && <span aria-hidden>{t("pdf-find-replace.replace.95e154")}</span>}</button>
         {!compact && (
           <button type="button" aria-label={t("pdf-find-replace.close.find.eb903c")} onClick={onClose} className={iconClass}><X aria-hidden size={19} /></button>
         )}

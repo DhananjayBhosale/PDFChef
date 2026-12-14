@@ -1,13 +1,13 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
-import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { flattenPDF } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { Eye, Maximize } from 'lucide-react';
+import { Eye, Save } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFPreviewModal } from '../UI/PDFPreviewModal';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -30,14 +30,27 @@ export const FlattenPDF: React.FC = () => {
   const wide = useWide();
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
 
+  const intake = useRef(0);
   const handleFilesSelected = (files: File[]) => {
     if (files.length === 0 || !isPdfFile(files[0])) return;
-    setFile({ id: uuidv4(), file: files[0], name: files[0].name, size: files[0].size });
-    setShowPreview(false);
-    setStatus({ isProcessing: false, progress: 0, message: '' });
+    const selected = files[0];
+    const read = intake.current + 1;
+    intake.current = read;
+    // A file that is not a PDF is refused in the drop zone, before it looks ready (ui14 PDF-F-206).
+    void fileHasPdfHeader(selected).catch(() => true).then((ok) => {
+      if (intake.current !== read) return;
+      if (!ok) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t('error.pdfNotPdf') });
+        return;
+      }
+      setFile({ id: uuidv4(), file: selected, name: selected.name, size: selected.size });
+      setShowPreview(false);
+      setStatus({ isProcessing: false, progress: 0, message: '' });
+    });
   };
 
   const reset = () => {
+    intake.current += 1;
     setFile(null);
     setShowPreview(false);
     setStatus({ isProcessing: false, progress: 0, message: '' });
@@ -112,14 +125,14 @@ export const FlattenPDF: React.FC = () => {
       secondary={(
         <button type="button" disabled={status.isProcessing} onClick={() => setShowPreview(true)} title={wide ? undefined : t("flatten-pdf.preview.pdf.f53f8f")} className="tk-btn chef-pressable">
           <Eye aria-hidden size={18} />
-          <span className={wide ? undefined : 'sr-only'}>{t("flatten-pdf.preview.pdf.f53f8f")}</span>
+          <span className={wide ? undefined : 'tk-word-when-large'}>{t("flatten-pdf.preview.pdf.f53f8f")}</span>
         </button>
       )}
       onRun={() => void handleFlatten()}
       runDisabled={status.isProcessing}
       runLabel={(
         <>
-          <Maximize aria-hidden size={18} />
+          <Save aria-hidden size={18} />
           <span>{t("flatten-pdf.lock.the.answers.and.save.264d62")}</span>
         </>
       )}

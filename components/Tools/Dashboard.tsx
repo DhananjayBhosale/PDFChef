@@ -365,8 +365,8 @@ export const Dashboard: React.FC = () => {
             width={50}
             height={50}
             style={{
-              width: 'clamp(32px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
-              height: 'clamp(32px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
+              width: 'clamp(40px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
+              height: 'clamp(40px, calc(50px / (var(--text-scale, 1) * var(--system-text-scale, 1))), 50px)',
             }}
             className="shrink-0 object-contain md:hidden"
           />
@@ -500,8 +500,9 @@ export const Dashboard: React.FC = () => {
             id="tool-search-status"
             role="status"
             aria-live="polite"
+            // With no match the empty state below says it; the count stays for screen readers only (ui14 PDF-F-002).
             className={cx(
-              searching
+              searching && filteredTools.length > 0
                 ? 'chef-wrap-words mt-2 px-1 text-[0.75rem] font-medium leading-[1.3333] text-[var(--text-secondary)]'
                 : 'sr-only',
             )}
@@ -578,7 +579,7 @@ export const Dashboard: React.FC = () => {
               title={t("dashboard.no.tool.matches.that.918414")}
               body={t("dashboard.try.a.plainer.word.for.what.you.4c542c")}
               action={
-                <Button tone="secondary" onClick={reset}>{t("dashboard.clear.search.and.filter.747a23")}</Button>
+                <Button tone="secondary" onClick={reset}>{category === 'All' ? t("dashboard.clear.search.3b7ea5") : t("dashboard.clear.search.and.filter.747a23")}</Button>
               }
             />
           ) : (

@@ -4,7 +4,7 @@ import { locales, type LocalePreference } from '../../services/i18n/locales.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 import { announceRecordsChanged, getWorkspaceSettings, updateWorkspaceSettings, type WorkspaceSettings } from '../../services/workspace';
 import { TabHeader } from '../Layout/AppShell';
 import { Button, ConfirmSheet, SegmentedControl, StatusLine, Switch, cx } from '../UI/Primitives';
@@ -228,7 +228,7 @@ export const SettingsPage: React.FC = () => {
             </Row>
             {monetization.freeResetDate && !monetization.access?.unlocked && (
               <Row label={t("settings-page.allowance.resets.e4b4bb")}>
-                <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+                <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
                   {formatDate(new Date(monetization.freeResetDate), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </span>
               </Row>
@@ -335,8 +335,10 @@ export const SettingsPage: React.FC = () => {
               onChange={(autoDownload) => save({ autoDownload })}
             />
           )}
-          <Row label={t("settings-page.storage.used.19fc4d")}>
-            <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+          {/* Where it belongs: under the storage it is about, as a plain grey line, not an amber warning
+              under Reset (ui14 PDF-F-039). */}
+          <Row label={t("settings-page.storage.used.19fc4d")} detail={platform.capabilities.durableDocuments ? undefined : t("settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f")}>
+            <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
               {storage.status === 'loading'
                 ? t("settings-page.reading.874bfa")
                 : storage.status === 'error'
@@ -384,25 +386,6 @@ export const SettingsPage: React.FC = () => {
           </Row>
         </Group>
 
-        <Group title={t("settings-page.more.d47d7c")}>
-          <Row stacked>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to="/help" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.help.b79cac")}</Link>
-              <Link
-                to="/privacy" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.privacy.54a57c")}</Link>
-              <Link
-                to="/terms" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.terms.ede548")}</Link>
-            </div>
-          </Row>
-        </Group>
-
         {support.state && (support.state.supporter !== 'none' || isSupportOffered(support.state)) && (
           <Group title={t("support.support.pdf.chef.3b92ab")}>
             {support.state.supporter === 'none' ? (
@@ -427,7 +410,7 @@ export const SettingsPage: React.FC = () => {
 
         <Group title={t("settings-page.about.4efca0")}>
           <Row label="PDF Chef">
-            <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+            <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
               {metadata.status === 'loading'
                 ? t("settings-page.reading.version.8693f6")
                 : metadata.status === 'error'
@@ -436,6 +419,35 @@ export const SettingsPage: React.FC = () => {
                     ? t("settings-page.version.bd0f7d", { v0: metadata.value.version, v1: metadata.value.build ? ` (${metadata.value.build})` : '' })
                     : t("settings-page.version.unavailable.c0a7f6")}
             </span>
+          </Row>
+          {/* One pattern for every page to open, the Home rows' one: chevron rows in this card, and the
+              external-link icon for the one that leaves the app (ui14 PDF-F-037). */}
+          <Row stacked>
+            <Link
+              to="/help" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.help.b79cac")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
+          </Row>
+          <Row stacked>
+            <Link
+              to="/privacy" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.privacy.54a57c")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
+          </Row>
+          <Row stacked>
+            <Link
+              to="/terms" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.terms.ede548")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
           </Row>
           <Row stacked>
             <Link
@@ -446,13 +458,15 @@ export const SettingsPage: React.FC = () => {
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
           </Row>
-          <Row label={t("settings-page.source.code.bf046c")} stacked>
+          <Row stacked>
             <a
               href="https://github.com/DhananjayBhosale/PDFChef"
               target="_blank"
               rel="noreferrer"
-              className="chef-pressable chef-target inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-            >{t("settings-page.github.f911e4")}<ExternalLink aria-hidden size={14} />
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.source.code.bf046c")}
+              <ExternalLink aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)]" />
             </a>
           </Row>
         </Group>
@@ -463,11 +477,6 @@ export const SettingsPage: React.FC = () => {
           </Row>
         </Group>
 
-        {!platform.capabilities.durableDocuments && (
-          <div className="mt-6">
-            <StatusLine tone="caution" icon={<AlertTriangle size={15} />}>{t("settings-page.clearing.this.browser.rsquo.s.data.will.2c0a4f")}</StatusLine>
-          </div>
-        )}
       </div>
 
       <ConfirmSheet

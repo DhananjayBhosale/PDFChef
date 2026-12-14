@@ -81,7 +81,12 @@ export const SecurityPDF: React.FC = () => {
       name: selected.name,
       size: selected.size,
     });
-    fileHasPdfHeader(selected).then((ok) => { if (!ok && intakeRef.current === read) setNotPdf(true); }, () => undefined);
+    // Not a PDF: back to the drop zone with one line, not two password fields for nothing (ui14 PDF-F-164).
+    fileHasPdfHeader(selected).then((ok) => {
+      if (ok || intakeRef.current !== read) return;
+      setFile(null);
+      setStatus({ ...EMPTY_STATUS, error: t('error.pdfNotPdf') });
+    }, () => undefined);
     setPassword('');
     setConfirmPassword('');
     setShowPassword(false);

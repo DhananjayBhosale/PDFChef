@@ -37,7 +37,7 @@ test('the tab header keeps its own top padding off the safe-area class', () => {
   // same element is dropped and the title lands on the screen edge.
   const header = appShell.slice(appShell.indexOf('export const TabHeader'));
   assert.match(header, /className="chef-safe-top px-4 pb-3 md:px-8 md:pb-2"/);
-  assert.match(header, /max-w-4xl items-center justify-between gap-4 pt-3\.5 md:pt-8/);
+  assert.match(header, /max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3\.5 md:pt-8/);
 });
 
 test('the phone tool row holds the Android list metrics', () => {
@@ -117,7 +117,8 @@ test('the result line is visible as well as announced once a query exists', () =
   // A prompt disappears the moment someone types. This line stays, names the
   // query it is reporting on, and wraps instead of clipping at any text size.
   assert.match(dashboard, /role="status"\s*\n\s*aria-live="polite"/);
-  assert.match(dashboard, /searching\s*\n\s*\? 'chef-wrap-words mt-2/);
+  // With no match the empty state says it, so the line is only announced then (ui14 PDF-F-002).
+  assert.match(dashboard, /searching && filteredTools\.length > 0\s*\n\s*\? 'chef-wrap-words mt-2/);
   assert.match(dashboard, /: 'sr-only'/);
   assert.match(dashboard, /t\("dashboard\.\.357c24", \{ v2: trimmed, count: filteredTools\.length \}\)/);
 });
@@ -230,7 +231,7 @@ test('the brand mark yields room to the product name as the reader text grows', 
   // Android's 50dp mark is fixed artwork beside a name that scales; at 200% it
   // was taking a third of a 320px line away from the name itself.
   // The in-app Text size and, on iPhone, the phone's text size both count.
-  assert.match(dashboard, /clamp\(32px, calc\(50px \/ \(var\(--text-scale, 1\) \* var\(--system-text-scale, 1\)\)\), 50px\)/);
+  assert.match(dashboard, /clamp\(40px, calc\(50px \/ \(var\(--text-scale, 1\) \* var\(--system-text-scale, 1\)\)\), 50px\)/);
   // The chevron column is thirty-four glyphs deep. Android draws it at 0.72.
   assert.match(dashboard, /ChevronRight aria-hidden size=\{22\} className="rtl:rotate-180 shrink-0 text-\[var\(--text-tertiary\)\] opacity-70"/);
 });

@@ -15,7 +15,7 @@ import { replacedOnItsTool } from '../../services/toolScreenSession';
 import { parseBoundedPageRange } from '../../services/pageRange';
 import { shouldWarnForBytes } from '../../services/workspace';
 import { DEFAULT_IMAGE_EXPORT_QUALITY, DEFAULT_IMAGE_EXPORT_SCALE, MAX_IMAGE_EXPORT_SCALE, MIN_IMAGE_EXPORT_QUALITY, MIN_IMAGE_EXPORT_SCALE, imageExportExtension, imageExportPageFileName, imageExportRenderScale, resolveOptionalPageSelection } from '../../services/androidParity';
-import { Download, FileImage, ImageIcon, Loader2 } from 'lucide-react';
+import { Download, FileImage, ImageIcon, Loader2, Save } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
@@ -117,7 +117,7 @@ const PageImagePreview: React.FC<{
         dir="ltr"
         role="img"
         aria-label={t("pdfto-image.page.1.preview.b4963a")}
-        className="absolute inset-0 m-auto block max-h-full max-w-full select-none rounded-[2px] border border-[var(--border-strong)] bg-white shadow-[var(--elevation-panel)]"
+        className="absolute inset-0 m-auto block max-h-full max-w-full select-none rounded-[2px] bg-white shadow-[0_1px_3px_rgba(0,0,0,.18)]"
       />
       <SharpPageLayer source={{ pdfDoc }} pageIndex={0} zoom={zoom > 1 ? zoom : undefined} transform={transform} fitted />
     </figure>
@@ -127,6 +127,9 @@ const PageImagePreview: React.FC<{
 
 
 /** Comma and range syntax, as in the app's `pages=1,3-5` option token. */
+
+// Fixed names: "WebP" is not upper-cased (PDF-F-228).
+const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const;
 
 export const PDFToImage: React.FC = () => {
   useI18n();
@@ -631,7 +634,7 @@ export const PDFToImage: React.FC = () => {
     <ChoiceRow
       label={formatLabel}
       value={config.format}
-      options={(['image/jpeg', 'image/png', 'image/webp'] as const).map((format) => ({ value: format, label: format.split('/')[1].toUpperCase() }))}
+      options={(['image/jpeg', 'image/png', 'image/webp'] as const).map((format) => ({ value: format, label: FORMAT_LABEL[format] }))}
       onChange={(format) => setConfig({ ...config, format })}
     />
   );
@@ -771,7 +774,7 @@ export const PDFToImage: React.FC = () => {
 
   const runLabel = (
     <>
-      <Download aria-hidden size={18} />
+      <Save aria-hidden size={18} />
       <span>{primaryActionLabel}</span>
     </>
   );

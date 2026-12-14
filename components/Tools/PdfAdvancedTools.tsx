@@ -3,7 +3,7 @@ import { classifyPdfError, fileHasPdfHeader, LocalizedError, pdfFailureMessage, 
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
+import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, Save, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
@@ -23,6 +23,7 @@ import { Sentence } from '../Tool/Sentence';
 import { EnterCloses, FieldLabel } from '../Tool/Popover';
 import { ClampedNumberInput } from '../UI/ClampedNumberInput';
 import { Notice, ProgressLine, Stepper, TapChoices, useStatusNotice } from '../Tool/parts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { useSharpPreviews, PREVIEW_SCALES } from '../Tool/useSharpPreviews';
 import { ErrorText } from '../UI/ErrorText';
 import { CropFrame } from '../Tool/CropFrame';
@@ -44,7 +45,8 @@ interface FileToolScreenProps {
   title: string;
   uploadLabel: string;
   /** Today's consequence line, moved from under the title to the sentence position (plan D9). */
-  statement: TranslationKey;
+  /** Left out when there is nothing to say, e.g. Extract Images after it found no pictures. */
+  statement?: TranslationKey;
   file: PDFFile | null;
   status: ProcessingStatus;
   onFilesSelected: (files: File[]) => void;
@@ -62,12 +64,16 @@ interface FileToolScreenProps {
   className?: string;
   /** The action is off for a file the tool already knows it cannot change (a locked file). */
   runDisabled?: boolean;
+  /** Offered on the progress line while a long job can be stopped (Extract images' scan). */
+  onCancel?: () => void;
+  /** The main button's icon: Save for a button that writes a file, none for one that only looks (ui14 PDF-F-240). */
+  actionIcon?: React.ReactNode;
 }
 
 /** The one-action file tools (plan 2.17): the file's first page, a statement, one notice line and the action. */
 const FileToolScreen: React.FC<FileToolScreenProps> = ({
   title, uploadLabel, statement, file, status, onFilesSelected, onReset, actionLabel, onAction, body, outcome, notice,
-  side, className, runDisabled,
+  side, className, runDisabled, onCancel, actionIcon = <Save aria-hidden size={18} />,
 }) => {
   useI18n();
   const statusNotice = useStatusNotice(status);
@@ -101,13 +107,13 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
       bodyLabel={title}
       body={body ?? <FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} />}
       side={side}
-      sentence={<Sentence template={statement} groupLabel={t('sentence.groupLabel', { tool: title })} disabled={status.isProcessing} />}
+      sentence={statement ? <Sentence template={statement} groupLabel={t('sentence.groupLabel', { tool: title })} disabled={status.isProcessing} /> : undefined}
       notice={notice || noticeLine ? <>{notice}{noticeLine}</> : null}
       onRun={onAction}
       runDisabled={status.isProcessing || runDisabled}
       runLabel={(
         <>
-          <Download aria-hidden size={18} />
+          {actionIcon}
           <span>{actionLabel}</span>
         </>
       )}
@@ -116,6 +122,11 @@ const FileToolScreen: React.FC<FileToolScreenProps> = ({
           label={status.message || t("pdf-advanced-tools.processing.on.this.device.83aab2")}
           percent={formatPercent(Math.max(0, Math.min(100, status.progress)))}
           value={status.progress}
+          cancel={onCancel ? (
+            <button type="button" onClick={onCancel} className="tk-btn chef-pressable">
+              {t("output-center.cancel.19766e")}
+            </button>
+          ) : undefined}
         />
       ) : undefined}
     />
@@ -176,7 +187,7 @@ const SimpleTransformTool: React.FC<SimpleTransformToolProps> = ({
       const bytes = await transform(file.file);
       const outputName = toolOutputName(outputPrefix, file.name, 'pdf');
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
-      setStatus({ isProcessing: false, progress: 100, message: t("pdf-advanced-tools.created.21ab7c", { v0: outputName }) });
+      setStatus({ isProcessing: false, progress: 100, message: "" }); // the result sheet already names the file (PDF-F-310)
     } catch (error) {
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t("pdf-advanced-tools.this.pdf.could.not.be.changed.if.82905a") });
@@ -233,6 +244,9 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
   const headingId = useId();
   const saved = left !== null;
   const stillThere = new Set(left?.map((item) => item.key));
+  // A file that could not be read has no list: the reason is in the foot notice, and the heading
+  // over an empty space goes too (ui14 PDF-F-304).
+  if (unreadable && (items === null || items.length === 0)) return null;
   return (
     <section className="tk-hidinfo" aria-labelledby={headingId}>
       <h2 id={headingId} className="tk-side-label">{t('hiddenInfo.heading')}</h2>
@@ -309,7 +323,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       const remaining = await readHiddenInfo(bytes).catch(() => null);
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setLeft(remaining);
-      setStatus({ isProcessing: false, progress: 100, message: t('pdf-advanced-tools.created.21ab7c', { v0: outputName }) });
+      setStatus({ isProcessing: false, progress: 100, message: "" }); // the result sheet already names the file (PDF-F-310)
     } catch (error) {
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t('pdf-advanced-tools.this.pdf.could.not.be.changed.if.82905a') });
@@ -336,7 +350,12 @@ export const RemoveMetadataPDF: React.FC = () => {
       onAction={run}
       className="tk-hidinfo-tool"
       side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
-      runDisabled={unreadable === 'locked'}
+      notice={unreadable && !status.error ? (
+        <Notice tone="error" role="alert">
+          {unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file?.file} /> : t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c')}
+        </Notice>
+      ) : undefined}
+      runDisabled={Boolean(unreadable)}
     />
   );
 };
@@ -519,7 +538,7 @@ export const CropPDF: React.FC = () => {
   const valueText = (value: number) => `${formatNumber(value)}${ofPage}`;
   const allZero = Object.values(margins).every((value) => value === 0);
 
-  // Today's four fields; "% of page" is the unit inside each field (T-14), not a line under it.
+  // Today's four fields; "%" is the unit inside each field (T-14), not a line under it.
   const field = (edge: CropEdge) => (
     <label key={edge} className="tk-field">
       <span>{edgeLabel(edge)}</span>
@@ -559,6 +578,8 @@ export const CropPDF: React.FC = () => {
         field={(
           <label className="tk-field">
             <FieldLabel>{allLabel}</FieldLabel>
+            {/* The same unit inside the field as the four edges below it (PDF-F-289). */}
+            <span className="tk-unitfield" style={{ '--unit-len': ofPage.length } as React.CSSProperties}>
             <input
               type="number"
               min={0}
@@ -573,6 +594,8 @@ export const CropPDF: React.FC = () => {
               inputMode="decimal"
               className="chef-field tk-num disabled:cursor-not-allowed disabled:opacity-60"
             />
+            <span className="tk-unitfield-unit">{ofPage}</span>
+            </span>
           </label>
         )}
         onStep={(delta) => {
@@ -891,8 +914,12 @@ export const HeaderFooterPDF: React.FC = () => {
                   setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.choose.a.pdf.file.c2a7df") });
                   return;
                 }
-                setStatus(idleStatus());
-                setFile(next);
+                // A file that is not a PDF stays in the drop zone with one line (ui14 PDF-F-094).
+                void fileHasPdfHeader(next.file).catch(() => true).then((ok) => {
+                  if (!ok) { setStatus({ ...idleStatus(), error: t('error.pdfNotPdf') }); return; }
+                  setStatus(idleStatus());
+                  setFile(next);
+                });
               }}
               accept=".pdf,application/pdf"
               label={t("pdf-advanced-tools.choose.a.pdf.for.header.and.footer.a944a3")} error={status.error} />
@@ -907,7 +934,8 @@ export const HeaderFooterPDF: React.FC = () => {
   const clipTo = clipLength(true);
   // The slots show page 1 as it will print ("Page 1 of 3"), once the page count is known (T-13).
   const options: HeaderFooterOptions = { headerText, footerText, fontSize, includePageNumbers };
-  const printed = pageTotal ? headerFooterLines(options, 1, pageTotal) : { header: headerText.trim(), footer: footerText.trim() };
+  // A file whose pages could not be counted still shows page 1 of 1, not the raw "{n}" codes (ui14 PDF-F-294).
+  const printed = headerFooterLines(options, 1, Math.max(1, pageTotal));
   const headerLabel = t("pdf-advanced-tools.header.text.a16987");
   const footerLabel = t("pdf-advanced-tools.footer.text.0b0272");
   const sizeLabel = t("pdf-advanced-tools.font.size.6d784d");
@@ -997,7 +1025,11 @@ export const HeaderFooterPDF: React.FC = () => {
       {!wide && footerPresets}
       <label className="tk-field">
         <span className={visibleLabel}>{footerLabel}</span>
+        {/* Says what {n} and {total} do, as Page Numbers does under its field. */}
+        <span className="tk-hintfield">
         <input
+          aria-label={footerLabel}
+          aria-describedby="hf-footer-hint"
           value={footerText}
           onChange={(event) => {
             clearTerminalStatus();
@@ -1007,6 +1039,10 @@ export const HeaderFooterPDF: React.FC = () => {
           disabled={status.isProcessing}
           className="chef-field disabled:cursor-not-allowed disabled:opacity-60"
         />
+        <span id="hf-footer-hint" className="tk-hintfield-hint">
+          {t("page-numbers-pdf.typeHint")}<code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
+        </span>
+        </span>
       </label>
       {wide && footerPresets}
     </div>
@@ -1104,7 +1140,7 @@ export const HeaderFooterPDF: React.FC = () => {
   const runLabel = (
     <>
       <FileCheck aria-hidden size={18} />
-      <span>{t("pdf-advanced-tools.add.header.footer.532ade")}</span>
+      <span>{hasHeader && hasFooterLine ? t("pdf-advanced-tools.add.header.footer.532ade") : hasHeader ? t("pdf-advanced-tools.addHeader") : t("pdf-advanced-tools.addFooter")}</span>
     </>
   );
 
@@ -1221,6 +1257,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
     reset();
     setFile(next);
   };
+  const notPdfGate = useNotPdfGate(choose);
 
   const totalPages = previews.length;
   const toggle = (index: number) => {
@@ -1264,7 +1301,7 @@ export const RemoveBlankPagesPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={choose} accept=".pdf,application/pdf" label={t('pdf-advanced-tools.choose.a.pdf.to.remove.blank.pages.56a840')} error={status.error} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf,application/pdf" label={t('pdf-advanced-tools.choose.a.pdf.to.remove.blank.pages.56a840')} error={notPdfGate.error ?? status.error} />
           </div>
         )}
       />
@@ -1275,9 +1312,9 @@ export const RemoveBlankPagesPDF: React.FC = () => {
   const allMarked = totalPages > 0 && marked.length >= totalPages;
   const markedPages = marked.map((index) => index + 1);
   // One line, the first that applies: an error, the run's outcome, the scan, then what Save will drop.
-  // A preview error is already the page area's message: the line below the sentence stays empty.
+  // A file that did not open says so in the foot notice, as Remove comments does (ui14 PDF-F-320).
   const notice = previewError
-    ? null
+    ? <Notice tone="error" role="alert"><ErrorText text={previewError} file={file.file} /></Notice>
     : removedPages.length > 0 && !status.isProcessing
       ? <Notice tone="caution" role="status">{t('pdf-advanced-tools.message.42c8b18305', { v0: numberList(removedPages) })}</Notice>
       : scanning
@@ -1300,13 +1337,13 @@ export const RemoveBlankPagesPDF: React.FC = () => {
       {previews.length === 0 && !previewError ? (
         <p role="status" className="tk-grid-state">{t('pdf-advanced-tools.scanning.pages.0ef4d2')}</p>
       ) : previewError ? (
-        <div role="alert" className="tk-grid-state tk-grid-error">
-          <p className="font-semibold"><ErrorText text={previewError} file={file.file} /></p>
-        </div>
+        <div aria-hidden className="tk-grid-state" />
       ) : (
         <PageGrid count={previews.length} onFit={onGridFit} gestureRef={preview.pinchRef}>
           {previews.map((url, index) => {
-            const isMarked = marked.includes(index);
+            // After a save, the pages it dropped read as done, not as still waiting (ui14 PDF-F-322).
+            const isRemoved = !status.isProcessing && removedPages.includes(index + 1);
+            const isMarked = marked.includes(index) && !isRemoved;
             return (
               <div key={index} className="tk-peekbox" data-peek-page={index}>
               <button
@@ -1316,13 +1353,14 @@ export const RemoveBlankPagesPDF: React.FC = () => {
                 aria-pressed={isMarked}
                 aria-label={t('delete-pages.page.893387', { v0: isMarked ? t('delete-pages.restore.a76e13') : t('delete-pages.mark.d7cda0'), v1: index + 1 })}
                 data-marked={isMarked ? '' : undefined}
+                data-removed={isRemoved ? '' : undefined}
                 className="tk-tile chef-pressable"
               >
                 <span className="tk-tile-page">
                   <img src={url} alt={t('delete-pages.page.preview.7f7e5e', { v0: index + 1 })} loading="lazy" decoding="async" draggable={false} />
                   {isMarked && <span aria-hidden className="tk-tile-mark"><Trash2 size={22} /></span>}
                 </span>
-                <span className="tk-tile-label tabular">{t('delete-pages.message.c140ba4857', { v0: index + 1 })}</span>
+                <span className="tk-tile-label tabular">{t('delete-pages.message.c140ba4857', { v0: index + 1 })}{isRemoved && <> · {t('hiddenInfo.removed')}</>}</span>
               </button>
               {preview.peek(index)}
               </div>
@@ -1370,6 +1408,8 @@ export const ExtractImagesPDF: React.FC = () => {
   const [foundNone, setFoundNone] = useState(false);
   const imageOperationIdRef = useRef<string | null>(null);
   const imageGrantRef = useRef<JobAccessGrant | null>(null);
+  // The scan's own document, so Cancel can stop it mid-way (ui14 PDF-F-302).
+  const scanDocRef = useRef<{ destroy: () => Promise<void> } | null>(null);
   const { completeJob, runWithExportAccess } = useMonetization();
 
   useEffect(() => {
@@ -1386,6 +1426,8 @@ export const ExtractImagesPDF: React.FC = () => {
       // A document of its own (B-022): the shared one is also drawing the page preview, whose
       // cleanup drops page 1's decoded pictures while this scan still waits for them.
       const pdfDoc = await loadDisposablePDFDocument(selected.file);
+      if (imageOperationIdRef.current !== operationId) { await pdfDoc.destroy(); return; }
+      scanDocRef.current = pdfDoc;
       if (!pdfDoc.numPages) {
         await pdfDoc.destroy();
         setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
@@ -1396,11 +1438,17 @@ export const ExtractImagesPDF: React.FC = () => {
         extracted = await extractEmbeddedImagesFromPDF(pdfDoc, {
           file: selected.file,
           onProgress: (current, total) => {
+            if (imageOperationIdRef.current !== operationId) return;
             setStatus({ isProcessing: true, progress: Math.round((current / total) * 90), message: t("pdf-advanced-tools.scanning.page.of.0f093b", { v0: current, v1: total }) });
           },
         });
       } finally {
-        await pdfDoc.destroy();
+        if (scanDocRef.current === pdfDoc) scanDocRef.current = null;
+        await pdfDoc.destroy().catch(() => undefined);
+      }
+      if (imageOperationIdRef.current !== operationId) {
+        extracted.forEach((image) => URL.revokeObjectURL(image.objectUrl));
+        return;
       }
       setImages(extracted);
       const grant = await completeJob(operationId).catch(() => 'preview-only' as const);
@@ -1415,6 +1463,7 @@ export const ExtractImagesPDF: React.FC = () => {
           : t("pdf-advanced-tools.this.pdf.has.no.pictures.stored.in.fa5b86"),
       });
     } catch (error) {
+      if (imageOperationIdRef.current !== operationId) return;
       console.error(error);
       setStatus({ isProcessing: false, progress: 0, message: '', error: pdfProblemMessage(error) ?? t("pdf-advanced-tools.the.pictures.could.not.be.saved.try.7b1ada") });
     }
@@ -1486,7 +1535,8 @@ export const ExtractImagesPDF: React.FC = () => {
   return (
     <FileToolScreen
       title={t("pdf-advanced-tools.extract.images.6a8eaf")}
-      statement="pdf-advanced-tools.embeddedImagesJpegOrPng"
+      // Nothing to save once the scan found no pictures (PDF-F-301).
+      statement={foundNone ? undefined : "pdf-advanced-tools.embeddedImagesJpegOrPng"}
       uploadLabel={t("pdf-advanced-tools.choose.a.pdf.to.extract.images.7201bd")}
       file={file}
       status={status}
@@ -1501,7 +1551,18 @@ export const ExtractImagesPDF: React.FC = () => {
         setStatus(idleStatus());
       }}
       actionLabel={images.length > 0 ? t("pdf-advanced-tools.download.all.images.c7daa4") : t("pdf-advanced-tools.scan.images.fc2418")}
+      actionIcon={images.length > 0 ? undefined : null}
       onAction={images.length > 0 ? downloadAll : () => file && scanImages(file)}
+      // A file that is not a PDF cannot be scanned again, and a scan that found nothing has nothing to
+      // repeat: the main button waits for another file (ui14 PDF-F-303, PDF-F-299).
+      runDisabled={images.length === 0 && (foundNone || status.error === t('error.pdfNotPdf'))}
+      onCancel={images.length === 0 ? () => {
+        imageOperationIdRef.current = null;
+        const doc = scanDocRef.current;
+        scanDocRef.current = null;
+        void doc?.destroy().catch(() => undefined);
+        setStatus(idleStatus());
+      } : undefined}
       outcome={images.length > 9 ? (
         <Notice>{t("pdf-advanced-tools.message.6e168770e3", { v0: images.length })}</Notice>
       ) : undefined}
@@ -1545,9 +1606,6 @@ export const ExtractImagesPDF: React.FC = () => {
         </div>
       ) : foundNone && file ? (
         <div className="tk-pics tk-pics-none">
-          <p className="tk-cap">
-            <Archive aria-hidden size={16} className="me-1.5 inline align-[-2px]" />{t('pdf-advanced-tools.noImagesFound')}
-          </p>
           <FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} />
         </div>
       ) : undefined}

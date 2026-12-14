@@ -285,7 +285,9 @@ export const RotatePDF: React.FC = () => {
     {
       key: 'select-all',
       label: t("rotate-pdf.select.all.1fc9a3"),
-      disabled: totalPages === 0 || selectedPages.length === totalPages,
+      disabled: totalPages === 0,
+      // Hidden while every page is already selected, like Reset (PDF-F-201).
+      hidden: totalPages > 0 && selectedPages.length === totalPages,
       onClick: () => {
         setSelectedPages(Array.from({ length: totalPages }, (_, index) => index));
         setSelectionMessage(t("rotate-pdf.all.pages.selected.044753"));

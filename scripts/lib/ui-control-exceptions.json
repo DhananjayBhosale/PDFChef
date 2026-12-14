@@ -120,7 +120,7 @@
       ],
       "role": "textbox",
       "from": "Money symbol A symbol like $ or £, or a code like USD",
-      "to": "Money symbol",
+      "to": "Currency",
       "reason": "Business documents: each field's hint line became its placeholder or aria-describedby text (plan 2.21, D8), so the name is the label alone."
     },
     {
@@ -252,7 +252,7 @@
       ],
       "role": "button",
       "from": "Export 0 selected pages",
-      "to": "Choose pages to export",
+      "to": "Extract pages",
       "reason": "Review 2, item 17: with no page chosen, Extract's main action says what to do (pass 6b, 2026-11-24). The same button, still off until a page is chosen."
     },
     {

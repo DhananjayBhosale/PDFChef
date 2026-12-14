@@ -1,7 +1,7 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
-import { classifyPdfError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Wrench } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { FileUpload } from '../UI/FileUpload';
@@ -27,6 +27,7 @@ export const RepairPDF: React.FC = () => {
   // Today's page count and "preview unavailable, but you can still re-save" line (A-010).
   const [pageCount, setPageCount] = useState<number | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const intake = useRef(0);
 
   const handleFilesSelected = (files: File[]) => {
     if (files.length === 0) return;
@@ -35,18 +36,29 @@ export const RepairPDF: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("repair-pdf.choose.a.pdf.file.c2a7df") });
       return;
     }
-    setStatus(emptyStatus());
-    setPageCount(null);
-    setPreviewFailed(false);
-    setFile({
-      id: uuidv4(),
-      file: selected,
-      name: selected.name,
-      size: selected.size,
+    const read = intake.current + 1;
+    intake.current = read;
+    // A file that never was a PDF cannot be repaired: refused in the drop zone (ui14 PDF-F-276).
+    void fileHasPdfHeader(selected).catch(() => true).then((ok) => {
+      if (intake.current !== read) return;
+      if (!ok) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t('error.pdfNotPdf') });
+        return;
+      }
+      setStatus(emptyStatus());
+      setPageCount(null);
+      setPreviewFailed(false);
+      setFile({
+        id: uuidv4(),
+        file: selected,
+        name: selected.name,
+        size: selected.size,
+      });
     });
   };
 
   const chooseAnotherFile = () => {
+    intake.current += 1;
     setFile(null);
     setStatus(emptyStatus());
     setPageCount(null);
@@ -103,7 +115,7 @@ export const RepairPDF: React.FC = () => {
     : !status.isProcessing && status.progress === 100 && status.message
       ? <Notice role="status">{status.message}</Notice>
       : previewFailed
-        ? <Notice tone="caution" role="status">{t("repair-pdf.first.page.preview.is.unavailable.but.you.652fb7")}</Notice>
+        ? <Notice role="status">{t("repair-pdf.first.page.preview.is.unavailable.but.you.652fb7")}</Notice>
         : null;
   const meta = <>{pageCount !== null && <>{t('format.pageCount', { count: pageCount })} · </>}{formatBytes(file.size)}</>;
 

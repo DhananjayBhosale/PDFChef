@@ -112,7 +112,7 @@ for (const tool of once) {
 // one tap and no card; today's radios keep their names and checked state.
 for (const tool of [
   { id: 'powerpoint-to-pdf', route: '/powerpoint-to-pdf', files: () => [fixtureFiles.pptx], group: 'Page orientation', a: 'Keep', b: 'Rotate' },
-  { id: 'ocr', route: '/ocr', files: () => [], group: 'How should we read this PDF?', a: 'Normal PDF', b: 'Scanned pages' },
+  { id: 'ocr', route: '/ocr', files: () => [], group: 'How should we read this PDF?', a: 'Normal PDF', b: 'Scanned PDF' },
 ]) {
   await check(`toggle-${tool.id}`, phones, async (page) => {
     if (tool.files().length) await open(page, tool.route, tool.files());

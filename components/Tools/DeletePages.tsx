@@ -1,4 +1,5 @@
 import { localizeError, pdfFailureNotice } from '../../services/i18n/errors.ts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { useWide } from '../../hooks/useMediaQuery';
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -132,6 +133,7 @@ export const DeletePages: React.FC = () => {
     if (!isPdfFile(f)) return;
     setFile({ id: uuidv4(), file: f, name: f.name, size: f.size });
   };
+  const notPdfGate = useNotPdfGate(handleFilesSelected);
 
   const togglePage = (idx: number) => {
     setSelectionMessage(null);
@@ -208,7 +210,7 @@ export const DeletePages: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf" label={t("delete-pages.choose.a.pdf.to.delete.pages.638ec0")} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf" label={t("delete-pages.choose.a.pdf.to.delete.pages.638ec0")} error={notPdfGate.error} />
           </div>
         )}
         toast={toast}
@@ -322,7 +324,7 @@ export const DeletePages: React.FC = () => {
         <div role="alert" className="tk-grid-state tk-grid-error">
           <p className="font-semibold"><ErrorText text={previewError.title} file={file?.file} /></p>
           {previewError.detail && <p className="mt-1 text-sm text-[var(--text-secondary)]">{previewError.detail}</p>}
-          <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable mt-3">{t("delete-pages.choose.another.pdf.9434e3")}</button>
+          <button type="button" onClick={() => setFile(null)} className="tk-btn chef-pressable mt-3">{t("tool.chooseAnotherFile")}</button>
         </div>
       ) : (
         <>

@@ -74,7 +74,7 @@ export const VerifySignaturesPDF: React.FC = () => {
             icon={<ShieldCheck size={32} />}
             title={available
               ? t("file-upload.choose.a.pdf.3ba70f")
-              : t("dashboard.not.available.67a926")}
+              : t("verify.notAvailableWeb")}
             action={available ? (
               <Button
                 tone="primary"

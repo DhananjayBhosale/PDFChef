@@ -53,7 +53,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       {...rest}
     >
       {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : icon}
-      <span className="chef-wrap-words">{children}</span>
+      {/* A label of one or two words stays on one line and the pill grows instead; a two-line pill
+          reads as a different control (ui14 PDF-F-031). */}
+      <span className={typeof children === 'string' && children.trim().split(/\s+/).length <= 2 ? 'whitespace-nowrap' : 'chef-wrap-words'}>{children}</span>
     </button>
   ),
 );
@@ -163,7 +165,9 @@ export function SegmentedControl<T extends string>({
       // Four across from 360 px, two across below.
       const base = columns === 4 && window.innerWidth < 360 ? 2 : columns;
       const fits = (count: number) => widest + chrome <= (strip.clientWidth - gap * (count - 1)) / count + 0.5;
-      const count = [base, 2, 1].find((candidate) => candidate <= base && fits(candidate));
+      // Three options never go two and one: an orphan chip looks like a different control, so they
+      // go straight to one column (ui14 PDF-F-043).
+      const count = (columns === 3 ? [base, 1] : [base, 2, 1]).find((candidate) => candidate <= base && fits(candidate));
       const cell = count ? (strip.clientWidth - gap * (count - 1)) / count : 0;
       setSnug(count !== undefined && count > 1 && cell - widest < 16);
       // Always set: Tailwind drops `min-[360px]:` here (the `md` screen is a raw query), so the
@@ -435,13 +439,15 @@ export const Sheet: React.FC<{
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cx(
-          'chef-enter-sheet chef-safe-bottom chef-scroller w-full max-w-lg overflow-y-auto',
+          // Title and footer stay in sight and only the middle scrolls, so at the largest text the
+          // sheet never loses its heading or its button off an edge (ui14 PDF-F-014).
+          'chef-enter-sheet chef-safe-bottom flex w-full max-w-lg flex-col overflow-hidden',
           'max-h-[calc(100dvh-env(safe-area-inset-top)-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] overscroll-contain',
           'rounded-t-[var(--radius-sheet)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-4 shadow-[var(--elevation-sheet)] sm:p-5',
           'sm:max-h-[calc(100dvh-2rem-var(--chef-keyboard-inset,0px)-var(--chef-viewport-offset-top,0px))] sm:rounded-[var(--radius-sheet)]',
         )}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3">
           <h2 id={titleId} className="type-title3 font-semibold text-[var(--text-primary)]">
             {title}
           </h2>
@@ -456,13 +462,17 @@ export const Sheet: React.FC<{
             </button>
           )}
         </div>
-        {description && (
-          <p id={descriptionId} className="mt-2 max-w-measure text-[var(--text-secondary)]">
-            {description}
-          </p>
+        {(description || children) && (
+          <div className="chef-scroller -mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1">
+            {description && (
+              <p id={descriptionId} className="mt-2 max-w-measure text-[var(--text-secondary)]">
+                {description}
+              </p>
+            )}
+            {children && <div className="mt-3">{children}</div>}
+          </div>
         )}
-        {children && <div className="mt-3">{children}</div>}
-        {footer && <div data-sheet-primary-focus className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
+        {footer && <div data-sheet-primary-focus className="mt-5 flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
       </div>
     </div>,
     document.body,

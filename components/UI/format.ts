@@ -35,7 +35,7 @@ export const formatTimestamp = (value: number, now = Date.now()): string => {
   if (elapsed < MINUTE) return t('format.justNow');
   if (elapsed < HOUR) {
     const minutes = Math.round(elapsed / MINUTE);
-    return new Intl.RelativeTimeFormat(getLocale(), { style: 'short' }).format(-minutes, 'minute');
+    return new Intl.RelativeTimeFormat(getLocale(), { style: 'long' }).format(-minutes, 'minute');
   }
   // Calendar days, not 24-hour spans: a bare time means today, so last night shows its weekday.
   // Rounding absorbs the hour a daylight-saving change adds or removes.

@@ -3,7 +3,7 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { FileType2 } from 'lucide-react';
+import { FileType2, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -47,7 +47,12 @@ export const PDFToWord: React.FC = () => {
     const read = intake.current + 1;
     intake.current = read;
     setNotPdf(false);
-    fileHasPdfHeader(selected).then((ok) => { if (!ok && intake.current === read) setNotPdf(true); }, () => undefined);
+    // Not a PDF: back to the drop zone with one line in it, as Extract Pages does (ui14 PDF-F-236).
+    fileHasPdfHeader(selected).then((ok) => {
+      if (ok || intake.current !== read) return;
+      setFile(null);
+      setStatus({ ...idleStatus(), error: t('error.pdfNotPdf') });
+    }, () => undefined);
   };
 
   const handleConvert = async () => {
@@ -120,7 +125,7 @@ export const PDFToWord: React.FC = () => {
       tryAgainLabel={t("pdfto-word.try.again.d8b839")}
       cancelLabel={t("pdfto-word.cancel.19766e")}
       chooseAnotherLabel={t('tool.chooseAnotherFile')}
-      actionIcon={<FileType2 aria-hidden size={18} />}
+      actionIcon={<Save aria-hidden size={18} />}
       onConvert={() => void handleConvert()}
       onCancel={cancelConversion}
       onChooseAnother={chooseAnother}

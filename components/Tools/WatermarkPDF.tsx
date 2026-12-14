@@ -1,4 +1,5 @@
 import { localizeError } from '../../services/i18n/errors.ts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { t, formatNumber, formatPercent } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -212,6 +213,7 @@ export const WatermarkPDF: React.FC = () => {
     setShowLargePreview(false);
     setStatus({ isProcessing: false, progress: 0, message: '' });
   };
+  const notPdfGate = useNotPdfGate(handleFilesSelected);
 
   const handleApplyWatermark = async () => {
     if (!file || !previewFont || textValidationMessage || textPending || !sanitizeWatermarkText(text)) return;
@@ -443,7 +445,7 @@ export const WatermarkPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf" label={t("watermark-pdf.choose.a.pdf.to.watermark.a7c360")} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf" label={t("watermark-pdf.choose.a.pdf.to.watermark.a7c360")} error={notPdfGate.error} />
           </div>
         )}
         toast={toast}
@@ -593,7 +595,7 @@ export const WatermarkPDF: React.FC = () => {
       <ChefSliderField label={t("watermark-pdf.vertical.727cd3")} suffix="%" decimals={1} min={0} max={100} step={0.1} keyStep={1} value={yPercent * 100} onChange={(next) => setYPercent(next / 100)} ariaLabel={t("watermark-pdf.watermark.vertical.position.793ba3")} row={!wide} />
     </div>
   );
-  const positionText = t("watermark-pdf.message.374fc52abe", { v0: formatNumber(xPercent * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), v1: formatNumber(yPercent * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+  const positionText = t("watermark-pdf.message.374fc52abe", { v0: formatNumber(xPercent * 100, { minimumFractionDigits: 0, maximumFractionDigits: 1 }), v1: formatNumber(yPercent * 100, { minimumFractionDigits: 0, maximumFractionDigits: 1 }) });
 
   const renderPreviewCanvas = (containerRef: React.RefObject<HTMLDivElement | null>) => (
     <FitStage width={previewDimensions.width} height={previewDimensions.height}>
@@ -654,6 +656,11 @@ export const WatermarkPDF: React.FC = () => {
         {textEditor}
       </div>
       <div data-setting="size" className="tk-side-setting">{sizeEditor}</div>
+      {/* The colour too, between Size and Opacity, as the sentence offers it (ui14 PDF-F-188). */}
+      <div data-setting="color" className="tk-side-setting">
+        <span className="tk-side-label">{colorLabel}</span>
+        <input type="color" value={color} aria-label={colorLabel} onChange={(event) => setColor(event.target.value)} disabled={status.isProcessing} className="tk-swatch" />
+      </div>
       <div data-setting="opacity" className="tk-side-setting">{opacityEditor}</div>
       <div data-setting="rotation" className="tk-side-setting">{rotationEditor}</div>
       <div data-setting="position" className="tk-side-setting">{positionEditor}</div>

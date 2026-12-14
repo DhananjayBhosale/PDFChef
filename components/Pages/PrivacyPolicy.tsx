@@ -4,7 +4,7 @@ import { useI18n } from '../../services/i18n/react';
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Link } from 'react-router-dom';
-import { Info, Shield } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 // Android's optional support is not offered in the iOS app, so the iOS app does not describe it.
 const isIOSApp = Capacitor.getPlatform() === 'ios';
@@ -19,34 +19,24 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 export const PrivacyPolicy: React.FC = () => {
   useI18n();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
-
-
+    <div className="chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+      {/* The same plain page title as Open-source licences, with the date as one footnote line (ui14 PDF-F-050). */}
+      <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("privacy-policy.privacy.policy.506ff3")}</h1>
+      <p className="chef-wrap-words type-footnote mb-4 mt-1 text-[var(--text-secondary)]">{t("privacy-policy.effective.date.september.13.2026.3614b6")}</p>
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <header className="border-b border-slate-200 bg-slate-50 px-4 py-6 sm:px-8 sm:py-10 dark:border-slate-800 dark:bg-slate-800/50">
-          <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]">
-              <Shield aria-hidden size={24} />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{t("privacy-policy.privacy.policy.506ff3")}</h1>
-              <p className="mt-2 text-slate-500 dark:text-slate-400">{t("privacy-policy.effective.date.september.13.2026.3614b6")}</p>
-            </div>
-          </div>
-        </header>
 
         <div className="chef-privacy-summary border-b border-[var(--border-hairline)] bg-[var(--accent-quiet)] px-4 py-5 sm:px-8 sm:py-6">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--accent-on-quiet)]">
             <Info aria-hidden size={18} />{t("privacy-policy.summary.8e76a9")}</h2>
-          <div className="space-y-3 text-sm leading-6 text-[var(--text-primary)]">
+          <div className="space-y-3 text-base leading-7 text-[var(--text-primary)]">
             <p>{t("privacy-policy.pdf.chef.processes.documents.locally.on.your.bab7de")}</p>
             <p>{t("privacy-policy.the.android.and.ios.apps.do.not.5b978c")}</p>
             <p>{t("privacy-policy.network.access.exists.only.for.google.play.5726b5")}</p>
           </div>
         </div>
 
-        <div className="space-y-6 px-4 py-6 leading-7 sm:space-y-8 sm:px-8 sm:py-10">
+        <div className="space-y-6 px-4 py-6 leading-7 [overflow-wrap:anywhere] sm:space-y-8 sm:px-8 sm:py-10">
           <Section title={t("privacy-policy.1.who.we.are.78bb62")}>
             <p>{t("privacy-policy.pdf.chef.is.provided.by.dhananjay.tech.cbfd48")}</p>
           </Section>

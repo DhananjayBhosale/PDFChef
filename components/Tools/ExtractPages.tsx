@@ -5,7 +5,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorText } from '../UI/ErrorText';
 import { v4 as uuidv4 } from 'uuid';
-import { Download } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { PDFLoadingProgress } from '../UI/PDFLoadingProgress';
 import { FileUpload } from '../UI/FileUpload';
 import { PageThumbnail } from '../UI/PageThumbnail';
@@ -300,7 +300,7 @@ export const ExtractPages: React.FC = () => {
 
   const runLabel = (
     <>
-      <Download aria-hidden size={18} />
+      <Save aria-hidden size={18} />
       {/* Nothing chosen: what to do, not "Export 0 selected pages" (review 2, item 17). */}
       <span>{selectedPages.length ? t("extract-pages.message.2f2b9d8bc2", { count: selectedPages.length }) : t('extract-pages.chooseToExport')}</span>
     </>

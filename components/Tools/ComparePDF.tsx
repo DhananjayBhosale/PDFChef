@@ -375,10 +375,7 @@ export const ComparePDF: React.FC = () => {
                 />
               </section>
             </div>
-            {selectingSlot && (
-              <p role="status" aria-live="polite" className="tk-compare-opening">
-                <Loader2 aria-hidden className="h-4 w-4 animate-spin text-[var(--accent-text)]" />{t("compare-pdf.message.c5898b3744", { v0: selectingSlot === 'left' ? t('compare.documentA') : t('compare.documentB') })}</p>
-            )}
+            {/* The progress card says which document is opening; no second line here (ui14 PDF-F-285). */}
             {readySaid}
           </div>
         )}

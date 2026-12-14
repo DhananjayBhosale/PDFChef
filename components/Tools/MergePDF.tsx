@@ -1,5 +1,5 @@
 import { formatNumber, formatPercent } from '../../services/i18n/core.ts';
-import { classifyPdfError, localizeError } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -67,7 +67,7 @@ const MergeOrder: React.FC<{
 };
 
 /** A queued PDF; `locked` when it needs a password, found as it is added (pass 5, item 9). */
-type MergeFile = PDFFile & { locked?: boolean };
+type MergeFile = PDFFile & { locked?: boolean; notPdf?: boolean };
 
 export const MergePDF: React.FC = () => {
   useI18n();
@@ -84,6 +84,7 @@ export const MergePDF: React.FC = () => {
   }, []);
 
   const scroller = useCanvasScroller();
+  const addInputRef = useRef<HTMLInputElement>(null);
   const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<MergeFile>({
     scrollContainerRef: scroller.ref,
     items: files,
@@ -113,12 +114,15 @@ export const MergePDF: React.FC = () => {
           pdfs.slice(start, start + 2).map(async (file) => {
             let pageCount: number | undefined;
             let locked = false;
+            let notPdf = false;
             try {
               pageCount = await getPDFPageCount(file);
             } catch (error) {
               // A locked file is said on its row and in the notice line now, not only after Merge is
               // pressed. Other problems: the merge surfaces the useful document error.
               locked = classifyPdfError(error) === 'locked';
+              // A file that is not a PDF is marked on its row and named in the notice (ui14 PDF-F-104).
+              if (!locked) notPdf = !(await fileHasPdfHeader(file).catch(() => true));
             }
             return {
               id: uuidv4(),
@@ -127,6 +131,7 @@ export const MergePDF: React.FC = () => {
               size: file.size,
               pageCount,
               locked,
+              notPdf,
             };
           }),
         );
@@ -234,6 +239,7 @@ export const MergePDF: React.FC = () => {
 
   const activeItem = files.find((file) => file.id === activeId);
   const lockedFile = files.find((file) => file.locked);
+  const notPdfFile = files.find((file) => file.notPdf);
   const title = t("merge-pdf.merge.pdf.566bfc");
   const toast = <StatusToast status={status} />;
 
@@ -285,8 +291,13 @@ export const MergePDF: React.FC = () => {
 
   // The one "Add PDFs" (B-004, T-12): a chip under the sentence, above the main action at the foot,
   // in reach of the thumb (owner, 26 Nov 2026). Not while a merge runs.
-  const addPdfs = !status.isProcessing && (
-    <label className="tk-chip tk-add-btn chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]">
+  // With one file there is nothing to merge yet: "Add PDFs" becomes the filled main button and the
+  // switched-off save goes (ui14 PDF-F-114).
+  const needMore = files.length < 2;
+  // At the largest text a second copy sits beside the count, where Clear all is, and the foot's chip
+  // goes, so the sheet stays near 40% of the screen (ui14 PDF-F-113; CSS shows one or the other).
+  const addPdfsControl = (look: string) => !status.isProcessing && (
+    <label className={`${look} chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]`}>
       <Plus aria-hidden size={16} />{t("merge-pdf.add.pdfs.e2f591")}<input
         type="file"
         accept=".pdf"
@@ -301,6 +312,23 @@ export const MergePDF: React.FC = () => {
         }}
       />
     </label>
+  );
+  const addPdfs = addPdfsControl('tk-chip tk-add-btn');
+  // The main button's own picker while it says "Add PDFs".
+  const addInput = needMore && (
+    <input
+      ref={addInputRef}
+      type="file"
+      accept=".pdf"
+      multiple
+      hidden
+      tabIndex={-1}
+      onChange={(event) => {
+        const picked = Array.from(event.target.files ?? []) as File[];
+        event.target.value = '';
+        if (picked.length) handleFilesSelected(picked);
+      }}
+    />
   );
 
   const progress = status.isProcessing ? (
@@ -324,6 +352,7 @@ export const MergePDF: React.FC = () => {
 
   const body = (
     <div ref={scroller.attach} className="tk-list select-none">
+      {addInput}
       <h2 id="merge-queue-heading" className="sr-only">{title}</h2>
       <div className="tk-listhead">
         {/* This count is a live region. It is the count only, so it shares one row with Clear all
@@ -332,11 +361,14 @@ export const MergePDF: React.FC = () => {
           {t('format.pdfCount', { count: files.length })}
         </p>
         <div className="tk-listhead-actions">
+          {!needMore && addPdfsControl('tk-change tk-add-head')}
           <button
             type="button"
             onClick={clearFiles}
             disabled={status.isProcessing}
-            className="tk-btn tk-btn-danger chef-pressable"
+            // A quiet text button like the header's Change: the least-wanted action does not compete
+            // with the main one (ui14 PDF-F-108). It still asks first.
+            className="tk-change chef-pressable"
           >{t("merge-pdf.clear.all.29a390")}</button>
         </div>
       </div>
@@ -351,7 +383,7 @@ export const MergePDF: React.FC = () => {
             index={index}
             total={files.length}
             // One line, never "3 pages ·" over "1.5 kB" (review 2, item 9).
-            meta={<span>{file.locked ? t('batch.unlock.locked') : file.pageCount == null ? t("merge-pdf.pages.unavailable.7909b1") : t("merge-pdf..24a420", { count: file.pageCount })} · {formatBytes(file.size)}</span>}
+            meta={<span className={file.notPdf ? 'text-[var(--status-danger-text)]' : undefined}>{file.locked ? t('batch.unlock.locked') : file.pageCount == null ? t("merge-pdf.pages.unavailable.7909b1") : t("merge-pdf..24a420", { count: file.pageCount })} · {formatBytes(file.size)}</span>}
             busy={status.isProcessing}
             dragging={activeId === file.id}
             rowRef={(element) => registerItem(file.id, element)}
@@ -383,13 +415,15 @@ export const MergePDF: React.FC = () => {
         body={body}
         sentence={sentence}
         // The reason the button is off, before it is pressed: the message the merge gave after.
-        notice={lockedFile && !status.isProcessing
+        notice={notPdfFile && !status.isProcessing
+          ? <Notice tone="error" role="alert">{t('error.pdfNotPdfNamed', { v0: notPdfFile.name })}</Notice>
+          : lockedFile && !status.isProcessing
           ? <Notice tone="error" role="alert">{t('error.pdfLockedNamed', { v0: lockedFile.name })}</Notice>
           : undefined}
-        chips={addPdfs || undefined}
-        onRun={handleMerge}
-        runDisabled={files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile)}
-        runLabel={runLabel}
+        chips={needMore ? undefined : addPdfs || undefined}
+        onRun={needMore ? () => addInputRef.current?.click() : handleMerge}
+        runDisabled={needMore ? status.isProcessing || isPreflighting : files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile) || Boolean(notPdfFile)}
+        runLabel={needMore ? <><Plus aria-hidden size={18} /><span>{t("merge-pdf.add.pdfs.e2f591")}</span></> : runLabel}
         progress={progress}
         toast={toast}
       />

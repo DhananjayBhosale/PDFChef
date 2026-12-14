@@ -141,6 +141,8 @@ const shellOrigin = originOf(window.location);
 const shellTarget = resolveShellTarget(readCapacitorPlatform(), shellOrigin);
 // Lets the stylesheet behave like an installed app, e.g. no text selection on a long press.
 if (isPackagedNativeShell(shellTarget, shellOrigin)) document.documentElement.setAttribute('data-chef-native', '');
+// The Android shell draws the page under a see-through status bar; the stylesheet gives it a strip there.
+if (readCapacitorPlatform() === 'android') document.documentElement.setAttribute('data-chef-android', '');
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

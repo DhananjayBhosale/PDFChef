@@ -26,12 +26,11 @@ export const MobileAppWelcome: React.FC<{
       style={{ paddingTop: 'max(2rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
     >
       <div className="w-full max-w-sm">
-        <img src="/pdf-chef-logo-exact.webp" alt="" aria-hidden className="mx-auto h-20 w-20 object-contain" />
-        <p className="mt-3 text-sm font-semibold">PDF Chef</p>
-        <h1 className="type-title1 mt-8 text-3xl font-semibold [text-wrap:balance]">{t("mobileAppWelcome.title")}</h1>
+        <img src="/pdf-chef-logo-exact.webp" alt="" aria-hidden className="chef-welcome-logo mx-auto h-20 w-20 object-contain" />
+        <h1 className="chef-welcome-title type-title1 mt-8 text-3xl font-semibold [text-wrap:balance]">{t("mobileAppWelcome.title")}</h1>
         <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">{t("mobileAppWelcome.description")}</p>
 
-        <div className="mt-8 space-y-3">
+        <div className="chef-welcome-actions mt-8 space-y-3">
           <a href={mobileAppLinks.android} className={downloadClass('android')}>
             <Download size={20} aria-hidden className="shrink-0" />
             <span className="chef-wrap-words">{t("mobileAppWelcome.android")}</span>
@@ -42,12 +41,6 @@ export const MobileAppWelcome: React.FC<{
           </a>
           <Button block onClick={onContinue} className="min-h-12">{t("mobileAppWelcome.visitWebsite")}</Button>
         </div>
-
-        <button
-          type="button"
-          onClick={onContinue}
-          className="chef-pressable chef-target mt-6 rounded-[var(--radius-control)] px-4 text-xs text-[var(--text-secondary)] hover:underline"
-        >{t("mobileAppWelcome.skip")}</button>
       </div>
     </main>
   );

@@ -2,6 +2,7 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, X } from 'lucide-react';
 import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { AndroidDocumentsClient, isAndroidDocumentsAvailable, type IncomingPdfRejection } from '../../services/platform/android/androidDocuments';
@@ -71,8 +72,12 @@ export const AndroidIncomingPdfHandler = () => {
   }, [navigate, platform]);
 
   if (!notice) return null;
-  return <div role="alert" className="fixed left-4 right-4 top-[calc(1rem+env(safe-area-inset-top))] z-[200] rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-4 shadow-lg">
-    <p>{noticeText(notice)}</p>
-    <button type="button" onClick={() => setNotice(null)} className="mt-2 min-h-11 underline">{t("android-incoming-pdf-handler.dismiss.48845b")}</button>
+  // The app's danger line: icon, sentence and a close button in one row (ui14 PDF-F-352).
+  return <div role="alert" className="fixed left-4 right-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-[200] flex items-center gap-2 rounded-[var(--radius-panel)] border border-[var(--status-danger-text)] bg-[var(--status-danger-quiet)] py-1 pe-1 ps-3 text-sm font-medium text-[var(--status-danger-text)] shadow-lg">
+    <AlertTriangle aria-hidden size={18} className="shrink-0" />
+    <p className="min-w-0 flex-1">{noticeText(notice)}</p>
+    <button type="button" onClick={() => setNotice(null)} aria-label={t("android-incoming-pdf-handler.dismiss.48845b")} className="chef-pressable grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)]">
+      <X aria-hidden size={18} />
+    </button>
   </div>;
 };

@@ -1,10 +1,11 @@
 import { LocalizedError, localizeError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorText } from '../UI/ErrorText';
 import { v4 as uuidv4 } from 'uuid';
-import { Hash, Maximize2, Move, MoveDiagonal2, Type } from 'lucide-react';
+import { Hash, Maximize2, Move, MoveDiagonal2 } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { ChefSliderField } from '../UI/ChefSlider';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -192,6 +193,7 @@ export const PageNumbersPDF: React.FC = () => {
 
     void renderPreviewPage(selected, 0);
   };
+  const notPdfGate = useNotPdfGate(handleFilesSelected);
 
   const validationMessage = useMemo(() => {
     const start = parsePageInput(startPage);
@@ -371,7 +373,7 @@ export const PageNumbersPDF: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf" label={t("page-numbers-pdf.choose.a.pdf.for.page.numbers.b73bd2")} />
+            <FileUpload onFilesSelected={notPdfGate.choose} accept=".pdf" label={t("page-numbers-pdf.choose.a.pdf.for.page.numbers.b73bd2")} error={notPdfGate.error} />
           </div>
         )}
         toast={toast}
@@ -457,7 +459,7 @@ export const PageNumbersPDF: React.FC = () => {
             className="chef-field"
           />
           <span id={hintId} className="tk-hintfield-hint">
-            <code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
+            {t("page-numbers-pdf.typeHint")}<code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
           </span>
         </span>
       </label>
@@ -508,7 +510,6 @@ export const PageNumbersPDF: React.FC = () => {
         size: {
           label: sizeLabel,
           text: points(fontSize, 1),
-          icon: <Type size={15} strokeWidth={2} />,
           quiet: true,
           ...settingSlot('size', sizeEditor),
         },

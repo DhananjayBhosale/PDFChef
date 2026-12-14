@@ -123,7 +123,7 @@ test('the line says what was saved and where; a failure is said without a "try a
   assert.deepEqual(line({ ...all, saved: 4, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), { error: 'Saved 4 of 6 PDFs in Download/PDF Chef. The rest were not saved.' });
   // A Cancel part way: said as the error, which stays (a toast would vanish after 3.5 s).
   assert.deepEqual(line({ ...all, saved: 2, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { error: 'Saved 2 of 6 PDFs in Download/PDF Chef. The rest were not saved.' });
-  assert.deepEqual(line({ ...all, saved: 0, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: 'Split cancelled.' });
+  assert.deepEqual(line({ ...all, saved: 0, cancelled: true }, 267 * MB, 'Download/PDF Chef'), { message: 'Split canceled.' });
   // Nothing saved: the cause itself (a full disk), as the split's error.
   assert.throws(() => line({ ...all, saved: 0, error: new Error('disk full') }, 267 * MB, 'Download/PDF Chef'), /disk full/);
   for (const text of [line({ ...all, saved: 4 }, 267 * MB, 'Download/PDF Chef')]) assert.doesNotMatch(JSON.stringify(text), /try again/i);

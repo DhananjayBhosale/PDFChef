@@ -403,7 +403,7 @@ test('a password-protected PDF is explained rather than reported as broken', () 
   assert.match(copyText(editor), /Unlock PDF tool/);
   // A damaged file is not a mystery either.
   assert.match(editor, /InvalidPDFException/);
-  assert.match(copyText(editor), /Repair PDF tool/);
+  assert.match(copyText(editor), /try Repair PDF/);
   // A document that permits reading but not changes says so on open, not after the work is done.
   assert.match(editor, /doc\.getPermissions\?\.\(\)/);
   assert.match(copyText(editor), /allows reading but not changes/);

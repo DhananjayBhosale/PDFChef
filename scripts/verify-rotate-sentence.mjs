@@ -49,44 +49,44 @@ for (const key of ['390x844', '1440x900']) {
   const { context, page, errors } = await open(size);
 
   // All pages are selected when the file opens.
-  assert.equal(await sentenceText(page), 'Turn all 3 pages left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate all 3 pages left 90° or right 90°.');
   assert.equal(await noticeText(page), null, 'No outcome line before any turn');
   await page.screenshot({ path: `${out}/rotate-all-${key}.png` });
 
   await setSelection(page, [2]);
-  assert.equal(await sentenceText(page), 'Turn page 2 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate page 2 left 90° or right 90°.');
   await page.screenshot({ path: `${out}/rotate-one-${key}.png` });
 
   await setSelection(page, [2, 3]);
-  assert.equal(await sentenceText(page), 'Turn pages 2–3 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate pages 2–3 left 90° or right 90°.');
   await setSelection(page, [1, 3]);
-  assert.equal(await sentenceText(page), 'Turn pages 1 and 3 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate pages 1 and 3 left 90° or right 90°.');
   await page.screenshot({ path: `${out}/rotate-some-${key}.png` });
 
   await setSelection(page, []);
-  assert.equal(await sentenceText(page), 'Select pages to turn left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Select pages to rotate left 90° or right 90°.');
   assert.equal(await right(page).isDisabled(), true, 'Words are off with nothing selected');
   assert.equal(await left(page).isDisabled(), true);
 
   // Outcome lines follow every turn.
   await setSelection(page, [2]);
   await right(page).click();
-  assert.equal(await noticeText(page), 'Saving turns page 2 right.');
+  assert.equal(await noticeText(page), 'Saving rotates page 2 right.');
   await right(page).click();
-  assert.equal(await noticeText(page), 'Saving turns page 2 upside down.');
+  assert.equal(await noticeText(page), 'Saving rotates page 2 upside down.');
   await right(page).click();
-  assert.equal(await noticeText(page), 'Saving turns page 2 left.');
+  assert.equal(await noticeText(page), 'Saving rotates page 2 left.');
   await right(page).click();
   assert.equal(await noticeText(page), null, 'Four right turns are no turn');
   // Back where it started: Save is off again, as on first load (review 2, item 16). The off main
   // action keeps its focus and says so with aria-disabled.
-  assert.equal(await page.getByRole('button', { name: 'Save turned PDF', exact: true }).getAttribute('aria-disabled'), 'true', 'Save is off when nothing turned');
+  assert.equal(await page.getByRole('button', { name: 'Rotate pages', exact: true }).getAttribute('aria-disabled'), 'true', 'Save is off when nothing turned');
   await setSelection(page, [1, 2]);
   await left(page).click();
-  assert.equal(await noticeText(page), 'Saving turns pages 1–2 left.');
+  assert.equal(await noticeText(page), 'Saving rotates pages 1–2 left.');
   await setSelection(page, [3]);
   await right(page).click();
-  assert.equal(await noticeText(page), 'Saving turns all 3 pages as shown.');
+  assert.equal(await noticeText(page), 'Saving rotates all 3 pages as shown.');
 
   // Reset undoes every turn and then goes away.
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
@@ -117,9 +117,9 @@ for (const key of ['390x844', '1440x900']) {
   await right(page).click();
   await setSelection(page, [3]);
   await left(page).click();
-  assert.equal(await noticeText(page), 'Saving turns pages 2–3 as shown.');
+  assert.equal(await noticeText(page), 'Saving rotates pages 2–3 as shown.');
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save turned PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Rotate pages', exact: true }).click();
   const download = page.getByRole('button', { name: 'Download', exact: true });
   await download.or(page.getByRole('dialog').filter({ hasText: 'exported' })).first().waitFor({ timeout: 60_000 });
   if (await download.count()) await download.first().click();

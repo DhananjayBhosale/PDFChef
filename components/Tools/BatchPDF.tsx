@@ -604,7 +604,7 @@ export const BatchPDF: React.FC = () => {
   const runLabel = (
     <>
       <Files aria-hidden size={18} />
-      <span>{t("batch-pdf.message.cc8a61d63f", { count: files.length })}</span>
+      <span>{files.length === 0 ? t("batch-pdf.processFiles") : t("batch-pdf.message.cc8a61d63f", { count: files.length })}</span>
     </>
   );
 

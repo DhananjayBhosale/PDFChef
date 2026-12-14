@@ -53,7 +53,7 @@ const read = async (file) => {
     await page.getByRole('radio', { name: 'Normal PDF', exact: true }).first().click();
     await page.locator('input[type=file]').first().setInputFiles(file);
     await page.getByText(/^Showing \d+ pages?\.$/).first().waitFor();
-    const offer = await page.getByRole('button', { name: 'Use OCR on this PDF', exact: true }).isVisible();
+    const offer = await page.getByRole('button', { name: 'Read it as a scan', exact: true }).isVisible();
     const words = await page.getByRole('button', { name: /Copy all/ }).isVisible();
     if (shots) await page.screenshot({ path: `${shots}/ocr-offer-${file.name.replace('.pdf', '')}.png` });
     return { offer, words };

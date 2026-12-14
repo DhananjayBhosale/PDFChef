@@ -1,5 +1,5 @@
 import { formatPercent } from '../../services/i18n/core.ts';
-import { LocalizedError, localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, LocalizedError, localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import english from '../../services/i18n/en-US.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -30,7 +30,7 @@ import { useOpenedPdf, type OpenedPdfRouteState } from '../../hooks/useOpenedPdf
 import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { toolOutputName } from '../UI/format';
+import { formatBytes, toolOutputName } from '../UI/format';
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
 import { modeForNewFile, mostPagesLookScanned, nearlyWordless, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
@@ -530,6 +530,11 @@ export const OCRPDF: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("ocrpdf.choose.a.pdf.file.c2a7df") });
       return;
     }
+    // A file that is not a PDF is refused in the drop zone, as Document Info does (ui14 PDF-F-257).
+    if (!(await fileHasPdfHeader(selected).catch(() => true))) {
+      setStatus({ isProcessing: false, progress: 0, message: '', error: t('error.pdfNotPdf') });
+      return;
+    }
     const routeState = location.state as OpenedPdfRouteState | null;
     const matchesOpenedPdfHandoff = Boolean(
       routeState?.useOpenedPdf
@@ -712,7 +717,9 @@ export const OCRPDF: React.FC = () => {
     : '';
 
   const title = t("ocrpdf.extract.text.9ab592");
-  const modeLabel = mode === 'ocr' ? t("ocrpdf.scanned.pages.5e7ba2") : t("ocrpdf.normal.pdf.d68bc0");
+  // The file line has the same meta as Repair: page count (once read) · size. The reading mode is in
+  // the sentence only (ui14 PDF-F-254).
+  const fileMeta = <>{resultMeta && <>{t('format.pageCount', { count: resultMeta.totalPages })} · </>}{formatBytes(file?.size ?? 0)}</>;
 
   if (!file) {
     const modeText = mode === 'ocr' ? t('sentence.ocr.mode.scanned') : t('sentence.ocr.mode.normal');
@@ -816,7 +823,8 @@ export const OCRPDF: React.FC = () => {
         chips={wide ? modeChoice : undefined}
         // Kept at rest (M-18): each mode fails in a way the label does not show. A file that did
         // not open says why inside the drop zone (T-09).
-        notice={<Notice tone="caution">{mode === 'text-layer'
+        // How each choice reads, not a problem: the default grey line (ui14 PDF-F-258).
+        notice={<Notice>{mode === 'text-layer'
             ? t("ocrpdf.fast.works.when.the.pdf.already.carries.030add")
             : t("ocrpdf.slower.reads.the.words.off.a.picture.9cb859")}</Notice>}
       />
@@ -840,8 +848,18 @@ export const OCRPDF: React.FC = () => {
               <p className="font-bold">{status.error ? t("ocrpdf.extraction.failed.ed874a") : t("ocrpdf.extraction.cancelled.ea6842")}</p>
               <p className="mt-1 leading-relaxed">{status.error ? <ErrorText text={status.error} /> : status.message}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
-                <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
+                {/* A file that failed to read: another file is the likely way on, so it leads (ui14 PDF-F-257). */}
+                {status.error ? (
+                  <>
+                    <button type="button" onClick={clearExtraction} className="tk-primary tk-primary-inline chef-pressable">{t('tool.chooseAnotherFile')}</button>
+                    <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-btn chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                    <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -887,7 +905,9 @@ export const OCRPDF: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
               >
-                <div className="tk-peekbox" data-peek-page={page.pageNumber - 1}>
+                {/* Below the desktop width the text comes first and the picture after it, capped at 240 px
+                    tall; desktop keeps the two side by side (ui14 PDF-F-252). */}
+                <div className="tk-peekbox max-h-[240px] overflow-hidden xl:max-h-none xl:overflow-visible" data-peek-page={page.pageNumber - 1}>
                   <SelectablePagePreview
                     imageUrl={page.previewUrl}
                     pageNumber={page.pageNumber}
@@ -899,7 +919,7 @@ export const OCRPDF: React.FC = () => {
                   {page.previewUrl && pagePreview.peek(page.pageNumber - 1)}
                 </div>
 
-                <div className="min-w-0">
+                <div className="order-first min-w-0 xl:order-none">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg font-semibold text-[var(--text-primary)]">{t("ocrpdf.message.c140ba4857", { v0: page.pageNumber })}</h3>
 
@@ -913,7 +933,7 @@ export const OCRPDF: React.FC = () => {
                     )}
                   </div>
 
-                  <pre className="select-text chef-scroller max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-field)] bg-[var(--surface-sunken)] p-3 text-sm text-[var(--text-body)]">
+                  <pre className="select-text chef-scroller xl:max-h-[420px] xl:overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-field)] bg-[var(--surface-sunken)] p-3 text-sm text-[var(--text-body)]">
                     {/* No "Switch to Scanned pages above": the result screen has no such control; the
                         scan notice above it carries "Use OCR on this PDF" (round 6, desktop-04). */}
                     {page.text === NO_TEXT_LAYER_PLACEHOLDER ? t('ocrpdf.page.no.words')
@@ -966,7 +986,7 @@ export const OCRPDF: React.FC = () => {
   return (
     <ToolScreen
       title={title}
-      file={{ name: file.name, meta: modeLabel }}
+      file={{ name: file.name, meta: fileMeta }}
       change={(
         // While the text is read, Cancel is on the progress line only (U13); the header control
         // waits, as in the other tools.
