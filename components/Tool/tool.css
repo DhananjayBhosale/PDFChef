@@ -1153,6 +1153,9 @@
   .tk-rtop-row[data-long] > .tk-rtitle { order: 1; flex: 1 1 100%; padding: 0 8px 8px; }
 }
 .tk-rtitle-page { margin: 0; overflow: hidden; font-size: 0.75rem; line-height: 1rem; color: var(--text-tertiary); white-space: nowrap; text-overflow: ellipsis; }
+/* Reader chrome stops growing at 1.3x so the document keeps the screen at the largest text (ui14 PDF-F-068). */
+.tk-rtitle-name { font-size: min(1rem, 20.8px); line-height: min(1.3rem, 27px); }
+.tk-rtitle-page { font-size: min(0.75rem, 15.6px); line-height: min(1rem, 20.8px); }
 .tk-ractions { display: flex; align-items: center; gap: 8px; flex: none; }
 .tk-rkey { display: grid; place-items: center; width: 40px; height: 48px; border-radius: 999px; color: var(--text-secondary); }
 .tk-rkey:hover { background: var(--surface-sunken); color: var(--text-primary); }
