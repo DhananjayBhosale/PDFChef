@@ -2355,7 +2355,7 @@ export default {
   "sentence.crop.same": "Trim {all} off every edge of every page.",
   "sentence.crop.each": "Trim every page: {top} {right} {bottom} {left}",
   "sentence.crop.none": "Trim {all} off every page.",
-  "sentence.crop.nothing": "nothing yet",
+  "sentence.crop.nothing": "0%",
   "crop.edge.all": "All edges",
   "crop.edge.top": "Top",
   "crop.edge.right": "Right",
