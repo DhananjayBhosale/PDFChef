@@ -290,9 +290,12 @@ export const MergePDF: React.FC = () => {
 
   // The one "Add PDFs" (B-004, T-12): a chip under the sentence, above the main action at the foot,
   // in reach of the thumb (owner, 26 Nov 2026). Not while a merge runs.
+  // With one file there is nothing to merge yet: "Add PDFs" becomes the filled main button and the
+  // switched-off save goes (ui14 PDF-F-114).
+  const needMore = files.length < 2;
   const addPdfs = !status.isProcessing && (
-    <label className="tk-chip tk-add-btn chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]">
-      <Plus aria-hidden size={16} />{t("merge-pdf.add.pdfs.e2f591")}<input
+    <label className={`${needMore ? 'tk-primary' : 'tk-chip tk-add-btn'} chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]`}>
+      <Plus aria-hidden size={needMore ? 18 : 16} />{needMore ? <span>{t("merge-pdf.add.pdfs.e2f591")}</span> : t("merge-pdf.add.pdfs.e2f591")}<input
         type="file"
         accept=".pdf"
         multiple
@@ -395,7 +398,8 @@ export const MergePDF: React.FC = () => {
           : lockedFile && !status.isProcessing
           ? <Notice tone="error" role="alert">{t('error.pdfLockedNamed', { v0: lockedFile.name })}</Notice>
           : undefined}
-        chips={addPdfs || undefined}
+        chips={needMore ? undefined : addPdfs || undefined}
+        action={needMore ? addPdfs || undefined : undefined}
         onRun={handleMerge}
         runDisabled={files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile) || Boolean(notPdfFile)}
         runLabel={runLabel}
