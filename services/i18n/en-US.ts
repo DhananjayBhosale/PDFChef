@@ -484,7 +484,7 @@ export default {
   "compare-pdf.comparison.ready.as.a.preview.unlock.to.3a971e": "Comparison ready as a preview. Unlock to save the summary.",
   "compare-pdf.comparison.summary.created.9faa19": "Comparison summary created.",
   "compare-pdf.compare.summary.62ec42": "Compare Summary",
-  "compare-pdf.the.report.compares.page.count.and.extracted.c1f4a2": "The report compares page count and extracted text, not layout, images, fonts, or annotations.",
+  "compare-pdf.the.report.compares.page.count.and.extracted.c1f4a2": "Compares page count and wording only, not layout or pictures.",
   "compare-pdf.previous.comparison.page.472b4c": "Previous comparison page",
   "compare-pdf.next.comparison.page.ce0d56": "Next comparison page",
   "compare-pdf.choose.first.pdf.0434be": "Choose first PDF",
