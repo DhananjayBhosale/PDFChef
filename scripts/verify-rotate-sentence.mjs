@@ -64,7 +64,7 @@ for (const key of ['390x844', '1440x900']) {
   await page.screenshot({ path: `${out}/rotate-some-${key}.png` });
 
   await setSelection(page, []);
-  assert.equal(await sentenceText(page), 'Select pages to turn left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Select pages to rotate left 90° or right 90°.');
   assert.equal(await right(page).isDisabled(), true, 'Words are off with nothing selected');
   assert.equal(await left(page).isDisabled(), true);
 
