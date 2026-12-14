@@ -29,7 +29,7 @@ export const PrivacyPolicy: React.FC = () => {
         <div className="chef-privacy-summary border-b border-[var(--border-hairline)] bg-[var(--accent-quiet)] px-4 py-5 sm:px-8 sm:py-6">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-[var(--accent-on-quiet)]">
             <Info aria-hidden size={18} />{t("privacy-policy.summary.8e76a9")}</h2>
-          <div className="space-y-3 text-sm leading-6 text-[var(--text-primary)]">
+          <div className="space-y-3 text-base leading-7 text-[var(--text-primary)]">
             <p>{t("privacy-policy.pdf.chef.processes.documents.locally.on.your.bab7de")}</p>
             <p>{t("privacy-policy.the.android.and.ios.apps.do.not.5b978c")}</p>
             <p>{t("privacy-policy.network.access.exists.only.for.google.play.5726b5")}</p>
