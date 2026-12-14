@@ -2360,3 +2360,6 @@
    (ui14 PDF-F-205). */
 .tk-word-when-large { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-when-large { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+/* Make Fillable's and Sign's zoom pill at the largest text: only minus and plus, so the pill does not
+   crowd the page; the percent and the reset come back at smaller sizes (ui14 PDF-F-138). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) :is(.tk-fill-zoom, .tk-sign-zoom) > :not(:first-child):not(:nth-child(3)) { display: none; }
