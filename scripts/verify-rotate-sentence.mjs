@@ -80,7 +80,7 @@ for (const key of ['390x844', '1440x900']) {
   assert.equal(await noticeText(page), null, 'Four right turns are no turn');
   // Back where it started: Save is off again, as on first load (review 2, item 16). The off main
   // action keeps its focus and says so with aria-disabled.
-  assert.equal(await page.getByRole('button', { name: 'Save turned PDF', exact: true }).getAttribute('aria-disabled'), 'true', 'Save is off when nothing turned');
+  assert.equal(await page.getByRole('button', { name: 'Rotate pages', exact: true }).getAttribute('aria-disabled'), 'true', 'Save is off when nothing turned');
   await setSelection(page, [1, 2]);
   await left(page).click();
   assert.equal(await noticeText(page), 'Saving rotates pages 1–2 left.');
@@ -119,7 +119,7 @@ for (const key of ['390x844', '1440x900']) {
   await left(page).click();
   assert.equal(await noticeText(page), 'Saving rotates pages 2–3 as shown.');
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save turned PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Rotate pages', exact: true }).click();
   const download = page.getByRole('button', { name: 'Download', exact: true });
   await download.or(page.getByRole('dialog').filter({ hasText: 'exported' })).first().waitFor({ timeout: 60_000 });
   if (await download.count()) await download.first().click();
