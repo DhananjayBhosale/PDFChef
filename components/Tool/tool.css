@@ -1538,7 +1538,7 @@
 .tk-rtile-label { flex: 1 1 auto; text-align: center; font-family: var(--font-display); font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
 .tk-move { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--text-secondary); }
 .tk-move:hover:not(:disabled) { background: var(--surface-sunken); color: var(--text-primary); }
-.tk-move:disabled { opacity: 0.35; cursor: not-allowed; }
+.tk-move:disabled { opacity: 0.55; cursor: not-allowed; }
 .tk-reorder-grid .tk-pagegrid { align-items: start; }
 /* Reorder on phones (T-03): three columns of tiles; the selected tile carries its arrows. Under
    360 px two columns, so each tile's Move up and Move down keep 48 px (research r2, mobile-09). */
