@@ -1603,7 +1603,7 @@ export default {
   },
   "batch-pdf.all.files.failed.review.the.queue.for.943af6": "Failed files: {v0}. Review the queue for details.",
   "batch-pdf.unable.to.create.the.batch.zip.review.146ef1": "Unable to create the batch ZIP; review the queue and try again.",
-  "batch-pdf.every.result.is.returned.in.one.zip.5e9c36": "Every result is returned in one ZIP.",
+  "batch-pdf.every.result.is.returned.in.one.zip.5e9c36": "You get all results in one ZIP.",
   "business-document-builder.that.picture.could.not.be.read.try.6ca5a1": "That picture could not be read. Try a JPG or PNG instead.",
   "business-document-builder.one.line.each.as.you.would.write.8ae47d": "One line each, as you would write it on an envelope",
   "business-document-builder.a.symbol.like.or.or.a.code.4bfcd9": "A symbol like $ or £, or a code like USD",
