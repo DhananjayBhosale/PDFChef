@@ -579,7 +579,7 @@ export const Dashboard: React.FC = () => {
               title={t("dashboard.no.tool.matches.that.918414")}
               body={t("dashboard.try.a.plainer.word.for.what.you.4c542c")}
               action={
-                <Button tone="secondary" onClick={reset}>{t("dashboard.clear.search.and.filter.747a23")}</Button>
+                <Button tone="secondary" onClick={reset}>{category === 'All' ? t("dashboard.clear.search.3b7ea5") : t("dashboard.clear.search.and.filter.747a23")}</Button>
               }
             />
           ) : (
