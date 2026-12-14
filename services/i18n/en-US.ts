@@ -931,7 +931,7 @@ export default {
   "pdf-advanced-tools.remove.comments.0788e6": "Remove comments",
   "pdf-advanced-tools.removes.comments.notes.highlights.and.links.form.e7de67": "Removes comments, notes, highlights and links. Form fields and their values are kept.",
   "pdf-advanced-tools.clean.up.pdf.33d903": "Clean Up PDF",
-  "pdf-advanced-tools.removes.hidden.info.and.comments.in.one.732679": "Removes hidden info and comments in one go: author, dates, the app that made the file, and any notes, highlights or links.",
+  "pdf-advanced-tools.removes.hidden.info.and.comments.in.one.732679": "Removes hidden info and comments in one go.",
   "pdf-advanced-tools.trimming.the.edges.bf7d52": "Trimming the edges…",
   "pdf-advanced-tools.crop.pdf.dc4bdb": "Crop PDF",
   "pdf-advanced-tools.of.page.42a4a1": "% of page",
