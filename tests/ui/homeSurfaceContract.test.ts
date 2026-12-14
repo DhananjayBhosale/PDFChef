@@ -37,7 +37,7 @@ test('the tab header keeps its own top padding off the safe-area class', () => {
   // same element is dropped and the title lands on the screen edge.
   const header = appShell.slice(appShell.indexOf('export const TabHeader'));
   assert.match(header, /className="chef-safe-top px-4 pb-3 md:px-8 md:pb-2"/);
-  assert.match(header, /max-w-4xl items-center justify-between gap-4 pt-3\.5 md:pt-8/);
+  assert.match(header, /max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3\.5 md:pt-8/);
 });
 
 test('the phone tool row holds the Android list metrics', () => {
