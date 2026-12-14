@@ -117,7 +117,7 @@ const PageImagePreview: React.FC<{
         dir="ltr"
         role="img"
         aria-label={t("pdfto-image.page.1.preview.b4963a")}
-        className="absolute inset-0 m-auto block max-h-full max-w-full select-none rounded-[2px] border border-[var(--border-strong)] bg-white shadow-[var(--elevation-panel)]"
+        className="absolute inset-0 m-auto block max-h-full max-w-full select-none rounded-[2px] bg-white shadow-[0_1px_3px_rgba(0,0,0,.18)]"
       />
       <SharpPageLayer source={{ pdfDoc }} pageIndex={0} zoom={zoom > 1 ? zoom : undefined} transform={transform} fitted />
     </figure>
