@@ -10,11 +10,14 @@ final class PdfChefDocumentInbox {
     /// Why a file from another app did not open.
     enum Failure: Equatable {
         case notPDF
+        /// Zero bytes: trying the same file again cannot help.
+        case empty
         case notKept
 
         var message: String {
             switch self {
             case .notPDF: return localized("PDF Chef opens PDF files only.")
+            case .empty: return localized("This file is empty. Choose another PDF.")
             case .notKept: return localized("This file could not be opened. Please try again.")
             }
         }
@@ -47,8 +50,9 @@ final class PdfChefDocumentInbox {
         }
     }
 
-    /// Cold-start imports use this before the bridge is created, guaranteeing that
-    /// the first JavaScript pending-import read sees the committed queue entry.
+    /// Cold-start copies that iOS already made for the app use this before the bridge is
+    /// created, so the first JavaScript pending-import read sees the committed queue entry.
+    /// A file opened in place uses `accept`, as it may still have to download.
     @discardableResult
     func acceptSynchronously(url: URL) -> Bool {
         guard url.isFileURL else { return false }
@@ -64,6 +68,7 @@ final class PdfChefDocumentInbox {
         var coordinationError: NSError?
         var operationError: Error?
         var notPDF = false
+        var empty = false
         var committed = false
         coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { coordinatedURL in
             do {
@@ -72,8 +77,11 @@ final class PdfChefDocumentInbox {
                     return
                 }
                 // An empty file has nothing to read; the web app would skip the native reader
-                // and leave the Open-In cover up. Say it did not open instead.
-                guard try Self.hasContent(coordinatedURL) else { return }
+                // and leave the Open-In cover up. Say it is empty instead.
+                guard try Self.hasContent(coordinatedURL) else {
+                    empty = true
+                    return
+                }
                 let store = try storeProvider()
                 let kept = try store.copyIn(
                     url: coordinatedURL,
@@ -97,7 +105,7 @@ final class PdfChefDocumentInbox {
             NSLog("PDF Chef could not retain an incoming document.")
         }
         if !committed {
-            let failure: Failure = notPDF ? .notPDF : .notKept
+            let failure: Failure = notPDF ? .notPDF : empty ? .empty : .notKept
             DispatchQueue.main.async { self.failureHandler?(failure) }
         }
         // iOS made this copy for the app alone and the Inbox is not shown anywhere. A copy

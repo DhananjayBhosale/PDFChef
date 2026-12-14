@@ -40,8 +40,12 @@ final class PdfChefLocalizationTests: XCTestCase {
         XCTAssertEqual(localized("Close"), "Schließen")
         XCTAssertEqual(localized("Page %lld of %lld", 2, 9), "Seite 2 von 9")
 
+        // An empty file asks for another PDF, not for the same file again.
+        XCTAssertEqual(PdfChefDocumentInbox.Failure.empty.message, "Diese Datei ist leer. Wählen Sie eine andere PDF-Datei.")
+
         PdfChefLocalization.setLanguage("en-US")
         XCTAssertEqual(localized("Close"), "Close")
+        XCTAssertEqual(PdfChefDocumentInbox.Failure.empty.message, "This file is empty. Choose another PDF.")
         XCTAssertEqual(localized("%lld matches", 1), "1 match")
         XCTAssertEqual(localized("%lld matches", 4), "4 matches")
     }

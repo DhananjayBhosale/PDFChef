@@ -40,6 +40,25 @@ enum PdfChefBrand {
     }
 }
 
+/// The reader's file name. The bar sizes its title with no width limit and drops a title
+/// wider than the room between its buttons, so this label reports at most `maxWidth` (the
+/// room the reader measures) and a long name shortens in the middle instead.
+private final class PdfChefTitleLabel: UILabel {
+    var maxWidth: CGFloat = .greatestFiniteMagnitude {
+        didSet { invalidateIntrinsicContentSize() }
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let full = super.sizeThatFits(size)
+        return CGSize(width: min(full.width, maxWidth), height: full.height)
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let full = super.intrinsicContentSize
+        return CGSize(width: min(full.width, maxWidth), height: full.height)
+    }
+}
+
 /// A label on a capsule, for the page count between Previous and Next.
 private final class PdfChefPillLabel: UIView {
     let label = UILabel()
@@ -177,6 +196,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     override func viewDidLoad() {
         super.viewDidLoad()
         title = displayName
+        navigationItem.titleView = makeTitleView()
         view.backgroundColor = PdfChefBrand.paper
         // Cursor, selection and alert buttons take the accent; text buttons use its text step.
         view.tintColor = PdfChefBrand.accentText
@@ -234,11 +254,42 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         navigationController?.setToolbarHidden(false, animated: false)
         hasAppeared = true
         settleFirstPage()
+        fitTitleToBar()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateZoomBounds()
+        fitTitleToBar()
+    }
+
+    /// Gives the file name the room between the bar's top-row buttons (Close on one side,
+    /// Share and Tools on the other), less a gap on each side.
+    private func fitTitleToBar() {
+        guard let bar = navigationController?.navigationBar,
+              let label = navigationItem.titleView as? PdfChefTitleLabel else { return }
+        var frames: [CGRect] = []
+        func collect(_ view: UIView) {
+            // The bar may wrap the title in a control of its own; that one is not a button.
+            for sub in view.subviews where !sub.isHidden && sub.alpha > 0 && !label.isDescendant(of: sub) {
+                if sub is UIControl, sub.bounds.width > 0 {
+                    frames.append(sub.convert(sub.bounds, to: bar))
+                } else {
+                    collect(sub)
+                }
+            }
+        }
+        collect(bar)
+        guard let topRow = frames.map(\.midY).min() else { return }
+        let row = frames.filter { abs($0.midY - topRow) < 12 }
+        let gap: CGFloat = 12
+        let leading = row.filter { $0.midX < bar.bounds.midX }.map(\.maxX).max() ?? bar.layoutMargins.left
+        let trailing = row.filter { $0.midX >= bar.bounds.midX }.map(\.minX).min()
+            ?? bar.bounds.width - bar.layoutMargins.right
+        let room = max(0, (trailing - leading - 2 * gap).rounded(.down))
+        guard abs(label.maxWidth - room) >= 1 else { return }
+        label.maxWidth = room
+        bar.setNeedsLayout()
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -258,6 +309,20 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             self.pdfView.goToFirstPage(nil)
             if self.hasAppeared { self.firstPagePending = false }
         }
+    }
+
+    /// The file name in the display face. Long button words (German "Schließen", "Werkzeuge")
+    /// leave little room, and the bar then hid the plain title; this label shortens in the
+    /// middle instead, so the start and the ".pdf" of the name stay visible.
+    private func makeTitleView() -> PdfChefTitleLabel {
+        let label = PdfChefTitleLabel()
+        label.text = displayName
+        label.font = PdfChefBrand.displayFont(size: 17)
+        label.textColor = PdfChefBrand.ink
+        label.lineBreakMode = .byTruncatingMiddle
+        label.accessibilityTraits.insert(.header)
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return label
     }
 
     /// Paper bars with a hairline edge and the file name in the display face.
@@ -301,6 +366,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             attributes.font = .preferredFont(forTextStyle: .subheadline)
             return attributes
         }
+        // One line: German "Nächste" broke into "Näch-" and "ste" when the bar ran short.
+        configuration.titleLineBreakMode = .byTruncatingTail
         configuration.cornerStyle = .capsule
         configuration.background.backgroundColor = PdfChefBrand.raised
         configuration.background.strokeColor = PdfChefBrand.hairline
@@ -332,7 +399,9 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         NSLayoutConstraint.activate([
             pdfView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             pdfView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            pdfView.topAnchor.constraint(equalTo: view.topAnchor),
+            // Pages start below the bars. Under them, PDFView redid its own top inset each time
+            // the search field opened and closed, and page 1 came back far below the field.
+            pdfView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             // Pages end above the page bar, so the bar sits on the reader's paper and no
             // page text shows blurred behind Previous, the page count and Next.
             pdfView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
@@ -371,6 +440,18 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pageLabel.font = .preferredFont(forTextStyle: .subheadline)
         pageLabel.adjustsFontForContentSizeCategory = true
         pageLabel.textAlignment = .center
+        // Previous and Next keep their full words; when the bar runs short the page count
+        // gives way first, with smaller text before it shortens.
+        pageLabel.adjustsFontSizeToFitWidth = true
+        pageLabel.minimumScaleFactor = 0.75
+        for button in [previousPageButton, nextPageButton] {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.setContentCompressionResistancePriority(.required, for: .horizontal)
+            button.setContentHuggingPriority(.required, for: .horizontal)
+        }
+        pagePill.translatesAutoresizingMaskIntoConstraints = false
+        pagePill.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        pageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         pageLabel.accessibilityTraits.insert(.updatesFrequently)
         let pageItems = [
             UIBarButtonItem(customView: previousPageButton),

@@ -15,18 +15,26 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             self?.showInboxFailure()
         }
 
-        // Persist cold Open-In bytes and queue entries before JavaScript can make
-        // its first pending-import request. This intentionally precedes the bridge.
+        // A copy iOS made for the app is kept before JavaScript can make its first
+        // pending-import request. A file opened in place (Files, iCloud Drive) may still have
+        // to download, so it is kept off the main thread and the launch never waits for it;
+        // the web app registers its listener before it reads the queue, so it still gets it.
         var openedDocument = false
-        for context in connectionOptions.urlContexts where documentInbox.acceptSynchronously(url: context.url) {
+        for context in connectionOptions.urlContexts where !context.options.openInPlace
+            && documentInbox.acceptSynchronously(url: context.url) {
             openedDocument = true
         }
+        let inPlace = connectionOptions.urlContexts.filter { $0.url.isFileURL && $0.options.openInPlace }
+        let copyingDocument = inPlace.contains { PdfChefOpenInCover.covers($0.url) }
 
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = PdfChefBridgeViewController()
         window?.makeKeyAndVisible()
         // The reader comes first: Home must not show while the web app starts.
-        if openedDocument { PdfChefOpenInCover.shared.show(in: window, fileKept: true) }
+        if openedDocument || copyingDocument {
+            PdfChefOpenInCover.shared.show(in: window, fileKept: !copyingDocument)
+        }
+        for context in inPlace { documentInbox.accept(url: context.url) }
 
         // Capacitor's URL proxy republishes raw URLs to JavaScript. Document-provider
         // file URLs stay inside the native inbox; non-document launches still use it.

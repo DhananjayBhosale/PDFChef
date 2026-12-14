@@ -379,13 +379,13 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertTrue(try store.takePendingImports().isEmpty)
     }
 
-    func testInboxSaysAnEmptyPdfDidNotOpenAndKeepsNothing() throws {
+    func testInboxSaysAnEmptyPdfIsEmptyAndKeepsNothing() throws {
         let source = rootURL.appendingPathComponent("empty.pdf")
         try Data().write(to: source)
         let inbox = PdfChefDocumentInbox(storeProvider: { self.store })
         let reported = expectation(description: "failure reported")
         inbox.failureHandler = { failure in
-            XCTAssertEqual(failure, .notKept)
+            XCTAssertEqual(failure, .empty)
             reported.fulfill()
         }
 
