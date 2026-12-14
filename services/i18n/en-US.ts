@@ -843,7 +843,7 @@ export default {
   "ocrpdf.extraction.cancelled.ea6842": "Extraction canceled",
   "ocrpdf.try.again.d8b839": "Try again",
   "ocrpdf.choose.another.8a2bca": "Choose another",
-  "ocrpdf.jump.to.page.d35c8c": "Jump to page",
+  "ocrpdf.jump.to.page.d35c8c": "Show",
   "ocrpdf.all.pages.903542": "All pages",
   "ocrpdf.copy.all.64f07c": " Copy all",
   "ocrpdf.download.txt.c300e5": " Download .txt",
