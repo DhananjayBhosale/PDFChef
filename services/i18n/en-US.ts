@@ -680,7 +680,7 @@ export default {
   "image-to-pdf.add.pages.6a7668": " Add pages",
   "image-to-pdf.add.new.pages.from.images.b8c579": "Add new pages from images",
   "image-to-pdf.blank.page.81bf3a": " Blank page",
-  "image-to-pdf.view.dcc839": "View",
+  "image-to-pdf.view.dcc839": "Zoom",
   "image-to-pdf.pages.9046da": "Pages",
   "image-to-pdf.remove.page.0a72af": "Remove page {v0}",
   "image-to-pdf.add.image.29139e": " Add image",
