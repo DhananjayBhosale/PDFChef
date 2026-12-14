@@ -789,6 +789,8 @@ export const MakePDF: React.FC = () => {
               {t("make-pdf.message.179910f5ad", { v0: index + 1, v1: formatBytes(image.file.size) })}
             </span>
             <div className="tk-mtile-actions">
+              {/* Nothing to move with one page (PDF-F-078). */}
+              {images.length > 1 && <>
               <button
                 type="button"
                 onClick={() => moveImage(index, index - 1)}
@@ -807,6 +809,7 @@ export const MakePDF: React.FC = () => {
               >
                 <ArrowDown aria-hidden size={18} className="tk-mtile-next" />
               </button>
+              </>}
               <button
                 type="button"
                 onClick={() => removeImage(image.id)}
