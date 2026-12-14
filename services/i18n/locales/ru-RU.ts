@@ -2748,5 +2748,6 @@ export default {
   "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
   "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
   "pdf-advanced-tools.addHeader": "Add header",
-  "pdf-advanced-tools.addFooter": "Add footer"
+  "pdf-advanced-tools.addFooter": "Add footer",
+  "page-numbers-pdf.typeHint": "Type "
 } satisfies Catalog;

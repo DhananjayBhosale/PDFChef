@@ -459,7 +459,7 @@ export const PageNumbersPDF: React.FC = () => {
             className="chef-field"
           />
           <span id={hintId} className="tk-hintfield-hint">
-            <code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
+            {t("page-numbers-pdf.typeHint")}<code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
           </span>
         </span>
       </label>

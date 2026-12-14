@@ -25,4 +25,5 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'pdfto-word.noWords',
   'split.tooLarge.zip',
   'split.tooLarge.single',
+  'page-numbers-pdf.typeHint',
 ]);
