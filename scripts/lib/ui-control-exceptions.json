@@ -120,7 +120,7 @@
       ],
       "role": "textbox",
       "from": "Money symbol A symbol like $ or £, or a code like USD",
-      "to": "Money symbol",
+      "to": "Currency",
       "reason": "Business documents: each field's hint line became its placeholder or aria-describedby text (plan 2.21, D8), so the name is the label alone."
     },
     {

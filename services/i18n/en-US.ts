@@ -450,7 +450,7 @@ export default {
   "business-document-builder.address.56ef8f": "Address",
   "business-document-builder.email.969ccb": "Email",
   "business-document-builder.phone.63dceb": "Phone",
-  "business-document-builder.money.symbol.e4928f": "Money symbol",
+  "business-document-builder.money.symbol.e4928f": "Currency",
   "business-document-builder.colour.3a9dfa": "Color",
   "business-document-builder.pick.your.colour.8b6765": "Pick your color",
   "business-document-builder.colour.code.3a26d6": "Color code",
