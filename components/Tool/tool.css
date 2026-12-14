@@ -183,6 +183,10 @@
 }
 .tk-fname { min-width: 0; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tk-fmeta { color: var(--text-tertiary); white-space: nowrap; }
+/* At the largest text the pages and size go on their own line under the name, so the name keeps
+   the row (ui14 PDF-F-324). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-fileline { flex-wrap: wrap; row-gap: 2px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-fileline > .tk-fmeta { flex-basis: 100%; }
 /* The phone file line, and the desktop header's name (research r2, mobile-04): a long name wraps
    to two lines before it is cut (MASTER "Long filenames wrap", T-16). The full name is its tooltip. */
 .tk-fileline .tk-fname,
