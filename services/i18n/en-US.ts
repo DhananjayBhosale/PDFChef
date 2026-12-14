@@ -848,8 +848,8 @@ export default {
   "ocrpdf.all.pages.903542": "All pages",
   "ocrpdf.copy.all.64f07c": "Copy all",
   "ocrpdf.download.txt.c300e5": "Save as text",
-  "ocrpdf.use.ocr.on.this.pdf.ae24db": "Use OCR on this PDF",
-  "ocrpdf.ocr.did.not.detect.readable.english.text.03435f": "OCR did not detect readable English text in these page images. Try clearer pages or a smaller page range.",
+  "ocrpdf.use.ocr.on.this.pdf.ae24db": "Read it as a scan",
+  "ocrpdf.ocr.did.not.detect.readable.english.text.03435f": "No English text could be read from these pages. Try a clearer scan.",
   "ocrpdf.copy.page.b89db0": "Copy page",
   "pdfto-image.page.1.preview.b4963a": "Page 1 preview",
   "pdfto-image.preview.image.could.not.be.opened.70d755": "Preview image could not be opened.",
@@ -1742,7 +1742,7 @@ export default {
   "ocrpdf.the.words.could.not.be.read.from.f9fba8": "The words could not be read from this PDF. If it is a scan, switch to Scanned PDF above.",
   "ocrpdf.choose.a.pdf.file.c2a7df": "Choose a PDF file.",
   "ocrpdf.this.is.a.large.pdf.and.may.848eab": "This is a large PDF and may use substantial browser memory. Continue?",
-  "ocrpdf.showing.of.pages.increase.the.ocr.page.947d19": "Showing {v0} of {v1} pages. Increase the OCR page limit to process more.",
+  "ocrpdf.showing.of.pages.increase.the.ocr.page.947d19": "Showing {v0} of {v1} pages. Raise the page count to read more.",
   "ocrpdf.showing.page.c19f4d": {
     "one": "Showing {count} page.",
     "other": "Showing {count} pages."
