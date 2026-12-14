@@ -796,6 +796,10 @@
 .tk-word-switch[data-on='true'] .tk-switch-track { background: var(--accent-rest); }
 .tk-word-switch[data-on='true'] .tk-switch-knob { inset-inline-start: 16px; }
 @media (prefers-reduced-motion: reduce) { .tk-switch-track, .tk-switch-knob { transition: none; } }
+/* At the largest text the switch grows with its words instead of staying 34 px beside 2x text (ui14 PDF-F-090). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch .tk-switch-track { width: 2.2em; height: 1.3em; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch .tk-switch-knob { top: 0.125em; inset-inline-start: 0.125em; width: 1.05em; height: 1.05em; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-word-switch[data-on='true'] .tk-switch-knob { inset-inline-start: calc(2.2em - 1.175em); }
 /* Rows form: the row already names the setting, so the switch shows only its track instead of
    saying it a second time. Its name stays the setting's name. */
 /* A word in a settings row may take two lines rather than run past the sheet's edge (research r3,
