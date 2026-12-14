@@ -2151,6 +2151,8 @@
 .tk-biztotals-sum dd { font-weight: 700; color: var(--text-primary); }
 .tk-biztotal { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--text-secondary); }
 .tk-biztotal bdi { font-family: var(--font-display); font-size: 1.25rem; font-weight: var(--font-display-weight); color: var(--text-primary); }
+/* Until a line has an amount the total is a placeholder, not a figure (PDF-F-344). */
+.tk-biztotal[data-empty] bdi { color: var(--text-secondary); font-weight: 400; }
 .tk-livedoc .tk-filepreview-page { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 @media (min-width: 768px) and (min-height: 480px) {
   .tk-tool.tk-biz .tk-split { max-width: 1240px; }

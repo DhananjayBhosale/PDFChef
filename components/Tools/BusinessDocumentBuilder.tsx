@@ -679,7 +679,7 @@ export const BusinessDocumentBuilder: React.FC<{ kind: BusinessDocumentKind }> =
 
   // The total, as plain text where a sentence would be.
   const totalLine = (
-    <p className="tk-biztotal">
+    <p className="tk-biztotal" data-empty={totals.total === 0 || undefined}>
       <span>{wording.total}</span>
       <bdi className="tabular">{formatMoney(totals.total, sender.currency)}</bdi>
     </p>
