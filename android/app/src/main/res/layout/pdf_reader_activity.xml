@@ -54,8 +54,11 @@
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
+                <!-- Hidden (ui14 PDF-F-354): the floating page pill is the live page number; this one
+                     repeated it and could disagree with it after a scroll. -->
                 <TextView
                     android:id="@+id/pdf_reader_page"
+                    android:visibility="gone"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
