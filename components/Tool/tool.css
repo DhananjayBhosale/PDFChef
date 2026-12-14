@@ -25,7 +25,9 @@
   align-items: center;
   gap: 8px;
   min-height: 48px;
-  padding-inline: 12px 8px;
+  /* 16 px at every width, so the Tools pill lines up with the main button and the mark with the
+     file name (ui14 PDF-F-361). */
+  padding-inline: 16px;
 }
 .tk-top-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tk-top-mark { color: var(--accent-text); flex: none; }
