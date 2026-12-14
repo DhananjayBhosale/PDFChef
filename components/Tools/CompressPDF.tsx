@@ -358,7 +358,7 @@ export const CompressPDF: React.FC = () => {
         setNextOutputDetail(result.name, t('compress-pdf.size.change', {
           before: formatSize(result.originalSize),
           after: formatSize(result.blob.size),
-          change: formatPercent(-change),
+          change: formatPercent(change),
         }));
         downloadBlob(result.blob, result.name);
       }

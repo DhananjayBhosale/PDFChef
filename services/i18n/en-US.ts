@@ -2494,7 +2494,7 @@ export default {
     "other": "all {count} stored pictures"
   },
   "sentence.pdfToImage.images.none": "stored pictures",
-  "compress-pdf.size.change": "{before} → {after}, {change}",
+  "compress-pdf.size.change": "{before} → {after} ({change} smaller)",
   "compress-pdf.estimate.line": "About {size}, {change} smaller",
   "compare-pdf.noPage": "No page {v0}",
   "file-upload.empty.file": "{v0} is empty (0 bytes). Choose another file.",
