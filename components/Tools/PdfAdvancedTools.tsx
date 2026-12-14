@@ -1020,7 +1020,11 @@ export const HeaderFooterPDF: React.FC = () => {
       {!wide && footerPresets}
       <label className="tk-field">
         <span className={visibleLabel}>{footerLabel}</span>
+        {/* Says what {n} and {total} do, as Page Numbers does under its field. */}
+        <span className="tk-hintfield">
         <input
+          aria-label={footerLabel}
+          aria-describedby="hf-footer-hint"
           value={footerText}
           onChange={(event) => {
             clearTerminalStatus();
@@ -1030,6 +1034,10 @@ export const HeaderFooterPDF: React.FC = () => {
           disabled={status.isProcessing}
           className="chef-field disabled:cursor-not-allowed disabled:opacity-60"
         />
+        <span id="hf-footer-hint" className="tk-hintfield-hint">
+          {t("page-numbers-pdf.typeHint")}<code>{'{n}'}</code>{t("page-numbers-pdf.is.the.page.number.cc3209")}<code>{'{total}'}</code>{t("page-numbers-pdf.the.total.fa2f83")}
+        </span>
+        </span>
       </label>
       {wide && footerPresets}
     </div>
