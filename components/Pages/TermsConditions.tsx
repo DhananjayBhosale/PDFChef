@@ -25,13 +25,13 @@ export const TermsConditions: React.FC = () => {
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <header className="border-b border-slate-200 bg-slate-50 px-4 py-6 sm:px-8 sm:py-10 dark:border-slate-800 dark:bg-slate-800/50">
-          <div className="flex items-start gap-4">
+          <div className="chef-legal-head flex items-start gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-quiet)] text-[var(--accent-on-quiet)]">
               <FileText size={24} />
             </div>
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>
-              <p className="mt-2 text-slate-500 dark:text-slate-400">{t("terms-conditions.effective.date.september.13.2026.3614b6")}</p>
+            <div className="min-w-0">
+              <h1 className="chef-wrap-words text-3xl font-bold text-slate-900 dark:text-white">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>
+              <p className="chef-wrap-words mt-2 text-slate-500 dark:text-slate-400">{t("terms-conditions.effective.date.september.13.2026.3614b6")}</p>
             </div>
           </div>
         </header>

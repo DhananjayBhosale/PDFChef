@@ -1260,3 +1260,10 @@ select.chef-field {
   font-size: min(max(16px, var(--type-body-size)), 24px);
   line-height: 1.3;
 }
+
+/* Privacy and Terms: at the largest text the icon sits above the page title, so the title gets
+   the card's full width instead of being cut at its edge (ui14 PDF-F-051). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-legal-head {
+  flex-direction: column;
+  gap: 0.75rem;
+}
