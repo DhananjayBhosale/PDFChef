@@ -1687,7 +1687,7 @@
 .tk-chip-danger:hover:not(:disabled) { background: var(--status-danger-quiet); }
 
 /* A file that cannot be drawn (Word, PowerPoint, a locked PDF): its card, centred in the canvas. */
-.tk-cardstage { display: grid; align-content: center; min-height: 100%; padding-block: 16px; }
+.tk-cardstage { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 100%; padding-block: 16px; } /* minmax(0,…): a long name ends in "…" inside the card, not off the screen (ui14 PDF-F-241). */
 .tk-cardstage .tk-filecard { width: 100%; margin-top: 0; }
 /* A form tool's card with no fields beside it (Unlock with a PDF that has no password): at the
    top, where the fields would start, not floating mid-screen. */
