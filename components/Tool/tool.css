@@ -1847,6 +1847,9 @@
   .tk-top-name > .tk-top-beta,
   .tk-top-glue .tk-top-beta { display: inline-flex; vertical-align: 0.15em; margin-inline-start: 6px; }
   .tk-top-glue { white-space: nowrap; }
+  /* The BETA tag gives way first, before the word "Change" or the tool icon; Home still shows it
+     (ui14 PDF-F-243). */
+  .tk-top-row[data-compact] .tk-top-beta { display: none; }
   /* Still too long (German, large text): the change control shows only its icon (level 2); Tools
      keeps its word until level 4 (research r2, mobile-03). */
   .tk-top-row:not([data-compact="1"])[data-compact] .tk-change-word > span { display: none; }
