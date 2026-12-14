@@ -1288,6 +1288,10 @@ html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
 /* Recent rows at the largest text: the file bubble gives its 52 px to the name; it comes back in
    select mode, where it carries the tick (ui14 PDF-F-023). */
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-bubble[data-quiet] { display: none; }
+/* Privacy and Terms at the largest text: a 12 px page gutter and 8 px inside the card, so long legal
+   lines keep more words each (ui14 PDF-F-053). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-legal-page { padding-inline: 12px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-legal-page > article > * { padding-inline: 8px; }
 
 /* The phone-browser welcome at the largest text: a smaller logo and title and tighter gaps, so the
    first button is on screen without scrolling (ui14 PDF-F-020). */
