@@ -2341,3 +2341,6 @@
   .tk-preview-word { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-preview-word { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+/* At the largest text a main button's icon grows with its words (about 1.1em) and stays beside them
+   as one centred group (ui14 PDF-F-308). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-actions > :is(.tk-primary, .tk-btn) > svg { width: 1.1em; height: 1.1em; flex: none; }
