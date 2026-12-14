@@ -2452,7 +2452,7 @@ export default {
     "one": "Export this page as {name}.",
     "other": "Export these {count} pages as {name}."
   },
-  "sentence.watermark.short": "Stamp {text} {color} at {size}, {look}.",
+  "sentence.watermark.short": "Stamp {text} {color} at {size}, {look}.",
   "sentence.watermark.text.unset": "no text",
   "sentence.pageNumbers.pages.all": {
     "one": "the only page",
