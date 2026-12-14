@@ -677,7 +677,7 @@ export default {
   "image-to-pdf.clear.all.29a390": "Clear all",
   "image-to-pdf.save.pdf.2462a8": "Save PDF",
   "image-to-pdf.document.actions.97fa07": "Document actions",
-  "image-to-pdf.add.pages.6a7668": " Add pages",
+  "image-to-pdf.add.pages.6a7668": "Add images",
   "image-to-pdf.add.new.pages.from.images.b8c579": "Add new pages from images",
   "image-to-pdf.blank.page.81bf3a": " Blank page",
   "image-to-pdf.view.dcc839": "Zoom",
