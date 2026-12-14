@@ -902,7 +902,9 @@ export const OCRPDF: React.FC = () => {
                 animate={{ opacity: 1, y: 0 }}
                 className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
               >
-                <div className="tk-peekbox" data-peek-page={page.pageNumber - 1}>
+                {/* Below the desktop width the text comes first and the picture after it, capped at 240 px
+                    tall; desktop keeps the two side by side (ui14 PDF-F-252). */}
+                <div className="tk-peekbox max-h-[240px] overflow-hidden xl:max-h-none xl:overflow-visible" data-peek-page={page.pageNumber - 1}>
                   <SelectablePagePreview
                     imageUrl={page.previewUrl}
                     pageNumber={page.pageNumber}
@@ -914,7 +916,7 @@ export const OCRPDF: React.FC = () => {
                   {page.previewUrl && pagePreview.peek(page.pageNumber - 1)}
                 </div>
 
-                <div className="min-w-0">
+                <div className="order-first min-w-0 xl:order-none">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg font-semibold text-[var(--text-primary)]">{t("ocrpdf.message.c140ba4857", { v0: page.pageNumber })}</h3>
 
