@@ -381,9 +381,13 @@ const expandQueryPhrases = (normalizedQuery: string, tokens: string[]): Set<stri
   return new Set([...expanded].map(normalizeSearchText).filter((value) => value.length > 0));
 };
 
+/** Empty, or only stop words such as "pdf": every tool matches, as with an empty box. */
+const isBlankSearchQuery = (normalizedQuery: string): boolean =>
+  normalizedQuery.split(' ').every((word) => word.length === 0 || STOP_WORDS.has(word));
+
 export const toolSearchScore = (tool: ToolCardData, query: string): number => {
   const normalizedQuery = normalizeSearchText(query);
-  if (normalizedQuery.length === 0) return 1;
+  if (isBlankSearchQuery(normalizedQuery)) return 1;
 
   const queryTokens = tokenizeSearchText(normalizedQuery);
   if (queryTokens.length === 0) return 0;
@@ -454,6 +458,6 @@ export const toolSearchScore = (tool: ToolCardData, query: string): number => {
 };
 
 export const matchesToolSearchQuery = (tool: ToolCardData, query: string): boolean => {
-  if (query.trim().length === 0) return true;
+  if (isBlankSearchQuery(normalizeSearchText(query))) return true;
   return toolSearchScore(tool, query) >= MIN_SEARCH_SCORE;
 };
