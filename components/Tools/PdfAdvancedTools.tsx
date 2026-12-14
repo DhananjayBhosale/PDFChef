@@ -241,6 +241,9 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
   const headingId = useId();
   const saved = left !== null;
   const stillThere = new Set(left?.map((item) => item.key));
+  // A file that could not be read has no list: the reason is in the foot notice, and the heading
+  // over an empty space goes too (ui14 PDF-F-304).
+  if (unreadable && (items === null || items.length === 0)) return null;
   return (
     <section className="tk-hidinfo" aria-labelledby={headingId}>
       <h2 id={headingId} className="tk-side-label">{t('hiddenInfo.heading')}</h2>
@@ -344,6 +347,11 @@ export const RemoveMetadataPDF: React.FC = () => {
       onAction={run}
       className="tk-hidinfo-tool"
       side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
+      notice={unreadable && !status.error ? (
+        <Notice tone="error" role="alert">
+          {unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file?.file} /> : t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c')}
+        </Notice>
+      ) : undefined}
       runDisabled={Boolean(unreadable)}
     />
   );
