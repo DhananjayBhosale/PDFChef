@@ -1180,6 +1180,9 @@
 .tk-rfloat .tk-rzoom button:hover:not(:disabled) { background: rgba(127, 127, 127, 0.22); }
 .tk-rfloat .tk-rzoom span { color: var(--surface-canvas); }
 .tk-rfloat .tk-rzoom span[aria-hidden] { background: rgba(127, 127, 127, 0.4); }
+/* At the largest text the pill keeps 12 px from each screen edge and its "100%" stops at 1.3x (ui14 PDF-F-067). */
+.tk-rfloat { max-width: calc(100% - 24px); }
+.tk-rfloat .tk-rzoom :is(button, span) { font-size: min(0.75rem, 15.6px); }
 .tk-rmenu-scrim { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; background: var(--surface-scrim); }
 .tk-rmenu {
   position: relative;
