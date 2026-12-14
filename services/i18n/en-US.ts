@@ -2446,8 +2446,8 @@ export default {
   },
   "sentence.batch.option.watermark.unset": "no text",
   "sentence.pptx": "Make one PDF page per slide and {orientation}.",
-  "sentence.pptx.keep": "keep each slide's shape",
-  "sentence.pptx.rotate": "turn each page a quarter turn clockwise",
+  "sentence.pptx.keep": "keep its shape",
+  "sentence.pptx.rotate": "rotate it 90° right",
   "sentence.makePdf.export": {
     "one": "Export this page as {name}.",
     "other": "Export these {count} pages as {name}."
