@@ -1460,8 +1460,8 @@ export default {
     "other": "{count} pictures are too large to open, so they were left out: {v1}. Try smaller copies."
   },
   "image-intake.pictures.could.not.be.opened.so.they.eabd9f": {
-    "one": "{count} picture could not be opened, so it was left out: {v1}. Try a JPG or PNG copy.",
-    "other": "{count} pictures could not be opened, so they were left out: {v1}. Try JPG or PNG copies."
+    "one": "{count} picture could not be opened, so it was left out: {v1}. Try saving it again as JPG or PNG.",
+    "other": "{count} pictures could not be opened, so they were left out: {v1}. Try saving them again as JPG or PNG."
   },
   "monetization.purchase.information.is.unavailable.02515c": "Purchase information is unavailable.",
   "monetization.purchases.are.unavailable.in.this.runtime.52bf4b": "Purchases are unavailable in this runtime.",
