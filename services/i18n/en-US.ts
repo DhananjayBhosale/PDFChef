@@ -1104,7 +1104,7 @@ export default {
   "security-pdf.enter.password.7014af": "Enter password",
   "security-pdf.hide.password.a60a56": "Hide password",
   "security-pdf.show.password.6aeaa6": "Show password",
-  "security-pdf.at.least.4.characters.with.spaces.preserved.e0bf40": "At least 4 characters, with spaces preserved exactly.",
+  "security-pdf.at.least.4.characters.with.spaces.preserved.e0bf40": "At least 4 characters. Spaces count.",
   "security-pdf.confirm.password.b186eb": "Confirm password ",
   "security-pdf.optional.005979": "(optional)",
   "security-pdf.confirm.password.c29221": "Confirm Password",
