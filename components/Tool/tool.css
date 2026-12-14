@@ -1026,6 +1026,9 @@
 /* Low, Medium, High: three across, fewer when a word would not fit (research r3, mobile-03). */
 /* The three choices share the row equally, never "High" alone under the others at 360 px (review 2, item 13). */
 .tk-compress-presets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+/* At the largest text the three chips wrap 2 + 1 instead of running their words into each other (ui14 PDF-F-088). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-compress-presets { display: flex; flex-wrap: wrap; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-compress-presets > * { flex: 1 1 6rem; min-width: 0; overflow-wrap: break-word; }
 .tk-compress-page { display: flex; flex: 1 1 auto; min-height: 0; }
 .tk-compress-page > * { flex: 1 1 auto; min-height: 0; }
 /* The page fits the panel: a 0-based row lets the image's max-height resolve against it. */
