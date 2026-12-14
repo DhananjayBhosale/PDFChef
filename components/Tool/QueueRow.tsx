@@ -59,6 +59,15 @@ const nameOrMetaTooLong = (name: HTMLElement) => {
   return name.scrollHeight > name.clientHeight + 1 || Boolean(meta && meta.scrollWidth > meta.clientWidth + 1);
 };
 
+
+/** A file name that may wrap anywhere except inside its extension: ".pdf" stays whole with the
+    letter before it, so a long name never ends a line with "…fillable.pd" (ui14 PDF-F-332). */
+const KeptExtension: React.FC<{ name: string }> = ({ name }) => {
+  const dot = name.lastIndexOf('.');
+  if (dot < 2 || name.length - dot > 6) return <>{name}</>;
+  return <>{name.slice(0, dot - 1)}<span className="whitespace-nowrap">{name.slice(dot - 1)}</span></>;
+};
+
 export interface QueueRowLabels {
   drag: string;
   up: string;
@@ -150,7 +159,7 @@ export const QueueRow: React.FC<{
         <PeekButton page={1} label={t('queue-row.preview.file', { v0: name })} onOpen={() => preview.open(0)} className="tk-qrow-peek" />
       </div>
       <div className="tk-qrow-text">
-        <p className="tk-qrow-name" title={name}><bdi>{name}</bdi></p>
+        <p className="tk-qrow-name" title={name}><bdi><KeptExtension name={name} /></bdi></p>
         <div className="tk-qrow-meta">{meta}</div>
       </div>
       <div className="tk-qrow-btns">
