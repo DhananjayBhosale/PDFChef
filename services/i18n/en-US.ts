@@ -841,7 +841,7 @@ export default {
   "ocrpdf.slower.reads.the.words.off.a.picture.9cb859": "Slower. Reads the words off a picture of the page. English only, and it does make mistakes, so read it over.",
   "ocrpdf.how.many.pages.to.read.36331f": "How many pages to read",
   "ocrpdf.cancel.19766e": "Cancel",
-  "ocrpdf.extraction.failed.ed874a": "Extraction failed",
+  "ocrpdf.extraction.failed.ed874a": "Could not read this file",
   "ocrpdf.extraction.cancelled.ea6842": "Extraction canceled",
   "ocrpdf.try.again.d8b839": "Try again",
   "ocrpdf.choose.another.8a2bca": "Choose another",

@@ -1,5 +1,5 @@
 import { formatPercent } from '../../services/i18n/core.ts';
-import { LocalizedError, localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, LocalizedError, localizeError, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import english from '../../services/i18n/en-US.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -530,6 +530,11 @@ export const OCRPDF: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("ocrpdf.choose.a.pdf.file.c2a7df") });
       return;
     }
+    // A file that is not a PDF is refused in the drop zone, as Document Info does (ui14 PDF-F-257).
+    if (!(await fileHasPdfHeader(selected).catch(() => true))) {
+      setStatus({ isProcessing: false, progress: 0, message: '', error: t('error.pdfNotPdf') });
+      return;
+    }
     const routeState = location.state as OpenedPdfRouteState | null;
     const matchesOpenedPdfHandoff = Boolean(
       routeState?.useOpenedPdf
@@ -840,8 +845,18 @@ export const OCRPDF: React.FC = () => {
               <p className="font-bold">{status.error ? t("ocrpdf.extraction.failed.ed874a") : t("ocrpdf.extraction.cancelled.ea6842")}</p>
               <p className="mt-1 leading-relaxed">{status.error ? <ErrorText text={status.error} /> : status.message}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
-                <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
+                {/* A file that failed to read: another file is the likely way on, so it leads (ui14 PDF-F-257). */}
+                {status.error ? (
+                  <>
+                    <button type="button" onClick={clearExtraction} className="tk-primary tk-primary-inline chef-pressable">{t('tool.chooseAnotherFile')}</button>
+                    <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-btn chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => void runExtraction(file, undefined, protectedPasswordRef.current, !modeChosenRef.current)} className="tk-primary tk-primary-inline chef-pressable">{t("ocrpdf.try.again.d8b839")}</button>
+                    <button type="button" onClick={clearExtraction} className="tk-btn chef-pressable">{t("ocrpdf.choose.another.8a2bca")}</button>
+                  </>
+                )}
               </div>
             </div>
           )}
