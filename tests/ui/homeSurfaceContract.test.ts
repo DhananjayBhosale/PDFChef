@@ -230,7 +230,7 @@ test('the brand mark yields room to the product name as the reader text grows', 
   // Android's 50dp mark is fixed artwork beside a name that scales; at 200% it
   // was taking a third of a 320px line away from the name itself.
   // The in-app Text size and, on iPhone, the phone's text size both count.
-  assert.match(dashboard, /clamp\(32px, calc\(50px \/ \(var\(--text-scale, 1\) \* var\(--system-text-scale, 1\)\)\), 50px\)/);
+  assert.match(dashboard, /clamp\(40px, calc\(50px \/ \(var\(--text-scale, 1\) \* var\(--system-text-scale, 1\)\)\), 50px\)/);
   // The chevron column is thirty-four glyphs deep. Android draws it at 0.72.
   assert.match(dashboard, /ChevronRight aria-hidden size=\{22\} className="rtl:rotate-180 shrink-0 text-\[var\(--text-tertiary\)\] opacity-70"/);
 });
