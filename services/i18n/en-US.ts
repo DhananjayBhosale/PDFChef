@@ -713,7 +713,7 @@ export default {
   "make-fillable.choose.a.pdf.to.make.fillable.2b865c": "Choose a PDF to make fillable",
   "make-fillable.to.review.2fe917": " · {v0} to review",
   "make-fillable.detect.fields.fb7a97": " Detect fields",
-  "make-fillable.create.fillable.pdf.c0c37b": " Create fillable PDF",
+  "make-fillable.create.fillable.pdf.c0c37b": " Make fillable",
   "make-fillable.review.first.c0b03c": "Review first:",
   "make-fillable.every.detected.box.is.a.suggestion.until.5417cd": " every detected box is a suggestion until you choose Keep.",
   "make-fillable.all.new.fields.are.reviewed.and.ready.5aab83": "All new fields are reviewed and ready to export.",
