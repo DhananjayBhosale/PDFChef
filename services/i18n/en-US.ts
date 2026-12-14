@@ -1688,7 +1688,7 @@ export default {
   "edit-pdf.it.contains.which.only.this.pdf.s.a5b6c7": "it contains {v0}, which only this PDF's own font can draw",
   "edit-pdf.your.edits.are.still.here.1314a7": "{v0} Your edits are still here.",
   "edit-pdf.unable.to.save.the.edited.pdf.your.5e2dde": "Unable to save the edited PDF. Your edits are still here so you can try again.",
-  "extract-pages.the.pages.could.not.be.shown.choose.9884e4": "Page previews are unavailable. You can still select page numbers and export a PDF.",
+  "extract-pages.the.pages.could.not.be.shown.choose.9884e4": "Page previews are unavailable. You can still select page numbers and extract them.",
   "extract-pages.the.selected.pages.could.not.be.extracted.d4ba78": "The selected pages could not be extracted.",
   "extract-pages.of.selected.2d057c": "{v0} of {v1} selected",
   "flatten-pdf.this.pdf.s.answers.could.not.be.764895": "This PDF could not be flattened. Try Repair PDF on it first, or use Print to PDF instead.",
@@ -1928,8 +1928,8 @@ export default {
   "edit-pdf.message.a37626224a": "{v0} Your other edits will still be saved.",
   "edit-pdf.message.ef59ff32b8": "{v0} of {v1}",
   "extract-pages.message.2f2b9d8bc2": {
-    "one": "Export {count} selected page",
-    "other": "Export {count} selected pages"
+    "one": "Extract {count} page",
+    "other": "Extract {count} pages"
   },
   "extract-pages.chooseToExport": "Extract pages",
   "image-to-pdf.message.c140ba4857": "Page {v0}",
@@ -2371,8 +2371,8 @@ export default {
     "other": "the {count} selected pages"
   },
   "sentence.extract.pages.none": "pages",
-  "sentence.extract.noneExport": "Choose {pages} to export.",
-  "sentence.extract.someExport": "Export {pages} into one new PDF.",
+  "sentence.extract.noneExport": "Choose {pages} to extract.",
+  "sentence.extract.someExport": "Extract {pages} into one new PDF.",
   "sentence.delete.pages.all": {
     "one": "the only page",
     "other": "all {count} pages"
