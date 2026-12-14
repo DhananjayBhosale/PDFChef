@@ -92,6 +92,8 @@ html[data-chef-android] .chef-tab-bar.chef-chrome {
   text-align: center;
   text-wrap: balance;
 }
+/* Three one-word labels with icons stay readable at 18 px; past that they crowd the bar (ui14 PDF-F-011). */
+.chef-tab-bar .chef-tab-label { font-size: min(0.8125rem, 18px); }
 
 .chef-tab[aria-current] {
   background: var(--chef-tab-chip);
