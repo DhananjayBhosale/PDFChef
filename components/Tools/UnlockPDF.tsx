@@ -4,7 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Unlock, UnlockKeyhole } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { opensWithoutPassword, unlockPDF } from '../../services/pdfLazy';
-import { pdfFailureMessage } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { PDFFile, ProcessingStatus } from '../../types';
@@ -54,8 +54,19 @@ export const UnlockPDF: React.FC = () => {
     setPassword('');
     setShowPassword(false);
     setStatus(EMPTY_STATUS);
-    void opensWithoutPassword(selected).then((opens) => {
-      if (probeRef.current === probe) setNeedsPassword(!opens);
+    // A file that is not a PDF is refused straight away, before a password is asked for (ui14 PDF-F-179).
+    void fileHasPdfHeader(selected).catch(() => true).then((isPdf) => {
+      if (probeRef.current !== probe) return;
+      if (!isPdf) {
+        probeRef.current += 1;
+        setFile(null);
+        setNeedsPassword(null);
+        setStatus({ ...EMPTY_STATUS, error: t('error.pdfNotPdf') });
+        return;
+      }
+      void opensWithoutPassword(selected).then((opens) => {
+        if (probeRef.current === probe) setNeedsPassword(!opens);
+      });
     });
   };
 
