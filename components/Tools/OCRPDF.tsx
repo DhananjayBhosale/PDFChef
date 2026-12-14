@@ -931,7 +931,7 @@ export const OCRPDF: React.FC = () => {
                     )}
                   </div>
 
-                  <pre className="select-text chef-scroller max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-field)] bg-[var(--surface-sunken)] p-3 text-sm text-[var(--text-body)]">
+                  <pre className="select-text chef-scroller xl:max-h-[420px] xl:overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-field)] bg-[var(--surface-sunken)] p-3 text-sm text-[var(--text-body)]">
                     {/* No "Switch to Scanned pages above": the result screen has no such control; the
                         scan notice above it carries "Use OCR on this PDF" (round 6, desktop-04). */}
                     {page.text === NO_TEXT_LAYER_PLACEHOLDER ? t('ocrpdf.page.no.words')
