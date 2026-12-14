@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "Unduh aplikasi untuk Android",
   "mobileAppWelcome.ios": "Unduh aplikasi untuk iOS",
   "mobileAppWelcome.visitWebsite": "Kunjungi situs web",
-  "mobileAppWelcome.skip": "Lewati",
   "siteVersion.title": "Versi situs web",
   "siteVersion.old": "Versi lama",
   "siteVersion.new": "Versi baru",

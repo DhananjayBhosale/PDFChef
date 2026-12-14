@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "Ladda ner appen för Android",
   "mobileAppWelcome.ios": "Ladda ner appen för iOS",
   "mobileAppWelcome.visitWebsite": "Besök webbplatsen",
-  "mobileAppWelcome.skip": "Hoppa över",
   "siteVersion.title": "Webbplatsversion",
   "siteVersion.old": "Gammal version",
   "siteVersion.new": "Ny version",

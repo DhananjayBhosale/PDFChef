@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "下载 Android 应用",
   "mobileAppWelcome.ios": "下载 iOS 应用",
   "mobileAppWelcome.visitWebsite": "访问网站",
-  "mobileAppWelcome.skip": "跳过",
   "siteVersion.title": "网站版本",
   "siteVersion.old": "旧版",
   "siteVersion.new": "新版",

@@ -41,12 +41,6 @@ export const MobileAppWelcome: React.FC<{
           </a>
           <Button block onClick={onContinue} className="min-h-12">{t("mobileAppWelcome.visitWebsite")}</Button>
         </div>
-
-        <button
-          type="button"
-          onClick={onContinue}
-          className="chef-pressable chef-target mt-6 rounded-[var(--radius-control)] px-4 text-xs text-[var(--text-secondary)] hover:underline"
-        >{t("mobileAppWelcome.skip")}</button>
       </div>
     </main>
   );

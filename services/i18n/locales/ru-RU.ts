@@ -16,7 +16,6 @@ export default {
   "mobileAppWelcome.android": "Скачать приложение для Android",
   "mobileAppWelcome.ios": "Скачать приложение для iOS",
   "mobileAppWelcome.visitWebsite": "Открыть сайт",
-  "mobileAppWelcome.skip": "Пропустить",
   "siteVersion.title": "Версия сайта",
   "siteVersion.old": "Старая версия",
   "siteVersion.new": "Новая версия",

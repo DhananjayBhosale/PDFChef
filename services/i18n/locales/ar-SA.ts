@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "تنزيل التطبيق لنظام Android",
   "mobileAppWelcome.ios": "تنزيل التطبيق لنظام iOS",
   "mobileAppWelcome.visitWebsite": "زيارة الموقع",
-  "mobileAppWelcome.skip": "تخطي",
   "siteVersion.title": "إصدار الموقع",
   "siteVersion.old": "الإصدار القديم",
   "siteVersion.new": "الإصدار الجديد",

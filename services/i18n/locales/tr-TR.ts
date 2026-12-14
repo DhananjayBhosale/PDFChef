@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "Android için uygulamayı indir",
   "mobileAppWelcome.ios": "iOS için uygulamayı indir",
   "mobileAppWelcome.visitWebsite": "Web sitesini ziyaret et",
-  "mobileAppWelcome.skip": "Atla",
   "siteVersion.title": "Web sitesi sürümü",
   "siteVersion.old": "Eski sürüm",
   "siteVersion.new": "Yeni sürüm",

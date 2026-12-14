@@ -63,7 +63,7 @@ try {
     await page.setViewportSize({ width: 844, height: 390 });
     await checkLayout(page);
     assert.equal(await page.getByTestId('mobile-app-welcome').count(), 1, 'Phone landscape retains the screen');
-    const skip = page.getByRole('button', { name: 'Skip', exact: true });
+    const skip = page.getByRole('button', { name: 'Continue in browser', exact: true });
     await skip.focus();
     assert.equal(await skip.evaluate(element => element === document.activeElement), true);
     await page.keyboard.press('Enter');
@@ -84,7 +84,7 @@ try {
     await freshPage.goto(`${origin}/#/make-pdf`);
     await freshPage.getByTestId('mobile-app-welcome').waitFor();
     await freshPage.waitForURL('**/make-pdf');
-    await freshPage.getByRole('button', { name: 'Visit the website', exact: true }).click();
+    await freshPage.getByRole('button', { name: 'Continue in browser', exact: true }).click();
     await freshPage.getByRole('heading', { name: 'Create PDF', exact: true }).waitFor();
     assert.equal(new URL(freshPage.url()).pathname, '/make-pdf', 'Legacy deep links are preserved');
     // Overnight 2026-11-24, Q6: on the website "Before you start" waits for Home. A visitor who
@@ -163,7 +163,7 @@ try {
   assert.equal(await page.getByTestId('mobile-app-welcome').count(), 0);
   await page.goto(`${origin}/edit`);
   await page.getByTestId('mobile-app-welcome').waitFor();
-  await page.getByRole('button', { name: 'Visit the website', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue in browser', exact: true }).click();
   await page.getByRole('heading', { name: /^Edit PDF/ }).waitFor();
   assert.equal(await page.getByTestId('mobile-app-welcome').count(), 0);
   await context.close();

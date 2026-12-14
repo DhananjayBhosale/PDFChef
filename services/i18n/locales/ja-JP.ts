@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "Android アプリをダウンロード",
   "mobileAppWelcome.ios": "iOS アプリをダウンロード",
   "mobileAppWelcome.visitWebsite": "ウェブサイトを開く",
-  "mobileAppWelcome.skip": "スキップ",
   "siteVersion.title": "ウェブサイトのバージョン",
   "siteVersion.old": "旧バージョン",
   "siteVersion.new": "新バージョン",

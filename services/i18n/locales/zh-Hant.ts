@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "下載 Android 應用程式",
   "mobileAppWelcome.ios": "下載 iOS 應用程式",
   "mobileAppWelcome.visitWebsite": "瀏覽網站",
-  "mobileAppWelcome.skip": "略過",
   "siteVersion.title": "網站版本",
   "siteVersion.old": "舊版",
   "siteVersion.new": "新版",

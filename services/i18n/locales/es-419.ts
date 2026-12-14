@@ -18,7 +18,6 @@ export default {
   "mobileAppWelcome.android": "Descargar la aplicación para Android",
   "mobileAppWelcome.ios": "Descargar la aplicación para iOS",
   "mobileAppWelcome.visitWebsite": "Visitar el sitio web",
-  "mobileAppWelcome.skip": "Omitir",
   "siteVersion.title": "Versión del sitio web",
   "siteVersion.old": "Versión anterior",
   "siteVersion.new": "Versión nueva",
