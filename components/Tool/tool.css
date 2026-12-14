@@ -2177,12 +2177,12 @@
 .tk-compare-page { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--surface-sunken); }
 .tk-compare-page img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .tk-compare-synced { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; display: flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-raised); font-size: 0.75rem; font-weight: 600; color: var(--text-primary); }
-.tk-compare-summary { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--status-success-text); border-radius: var(--radius-panel); background: var(--status-success-quiet); color: var(--status-success-text); }
+.tk-compare-summary { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-panel); background: var(--surface-raised); color: var(--text-primary); } /* neutral, like the result strip (PDF-F-281) */
 .tk-compare-summary-head { display: flex; align-items: flex-start; gap: 8px; }
 .tk-compare-summary-title { margin: 0; font-size: 0.9375rem; font-weight: 650; }
 .tk-compare-summary-name { margin: 2px 0 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
 .tk-compare-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-.tk-compare-facts dt { font-size: 0.75rem; font-weight: 500; }
+.tk-compare-facts dt { font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); }
 .tk-compare-facts dd { margin: 2px 0 0; font-weight: 650; }
 .tk-compare-summary-lines { margin: 0; font-size: 0.8125rem; line-height: 1.25rem; }
 @media (min-width: 768px) and (min-height: 480px) {
