@@ -24,7 +24,8 @@
   --chef-glass-rim: rgba(29, 26, 22, 0.12);
   --chef-glass-float-shadow: 0 12px 32px -14px rgba(60, 40, 20, 0.22), 0 2px 8px rgba(60, 40, 20, 0.05);
   /* Behind the floating bar: content fades into the canvas below and beside it. */
-  --chef-float-fade: linear-gradient(to top, rgba(250, 247, 242, 0.9), rgba(250, 247, 242, 0));
+  /* Solid for the lower 55%, so no line of the next row shows under the bar (ui14 PDF-F-005). */
+  --chef-float-fade: linear-gradient(to top, rgb(250, 247, 242) 0, rgb(250, 247, 242) 55%, rgba(250, 247, 242, 0));
   /* Accent 8% over white 78%. */
   --chef-tab-chip: rgba(251, 233, 227, 0.8);
   --chef-tab-rest: var(--text-body);
@@ -36,7 +37,7 @@ html.dark {
   --chef-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --chef-glass-rim: rgba(255, 255, 255, 0.1);
   --chef-glass-float-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
-  --chef-float-fade: linear-gradient(to top, rgba(20, 18, 15, 0.9), rgba(20, 18, 15, 0));
+  --chef-float-fade: linear-gradient(to top, rgb(20, 18, 15) 0, rgb(20, 18, 15) 55%, rgba(20, 18, 15, 0));
   /* Accent 14% over the glass. */
   --chef-tab-chip: rgba(201, 64, 42, 0.22);
   /* Dark keeps the secondary step so the current tab stays the brightest. */
