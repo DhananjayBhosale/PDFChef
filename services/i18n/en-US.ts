@@ -474,7 +474,7 @@ export default {
   "business-document-builder.tax.ce793a": "Tax %",
   "business-document-builder.subtotal.8c0f2c": "Subtotal",
   "business-document-builder.notes.8a7525": "Notes",
-  "business-document-builder.see.it.first.04adbf": "See it first",
+  "business-document-builder.see.it.first.04adbf": "Preview",
   "compare-pdf.document.a.e39e3d": "Document A",
   "compare-pdf.document.b.80d6f4": "Document B",
   "compare-pdf.opening.on.this.device.c5898b": "Opening {v0} on this device…",
