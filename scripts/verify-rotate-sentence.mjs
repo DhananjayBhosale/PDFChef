@@ -49,18 +49,18 @@ for (const key of ['390x844', '1440x900']) {
   const { context, page, errors } = await open(size);
 
   // All pages are selected when the file opens.
-  assert.equal(await sentenceText(page), 'Turn all 3 pages left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate all 3 pages left 90° or right 90°.');
   assert.equal(await noticeText(page), null, 'No outcome line before any turn');
   await page.screenshot({ path: `${out}/rotate-all-${key}.png` });
 
   await setSelection(page, [2]);
-  assert.equal(await sentenceText(page), 'Turn page 2 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate page 2 left 90° or right 90°.');
   await page.screenshot({ path: `${out}/rotate-one-${key}.png` });
 
   await setSelection(page, [2, 3]);
-  assert.equal(await sentenceText(page), 'Turn pages 2–3 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate pages 2–3 left 90° or right 90°.');
   await setSelection(page, [1, 3]);
-  assert.equal(await sentenceText(page), 'Turn pages 1 and 3 left 90° or right 90°.');
+  assert.equal(await sentenceText(page), 'Rotate pages 1 and 3 left 90° or right 90°.');
   await page.screenshot({ path: `${out}/rotate-some-${key}.png` });
 
   await setSelection(page, []);
