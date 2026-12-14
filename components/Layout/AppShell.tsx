@@ -511,7 +511,7 @@ export const TabHeader: React.FC<{
   <div className="chef-safe-top px-4 pb-3 md:px-8 md:pb-2">
     {/* `.chef-safe-top` owns padding-top, so the header's own 14px lives on the
         inner row; otherwise the inset rule wins and the title sits on the edge. */}
-    <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 pt-3.5 md:pt-8">
+    <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3.5 md:pt-8">
       <div className="flex min-w-0 items-center gap-3">
         {leading}
         <div className="min-w-0">
