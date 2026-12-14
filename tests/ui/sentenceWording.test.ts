@@ -58,7 +58,7 @@ test('items 3 and 6: the sentences read as English with every count', () => {
   // Review 2, item 4: one page is saved as its own PDF, with no size in brackets.
   assert.equal(fill(plain('sentence.split.onePageAlone'), { pages: 'page 1' }), 'Save page 1 as its own PDF.');
   assert.equal(strings['sentence.split.size.pagesPerFile'], undefined);
-  assert.equal(fill(plain('sentence.pdfToImage.losslessOne'), { what: 'page 2', format: 'PNG', scale: '1.2×' }), 'Save page 2 as a PNG picture at 1.2× size.');
+  assert.equal(fill(plain('sentence.pdfToImage.losslessOne'), { what: 'page 2', format: 'PNG', scale: '1.2×' }), 'Convert page 2 to a PNG image at 1.2× size.');
   assert.equal(fill(plain('sentence.pdfToImage.embeddedOne'), { what: 'the only stored picture' }), 'Save the only stored picture as a PNG file.');
   const size = { size: '10 pt' };
   assert.equal(fill(plain('sentence.headerFooter'), { header: '“Draft”', footer: '“Page 1”', ...size }), 'Add the header “Draft” and the footer “Page 1” in 10 pt.');
