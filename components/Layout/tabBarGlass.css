@@ -55,6 +55,11 @@ html.dark {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* Android's gesture line is drawn over whatever sits in its inset, so there the bar stays above
+   it instead of sitting down into it (ui14 PDF-F-351). */
+html[data-chef-android] .chef-tab-bar.chef-chrome {
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
 
 /* 60px outside, as before: 4px of glass around 52px tabs. A full pill, with the current tab
    on a pill of its own, as SpendSense's bar is on both platforms. */
