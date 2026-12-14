@@ -1280,3 +1280,8 @@ html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
   z-index: 40;
   pointer-events: none;
 }
+
+/* Recent's search row at the largest text: the field's inner padding and the sort button stay
+   their default size, so the word "Search" fits beside the button (ui14 PDF-F-022). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-search { padding-inline: calc(0.75rem + 26px) 8px !important; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-recent-sort { padding-inline: 12px; }

@@ -989,14 +989,14 @@ export const RecentPage: React.FC = () => {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder={t("dashboard.search.49c266")}
-                className="chef-field ps-10"
+                className="chef-field chef-recent-search ps-10"
                 style={{ paddingInlineStart: '2.5rem' }}
               />
             </label>
             <div className="relative shrink-0">
               <span
                 aria-hidden
-                className="chef-field pointer-events-none flex items-center gap-2 px-3 text-[var(--text-secondary)]"
+                className="chef-field chef-recent-sort pointer-events-none flex items-center gap-2 px-3 text-[var(--text-secondary)]"
               >
                 <ArrowUpDown size={17} />
                 <span className="hidden whitespace-nowrap font-semibold sm:inline">
