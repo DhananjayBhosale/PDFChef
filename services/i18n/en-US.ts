@@ -872,7 +872,7 @@ export default {
   "pdfto-image.images.3df294": "Images{v0}",
   "pdfto-image.format.2f3436": "Format",
   "pdfto-image.quality.1b2c08": "Quality",
-  "pdfto-image.resolution.d4055f": "Resolution",
+  "pdfto-image.resolution.d4055f": "Size",
   "pdfto-image.all.pages.or.1.3.5.7f85f6": "All pages, or e.g. 1,3-5",
   "pdfto-image.use.page.numbers.or.ranges.such.as.28c6a3": "Use page numbers or ranges such as 1,3-5.",
   "pdfto-image.large.browser.export.daeb4c": "Large export",
