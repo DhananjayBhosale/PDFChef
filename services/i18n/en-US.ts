@@ -657,7 +657,7 @@ export default {
   "flatten-pdf.flattened.pdf.is.ready.642c71": "Flattened PDF is ready.",
   "flatten-pdf.flatten.pdf.86c838": "Flatten PDF",
   "flatten-pdf.choose.a.pdf.to.flatten.ed41a4": "Choose a PDF to flatten",
-  "flatten-pdf.statement": "Answers become page content, which PDF editors can still change. Keep the original.",
+  "flatten-pdf.statement": "Form answers become normal page content, which PDF editors can still change. Keep the original.",
   "flatten-pdf.lock.the.answers.and.save.264d62": "Flatten PDF",
   "flatten-pdf.preview.pdf.f53f8f": "Preview PDF",
   "image-to-pdf.image.placed.on.pdf.page.74b8c9": "Image placed on PDF page",
