@@ -821,7 +821,8 @@ export const OCRPDF: React.FC = () => {
         chips={wide ? modeChoice : undefined}
         // Kept at rest (M-18): each mode fails in a way the label does not show. A file that did
         // not open says why inside the drop zone (T-09).
-        notice={<Notice tone="caution">{mode === 'text-layer'
+        // How each choice reads, not a problem: the default grey line (ui14 PDF-F-258).
+        notice={<Notice>{mode === 'text-layer'
             ? t("ocrpdf.fast.works.when.the.pdf.already.carries.030add")
             : t("ocrpdf.slower.reads.the.words.off.a.picture.9cb859")}</Notice>}
       />
