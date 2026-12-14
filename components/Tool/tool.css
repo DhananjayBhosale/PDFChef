@@ -1296,6 +1296,10 @@
   .tk-split { flex-direction: row; align-items: stretch; justify-content: center; gap: 24px; max-width: 1040px; height: 100%; margin: 0 auto; }
   .tk-split-main { flex: 1 1 auto; min-width: 0; }
   .tk-split-side { flex: none; width: 400px; overflow: auto; }
+  /* The settings column ends clear of the band under it and fades at its foot, so a control cut
+     by the band reads as "more below" (ui14 PDF-F-194). */
+  .tk-split-side > .tk-side-settings { padding-bottom: 32px; }
+  .tk-split-side:has(> .tk-side-settings) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
   .tk-tool[data-kind="list"] .tk-canvas > * { max-width: 720px; margin-inline: auto; }
   /* A preview tool's settings beside the page (Watermark, Page Numbers, Header & Footer). */
   .tk-tool[data-kind="preview"] .tk-split { flex: 1 1 auto; width: 100%; max-width: 1240px; min-height: 0; }
