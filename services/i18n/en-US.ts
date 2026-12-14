@@ -693,7 +693,7 @@ export default {
   "make-fillable.dropdown.2c84dd": "Dropdown",
   "make-fillable.preparing.pages.ebeefc": "Preparing pages…",
   "make-fillable.this.form.was.built.with.a.special.5b8d56": "This form was built with a special Adobe format this app cannot read. Open it in Adobe Reader and save a normal PDF copy, then try again.",
-  "make-fillable.ready.draw.the.boxes.yourself.or.let.c60493": "Ready. Draw the boxes yourself, or let the app suggest where they go.",
+  "make-fillable.ready.draw.the.boxes.yourself.or.let.c60493": "Draw boxes on the page, or tap Detect fields.",
   "make-fillable.looking.for.places.a.box.should.go.7252d7": "Looking for places a box should go…",
   "make-fillable.checking.labels.and.visible.field.shapes.on.df18c3": "Checking labels and visible field shapes on page {v0} of {v1}…",
   "make-fillable.suggested.check.each.one.and.keep.or.8c1c0b": {
