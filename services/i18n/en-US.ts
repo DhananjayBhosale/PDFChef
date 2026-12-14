@@ -1385,7 +1385,7 @@ export default {
   "output-center.earlier": "Earlier result",
   "output-center.pdf.exported.67ba14": "PDF exported",
   "output-center.download.9ce5b1": "Download",
-  "output-center.download.asZip": "Download as one ZIP",
+  "output-center.download.asZip": "Download ZIP",
   "output-center.kept.on.this.device.c76dee": " · kept in Recent",
   "output-center.in.6ca2da": " · in {v0}",
   "output-center.preview.only.unlock.to.save.share.or.1b46c3": "Preview only · unlock to save, share, or export",
