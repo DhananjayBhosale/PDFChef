@@ -84,6 +84,7 @@ export const MergePDF: React.FC = () => {
   }, []);
 
   const scroller = useCanvasScroller();
+  const addInputRef = useRef<HTMLInputElement>(null);
   const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<MergeFile>({
     scrollContainerRef: scroller.ref,
     items: files,
@@ -297,7 +298,7 @@ export const MergePDF: React.FC = () => {
   // goes, so the sheet stays near 40% of the screen (ui14 PDF-F-113; CSS shows one or the other).
   const addPdfsControl = (look: string) => !status.isProcessing && (
     <label className={`${look} chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]`}>
-      <Plus aria-hidden size={needMore ? 18 : 16} />{needMore ? <span>{t("merge-pdf.add.pdfs.e2f591")}</span> : t("merge-pdf.add.pdfs.e2f591")}<input
+      <Plus aria-hidden size={16} />{t("merge-pdf.add.pdfs.e2f591")}<input
         type="file"
         accept=".pdf"
         multiple
@@ -312,7 +313,23 @@ export const MergePDF: React.FC = () => {
       />
     </label>
   );
-  const addPdfs = addPdfsControl(needMore ? 'tk-primary' : 'tk-chip tk-add-btn');
+  const addPdfs = addPdfsControl('tk-chip tk-add-btn');
+  // The main button's own picker while it says "Add PDFs".
+  const addInput = needMore && (
+    <input
+      ref={addInputRef}
+      type="file"
+      accept=".pdf"
+      multiple
+      hidden
+      tabIndex={-1}
+      onChange={(event) => {
+        const picked = Array.from(event.target.files ?? []) as File[];
+        event.target.value = '';
+        if (picked.length) handleFilesSelected(picked);
+      }}
+    />
+  );
 
   const progress = status.isProcessing ? (
     <ProgressLine
@@ -335,6 +352,7 @@ export const MergePDF: React.FC = () => {
 
   const body = (
     <div ref={scroller.attach} className="tk-list select-none">
+      {addInput}
       <h2 id="merge-queue-heading" className="sr-only">{title}</h2>
       <div className="tk-listhead">
         {/* This count is a live region. It is the count only, so it shares one row with Clear all
@@ -403,10 +421,9 @@ export const MergePDF: React.FC = () => {
           ? <Notice tone="error" role="alert">{t('error.pdfLockedNamed', { v0: lockedFile.name })}</Notice>
           : undefined}
         chips={needMore ? undefined : addPdfs || undefined}
-        action={needMore ? addPdfs || undefined : undefined}
-        onRun={handleMerge}
-        runDisabled={files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile) || Boolean(notPdfFile)}
-        runLabel={runLabel}
+        onRun={needMore ? () => addInputRef.current?.click() : handleMerge}
+        runDisabled={needMore ? status.isProcessing || isPreflighting : files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile) || Boolean(notPdfFile)}
+        runLabel={needMore ? <><Plus aria-hidden size={18} /><span>{t("merge-pdf.add.pdfs.e2f591")}</span></> : runLabel}
         progress={progress}
         toast={toast}
       />
