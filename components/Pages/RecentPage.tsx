@@ -15,6 +15,7 @@ import {
   FileText,
   FileWarning,
   FileX2,
+  Loader2,
   Folder,
   MoreVertical,
   Pencil,
@@ -530,6 +531,34 @@ const RecentRow: React.FC<{
 };
 
 /* ---------------------------------------------------------------- Page --- */
+
+
+/** One action in a result's menu: a 48 px row with its icon, as on Home (ui14 PDF-F-027). With `primary` it is the filled button instead. */
+const SheetRow: React.FC<{
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+  danger?: boolean;
+  primary?: boolean;
+}> = ({ icon, children, onClick, disabled, busy, danger, primary }) => primary ? (
+  <Button block tone="primary" icon={icon} busy={busy} disabled={disabled} onClick={onClick}>{children}</Button>
+) : (
+  <button
+    type="button"
+    aria-busy={busy || undefined}
+    disabled={disabled || busy}
+    onClick={onClick}
+    className={cx(
+      'chef-pressable chef-pressable-row flex min-h-12 w-full items-center gap-3 px-4 py-2 text-start font-semibold disabled:cursor-not-allowed disabled:opacity-55',
+      danger ? 'text-[var(--status-danger-text)]' : 'text-[var(--text-primary)]',
+    )}
+  >
+    {busy ? <Loader2 aria-hidden className="h-[18px] w-[18px] shrink-0 animate-spin" /> : <span className="shrink-0">{icon}</span>}
+    <span className="chef-wrap-words min-w-0 flex-1">{children}</span>
+  </button>
+);
 
 export const RecentPage: React.FC = () => {
   useI18n();
@@ -1173,10 +1202,12 @@ export const RecentPage: React.FC = () => {
               >{t("recent-page.open.ed077f")}</Button>
             )}
 
-            <Button
-              block
-              tone={isReopenable(active) ? undefined : 'primary'}
-              icon={<Download aria-hidden size={16} />}
+            {/* Open is the one filled button; the other four are a plain divided list, the Home
+                rows' pattern, with Delete in red (ui14 PDF-F-027). */}
+            <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)]">
+            <SheetRow
+              primary={!isReopenable(active)}
+              icon={<Download aria-hidden size={18} />}
               busy={busy}
               disabled={!active.available}
               onClick={() =>
@@ -1195,14 +1226,13 @@ export const RecentPage: React.FC = () => {
               }
             >
               {activeIsCollection ? collectionActionLabel('Save', activeItems) : t("recent-page.save.a.copy.2c2a76")}
-            </Button>
+            </SheetRow>
 
             {/* A device with no share sheet gets no Share button, rather than a
                 dead one and a sentence explaining it. */}
             {platform.share && (
-              <Button
-                block
-                icon={<Share2 aria-hidden size={16} />}
+              <SheetRow
+                icon={<Share2 aria-hidden size={18} />}
                 disabled={!active.available}
                 onClick={() =>
                   void run(
@@ -1213,12 +1243,11 @@ export const RecentPage: React.FC = () => {
                 }
               >
                 {activeIsCollection ? collectionActionLabel('Share', activeItems) : t("recent-page.share.29887a")}
-              </Button>
+              </SheetRow>
             )}
 
-            <Button
-              block
-              icon={<Pencil aria-hidden size={16} />}
+            <SheetRow
+              icon={<Pencil aria-hidden size={18} />}
               disabled={!activeAbilities?.rename}
               onClick={() => {
                 const current = displayName(active.entry.name);
@@ -1228,16 +1257,15 @@ export const RecentPage: React.FC = () => {
                 setRenaming(active);
                 closeActions();
               }}
-            >{t("recent-page.rename.3064d7")}</Button>
+            >{t("recent-page.rename.3064d7")}</SheetRow>
 
             {/* A deletion this app can genuinely take back does not earn a
                 second interruption: it happens, and the Undo waits in Recent.
                 A permanent one keeps its confirmation, because that is the
                 only chance to reconsider it. */}
-            <Button
-              block
-              tone="destructive"
-              icon={<Trash2 aria-hidden size={16} />}
+            <SheetRow
+              danger
+              icon={<Trash2 aria-hidden size={18} />}
               disabled={activeAbilities?.limitation === 'legacy-read-only'}
               onClick={() => {
                 const target = active;
@@ -1245,7 +1273,8 @@ export const RecentPage: React.FC = () => {
                 if (activeAbilities?.reversibleDelete) void deleteRecords([target], []);
                 else setConfirmDelete(target);
               }}
-            >{t("recent-page.delete.e2d0a5")}</Button>
+            >{t("recent-page.delete.e2d0a5")}</SheetRow>
+            </div>
 
             {/* The reason a control above is unavailable, in text, where a
                 finger and a screen reader both reach it. */}
