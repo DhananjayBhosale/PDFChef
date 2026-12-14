@@ -165,7 +165,9 @@ export function SegmentedControl<T extends string>({
       // Four across from 360 px, two across below.
       const base = columns === 4 && window.innerWidth < 360 ? 2 : columns;
       const fits = (count: number) => widest + chrome <= (strip.clientWidth - gap * (count - 1)) / count + 0.5;
-      const count = [base, 2, 1].find((candidate) => candidate <= base && fits(candidate));
+      // Three options never go two and one: an orphan chip looks like a different control, so they
+      // go straight to one column (ui14 PDF-F-043).
+      const count = (columns === 3 ? [base, 1] : [base, 2, 1]).find((candidate) => candidate <= base && fits(candidate));
       const cell = count ? (strip.clientWidth - gap * (count - 1)) / count : 0;
       setSnug(count !== undefined && count > 1 && cell - widest < 16);
       // Always set: Tailwind drops `min-[360px]:` here (the `md` screen is a raw query), so the
