@@ -2078,6 +2078,8 @@
 @media (min-width: 768px) and (min-height: 480px) {
   .tk-i2p { position: relative; }
   .tk-i2p > .tk-editor-result { position: absolute; z-index: 30; inset-block-start: 12px; inset-inline-end: 24px; width: min(480px, 40%); }
+  /* The canvas starts below the result strip, so the strip never covers the first page's buttons (ui14 PDF-F-218). */
+  .tk-i2p:has(> .tk-editor-result) .tk-i2p-canvas { padding-top: 112px; }
   .tk-i2p-main { flex-direction: row; }
   .tk-i2p-side { width: 18rem; max-height: none; height: 100%; border-bottom: 0; border-inline-end: 1px solid var(--border-hairline); }
   .tk-i2p-canvas { padding: 40px 48px; }
