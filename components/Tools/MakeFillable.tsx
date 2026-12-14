@@ -341,6 +341,7 @@ export const MakeFillable: React.FC = () => {
   if (!file) {
     return (
       <ToolScreen
+        running={status.isProcessing}
         title={title}
         beta
         kind="file"
@@ -595,6 +596,7 @@ export const MakeFillable: React.FC = () => {
 
   return (
     <ToolScreen
+      running={status.isProcessing}
       title={title}
       beta
       kind="editor"

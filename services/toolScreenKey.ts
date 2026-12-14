@@ -39,6 +39,44 @@ export const handOverOpenedPdf = (currentPathname: string, path: string, openedP
   state: { useOpenedPdf: true, openedPdfId },
 });
 
+/**
+ * True when a navigation hands a PDF to the screen it opens: the share sheet and Open with (iPhone
+ * and Android, `handOverOpenedPdf`), Recent, Read PDF and a tool's own link, and a PDF opened in
+ * Read PDF from outside (`OPENED_IN_READER`). Taking the file on that screen
+ * (`takenOpenedPdfState`) is not a handoff.
+ */
+export const handsOverPdf = (state: unknown): boolean => {
+  const handed = state as (OpenedPdfRouteState & { handsOverPdf?: boolean }) | null | undefined;
+  if (!handed || typeof handed !== 'object') return false;
+  return handed.handsOverPdf === true || (handed.useOpenedPdf === true && Boolean(handed.openedPdfId));
+};
+
+/**
+ * The route state of a PDF opened in Read PDF from outside the screen: the installed web app's Open
+ * with, the iPhone app's reader fallback and a PDF dropped where no tool takes it. It marks the
+ * handoff only; Read PDF shows the opened PDF as before, and the screen key does not change.
+ */
+export const OPENED_IN_READER = { handsOverPdf: true } as const;
+
+/**
+ * Whether a navigation must first ask "Stop the current job and open the new PDF?" (owner, 14 Dec
+ * 2026, item 4): a PDF is handed over while this screen's job runs, to this tool (a new screen on
+ * the same path) or to another tool (Back would then come back to an emptied screen). Only while a
+ * job runs: a loaded file with nothing running gives way without a question, as before. Back and
+ * Forward keep the leave question. Should the job finish after the person chose the new PDF, its
+ * result still reaches only its own screen (toolScreenSession.ts, item 5).
+ */
+export const handoffAsks = (
+  current: { pathname: string; state?: unknown },
+  next: { pathname: string; state?: unknown },
+  historyAction: string,
+  running: boolean,
+): boolean => running
+  // Back or Forward to an entry that once handed a file over is a way out, asked as one.
+  && historyAction !== 'POP'
+  && handsOverPdf(next.state)
+  && !sameToolScreen(current, next);
+
 /** The screen changed but the path did not: a new file was handed to the tool that was open. */
 export const isNewFileOnSameTool = (
   before: { key: string; path: string },

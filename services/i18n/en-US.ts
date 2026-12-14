@@ -2267,6 +2267,14 @@ export default {
   "split.outcome.onePdf": "This makes 1 PDF.",
   "split.tooLarge.zip": "These parts come to {v0} MB, too big to keep together as one ZIP. PDF Chef can keep files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
   "split.tooLarge.single": "This split PDF is too big to save: {v0} MB. PDF Chef can save files up to {v1} MB. Include fewer pages in “{v2}”, then split the rest in further runs.",
+  "split.tooLarge.savedSeparately": {
+    "one": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDF was saved in {folder}.",
+    "other": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}."
+  },
+  "split.tooLarge.savedSome": {
+    "one": "Saved {saved} of {count} PDF in {folder}. The rest were not saved.",
+    "other": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved."
+  },
   "split.delivery.label": "How to save the parts",
   "split.delivery.separate.option": "Separate PDFs",
   "split.delivery.zip.option": "One ZIP",
@@ -2507,6 +2515,7 @@ export default {
   "tool.removed": "{v0} removed.",
   "queue-row.preview.file": "Preview {v0}",
   "tool.leave.title": "Leave this tool and discard your files?",
+  "tool.handoff.title": "Stop the current job and open the new PDF?",
   "sign-pdf.stamp.removed": "Signature stamp removed.",
   "sign-pdf.fit.page": "Fit page",
   "hiddenInfo.heading": "Hidden info in this file",

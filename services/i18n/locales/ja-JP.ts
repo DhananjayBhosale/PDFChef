@@ -2458,5 +2458,12 @@ export default {
   "batch-pdf.processFiles": "Process files",
   "recent-page.clearAllTitle": {
     "other": "Clear all {count} results?"
-  }
+  },
+  "split.tooLarge.savedSeparately": {
+    "other": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}."
+  },
+  "split.tooLarge.savedSome": {
+    "other": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved."
+  },
+  "tool.handoff.title": "Stop the current job and open the new PDF?"
 } satisfies Catalog;

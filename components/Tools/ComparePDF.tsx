@@ -347,6 +347,7 @@ export const ComparePDF: React.FC = () => {
   if (!file1 || !file2) {
     return (
       <ToolScreen
+        running={status.isProcessing}
         title={title}
         kind="file"
         body={(
@@ -531,6 +532,7 @@ export const ComparePDF: React.FC = () => {
 
   return (
     <ToolScreen
+      running={status.isProcessing}
       title={title}
       // Desktop: the two pages fill the canvas under the band. Phone: the panes scroll above a
       // foot sheet, because the summary needs the room (plan 2.22).

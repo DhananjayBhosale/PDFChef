@@ -2752,5 +2752,18 @@ export default {
     "few": "Clear all {count} results?",
     "many": "Clear all {count} results?",
     "other": "Clear all {count} results?"
-  }
+  },
+  "split.tooLarge.savedSeparately": {
+    "one": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDF was saved in {folder}.",
+    "few": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "many": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}.",
+    "other": "These parts came to {v0} MB, too big for one ZIP, so {count} separate PDFs were saved in {folder}."
+  },
+  "split.tooLarge.savedSome": {
+    "one": "Saved {saved} of {count} PDF in {folder}. The rest were not saved.",
+    "few": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "many": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved.",
+    "other": "Saved {saved} of {count} PDFs in {folder}. The rest were not saved."
+  },
+  "tool.handoff.title": "Stop the current job and open the new PDF?"
 } satisfies Catalog;

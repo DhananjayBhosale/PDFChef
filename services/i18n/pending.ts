@@ -31,4 +31,7 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'shell.iosApp',
   'batch-pdf.processFiles',
   'recent-page.clearAllTitle',
+  'split.tooLarge.savedSeparately',
+  'split.tooLarge.savedSome',
+  'tool.handoff.title',
 ]);
