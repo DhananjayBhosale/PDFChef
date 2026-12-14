@@ -384,25 +384,6 @@ export const SettingsPage: React.FC = () => {
           </Row>
         </Group>
 
-        <Group title={t("settings-page.more.d47d7c")}>
-          <Row stacked>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to="/help" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.help.b79cac")}</Link>
-              <Link
-                to="/privacy" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.privacy.54a57c")}</Link>
-              <Link
-                to="/terms" state={BACK_TO_SETTINGS}
-                className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-              >{t("settings-page.terms.ede548")}</Link>
-            </div>
-          </Row>
-        </Group>
-
         {support.state && (support.state.supporter !== 'none' || isSupportOffered(support.state)) && (
           <Group title={t("support.support.pdf.chef.3b92ab")}>
             {support.state.supporter === 'none' ? (
@@ -437,6 +418,35 @@ export const SettingsPage: React.FC = () => {
                     : t("settings-page.version.unavailable.c0a7f6")}
             </span>
           </Row>
+          {/* One pattern for every page to open, the Home rows' one: chevron rows in this card, and the
+              external-link icon for the one that leaves the app (ui14 PDF-F-037). */}
+          <Row stacked>
+            <Link
+              to="/help" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.help.b79cac")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
+          </Row>
+          <Row stacked>
+            <Link
+              to="/privacy" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.privacy.54a57c")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
+          </Row>
+          <Row stacked>
+            <Link
+              to="/terms" state={BACK_TO_SETTINGS}
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.terms.ede548")}
+              <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
+            </Link>
+          </Row>
           <Row stacked>
             <Link
               to="/licenses" state={BACK_TO_SETTINGS}
@@ -446,13 +456,15 @@ export const SettingsPage: React.FC = () => {
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
           </Row>
-          <Row label={t("settings-page.source.code.bf046c")} stacked>
+          <Row stacked>
             <a
               href="https://github.com/DhananjayBhosale/PDFChef"
               target="_blank"
               rel="noreferrer"
-              className="chef-pressable chef-target inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] px-3 font-semibold text-[var(--text-primary)]"
-            >{t("settings-page.github.f911e4")}<ExternalLink aria-hidden size={14} />
+              className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
+            >
+              {t("settings-page.source.code.bf046c")}
+              <ExternalLink aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)]" />
             </a>
           </Row>
         </Group>
