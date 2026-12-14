@@ -1,5 +1,5 @@
 import { formatNumber, formatPercent } from '../../services/i18n/core.ts';
-import { classifyPdfError, localizeError } from '../../services/i18n/errors.ts';
+import { classifyPdfError, fileHasPdfHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -67,7 +67,7 @@ const MergeOrder: React.FC<{
 };
 
 /** A queued PDF; `locked` when it needs a password, found as it is added (pass 5, item 9). */
-type MergeFile = PDFFile & { locked?: boolean };
+type MergeFile = PDFFile & { locked?: boolean; notPdf?: boolean };
 
 export const MergePDF: React.FC = () => {
   useI18n();
@@ -113,12 +113,15 @@ export const MergePDF: React.FC = () => {
           pdfs.slice(start, start + 2).map(async (file) => {
             let pageCount: number | undefined;
             let locked = false;
+            let notPdf = false;
             try {
               pageCount = await getPDFPageCount(file);
             } catch (error) {
               // A locked file is said on its row and in the notice line now, not only after Merge is
               // pressed. Other problems: the merge surfaces the useful document error.
               locked = classifyPdfError(error) === 'locked';
+              // A file that is not a PDF is marked on its row and named in the notice (ui14 PDF-F-104).
+              if (!locked) notPdf = !(await fileHasPdfHeader(file).catch(() => true));
             }
             return {
               id: uuidv4(),
@@ -127,6 +130,7 @@ export const MergePDF: React.FC = () => {
               size: file.size,
               pageCount,
               locked,
+              notPdf,
             };
           }),
         );
@@ -234,6 +238,7 @@ export const MergePDF: React.FC = () => {
 
   const activeItem = files.find((file) => file.id === activeId);
   const lockedFile = files.find((file) => file.locked);
+  const notPdfFile = files.find((file) => file.notPdf);
   const title = t("merge-pdf.merge.pdf.566bfc");
   const toast = <StatusToast status={status} />;
 
@@ -351,7 +356,7 @@ export const MergePDF: React.FC = () => {
             index={index}
             total={files.length}
             // One line, never "3 pages ·" over "1.5 kB" (review 2, item 9).
-            meta={<span>{file.locked ? t('batch.unlock.locked') : file.pageCount == null ? t("merge-pdf.pages.unavailable.7909b1") : t("merge-pdf..24a420", { count: file.pageCount })} · {formatBytes(file.size)}</span>}
+            meta={<span className={file.notPdf ? 'text-[var(--status-danger-text)]' : undefined}>{file.locked ? t('batch.unlock.locked') : file.pageCount == null ? t("merge-pdf.pages.unavailable.7909b1") : t("merge-pdf..24a420", { count: file.pageCount })} · {formatBytes(file.size)}</span>}
             busy={status.isProcessing}
             dragging={activeId === file.id}
             rowRef={(element) => registerItem(file.id, element)}
@@ -383,12 +388,14 @@ export const MergePDF: React.FC = () => {
         body={body}
         sentence={sentence}
         // The reason the button is off, before it is pressed: the message the merge gave after.
-        notice={lockedFile && !status.isProcessing
+        notice={notPdfFile && !status.isProcessing
+          ? <Notice tone="error" role="alert">{t('error.pdfNotPdfNamed', { v0: notPdfFile.name })}</Notice>
+          : lockedFile && !status.isProcessing
           ? <Notice tone="error" role="alert">{t('error.pdfLockedNamed', { v0: lockedFile.name })}</Notice>
           : undefined}
         chips={addPdfs || undefined}
         onRun={handleMerge}
-        runDisabled={files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile)}
+        runDisabled={files.length < 2 || status.isProcessing || isPreflighting || Boolean(lockedFile) || Boolean(notPdfFile)}
         runLabel={runLabel}
         progress={progress}
         toast={toast}
