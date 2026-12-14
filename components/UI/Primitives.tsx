@@ -53,7 +53,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       {...rest}
     >
       {busy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : icon}
-      <span className="chef-wrap-words">{children}</span>
+      {/* A label of one or two words stays on one line and the pill grows instead; a two-line pill
+          reads as a different control (ui14 PDF-F-031). */}
+      <span className={typeof children === 'string' && children.trim().split(/\s+/).length <= 2 ? 'whitespace-nowrap' : 'chef-wrap-words'}>{children}</span>
     </button>
   ),
 );
