@@ -1774,7 +1774,7 @@ export default {
   "pdf-advanced-tools.processing.on.this.device.83aab2": "Processing on this device…",
   "pdf-advanced-tools.choose.a.pdf.file.c2a7df": "Choose a PDF file.",
   "pdf-advanced-tools.this.pdf.could.not.be.changed.if.82905a": "This PDF could not be changed. If it is password-protected, use Unlock PDF first. Otherwise, try Repair PDF or choose another file.",
-  "pdf-advanced-tools.choose.a.pdf.to.clean.e0a661": "Choose a PDF to clean",
+  "pdf-advanced-tools.choose.a.pdf.to.clean.e0a661": "Choose a PDF",
   "pdf-advanced-tools.clean.up.pdf.0b4aaa": "Clean up PDF",
   "pdf-advanced-tools.this.pdf.could.not.be.cropped.try.b13377": "This PDF could not be cropped. Try another file, or run Repair PDF on it first.",
   "pdf-advanced-tools.choose.a.pdf.to.crop.35fb47": "Choose a PDF to crop",
