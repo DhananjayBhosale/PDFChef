@@ -1,7 +1,7 @@
 export default {
   "preview-progress.opening": "Opening your PDF",
-  "preview-progress.preparing": "Bringing your pages to life",
-  "preview-progress.count": "{completed} of {total} previews ready",
+  "preview-progress.preparing": "Making page previews",
+  "preview-progress.count": "{completed} of {total} ready",
   "preview-progress.page": "Preparing page {page}",
   "preview-progress.hint": "Big PDFs can take a moment. Everything stays on your device.",
   "preview-progress.lazy": "More previews appear as you scroll.",
@@ -908,7 +908,7 @@ export default {
   "page-numbers-pdf.resize.page.number.ce2930": "Resize page number",
   "page-numbers-pdf.previous.preview.page.030555": "Previous preview page",
   "page-numbers-pdf.next.preview.page.48ae03": "Next preview page",
-  "page-numbers-pdf.rendering.preview.f0a8e2": " Rendering preview...",
+  "page-numbers-pdf.rendering.preview.f0a8e2": "Making preview…",
   "page-numbers-pdf.page.preview.39a278": "Page preview",
   "page-numbers-pdf.drag.page.number.to.reposition.ff2e2e": "Drag page number to reposition",
   "page-numbers-pdf.this.preview.page.is.outside.the.selected.d7d778": "This preview page is outside the selected numbering range.",
