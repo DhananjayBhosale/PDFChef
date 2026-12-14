@@ -899,8 +899,12 @@ export const HeaderFooterPDF: React.FC = () => {
                   setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.choose.a.pdf.file.c2a7df") });
                   return;
                 }
-                setStatus(idleStatus());
-                setFile(next);
+                // A file that is not a PDF stays in the drop zone with one line (ui14 PDF-F-094).
+                void fileHasPdfHeader(next.file).catch(() => true).then((ok) => {
+                  if (!ok) { setStatus({ ...idleStatus(), error: t('error.pdfNotPdf') }); return; }
+                  setStatus(idleStatus());
+                  setFile(next);
+                });
               }}
               accept=".pdf,application/pdf"
               label={t("pdf-advanced-tools.choose.a.pdf.for.header.and.footer.a944a3")} error={status.error} />
