@@ -118,6 +118,12 @@ export async function fileHasPdfHeader(file: Blob): Promise<boolean> {
   return hasPdfHeader(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
 }
 
+/** Whether a chosen .docx or .pptx starts like one (a zip archive): read on choose (ui14 PDF-F-206). */
+export async function fileHasZipHeader(file: Blob): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  return bytes.length === 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+}
+
 /** pdf.js accepts a header anywhere in the first kilobyte. A file with none there was never a PDF. */
 export function hasPdfHeader(bytes: Uint8Array): boolean {
   const last = Math.min(bytes.length, 1024) - 5;

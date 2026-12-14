@@ -1,4 +1,4 @@
-import { localizeError } from '../../services/i18n/errors.ts';
+import { fileHasZipHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -32,8 +32,17 @@ export const WordToPDF: React.FC = () => {
     }
 
     activeRun.current += 1;
-    setFile(selected);
-    setStatus(idleStatus());
+    const read = activeRun.current;
+    // A file that only has the right name is refused in the drop zone, before it looks ready (ui14 PDF-F-206).
+    void fileHasZipHeader(selected).catch(() => true).then((ok) => {
+      if (activeRun.current !== read) return;
+      if (!ok) {
+        setStatus({ ...idleStatus(), error: t("word-to-pdf.choose.a.docx.word.file.older.doc.334d2c") });
+        return;
+      }
+      setFile(selected);
+      setStatus(idleStatus());
+    });
   };
 
   const convert = async () => {

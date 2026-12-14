@@ -1,7 +1,7 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
-import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { fileHasPdfHeader, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { flattenPDF } from '../../services/pdfLazy';
@@ -30,14 +30,27 @@ export const FlattenPDF: React.FC = () => {
   const wide = useWide();
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
 
+  const intake = useRef(0);
   const handleFilesSelected = (files: File[]) => {
     if (files.length === 0 || !isPdfFile(files[0])) return;
-    setFile({ id: uuidv4(), file: files[0], name: files[0].name, size: files[0].size });
-    setShowPreview(false);
-    setStatus({ isProcessing: false, progress: 0, message: '' });
+    const selected = files[0];
+    const read = intake.current + 1;
+    intake.current = read;
+    // A file that is not a PDF is refused in the drop zone, before it looks ready (ui14 PDF-F-206).
+    void fileHasPdfHeader(selected).catch(() => true).then((ok) => {
+      if (intake.current !== read) return;
+      if (!ok) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t('error.pdfNotPdf') });
+        return;
+      }
+      setFile({ id: uuidv4(), file: selected, name: selected.name, size: selected.size });
+      setShowPreview(false);
+      setStatus({ isProcessing: false, progress: 0, message: '' });
+    });
   };
 
   const reset = () => {
+    intake.current += 1;
     setFile(null);
     setShowPreview(false);
     setStatus({ isProcessing: false, progress: 0, message: '' });
