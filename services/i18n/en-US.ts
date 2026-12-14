@@ -556,7 +556,7 @@ export default {
     "one": "{v0}, {count} tool",
     "other": "{v0}, {count} tools"
   },
-  "dashboard.no.tool.matches.that.918414": "No tool matches that",
+  "dashboard.no.tool.matches.that.918414": "No matching tools",
   "dashboard.clear.search.and.filter.747a23": "Clear search and filter",
   "delete-pages.removing.pages.ea3a94": "Removing pages...",
   "delete-pages.trimmed.pdf.ready.fb86b7": "Trimmed PDF ready.",

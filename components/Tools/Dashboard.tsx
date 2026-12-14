@@ -500,8 +500,9 @@ export const Dashboard: React.FC = () => {
             id="tool-search-status"
             role="status"
             aria-live="polite"
+            // With no match the empty state below says it; the count stays for screen readers only (ui14 PDF-F-002).
             className={cx(
-              searching
+              searching && filteredTools.length > 0
                 ? 'chef-wrap-words mt-2 px-1 text-[0.75rem] font-medium leading-[1.3333] text-[var(--text-secondary)]'
                 : 'sr-only',
             )}
