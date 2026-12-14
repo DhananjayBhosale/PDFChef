@@ -222,13 +222,14 @@
 }
 .tk-empty [data-file-upload] { min-height: 260px; display: flex; flex-direction: column; justify-content: center; }
 
+/* The UI sans, like the "5 PDFs" count line in Merge, not a third (italic serif) type style (PDF-F-116). */
 .tk-cap {
   display: block;
   margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 0.9375rem;
-  font-style: italic;
-  font-weight: 500;
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--text-secondary);
