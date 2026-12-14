@@ -815,7 +815,7 @@ export default {
   "metadata-pdf.undo.my.changes.9ed9fe": "Undo my changes",
   "metadata-pdf.empty.all.six.boxes.2d84a6": "Empty all six boxes",
   "metadata-pdf.this.empties.the.six.boxes.below.other.dba172": "This empties the six boxes below. Other hidden information — comments, attachments, anything you typed into a form — stays in the file. Clean Up PDF removes document details, comments and links; it does not erase form values.",
-  "metadata-pdf.leaving.a.box.empty.keeps.whatever.the.98e023": "Leaving a box empty keeps whatever the file already had. To wipe a value, use Empty all six boxes.",
+  "metadata-pdf.leaving.a.box.empty.keeps.whatever.the.98e023": "Empty boxes keep the file's old value.",
   "metadata-pdf.save.changes.dd0ae7": "Save changes",
   "ocrpdf.selected.pdf.has.no.pages.3882f9": "Selected PDF has no pages.",
   "ocrpdf.reading.page.of.71ef9b": "Reading page {v0} of {v1}…",
