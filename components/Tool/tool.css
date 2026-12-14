@@ -763,6 +763,10 @@
 .tk-row-inline .tk-word-toggle { min-width: 0; flex-shrink: 1; }
 /* A word that is a switch (Compress text mode): the same pill, wraps when long, icon shows on/off. */
 .tk-word-switch { white-space: normal; text-align: start; line-height: 1.2; max-width: 100%; padding-block: 4px; padding-inline-start: 6px; gap: 8px; }
+/* A pill that wraps keeps its full stop beside it inside the line, and its lower edge clear of the
+   button row under the sentence (ui14 PDF-F-089). */
+.tk-glue > .tk-word-switch, .tk-glue > .tk-word-toggle { max-width: calc(100% - 0.5em); }
+.tk-sentence:has(.tk-word-switch, .tk-word-toggle) { padding-bottom: 8px; }
 /* A real switch inside the pill: a track and a knob that moves to the end when on. */
 .tk-switch-track {
   position: relative;
