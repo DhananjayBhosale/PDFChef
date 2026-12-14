@@ -780,7 +780,7 @@ export default {
   "merge-pdf.add.more.pdfs.to.merge.1b5087": "Add more PDFs to merge",
   "merge-pdf.choose.pdfs.to.merge.4f5354": "Choose PDFs to merge",
   "merge-pdf.clear.all.29a390": "Clear all",
-  "merge-pdf.save.the.combined.pdf.b53124": "Save the combined PDF",
+  "merge-pdf.save.the.combined.pdf.b53124": "Merge PDFs",
   "merge-pdf.pdf.merge.order.a4787c": "PDF merge order",
   "merge-pdf.pages.unavailable.7909b1": "Pages unavailable",
   "merge-pdf..24a420": {
