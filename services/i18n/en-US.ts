@@ -2401,8 +2401,8 @@ export default {
     "other": "Merge these {files} into one PDF, in the order shown."
   },
   "sentence.merge.files": {
-    "one": "{count} file",
-    "other": "{count} files"
+    "one": "{count} PDF",
+    "other": "{count} PDFs"
   },
   "sentence.merge.locked": {
     "one": "Unlock or remove {name} to merge this {files}.",
