@@ -1549,8 +1549,9 @@ export const ExtractImagesPDF: React.FC = () => {
       actionLabel={images.length > 0 ? t("pdf-advanced-tools.download.all.images.c7daa4") : t("pdf-advanced-tools.scan.images.fc2418")}
       actionIcon={images.length > 0 ? undefined : null}
       onAction={images.length > 0 ? downloadAll : () => file && scanImages(file)}
-      // A file that is not a PDF cannot be scanned again: the main button waits for another file (ui14 PDF-F-303).
-      runDisabled={images.length === 0 && status.error === t('error.pdfNotPdf')}
+      // A file that is not a PDF cannot be scanned again, and a scan that found nothing has nothing to
+      // repeat: the main button waits for another file (ui14 PDF-F-303, PDF-F-299).
+      runDisabled={images.length === 0 && (foundNone || status.error === t('error.pdfNotPdf'))}
       onCancel={images.length === 0 ? () => {
         imageOperationIdRef.current = null;
         const doc = scanDocRef.current;
