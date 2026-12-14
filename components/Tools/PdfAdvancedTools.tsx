@@ -538,7 +538,7 @@ export const CropPDF: React.FC = () => {
   const valueText = (value: number) => `${formatNumber(value)}${ofPage}`;
   const allZero = Object.values(margins).every((value) => value === 0);
 
-  // Today's four fields; "% of page" is the unit inside each field (T-14), not a line under it.
+  // Today's four fields; "%" is the unit inside each field (T-14), not a line under it.
   const field = (edge: CropEdge) => (
     <label key={edge} className="tk-field">
       <span>{edgeLabel(edge)}</span>
@@ -578,6 +578,8 @@ export const CropPDF: React.FC = () => {
         field={(
           <label className="tk-field">
             <FieldLabel>{allLabel}</FieldLabel>
+            {/* The same unit inside the field as the four edges below it (PDF-F-289). */}
+            <span className="tk-unitfield" style={{ '--unit-len': ofPage.length } as React.CSSProperties}>
             <input
               type="number"
               min={0}
@@ -592,6 +594,8 @@ export const CropPDF: React.FC = () => {
               inputMode="decimal"
               className="chef-field tk-num disabled:cursor-not-allowed disabled:opacity-60"
             />
+            <span className="tk-unitfield-unit">{ofPage}</span>
+            </span>
           </label>
         )}
         onStep={(delta) => {

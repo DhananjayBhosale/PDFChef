@@ -939,7 +939,7 @@ export default {
   "pdf-advanced-tools.removes.hidden.info.and.comments.in.one.732679": "Removes hidden info and comments in one go.",
   "pdf-advanced-tools.trimming.the.edges.bf7d52": "Trimming the edges…",
   "pdf-advanced-tools.crop.pdf.dc4bdb": "Crop PDF",
-  "pdf-advanced-tools.of.page.42a4a1": "% of page",
+  "pdf-advanced-tools.of.page.42a4a1": "%",
   "pdf-advanced-tools.adding.header.and.footer.c9c262": "Adding header and footer…",
   "pdf-advanced-tools.header.footer.aaf783": "Header & Footer",
   "pdf-advanced-tools.header.text.a16987": "Header text",
