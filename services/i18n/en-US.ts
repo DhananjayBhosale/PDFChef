@@ -2391,7 +2391,7 @@ export default {
     "one": "the other page",
     "other": "the other {count} pages"
   },
-  "sentence.reorder.same": "Drag a page to move it.",
+  "sentence.reorder.same": "Drag a page, or use its arrows.",
   "sentence.reorder.changed": "Save the pages in the order shown.",
   "sentence.merge.order": {
     "one": "Merge this {files} into one PDF, in the order shown.",
