@@ -2369,3 +2369,8 @@
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-toolbar .chef-chip-strip > button { min-width: 0; font-size: min(0.875rem, 17.5px); }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-sign-pagebar .tabular { font-size: min(0.75rem, 15px); }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:has(.tk-sign-toolbar) .tk-actions[data-stacked] { flex-direction: column; }
+/* Merge's "Add PDFs": in the foot at every size but the largest, where it moves up beside the count
+   (ui14 PDF-F-113). */
+.tk-add-head { display: none; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-add-head { display: inline-flex; align-items: center; gap: 4px; }
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .tk-tool:has(.tk-add-head) .tk-add-btn { display: none; }

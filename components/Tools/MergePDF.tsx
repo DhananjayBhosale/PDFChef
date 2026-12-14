@@ -293,8 +293,10 @@ export const MergePDF: React.FC = () => {
   // With one file there is nothing to merge yet: "Add PDFs" becomes the filled main button and the
   // switched-off save goes (ui14 PDF-F-114).
   const needMore = files.length < 2;
-  const addPdfs = !status.isProcessing && (
-    <label className={`${needMore ? 'tk-primary' : 'tk-chip tk-add-btn'} chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]`}>
+  // At the largest text a second copy sits beside the count, where Clear all is, and the foot's chip
+  // goes, so the sheet stays near 40% of the screen (ui14 PDF-F-113; CSS shows one or the other).
+  const addPdfsControl = (look: string) => !status.isProcessing && (
+    <label className={`${look} chef-pressable cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--focus-ring)]`}>
       <Plus aria-hidden size={needMore ? 18 : 16} />{needMore ? <span>{t("merge-pdf.add.pdfs.e2f591")}</span> : t("merge-pdf.add.pdfs.e2f591")}<input
         type="file"
         accept=".pdf"
@@ -310,6 +312,7 @@ export const MergePDF: React.FC = () => {
       />
     </label>
   );
+  const addPdfs = addPdfsControl(needMore ? 'tk-primary' : 'tk-chip tk-add-btn');
 
   const progress = status.isProcessing ? (
     <ProgressLine
@@ -340,6 +343,7 @@ export const MergePDF: React.FC = () => {
           {t('format.pdfCount', { count: files.length })}
         </p>
         <div className="tk-listhead-actions">
+          {!needMore && addPdfsControl('tk-change tk-add-head')}
           <button
             type="button"
             onClick={clearFiles}
