@@ -919,7 +919,8 @@ export const HeaderFooterPDF: React.FC = () => {
   const clipTo = clipLength(true);
   // The slots show page 1 as it will print ("Page 1 of 3"), once the page count is known (T-13).
   const options: HeaderFooterOptions = { headerText, footerText, fontSize, includePageNumbers };
-  const printed = pageTotal ? headerFooterLines(options, 1, pageTotal) : { header: headerText.trim(), footer: footerText.trim() };
+  // A file whose pages could not be counted still shows page 1 of 1, not the raw "{n}" codes (ui14 PDF-F-294).
+  const printed = headerFooterLines(options, 1, Math.max(1, pageTotal));
   const headerLabel = t("pdf-advanced-tools.header.text.a16987");
   const footerLabel = t("pdf-advanced-tools.footer.text.0b0272");
   const sizeLabel = t("pdf-advanced-tools.font.size.6d784d");
