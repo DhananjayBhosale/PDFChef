@@ -1182,7 +1182,8 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
 .chef-result-row > .chef-result-from { grid-column: 2; grid-row: 1 / span 3; }
 .chef-result-row > .chef-result-detail { grid-column: 2; grid-row: 2; }
 .chef-result-row > .chef-result-lock { grid-column: 2; grid-row: 3; }
-.chef-result-row > .chef-result-actions { grid-column: 3; grid-row: 1 / span 3; display: flex; align-items: center; gap: 0.5rem; }
+/* 4 px between the 48 px action boxes, so the name gets the width back (ui14 PDF-F-165). */
+.chef-result-row > .chef-result-actions { grid-column: 3; grid-row: 1 / span 3; display: flex; align-items: center; gap: 0.25rem; }
 @container (max-width: 26rem) {
   .chef-result-download-word { display: none; }
   .chef-result-download { padding-inline: 0; }
