@@ -504,11 +504,11 @@ export default {
   "compare-pdf.pages.checked.7f0722": "Pages compared",
   "compare-pdf.wording.that.matches.83d290": "Wording that matches",
   "compare-pdf.match.9d6f0a": "{v0}%",
-  "compare-pdf.wording.matches.on.the.checked.pages.with.dcb9c6": "Wording matches on the checked pages with extractable text. Pictures, layout and fonts are not compared.",
+  "compare-pdf.wording.matches.on.the.checked.pages.with.dcb9c6": "Wording matches on the checked pages.",
   "compare-pdf.these.pages.need.visual.comparison.inspect.the.80af94": "These pages need visual comparison. Inspect the previews for differences in pictures, layout and wording.",
   "compare-pdf.the.wording.differs.on.page.pictures.layout.ae9fa8": {
-    "one": "The wording differs on page {v1}. Pictures, layout and fonts are not compared.",
-    "other": "The wording differs on pages {v1}. Pictures, layout and fonts are not compared."
+    "one": "The wording differs on page {v1}.",
+    "other": "The wording differs on pages {v1}."
   },
   "compare-pdf.only.the.first.50.common.pages.were.f8becd": " Only the first 50 common pages were checked.",
   "compare-pdf.text.could.not.be.compared.on.pages.09f2e2": " Text could not be compared on pages {v0}. These pages are excluded from the match percentage; inspect them visually.",
