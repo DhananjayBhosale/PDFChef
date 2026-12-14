@@ -1734,6 +1734,7 @@
 .tk-form .tk-field > label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
 .tk-form .tk-field > label .tk-optional { font-weight: 400; color: var(--text-tertiary); }
 .tk-form .chef-field { height: 48px; min-height: 48px; padding-inline: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-field); background: var(--surface-raised); font-size: 1rem; box-shadow: none; }
+.tk-form .chef-field::placeholder { font-weight: 400; }
 /* Document Info: a value longer than its box ends in "…" instead of stopping mid-letter (pass 4). */
 .tk-tool.tk-info .tk-form .chef-field { text-overflow: ellipsis; }
 .tk-pw { position: relative; }
