@@ -1285,6 +1285,9 @@ html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
    lines keep more words each (ui14 PDF-F-053). */
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-legal-page { padding-inline: 12px; }
 :root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-legal-page > article > * { padding-inline: 8px; }
+/* Settings rows stack at the largest text: the value then starts under its label instead of hanging
+   at the far edge (ui14 PDF-F-349). */
+:root:is([data-text-scale="larger"], [data-system-text-scale="large"]) .chef-settings-value { text-align: start; }
 
 /* The phone-browser welcome at the largest text: a smaller logo and title and tighter gaps, so the
    first button is on screen without scrolling (ui14 PDF-F-020). */

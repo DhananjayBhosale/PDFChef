@@ -228,7 +228,7 @@ export const SettingsPage: React.FC = () => {
             </Row>
             {monetization.freeResetDate && !monetization.access?.unlocked && (
               <Row label={t("settings-page.allowance.resets.e4b4bb")}>
-                <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+                <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
                   {formatDate(new Date(monetization.freeResetDate), { day: 'numeric', month: 'short', year: 'numeric' })}
                 </span>
               </Row>
@@ -336,7 +336,7 @@ export const SettingsPage: React.FC = () => {
             />
           )}
           <Row label={t("settings-page.storage.used.19fc4d")}>
-            <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+            <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
               {storage.status === 'loading'
                 ? t("settings-page.reading.874bfa")
                 : storage.status === 'error'
@@ -427,7 +427,7 @@ export const SettingsPage: React.FC = () => {
 
         <Group title={t("settings-page.about.4efca0")}>
           <Row label="PDF Chef">
-            <span className="type-footnote tabular text-end text-[var(--text-secondary)]">
+            <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
               {metadata.status === 'loading'
                 ? t("settings-page.reading.version.8693f6")
                 : metadata.status === 'error'
