@@ -676,7 +676,8 @@ export const CompressPDF: React.FC = () => {
       className="tk-btn chef-pressable"
     >
       <Eye aria-hidden size={18} />
-      <span className="sr-only">{t("compress-pdf.preview.74b76f").trim()}</span>
+      {/* The word beside the eye; a 360 px phone and the largest text keep the square icon button (ui14 PDF-F-095). */}
+      <span className="tk-preview-word">{t("compress-pdf.preview.74b76f").trim()}</span>
     </button>
   );
 
