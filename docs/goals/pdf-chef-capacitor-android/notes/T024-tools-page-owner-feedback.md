@@ -2,7 +2,7 @@
 
 ## Owner direction
 
-The owner is clearly unhappy with the current version's sizing and Tools page. The current surface is a migration checkpoint, not final UI. Use the live old Android application at `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools` as the read-only sizing/density reference. Keep one shared React implementation for Android, iOS, and web.
+The owner is clearly unhappy with the current version's sizing and Tools page. The current surface is a migration checkpoint, not final UI. Use the live old Android application at `~/AndroidStudioProjects/PDFTools` as the read-only sizing/density reference. Keep one shared React implementation for Android, iOS, and web.
 
 Visible decisions and frontend implementation remain exclusive to Claude Code Opus 5 High. Apply `apple-design`, `impeccable`, the brand skill, `PRODUCT.md`, `DESIGN.md`, `design-system/MASTER.md`, and `design-system/pages/home.md`. Apple design means response, familiarity, craft, restraint, reduced-motion safety, and platform adaptation, not decorative glass.
 

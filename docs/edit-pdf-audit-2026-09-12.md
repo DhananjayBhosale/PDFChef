@@ -20,11 +20,11 @@ The previous behavior remains: replacing text does not insert a line break. Long
 
 ## PDFs checked
 
-- **Notes editor.pdf:** mixed fonts and separately stored glyphs. Checked paragraph grouping, selection, caret placement, replacement and original-font export.
-- **ASUS Pad T3201M5A India Review Guide.pdf:** embedded Aptos fonts, short headings and longer body paragraphs. Checked selection, complete-run replacement and original-font export.
-- **CCLastStatement26-08-2026.pdf:** table columns and Roboto amounts. Checked selection borders, equal-length replacement, extension and Done while retaining table rules.
-- **627_684_tips_w8ben_2015_iosPaid.pdf:** a typeset document with different font styles. Checked ordinary editing and the existing missing-glyph fallback notice.
-- **Priti_Business_Cards_Back_A4.pdf:** image-only control. It correctly explains that original image text is not editable and keeps Add Text / Extract Text available.
+- **A notes PDF:** mixed fonts and separately stored glyphs. Checked paragraph grouping, selection, caret placement, replacement and original-font export.
+- **A product review guide PDF:** embedded Aptos fonts, short headings and longer body paragraphs. Checked selection, complete-run replacement and original-font export.
+- **A bank statement PDF:** table columns and Roboto amounts. Checked selection borders, equal-length replacement, extension and Done while retaining table rules.
+- **A typeset form PDF:** a typeset document with different font styles. Checked ordinary editing and the existing missing-glyph fallback notice.
+- **A scanned business-card sheet PDF:** image-only control. It correctly explains that original image text is not editable and keeps Add Text / Extract Text available.
 
 These files were opened locally in Codex's in-app browser. Synthetic fixtures cover the regressions; the private input PDFs are not test fixtures in the repository.
 

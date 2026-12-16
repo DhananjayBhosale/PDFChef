@@ -105,13 +105,13 @@ No existing source or verifier may change.
 Use the accepted temporary Temurin 21 path for this workspace if the durable path below is absent.
 
 ```sh
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests '*documents.DocumentLifecycleCoordinatorTest' --tests '*documents.OwnedDocumentWriterTest' --tests '*documents.AndroidDocumentExporterTest' --tests '*documents.AndroidDocumentSharerTest'
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests '*documents.DocumentLifecycleCoordinatorTest' --tests '*documents.OwnedDocumentWriterTest' --tests '*documents.AndroidDocumentExporterTest' --tests '*documents.AndroidDocumentSharerTest'
 node scripts/verify-android-document-delivery.mjs
 node scripts/verify-android-legacy-inspector.mjs
 node scripts/verify-android-legacy-theme-writer.mjs
 node scripts/verify-android-release-security.mjs
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
-ANDROID_SERIAL=<disposable-emulator> env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentDeliveryInstrumentedTest
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+ANDROID_SERIAL=<disposable-emulator> env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentDeliveryInstrumentedTest
 ```
 
 ## Stop conditions

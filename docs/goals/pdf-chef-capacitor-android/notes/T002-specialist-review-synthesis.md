@@ -30,7 +30,7 @@ Ten independent read-only architecture reviewers evaluated host structure, legac
 ## Host/Gradle Direction
 
 - Add `@capacitor/android` matching the existing Capacitor 8.5.0 versions.
-- New host lives under `/Users/dhananjaybhosale/Documents/PDFTools-main/android` only; the reference remains untouched.
+- New host lives under `android` only; the reference remains untouched.
 - Initial base module should stay simple. Retain `:smartforms` as the only dynamic feature after its dedicated slice.
 - Candidate policy: legacy namespace, minSdk 29, targetSdk 36, Java 17, backup disabled, bundled assets, protected release-signing provider names, and no release version assumption.
 - Debug builds require an application ID suffix and are never production-update evidence.

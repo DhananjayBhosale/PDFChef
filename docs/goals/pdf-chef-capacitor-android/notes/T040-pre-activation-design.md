@@ -133,9 +133,9 @@ node scripts/verify-android-legacy-theme-writer.mjs
 node scripts/verify-android-webview-security.mjs
 node scripts/verify-android-host-skeleton.mjs
 
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests '*documents.DocumentLifecycleCoordinatorTest' --tests '*documents.AndroidDocumentsPluginContractTest' --tests '*AndroidPluginCatalogueContractTest' --tests '*legacy.AndroidLegacyInspectorContractTest' --tests '*legacy.AndroidLegacySettingsWriterContractTest'
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests '*documents.DocumentLifecycleCoordinatorTest' --tests '*documents.AndroidDocumentsPluginContractTest' --tests '*AndroidPluginCatalogueContractTest' --tests '*legacy.AndroidLegacyInspectorContractTest' --tests '*legacy.AndroidLegacySettingsWriterContractTest'
 
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 
 node scripts/verify-android-release-security.mjs
 ```

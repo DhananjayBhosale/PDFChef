@@ -16,7 +16,7 @@ This is the smallest operation that proves Application ownership, process-wide s
 
 ## Authority and Evidence Boundary
 
-The Kotlin project at `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools` remains read-only. References below use paths relative to its `app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/` directory.
+The Kotlin project at `~/AndroidStudioProjects/PDFTools` remains read-only. References below use paths relative to its `app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/` directory.
 
 The accepted T012 contracts, T013 readers, T016 read client, and T021 runtime test remain authoritative and frozen. This design authorizes neither UI activation nor a broad T014 worker.
 
@@ -243,11 +243,11 @@ node scripts/generate-android-legacy-contract-fixtures.mjs --check
 node scripts/verify-android-legacy-inspector.mjs
 node scripts/verify-android-legacy-theme-writer.mjs
 node --test tests/platform/androidLegacyCompatibilityContracts.test.ts tests/platform/androidLegacyInspector.test.ts
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'
-env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'
+env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 node scripts/verify-android-host-skeleton.mjs
 cmp -s dist/index.html android/app/src/main/assets/public/index.html
-ANDROID_SERIAL=<disposable-emulator> env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.AndroidLegacySettingsWriterInstrumentedTest
+ANDROID_SERIAL=<disposable-emulator> env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.AndroidLegacySettingsWriterInstrumentedTest
 ```
 
 The receipt must also record exact source/test/APK hashes, debug application ID, dex presence, test counts, zero skips, and process-kill outcomes. Recompute and compare the frozen T012/T013/T016/T021 hashes.

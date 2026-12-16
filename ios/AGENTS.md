@@ -6,19 +6,19 @@ Checked on 2026-11-11 (sync and QA notes 2026-11-25) unless marked "not run".
 ## Project
 
 - Project: `ios/App/App.xcodeproj` (no workspace). Scheme `App`; target `App`, tests `AppTests`.
-- Bundle id `com.dhananjaytech.pdfchef`, team `8YNW6SHRQ8`, automatic signing, iOS 17.4 minimum.
+- Bundle id `com.dhananjaytech.pdfchef`, automatic signing (team in `project.pbxproj`), iOS 17.4 minimum.
 - Version lives in `project.pbxproj` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, App target Debug and Release). Info.plist reads them.
 - Native code: `ios/App/App/*.swift` (reader, document store/inbox, scanner, purchases, signature checks, review prompt, update check). Native strings: `Localizable.xcstrings`, `InfoPlist.xcstrings`.
 - StoreKit test config: `ios/App/App/PDFChef.storekit`.
 
 ## Simulator
 
-🍎 iOS uses **PDF Chef iOS** (iPhone 18 Pro, iOS 27.0, `7690E5C6-4704-4CF5-A3C8-57D4C6A40739`), created 2026-11-24 (iOS 27.1 rejects iPhone 18 Pro). Other threads: leave it alone. Claim it in `.team/ios/claims.md` before use. Don't use the plain "iPhone 18 Pro" (`A63BC785…`, other projects) or "Store capture v11/v12".
+🍎 iOS uses **PDF Chef iOS** (iPhone 18 Pro, iOS 27.0), created 2026-11-24 (iOS 27.1 rejects iPhone 18 Pro). Its UUID is in `ios/AGENTS.local.md` (local, not in Git). Other threads: leave it alone. Claim it in `.team/ios/claims.md` before use. Don't use the plain "iPhone 18 Pro" (other projects) or "Store capture v11/v12".
 
 ## Build, run, test (DerivedData under output/ios/)
 
 ```sh
-SIM=7690E5C6-4704-4CF5-A3C8-57D4C6A40739
+SIM=$(xcrun simctl list devices | awk -F'[()]' '/PDF Chef iOS \(/{print $2; exit}')   # or the UUID from ios/AGENTS.local.md
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath output/ios/DerivedData build
 xcrun simctl boot $SIM; xcrun simctl bootstatus $SIM -b
@@ -69,11 +69,11 @@ Then `npm run native:verify` confirms `ios/App/App/public` matches `dist/` (it c
 
 ## Signing and App Store Connect (not run; needs the user's yes)
 
-- Signing is automatic with team `8YNW6SHRQ8`, using the Apple ID signed in to Xcode. No certificates or keys live in the repo.
+- Signing is automatic with the team set in `project.pbxproj`, using the Apple ID signed in to Xcode. No certificates or keys live in the repo.
 - Archive (not run):
   `xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath output/ios/PDFChef.xcarchive -derivedDataPath output/ios/DerivedData-release archive`
 - Upload: Xcode Organizer > Distribute App > App Store Connect, or `xcodebuild -exportArchive` with an App Store Connect export options plist.
-- `asc` CLI (authenticated via `~/.asc/config.json`; never print or copy it). App id `6811619417`.
-  `asc status --app 6811619417` shows builds, TestFlight, review and App Store state (read-only, safe).
+- `asc` CLI: its configuration file and the App Store Connect app id are in `ios/AGENTS.local.md` (local, not in Git); never print or copy the configuration.
+  `asc status --app <app id>` shows builds, TestFlight, review and App Store state (read-only, safe).
 - `ITSAppUsesNonExemptEncryption` is false, so builds need no export-compliance answer.
 - Archiving, uploading, submitting for review and releasing each need the user's explicit yes in this thread.

@@ -117,7 +117,7 @@ Three long-running threads work in this checkout at the same time.
 
 Shared by all, so claim before editing: package.json, package-lock.json, capacitor.config.ts, scripts/verify-native-*, this AGENTS.md, dist/.
 
-Team folder: /Users/dhananjaybhosale/Documents/PDFTools-main/.team/ (an absolute path, so worktree threads can read it). Only the three team threads write to it. You write only in .team/<you>/. You may also add a new file to another thread's inbox/, add rows to board.md, and append to decisions.md. Never edit or delete another thread's files.
+Team folder: the `.team/` folder in the main checkout (git-ignored). From any worktree or subfolder, its absolute path is `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.team"`. Only the three team threads write to it. You write only in .team/<you>/. You may also add a new file to another thread's inbox/, add rows to board.md, and append to decisions.md. Never edit or delete another thread's files.
 
 Start of each turn (keep it quick):
 1. Read new files in .team/<you>/inbox/.

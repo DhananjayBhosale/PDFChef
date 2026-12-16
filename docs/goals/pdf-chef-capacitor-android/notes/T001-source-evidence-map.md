@@ -6,8 +6,8 @@ T001 completed as a read-only, ten-scout source-mapping task. No product files w
 
 ## Workspace Truth
 
-- `/Users/dhananjaybhosale/Documents/PDFTools-main` is a non-Git React 18 + TypeScript 5.8 + Vite 6 + Capacitor 8.5 workspace. It contains the shared web application and an iOS Capacitor host, but no Android host and no `@capacitor/android` dependency.
-- `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools` is a non-Git Kotlin Android project and remains read-only. It is the current authority for the live Android host, data formats, native tools, manifests, build behavior, and historical verification.
+- `<repo-root>` is a non-Git React 18 + TypeScript 5.8 + Vite 6 + Capacitor 8.5 workspace. It contains the shared web application and an iOS Capacitor host, but no Android host and no `@capacitor/android` dependency.
+- `~/AndroidStudioProjects/PDFTools` is a non-Git Kotlin Android project and remains read-only. It is the current authority for the live Android host, data formats, native tools, manifests, build behavior, and historical verification.
 - `capacitor.config.ts` and the Kotlin app Gradle file independently declare `com.dhananjaytech.pdfchef`. The Kotlin namespace is intentionally `com.dhananjaytech.zenpdf_allpdftoolsinoneplace`.
 - Checked Kotlin source values are versionCode 21, versionName 2.2.4, minSdk 29, targetSdk 36, and compile SDK 36.1. These do not prove the highest Play version.
 

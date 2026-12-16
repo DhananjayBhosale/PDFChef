@@ -28,11 +28,11 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
 - Scripted (CDP): `adb forward tcp:9223 localabstract:webview_devtools_remote_$(adb shell pidof com.dhananjaytech.pdfchef.debug)`
   then `curl http://127.0.0.1:9223/json`. `scripts/run-android-minified-qa-cdp.mjs` uses port 9223. Remove with `adb forward --remove tcp:9223`.
 - Release builds are not debuggable and can't be inspected.
-- Device UI tests: `chromium.connectOverCDP('http://127.0.0.1:9223')` after the forward above, real taps with `adb shell input tap` (CSS px × DPR 3 on the OnePlus 15). Playwright's `_android.webView()` stopped finding the WebView mid-session on 2026-11-15. Harness: `output/android/sync-2026-11-15/dev.mjs`.
+- Device UI tests: `chromium.connectOverCDP('http://127.0.0.1:9223')` after the forward above, real taps with `adb shell input tap` (CSS px × the phone's device pixel ratio). Playwright's `_android.webView()` stopped finding the WebView mid-session on 2026-11-15. Harness: `output/android/sync-2026-11-15/dev.mjs`.
 - Crop the status bar off phone screenshots (it shows the owner's notifications).
 
 ## Devices
-- Phone: OnePlus 15 (claim "device: OnePlus 15" in `.team/android/claims.md`). Never open the photo picker; use QA files.
+- Phone: the test phone and its claim name are in `android/AGENTS.local.md` (local, not in Git). Claim it in `.team/android/claims.md`. Never open the photo picker; use QA files.
 - Emulator: `PDFChef_API36` (mine: API 36, Pixel 7, 4 GB, WebView 133, the oldest WebView we test). Claim it first.
   `~/Library/Android/sdk/emulator/emulator -avd PDFChef_API36 -port 5556 -no-snapshot-save -no-audio -no-boot-anim -no-window`
   `PDFChef_LowMem2G_API36` is the 2 GB low-memory AVD. Other AVDs belong to other projects: never use or stop them.
@@ -46,20 +46,19 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
    (all pass 2026-11-11). Adding a native plugin: add it to the lists in plugin-catalogue and webview-security.
 4. `verify-android-release-security`, `-release-minification`, `-minified-qa` read from `android/app/build/outputs/…`:
    build those without the init script, or they won't find the files.
-5. Install the release candidate over the Play version on the OnePlus 15; smoke-test open, a tool, save, share.
+5. Install the release candidate over the Play version on the test phone; smoke-test open, a tool, save, share.
 
 ## Signing and Play release (needs the user's yes each time)
-- The upload key is `~/AndroidStudioProjects/PDFTools/Untitled.jks`, alias `key0` (owner CN=DJ, SHA-256 93:2A:D2:A7…).
-  Android Studio remembers its passwords; `~/.gradle/gradle.properties` has the four `ZENPDF_RELEASE_*` names empty.
+- Upload key file, alias, certificate owner and SHA-256, and where the passwords are kept: `android/AGENTS.local.md` (local, not in Git).
   Never print, copy or ask for the passwords. Play App Signing holds the app signing key. Never swap them.
 - Steps: bump `versionCode` (+1) and `versionName` in `app/build.gradle` → `npm run android:sync` (claim `dist/`) →
   Android Studio (launch `"/Applications/Android Studio.app/Contents/MacOS/studio" android` from a shell; `open -a` hung in
   JVM start on 2026-12-02) → Build › Generate Signed App Bundle or APK › Android App Bundle › Next (key filled) › Next ›
   `release` › Create. It writes `app/release/app-release.aab`: rename it `pdfchef-<versionName>-<versionCode>-signed.aab`.
-- Check: `keytool -printcert -jarfile <aab>` shows CN=DJ and the SHA-256 above; `jarsigner -verify`; the entry JS in
+- Check: `keytool -printcert -jarfile <aab>` shows the upload certificate owner and SHA-256 from the local file; `jarsigner -verify`; the entry JS in
   `base/assets/public/assets/` matches `dist/`. (`inspect-android-release-identity.mjs` reads APKs only.)
-- Play Console: app id 4974136906612500927 in developer 5697417361699542730 (`/u/2/`). Upload in Production ›
+- Play Console: app and developer IDs and the account slot are in `android/AGENTS.local.md` (local, not in Git). Upload in Production ›
   Create new release. Release notes: en-US, four short bullets. No fastlane/API upload is set up.
   "Create new release" stays disabled while the last production release is a staged rollout (its tooltip:
   "roll out any staged releases to 100%"). Rolling the old one to 100% is a store change: ask the owner first.
-- Play history and certificate fingerprints: `docs/goals/pdf-chef-capacitor-android/notes/T913-play-release-authority.md`.
+- Play history and certificate fingerprints: `android/AGENTS.local.md` (local, not in Git).

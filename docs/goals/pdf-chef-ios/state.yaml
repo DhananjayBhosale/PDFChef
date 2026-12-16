@@ -63,7 +63,7 @@ visual_board:
   local:
     status: live
     url: "http://127.0.0.1:41737/"
-    command: "node /Users/dhananjaybhosale/.codex/skills/goalbuddy/extend/local-goal-board/scripts/local-goal-board.mjs --goal docs/goals/pdf-chef-ios"
+    command: "node ~/.codex/skills/goalbuddy/extend/local-goal-board/scripts/local-goal-board.mjs --goal docs/goals/pdf-chef-ios"
   github_projects:
     status: not_requested
     url: null
@@ -989,9 +989,9 @@ tasks:
         cli_version: "2.1.251"
         permission_mode: acceptEdits
       required_context:
-        - "/Users/dhananjaybhosale/.agents/skills/apple-design/SKILL.md"
-        - "/Users/dhananjaybhosale/.agents/skills/impeccable/SKILL.md plus required product, critique, and audit references"
-        - "/Users/dhananjaybhosale/.codex/skills-src/ui-ux-pro-max-skill/.claude/skills/brand/SKILL.md"
+        - "~/.agents/skills/apple-design/SKILL.md"
+        - "~/.agents/skills/impeccable/SKILL.md plus required product, critique, and audit references"
+        - "~/.codex/skills-src/ui-ux-pro-max-skill/.claude/skills/brand/SKILL.md"
         - "Impeccable context loader consumed PRODUCT.md and DESIGN.md in full"
       reviewed_evidence:
         - "output/ios-t012/share-sheet.png"
@@ -1122,7 +1122,7 @@ tasks:
         - "dist/**"
         - "ios/App/App/public/**"
       source_reference:
-        path: "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/model/PdfTool.kt"
+        path: "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/model/PdfTool.kt"
         status: "read-only"
         identity_result: "25 of 25 shared tool subtitles match exactly."
         android_baseline_result: "All 5,267 substantive files from the 5,276-file baseline remain byte-identical; only nine .DS_Store Finder metadata files changed. No Android source or asset changed."
@@ -1270,7 +1270,7 @@ tasks:
       result: done
       summary: "Replaced the temporary indigo page mark with byte-identical exports from the exact production Android PDF Chef logo pack across visible web chrome, metadata, offline shell, PWA icon, iOS AppIcon, and light/dark launch artwork. Replaced the indigo application accent with the Android logo-red family while preserving restrained semantics and separate danger clay."
       brand:
-        canonical_source: "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/design-assets/pdf-chef-brand-exact"
+        canonical_source: "~/AndroidStudioProjects/PDFTools/design-assets/pdf-chef-brand-exact"
         logo_png_sha256: "2b3ba333c752bedee55e50c3da136a8d56633568558a0ab2ed886960ef051dec"
         logo_webp_sha256: "fd76962d65319f89ae2756223e7632553026103f618cf3786f34a3c3bca335a9"
         light_logo_anchor: "#E42121"
@@ -1452,9 +1452,9 @@ checks:
       path: "/tmp/pdf-chef-ios-current-20260830/Build/Products/Debug-iphonesimulator/App.app"
       executable_sha256: "e0d0a20c39704bccf401f2fd8e122a394c497132f8b04ab458a131be0ab7bd5c"
       debug_dylib_sha256: "6f783e254413da6b5f634384686349433a641aaddaf4e9209dc7769d0f18153a"
-      screenshot: "/Users/dhananjaybhosale/Documents/PDFTools-main/output/ios-current-final/home-current-final.png"
+      screenshot: "output/ios-current-final/home-current-final.png"
       screenshot_sha256: "d34b34e0aa5a989afc2090e67777f0ff9ae07aa92953337b63183777f5a20944"
-      protected_extract_screenshot: "/Users/dhananjaybhosale/Documents/PDFTools-main/output/ios-current-final/protected-extract-current.png"
+      protected_extract_screenshot: "output/ios-current-final/protected-extract-current.png"
       protected_extract_screenshot_sha256: "5b59665a6563db5e6020833ffa08ef0c594e7b11ebe20c08b1fe3d57a22d7be1"
     claude_ui_verdict: "ACCEPT — claude-opus-5, High, exact session 0bf4c2f4-885c-4904-9557-7363dc854681, SOURCE_CHANGED NO, REMAINING_VISUAL_GATES None."
     independent_delta_verdict: "PASS — all five filters use one balanced normal-phone row with accessibility preserved; no blocker."

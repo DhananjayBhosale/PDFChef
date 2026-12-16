@@ -11,7 +11,7 @@ T912 establishes the exact local identity boundary. It does **not** establish ge
 - Known predecessor artifacts reach `versionCode 21`; therefore the current candidate version is not eligible for an ordinary update.
 - The current production-package release APK is unsigned.
 - The only local production-package v21 artifact is signed by the Android debug certificate, not the known upload certificate.
-- The exact v20 release APK is signed by the known upload certificate `932ad2a73f09c3ccb40711e51e3808c22a0aaced1af3fd10f9a7222f357747ce`.
+- The exact v20 release APK is signed by the known upload certificate (fingerprint in `android/AGENTS.local.md` (local, not in Git)).
 - Highest active/internal Play versionCode: **UNKNOWN / NOT CHECKED**.
 - Play App Signing certificate SHA-256: **UNKNOWN / NOT CHECKED**.
 - No version metadata, APK, signing material, Play state, device, or Kotlin reference bytes were changed by this task.
@@ -24,7 +24,7 @@ T912 establishes the exact local identity boundary. It does **not** establish ge
 | Current release unsigned | `com.dhananjaytech.pdfchef` | 1 / 1.0 | No | Unsigned | `9e9b51453524d48f5817646b434b89e136ea36f6cfb082f1a9df23a3ae609913` | **INELIGIBLE**: unsigned and lower than known v20/v21. |
 | Legacy debug v21 | `com.dhananjaytech.pdfchef.debug` | 21 / 2.2.4-debug | Yes | Android debug `68d93880...e41a0c` | `a64cb59c8686d08fedb219cc3d83af7e66da4067faf16f4d76761e1cd8be23f1` | Exact controlled-debug predecessor only; not production/Play identity. |
 | Legacy benchmark v21 | `com.dhananjaytech.pdfchef` | 21 / 2.2.4 | No | Android debug `68d93880...e41a0c` | `f45d88c46cb672311c9bf02a70c8bd2879e6b3c35e37b6d70742cfc6cbb2d441` | **INELIGIBLE** over upload- or Play-signed production installs because its signer differs. |
-| Legacy production v20 | `com.dhananjaytech.pdfchef` | 20 / 2.2.3 | No | Known upload certificate `932ad2a7...7747ce` | `6438eb992c06970ae56fda23dc483e4c61d4bac6868641b5b7ee0e3c270b0d89` | Exact local upload-certificate identity. It does not reveal Google's Play App Signing identity. |
+| Legacy production v20 | `com.dhananjaytech.pdfchef` | 20 / 2.2.3 | No | Known upload certificate | `6438eb992c06970ae56fda23dc483e4c61d4bac6868641b5b7ee0e3c270b0d89` | Exact local upload-certificate identity. It does not reveal Google's Play App Signing identity. |
 
 Full machine-readable evidence: `output/t912-android-release-identity/local-artifacts.json`.
 

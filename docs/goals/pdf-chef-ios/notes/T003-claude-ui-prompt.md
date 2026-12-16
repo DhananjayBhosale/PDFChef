@@ -2,10 +2,10 @@ You are the exclusive UI owner for PDF Chef iOS. This session was launched by Co
 
 Before any design or product-file edit, complete these gates in this order:
 
-1. Read `/Users/dhananjaybhosale/.agents/skills/apple-design/SKILL.md` completely.
-2. Read `/Users/dhananjaybhosale/.agents/skills/impeccable/SKILL.md` completely, including every directly required instruction/reference for this task.
-3. Read `/Users/dhananjaybhosale/.codex/skills-src/ui-ux-pro-max-skill/.claude/skills/brand/SKILL.md` completely.
-4. Run Impeccable's required project-context loader exactly as its skill instructs, from `/Users/dhananjaybhosale/Documents/PDFTools-main`.
+1. Read `~/.agents/skills/apple-design/SKILL.md` completely.
+2. Read `~/.agents/skills/impeccable/SKILL.md` completely, including every directly required instruction/reference for this task.
+3. Read `~/.codex/skills-src/ui-ux-pro-max-skill/.claude/skills/brand/SKILL.md` completely.
+4. Run Impeccable's required project-context loader exactly as its skill instructs, from `<repo-root>`.
 5. Read `PRODUCT.md`, `DESIGN.md`, `design-system/MASTER.md`, applicable page overrides, `docs/goals/pdf-chef-ios/goal.md`, `docs/goals/pdf-chef-ios/state.yaml`, and the new Codex contracts under `services/platform/` and `services/domain/`.
 6. Record in your final response the exact skill paths read, the exact context-loader command/result, your Claude session ID if available, and confirmation that the active model is Opus with high effort. Do not claim a gate you did not perform.
 
@@ -52,7 +52,7 @@ Forbidden writes:
 - `runtime/**`, `scripts/**`, `tests/**`
 - `package.json`, `package-lock.json`, `capacitor.config.ts`, `vite.config.ts`, `tsconfig.json`, `public/sw.js`
 - All `ios/**`, `dist/**`, `docs/goals/**`, `PRODUCT.md`, `DESIGN.md`
-- `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/**`
+- `~/AndroidStudioProjects/PDFTools/**`
 
 Do not install dependencies, initialize Git, reset/clean files, or edit generated bundles. If a required integration would cross the write boundary, implement the complete UI against the stable contract and report the exact Codex change needed.
 

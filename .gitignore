@@ -46,3 +46,7 @@ corpus2/
 # Local scratch documents and App Store Connect CLI reports; never committed.
 tmp/
 .asc/
+
+# Machine- and account-specific notes for the Android and iOS threads; never committed.
+android/AGENTS.local.md
+ios/AGENTS.local.md

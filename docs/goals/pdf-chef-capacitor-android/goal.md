@@ -17,7 +17,7 @@ Create and open a local live GoalBuddy visual board, then autonomously complete 
 - Completion proof: every item in the source objective's COMPLETION section is proven by current artifacts, genuine update tests, performance comparisons, Claude UI acceptance, Codex engineering acceptance, and separate public signing-certificate verification
 - Likely misfire: producing a clean new Android shell that passes fresh-install tests but changes application identity, bypasses the shared React source, loses legacy history/settings/files, lacks native tool parity, performs poorly, or cannot upgrade the Play-installed application
 - Blind spots considered: Play version drift, upload-vs-Play signing identity, corrupt legacy indexes, directories and missing files, process death, nearly full storage, WebView memory behavior, Kotlin fallback/rollback, UI ownership, and absence of physical-device or Play evidence
-- Existing plan facts: the full objective at `/Users/dhananjaybhosale/.codex/attachments/600fff37-7686-4f93-9941-f6a8bcbeb320/goal-objective.md` is authoritative and must be preserved requirement-by-requirement
+- Existing plan facts: the full objective at `<owner-attachments>/goal-objective.md` is authoritative and must be preserved requirement-by-requirement
 
 ## Goal Kind
 
@@ -29,8 +29,8 @@ Validate the supplied migration plan against both current workspaces, choose the
 
 ## Non-Negotiable Constraints
 
-- The primary writable workspace is `/Users/dhananjaybhosale/Documents/PDFTools-main`.
-- `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools` is a read-only compatibility, migration, performance, signing, manifest, and rollback reference unless the user explicitly authorizes changes.
+- The primary writable workspace is `<repo-root>`.
+- `~/AndroidStudioProjects/PDFTools` is a read-only compatibility, migration, performance, signing, manifest, and rollback reference unless the user explicitly authorizes changes.
 - Both projects are shared non-Git workspaces. Do not initialize Git, create worktrees, reset, clean, stash, overwrite unrelated work, or cross repository boundaries with writes.
 - The production application ID remains exactly `com.dhananjaytech.pdfchef`; do not confuse it with Kotlin namespace `com.dhananjaytech.zenpdf_allpdftoolsinoneplace`.
 - Never print, store, copy, request in chat, or commit passwords, keystores, aliases, or private keys.
@@ -51,10 +51,10 @@ Do not stop after planning, discovery, architecture selection, a first Worker sl
 
 ## Canonical Sources
 
-- Full owner objective: `/Users/dhananjaybhosale/.codex/attachments/600fff37-7686-4f93-9941-f6a8bcbeb320/goal-objective.md`
+- Full owner objective: `<owner-attachments>/goal-objective.md`
 - Board truth: `docs/goals/pdf-chef-capacitor-android/state.yaml`
-- Primary workspace: `/Users/dhananjaybhosale/Documents/PDFTools-main`
-- Read-only Kotlin authority: `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools`
+- Primary workspace: `<repo-root>`
+- Read-only Kotlin authority: `~/AndroidStudioProjects/PDFTools`
 
 If this charter and `state.yaml` disagree, `state.yaml` wins for task status, active task, receipts, verification freshness, and completion truth. The full owner objective still wins for required scope and completion criteria.
 

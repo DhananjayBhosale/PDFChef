@@ -10,8 +10,7 @@ The two authoritative Google Play identity facts are now verified read-only for 
 - Package: `com.dhananjaytech.pdfchef`
 - Highest visible active/testing versionCode: **20**
 - Current production: **20 / 2.2.3**, full rollout
-- Play App Signing certificate SHA-256: `e650e9f6776dacd520241372687ca20e3eb6c319ad2ea608eeed946e2ee69d1e`
-- Upload certificate SHA-256: `932ad2a73f09c3ccb40711e51e3808c22a0aaced1af3fd10f9a7222f357747ce`
+- Play App Signing and upload certificate SHA-256: see `android/AGENTS.local.md` (local, not in Git)
 
 The certificates are separate and were separately labeled by Play Console. They must never be substituted for one another.
 
@@ -25,23 +24,11 @@ This task did not edit or apply a versionCode. It only freezes the authoritative
 
 ## Read-only evidence
 
-Google Chrome opened one task-owned tab directly to the PDF Chef release overview. The page itself confirmed the exact PDF Chef title and package context.
+Google Chrome opened one task tab on the PDF Chef release overview. The page confirmed the exact PDF Chef title and package.
 
-Visible latest releases:
+Production was **20 / 2.2.3**, available on Google Play at full rollout. The testing tracks were on lower versionCodes. The app-bundle list showed active versionCode 20 first, followed by lower inactive versions.
 
-| Track | Version | Status |
-|---|---:|---|
-| Production | 20 / 2.2.3 | Available on Google Play, full rollout |
-| Closed testing - Alpha | 10 | Available to testers, full rollout |
-| Internal testing | 8 | Available to internal testers, full rollout |
-
-The visible app-bundle list was ordered with active versionCode 20 first, followed by lower inactive versions 18, 17, 15, and 14.
-
-The App signing page showed:
-
-- `App signing key` — in use for 100% of the install base.
-- Digital Asset Links for `com.dhananjaytech.pdfchef` with SHA-256 `E6:50:E9:F6:77:6D:AC:D5:20:24:13:72:68:7C:A2:0E:3E:B6:C3:19:AD:2E:A6:08:EE:ED:94:6E:2E:E6:9D:1E`.
-- A distinct `Upload key certificate` SHA-256 `93:2A:D2:A7:3F:09:C3:CC:B4:07:11:E5:1E:38:08:C2:2A:0A:AC:ED:1A:F3:FD:10:F9:A7:22:2F:35:77:47:CE`.
+The App signing page showed an `App signing key` in use for 100% of the install base, with Digital Asset Links for `com.dhananjaytech.pdfchef`, and a distinct `Upload key certificate`. The track list and both fingerprints are in `android/AGENTS.local.md` (local, not in Git).
 
 Machine-readable evidence: `output/t913-play-release-authority/play-release-authority.json`.
 
@@ -51,7 +38,7 @@ Machine-readable evidence: `output/t913-play-release-authority/play-release-auth
 - No release, upload, track, rollout, key, certificate, or account state changed.
 - No credential, private key, password, alias, account identity, or unrelated app data was recorded.
 - One task tab was opened and closed.
-- The user's existing SpendSense Play tabs were not claimed, navigated, or changed.
+- No other browser tab was claimed, navigated, or changed.
 - No emulator, physical device, build, signing command, or Kotlin-reference mutation was used.
 
 ## Next safe action

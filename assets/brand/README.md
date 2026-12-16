@@ -3,7 +3,7 @@
 The original Android PDF Chef artwork is authoritative. Web and iOS consumers
 use exact raster exports from this asset pack and must not redraw the logo:
 
-`/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/design-assets/pdf-chef-brand-exact`
+`design-assets/pdf-chef-brand-exact` in the original Kotlin Android project (not in this repository)
 
 ## Canonical sources
 

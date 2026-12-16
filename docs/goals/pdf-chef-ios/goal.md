@@ -37,7 +37,7 @@ Continuously validate the supplied plan, map the current project, delegate every
 - Native iOS work stays under `ios/`; web and iOS adapters must remain suitable for a future Capacitor Android implementation.
 - Preserve fully offline operation and bundle application assets, OCR, PDF.js, workers, fonts, and WebAssembly without a remote application server URL.
 - Never upload files, filenames, history, or other private document metadata.
-- `/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools` is read-only reference material and must remain unchanged.
+- `~/AndroidStudioProjects/PDFTools` is read-only reference material and must remain unchanged.
 - The current project is non-Git. Do not initialize Git, reset, clean, overwrite unrelated files, or imply commit-level evidence.
 - Use file manifests and hashes to bind before/after evidence to this checkout.
 - Do not claim physical-device, App Store, or production verification unless actually performed.

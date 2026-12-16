@@ -2,7 +2,7 @@
 
 ## Decision
 
-Select Option B: create a new Capacitor Android host under `/Users/dhananjaybhosale/Documents/PDFTools-main/android`, carrying forward the minimum proven Kotlin compatibility/runtime layer. Reject Option A under current authority because it requires writes to the read-only Kotlin reference and has unresolved Compose/BridgeActivity, SplitCompat, manifest, and lifecycle ownership collisions. Reject a generated TypeScript-only Android shell as non-compatible.
+Select Option B: create a new Capacitor Android host under `android`, carrying forward the minimum proven Kotlin compatibility/runtime layer. Reject Option A under current authority because it requires writes to the read-only Kotlin reference and has unresolved Compose/BridgeActivity, SplitCompat, manifest, and lifecycle ownership collisions. Reject a generated TypeScript-only Android shell as non-compatible.
 
 ## Host Contract
 

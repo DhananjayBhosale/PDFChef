@@ -10,10 +10,7 @@ or physical device action is authorized by this note.
 - Application ID: `com.dhananjaytech.pdfchef`
 - Candidate metadata: versionCode `22`, versionName `2.2.4`
 - Play production: versionCode `20`; known local predecessor: versionCode `21`
-- Public Play App Signing SHA-256:
-  `e650e9f6776dacd520241372687ca20e3eb6c319ad2ea608eeed946e2ee69d1e`
-- Public upload certificate SHA-256:
-  `932ad2a73f09c3ccb40711e51e3808c22a0aaced1af3fd10f9a7222f357747ce`
+- Play App Signing and upload certificate SHA-256: see `android/AGENTS.local.md` (local, not in Git)
 - Current unsigned release AAB SHA-256:
   `333c7868ebe083931fb6b05aa2d0cb9e81b4440f7f96745981c08018d0623e93`
   (20,004,829 bytes)

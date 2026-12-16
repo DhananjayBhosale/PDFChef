@@ -22,9 +22,9 @@ goal:
       - "Corrupt indexes, missing files, process death, low storage, WebView memory, and fallback must be exercised."
       - "UI implementation and acceptance belong only to Claude Code Opus 5 High."
     existing_plan_facts:
-      - "Full objective: /Users/dhananjaybhosale/.codex/attachments/600fff37-7686-4f93-9941-f6a8bcbeb320/goal-objective.md"
-      - "Primary workspace: /Users/dhananjaybhosale/Documents/PDFTools-main"
-      - "Read-only Kotlin authority: /Users/dhananjaybhosale/AndroidStudioProjects/PDFTools"
+      - "Full objective: <owner-attachments>/goal-objective.md"
+      - "Primary workspace: <repo-root>"
+      - "Read-only Kotlin authority: ~/AndroidStudioProjects/PDFTools"
       - "Production application ID: com.dhananjaytech.pdfchef"
       - "Checked Kotlin source: versionCode 21, versionName 2.2.4, minSdk 29, targetSdk 36"
       - "UI ownership is exclusive to Claude Code Opus 5 High."
@@ -53,7 +53,7 @@ visual_board:
   local:
     status: live
     url: "http://goalbuddy.localhost:41738/pdf-chef-capacitor-android/"
-    command: "node /Users/dhananjaybhosale/.npm/_npx/536302aa7df3d5fc/node_modules/goalbuddy/plugins/goalbuddy/skills/goal-prep/surfaces/local-goal-board/scripts/local-goal-board.mjs --goal /Users/dhananjaybhosale/Documents/PDFTools-main/docs/goals/pdf-chef-capacitor-android --port 41738"
+    command: "node ~/.npm/_npx/<hash>/node_modules/goalbuddy/plugins/goalbuddy/skills/goal-prep/surfaces/local-goal-board/scripts/local-goal-board.mjs --goal docs/goals/pdf-chef-capacitor-android --port 41738"
   github_projects:
     status: not_requested
     url: null
@@ -70,9 +70,9 @@ tasks:
     reasoning_hint: high
     objective: "Map both current workspaces, validate the supplied plan facts, inventory verification paths and existing UI ownership artifacts, and produce evidence for the host-architecture decision without modifying implementation files."
     inputs:
-      - "/Users/dhananjaybhosale/Documents/PDFTools-main"
-      - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools"
-      - "/Users/dhananjaybhosale/.codex/attachments/600fff37-7686-4f93-9941-f6a8bcbeb320/goal-objective.md"
+      - "<repo-root>"
+      - "~/AndroidStudioProjects/PDFTools"
+      - "<owner-attachments>/goal-objective.md"
     constraints:
       - "Read-only except GoalBuddy control files and .planning/codebase documents owned by the PM."
       - "Do not run builds, tests, emulators, devices, signing checks, or Play Console operations during source mapping."
@@ -93,9 +93,9 @@ tasks:
         - "capacitor.config.ts"
         - "services/platform/contracts.ts"
         - "services/platform/capacitor/pdfChefDocuments.ts"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/build.gradle.kts"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/repository/ProcessedHistoryIndex.kt"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/settings/OfflineSettingsRepository.kt"
+        - "~/AndroidStudioProjects/PDFTools/app/build.gradle.kts"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/repository/ProcessedHistoryIndex.kt"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/data/settings/OfflineSettingsRepository.kt"
       spawned_tasks:
         - T002
 
@@ -130,8 +130,8 @@ tasks:
         - "notes/T001-source-evidence-map.md"
         - "notes/T002-specialist-review-synthesis.md"
         - "capacitor.config.ts"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/build.gradle.kts"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/AndroidManifest.xml"
+        - "~/AndroidStudioProjects/PDFTools/app/build.gradle.kts"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/AndroidManifest.xml"
 
   - id: T003
     type: pm
@@ -183,7 +183,7 @@ tasks:
       - "node scripts/verify-android-host-skeleton.mjs"
       - "android/gradlew -p android --no-daemon --version"
       - "android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
     stop_if:
       - "Any write is needed outside allowed_files or inside the Kotlin reference project."
@@ -343,10 +343,10 @@ tasks:
       - "node scripts/generate-android-legacy-contract-fixtures.mjs --check"
       - "node scripts/verify-android-legacy-inspector.mjs"
       - "node --test tests/platform/androidLegacyCompatibilityContracts.test.ts tests/platform/androidLegacyInspector.test.ts"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
       - "node scripts/verify-android-host-skeleton.mjs"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
     stop_if:
       - "Any legacy data write, copy, migration, cleanup, prune, or repair is required."
@@ -415,8 +415,8 @@ tasks:
       - "The debug app legacy paths must initially be absent."
     verify:
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.AndroidLegacyInspectorInstrumentedTest"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.AndroidLegacyInspectorInstrumentedTest"
     stop_if:
       - "Asset parity is still failing."
       - "Only a physical device or non-debug package is available."
@@ -463,9 +463,9 @@ tasks:
       - "npx cap copy android"
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
       - "recursive byte manifest comparison between dist and android/app/src/main/assets/public"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest"
       - "node scripts/verify-android-host-skeleton.mjs"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
     stop_if:
       - "Any React, TypeScript, CSS, image-source, package, native Java, Gradle, Kotlin-reference, signing, device, or Play change is required."
       - "Capacitor copy changes a path outside android/app/src/main/assets."
@@ -556,7 +556,7 @@ tasks:
       - "output/**"
     constraints:
       - "Claude Code Opus 5 High exclusively owns the visible decisions and implementation."
-      - "Treat /Users/dhananjaybhosale/AndroidStudioProjects/PDFTools as read-only."
+      - "Treat ~/AndroidStudioProjects/PDFTools as read-only."
       - "Use the active Android list metrics, not dead PopularToolCard or HomeToolGridCard sizes."
       - "Keep one shared React implementation; do not create an Android-only frontend."
       - "Apple-design means immediate feedback, clarity, restraint, reduced-motion safety, and platform adaptation, not decorative iOS glass."
@@ -564,7 +564,7 @@ tasks:
     verify:
       - "npm run lint"
       - "npm run test:catalog"
-      - "PDF_CHEF_ANDROID_PROJECT=/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools npm run test:catalog"
+      - "PDF_CHEF_ANDROID_PROJECT=$HOME/AndroidStudioProjects/PDFTools npm run test:catalog"
       - "Focused screenshots at 320x568, 393x852, desktop/tablet, dark theme, and 200 percent text"
       - "Keyboard, touch-target, reduced-motion, and no-horizontal-scroll review"
     stop_if:
@@ -614,8 +614,8 @@ tasks:
       - "node scripts/verify-android-legacy-inspector.mjs"
       - "node scripts/verify-android-legacy-theme-writer.mjs"
       - "node --test tests/platform/androidLegacyCompatibilityContracts.test.ts tests/platform/androidLegacyInspector.test.ts"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon --rerun-tasks :app:testDebugUnitTest --tests 'com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.*'"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest"
       - "node scripts/verify-android-host-skeleton.mjs"
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
       - "Unsigned release assemble and manifest/dex exclusion proof without signing values"
@@ -2467,8 +2467,8 @@ tasks:
     reasoning_hint: medium
     objective: "Retry the exact committed Gradle 8.14.3 wrapper without source changes and complete the blocked T010 compile, Android test, lint, assembly, static-host, packaged debug-identity, APK-hash, and bundled-index checks."
     allowed_files:
-      - "/Users/dhananjaybhosale/.gradle/wrapper/dists/**"
-      - "/Users/dhananjaybhosale/.gradle/caches/**"
+      - "~/.gradle/wrapper/dists/**"
+      - "~/.gradle/caches/**"
       - "android/.gradle/**"
       - "android/build/**"
       - "android/app/build/**"
@@ -2482,7 +2482,7 @@ tasks:
       - "android/gradlew -p android --no-daemon --version"
       - "android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
       - "node scripts/verify-android-host-skeleton.mjs"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
       - "shasum -a 256 android/app/build/outputs/apk/debug/app-debug.apk"
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
     stop_if:
@@ -2518,9 +2518,9 @@ tasks:
     reasoning_hint: medium
     objective: "Provision a pinned official macOS arm64 Eclipse Temurin JDK 21 in a dedicated user-local PDF Chef directory, verify its official SHA-256, then rerun the exact Gradle and artifact checks with process-local JAVA_HOME only."
     allowed_files:
-      - "/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/**"
-      - "/Users/dhananjaybhosale/.gradle/wrapper/dists/**"
-      - "/Users/dhananjaybhosale/.gradle/caches/**"
+      - "~/.local/share/pdf-chef/toolchains/temurin-21/**"
+      - "~/.gradle/wrapper/dists/**"
+      - "~/.gradle/caches/**"
       - "android/.gradle/**"
       - "android/build/**"
       - "android/app/build/**"
@@ -2530,7 +2530,7 @@ tasks:
       - "JAVA_HOME=<verified-jdk21-home> android/gradlew -p android --no-daemon --version"
       - "JAVA_HOME=<verified-jdk21-home> android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
       - "node scripts/verify-android-host-skeleton.mjs"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
       - "shasum -a 256 android/app/build/outputs/apk/debug/app-debug.apk"
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
     stop_if:
@@ -2577,12 +2577,12 @@ tasks:
       - "android/.gradle/**"
       - "android/build/**"
       - "android/app/build/**"
-      - "/Users/dhananjaybhosale/.gradle/caches/**"
+      - "~/.gradle/caches/**"
     verify:
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests com.dhananjaytech.zenpdf_allpdftoolsinoneplace.HostIdentityTest"
-      - "env JAVA_HOME=/Users/dhananjaybhosale/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:testDebugUnitTest --tests com.dhananjaytech.zenpdf_allpdftoolsinoneplace.HostIdentityTest"
+      - "env JAVA_HOME=$HOME/.local/share/pdf-chef/toolchains/temurin-21/Contents/Home android/gradlew -p android --no-daemon :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :app:testDebugUnitTest :app:lintDebug :app:assembleDebug"
       - "node scripts/verify-android-host-skeleton.mjs"
-      - "test \"$(/Users/dhananjaybhosale/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
+      - "test \"$(~/Library/Android/sdk/cmdline-tools/latest/bin/apkanalyzer manifest application-id android/app/build/outputs/apk/debug/app-debug.apk)\" = \"com.dhananjaytech.pdfchef.debug\""
       - "shasum -a 256 android/app/build/outputs/apk/debug/app-debug.apk"
       - "cmp -s dist/index.html android/app/src/main/assets/public/index.html"
     stop_if:
@@ -4106,7 +4106,7 @@ tasks:
     receipt:
       result: done
       decision: "ACCEPT: PDF Chef Play authority is exact and separately binds version, Play App Signing, and upload-certificate identity."
-      summary: "The authenticated PDF Chef Play Console showed production versionCode 20 at full rollout, lower testing tracks 10 and 8, Play App Signing SHA-256 e650e9f6...e69d1e, and upload certificate SHA-256 932ad2a7...7747ce. The Play-only next floor is 21; the migration candidate floor is 22 because the known local predecessor already uses 21."
+      summary: "The authenticated PDF Chef Play Console showed production versionCode 20 at full rollout, lower testing-track versionCodes, the Play App Signing certificate, and a separate upload certificate (fingerprints in android/AGENTS.local.md, local, not in Git). The Play-only next floor is 21; the migration candidate floor is 22 because the known local predecessor already uses 21."
       note: "docs/goals/pdf-chef-capacitor-android/notes/T913-play-release-authority.md"
       changed_files:
         - "output/t913-play-release-authority/play-release-authority.json"
@@ -4116,21 +4116,21 @@ tasks:
       commands:
         - cmd: "Google Chrome read-only PDF Chef Latest releases and bundles inspection"
           status: pass
-          detail: "Correct title/package confirmed; production 20, closed 10, internal 8; visible app bundles ordered from active 20 downward."
+          detail: "Correct title/package confirmed; production 20, testing tracks lower; visible app bundles ordered from active 20 downward."
         - cmd: "Google Chrome read-only Protected with Play -> App signing inspection"
           status: pass
-          detail: "App signing key and Digital Asset Links bound Play SHA-256 e650e9f6...e69d1e; separate Upload key certificate bound 932ad2a7...7747ce."
+          detail: "App signing key and Digital Asset Links bound the Play App Signing certificate; a separate Upload key certificate was shown."
         - cmd: "close task-owned Chrome tab; verify remaining agent tabs"
           status: pass
-          detail: "One task tab opened and closed; zero agent tabs remained; existing SpendSense tabs were untouched."
+          detail: "One task tab opened and closed; zero agent tabs remained; no other tabs were touched."
         - cmd: "node JSON boundary assertion over output/t913-play-release-authority/play-release-authority.json"
           status: pass
           detail: "T913_PLAY_AUTHORITY: PASS"
       play:
         highest_active_or_testing_version_code: 20
         production_version_name: "2.2.3"
-        play_app_signing_sha256: "e650e9f6776dacd520241372687ca20e3eb6c319ad2ea608eeed946e2ee69d1e"
-        upload_certificate_sha256: "932ad2a73f09c3ccb40711e51e3808c22a0aaced1af3fd10f9a7222f357747ce"
+        play_app_signing_sha256: "see android/AGENTS.local.md (local, not in Git)"
+        upload_certificate_sha256: "see android/AGENTS.local.md (local, not in Git)"
       version_boundary:
         play_minimum_strictly_higher: 21
         known_local_predecessor: 21
@@ -4676,7 +4676,7 @@ tasks:
       decision: "AUTHORIZED_LOCAL_MINIFIED_QA_RUNTIME"
       summary: "The resumed goal objective already authorizes scoped emulator verification and release-minification testing while explicitly withholding release credentials, signing, Play mutation, and physical-device use. Selected the smallest reversible next gate: an isolated non-debuggable R8 QA package signed only with the existing Android debug certificate on one disposable normal-phone emulator."
       authority:
-        source: "/Users/dhananjaybhosale/.codex/attachments/600fff37-7686-4f93-9941-f6a8bcbeb320/goal-objective.md"
+        source: "<owner-attachments>/goal-objective.md"
         allowed: "local debug-signed minified QA variant and disposable-emulator runtime checks"
         withheld: "release signing credentials, signed production artifact, Play upload/track/rollout, physical OnePlus"
       next_allowed_task: T921
@@ -5062,9 +5062,9 @@ tasks:
         - "services/platform/android/androidWorkspacePlatform.ts"
         - "services/platform/android/legacyCompatibilityContracts.ts"
         - "android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacyHistoryInspector.java"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedOutputSupport.kt"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedFileExport.kt"
-        - "/Users/dhananjaybhosale/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedFileSharing.kt"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedOutputSupport.kt"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedFileExport.kt"
+        - "~/AndroidStudioProjects/PDFTools/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/ui/app/ProcessedFileSharing.kt"
       decision: "Execute the two-file fail-closed repair first. Queue collection parity separately because it requires an explicit collection-aware shared contract and Claude-owned visible Recent behavior."
       next_allowed_task: T927
       full_outcome_complete: false
