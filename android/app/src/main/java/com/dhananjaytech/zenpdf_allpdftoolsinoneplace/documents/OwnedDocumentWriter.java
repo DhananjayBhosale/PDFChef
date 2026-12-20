@@ -1007,9 +1007,18 @@ final class OwnedDocumentWriter {
             String filename = marker.getFileName().toString();
             String sessionId = filename.substring(0, filename.length() - ".transient".length());
             requireRegular(marker, -1);
-            String ref = new String(readRecord(marker), java.nio.charset.StandardCharsets.US_ASCII);
-            if (!isSessionRef(sessionId) || !PendingImportRecord.isValidRef(ref)
-                    || !marker.equals(layout.transientMarker(sessionId))) throw unsafe();
+            String ref;
+            try {
+                ref = new String(readRecord(marker), java.nio.charset.StandardCharsets.US_ASCII);
+            } catch (IOException | RuntimeException unreadable) {
+                ref = null;
+            }
+            if (ref == null || !isSessionRef(sessionId) || !PendingImportRecord.isValidRef(ref)
+                    || !marker.equals(layout.transientMarker(sessionId))) {
+                // It cannot name a document, so it is moved aside rather than blocking every operation.
+                StorageQuarantine.moveAside(layout.root, marker);
+                continue;
+            }
             if (ref.equals(transientSessions.get(sessionId))) continue;
             completeTransientDelete(layout, sessionId, ref, marker);
         }
@@ -1032,16 +1041,13 @@ final class OwnedDocumentWriter {
         List<Path> markers = listBounded(layout.operations, ".payload-clear",
                 MAXIMUM_OWNED_DOCUMENTS);
         for (Path marker : markers) {
-            requireRegular(marker, 0);
-            String name = marker.getFileName().toString();
-            if (!name.startsWith("clear_") || !name.endsWith(".payload-clear")) {
-                throw corrupt();
+            requireRegular(marker, -1);
+            String ref = markerRef(marker, "clear_", ".payload-clear");
+            if (ref == null || !marker.equals(layout.payloadClearMarker(ref))
+                    || Files.size(marker) != 0) {
+                StorageQuarantine.moveAside(layout.root, marker);
+                continue;
             }
-            String payload = name.substring("clear_".length(),
-                    name.length() - ".payload-clear".length());
-            String ref = "d1_" + payload;
-            if (!PendingImportRecord.isValidRef(ref)
-                    || !marker.equals(layout.payloadClearMarker(ref))) throw corrupt();
             completePayloadClear(layout, ref, marker);
         }
     }
@@ -1079,18 +1085,24 @@ final class OwnedDocumentWriter {
         List<Path> markers = listBounded(layout.operations, ".delete",
                 MAXIMUM_OWNED_DOCUMENTS);
         for (Path marker : markers) {
-            requireRegular(marker, 0);
-            String name = marker.getFileName().toString();
-            if (!name.startsWith("delete_") || !name.endsWith(".delete")) throw corrupt();
-            String payload = name.substring("delete_".length(),
-                    name.length() - ".delete".length());
-            String ref = "d1_" + payload;
-            if (!PendingImportRecord.isValidRef(ref) || !marker.equals(layout.deleteMarker(ref))) {
-                throw corrupt();
+            requireRegular(marker, -1);
+            String ref = markerRef(marker, "delete_", ".delete");
+            if (ref == null || !marker.equals(layout.deleteMarker(ref)) || Files.size(marker) != 0) {
+                StorageQuarantine.moveAside(layout.root, marker);
+                continue;
             }
             recoverRestoringUndoForRef(layout, ref);
             completeDelete(layout, ref, marker);
         }
+    }
+
+    /** The document ref a marker's name carries, or null when no document can have it. */
+    private static String markerRef(Path marker, String prefix, String suffix) {
+        String name = marker.getFileName().toString();
+        if (!name.startsWith(prefix) || !name.endsWith(suffix)
+                || name.length() < prefix.length() + suffix.length()) return null;
+        String ref = "d1_" + name.substring(prefix.length(), name.length() - suffix.length());
+        return PendingImportRecord.isValidRef(ref) ? ref : null;
     }
 
     private void completeDelete(Layout layout, String ref, Path marker)

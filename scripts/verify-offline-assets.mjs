@@ -209,6 +209,11 @@ const expectedManifest = sorted(distFiles
   .map(relativeUrl));
 assert.deepEqual(manifest, expectedManifest, 'precache manifest must exactly cover dist except index.html and sw.js');
 if (manifest.includes('/index.html') || manifest.includes('/sw.js')) fail('precache includes an excluded service-worker control file');
+// Make Fillable's field detector and its 15 MB WebAssembly runtime are downloaded on request from
+// the website's /models/ (services/formFieldModelStore.ts): never built in, precached or packaged.
+const detectorFile = /\.onnx(\.gz)?$|ort-wasm[\w.-]*\.wasm/;
+if (distFiles.some((path) => detectorFile.test(path))) fail('the form-field detector or its runtime is in the build output');
+if (manifest.some((path) => detectorFile.test(path) || path.startsWith('/models/'))) fail('the form-field detector is in the precache');
 for (const name of DEPLOYMENT_CONTROL_FILES) {
   if (manifest.includes(`/${name}`)) fail(`precache includes deployment control file: ${name}`);
 }

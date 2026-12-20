@@ -4,4 +4,5 @@
     <string name="update_ready_message">Start PDF Chef opnieuw om het updaten te voltooien.</string>
     <string name="update_later">Later</string>
     <string name="update_restart">Opnieuw starten</string>
+    <string name="incoming_pdf_default_name">Document.pdf</string>
 </resources>

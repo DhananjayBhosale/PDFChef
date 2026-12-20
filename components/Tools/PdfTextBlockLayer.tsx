@@ -1,6 +1,7 @@
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { editFacesVersion, subscribeEditFaces } from '../../services/pdfEditFaces';
 import {
   blockStyledSegments,
   planBlockEdit,
@@ -22,7 +23,7 @@ import {
   type PdfFocusAnchor,
 } from '../../services/pdfEditingFocus';
 import { normalizeParagraphLineBreaks } from '../../services/pdfParagraphLayout';
-import { glyphInkColors, sampleGlyphInks } from '../../services/pdfGlyphInks';
+import { drawnGlyphColors, glyphInkColors, sampleGlyphInks } from '../../services/pdfGlyphInks';
 import { highlightPatches, measureTextHighlight, type TextHighlight } from '../../services/pdfTextHighlight';
 import {
   fitTextMetrics,
@@ -44,6 +45,7 @@ import {
  */
 
 export interface BlockEditState {
+  destination?: import('../../services/pdfLinkedFlow').FlowDestination;
   blockId: string;
   pageIndex: number;
   text: string;
@@ -78,6 +80,8 @@ export const hasParagraphRestyle = (edit: BlockEditState | undefined, ink: strin
 
 /** A settled layout from the same plan used by Save. Editing keeps its explicit newlines. */
 export interface BlockTextPreview {
+  fittedSize?: number;
+  linked?: { box: import('../../services/pdfLinkedFlow').LinkedFlow; pieces: BlockTextPreview['pieces']; ink: string };
   text: string;
   reflow: boolean;
   width: number;
@@ -85,6 +89,10 @@ export interface BlockTextPreview {
   pieces: Array<{
     text: string; x: number; y: number; width: number; lineIndex: number;
     fontSize: number; font: ResolvedFont;
+    /** Character spacing the original text was set with, in ems (see ParagraphFace.tracking). */
+    tracking?: number;
+    /** The original text's slant (see ParagraphFace.skew); its horizontal scale is in `width`. */
+    skew?: number;
     /** The piece split by colour, where it mixes colours or differs from the paragraph's. */
     spans?: Array<{ text: string; color?: string }>;
   }>;
@@ -156,7 +164,10 @@ export const useResolvedBlocks = (
   fonts: Map<string, PdfFontDescriptor>,
   edits: Record<string, BlockEditState>,
   coarsePointer: boolean,
-): ResolvedBlock[] => useMemo(() => {
+): ResolvedBlock[] => {
+  // A document font rebuilt for editing changes which face every run is drawn with.
+  const facesVersion = useSyncExternalStore(subscribeEditFaces, editFacesVersion, editFacesVersion);
+  return useMemo(() => {
   const minimumTarget = coarsePointer ? TOUCH_TARGET : POINTER_TARGET;
 
   return blocks.map((block, index) => {
@@ -234,7 +245,8 @@ export const useResolvedBlocks = (
 
     return { block, font, descriptor, fontsByKey, runFits, overlayAlign, hitPadding, area: block.width * block.height };
   });
-}, [blocks, coarsePointer, edits, fonts]);
+  }, [blocks, coarsePointer, edits, fonts, facesVersion]);
+};
 
 /**
  * Read an edited paragraph back out of the DOM as plain text.
@@ -316,7 +328,7 @@ const writeBlockContent = (
     });
   });
   // Chromium needs a final sentinel to place a caret on an intentional empty last line.
-  if (lines.length > 1 && lines[lines.length - 1].text === '') fragment.append(document.createTextNode('\n'));
+  if (lines.length > 1 && lines[lines.length - 1].runs.every(run => !run.text)) fragment.append(document.createTextNode('\n'));
   element.replaceChildren(fragment);
 };
 
@@ -419,7 +431,7 @@ const BlockEditor: React.FC<{
   const showPreview = !focused && Boolean(currentPreview);
   const hasOutgrownItsBox = isDirty && (text.split('\n').length > block.lines.length
     || (currentPreview?.height ?? 0) > block.height + 1);
-  const fontSizePx = (edit?.fontSize ?? block.fontSize) * displayScale;
+  const fontSizePx = (currentPreview?.fittedSize ?? edit?.fontSize ?? block.fontSize) * displayScale;
   const lineHeightPx = Math.max(fontSizePx, block.leading * displayScale);
   /**
    * Ratio that lifts this paragraph's *computed* font size to the 16px iOS insists on.
@@ -532,6 +544,17 @@ const BlockEditor: React.FC<{
     }
   }, [block, text, edit?.segments, hasEdit, inks, composing, onChange]);
 
+  // A document font rebuilt for editing usually arrives just after the paragraph was written.
+  // Switch the runs to it in place: replacing them would move the caret.
+  useLayoutEffect(() => {
+    const element = editableRef.current;
+    if (!element) return;
+    element.querySelectorAll<HTMLElement>('span[data-font]').forEach((span) => {
+      const family = (fontsByKey.get(span.dataset.font ?? '') ?? font).cssFamily;
+      if (family.startsWith('"PDF Chef Embedded') && span.style.fontFamily !== family) span.style.fontFamily = family;
+    });
+  }, [fontsByKey, font]);
+
   // PDF rows need not have a uniform pitch (a wrapped table cell is a common example).
   // Move the existing inline runs onto their real baselines without replacing text nodes or
   // taking selection/IME away from the browser. Font ascent also differs from the CSS line box.
@@ -592,6 +615,20 @@ const BlockEditor: React.FC<{
     outline.style.height = `${keepsOriginalRows ? block.height * displayScale
       : Number.parseFloat(style.height) / iosZoomGuard - hitPadding * displayScale * 2}px`;
   }, [isActive, text, showPreview, currentPreview, block.height, displayScale, iosZoomGuard, keepsOriginalRows, hitPadding]);
+
+  // A centred one-line heading grows both ways as it is typed, and a flush-right one grows
+  // leftwards, as the saved page will have them; the box would otherwise grow only to the right.
+  useLayoutEffect(() => {
+    const element = editableRef.current;
+    if (!element) return;
+    const anchored = isDirty && (overlayAlign === 'center' || overlayAlign === 'right')
+      && block.lines.length === 1 && block.direction !== 'rtl' && !text.includes('\n');
+    const base = Math.max(block.width, block.measure) * displayScale;
+    const width = anchored ? Number.parseFloat(getComputedStyle(element).width) / iosZoomGuard : base;
+    const shift = Math.min(0, overlayAlign === 'center' ? (base - width) / 2 : base - width);
+    element.style.left = `${shift}px`;
+    if (outlineRef.current) outlineRef.current.style.left = `${shift}px`;
+  }, [overlayAlign, block, text, displayScale, iosZoomGuard, isActive, showPreview, isDirty]);
 
   const handleInput = useCallback(() => {
     const element = editableRef.current;
@@ -791,7 +828,9 @@ const BlockEditor: React.FC<{
               x={piece.x + (block.direction === 'rtl' ? piece.width : 0)} y={piece.y} textLength={piece.width > 0 ? piece.width : undefined}
               lengthAdjust="spacingAndGlyphs" xmlSpace="preserve" fill={inkColor}
               fontFamily={piece.font.cssFamily} fontSize={piece.fontSize}
-              fontWeight={piece.font.cssWeight} fontStyle={piece.font.cssStyle}>
+              fontWeight={piece.font.cssWeight} fontStyle={piece.font.cssStyle}
+              letterSpacing={piece.tracking ? piece.tracking * piece.fontSize : undefined}
+              transform={piece.skew ? `translate(${piece.x} ${piece.y}) skewX(${-Math.atan(piece.skew) * 180 / Math.PI}) translate(${-piece.x} ${-piece.y})` : undefined}>
               {piece.spans
                 ? piece.spans.map((span, spanIndex) => <tspan key={spanIndex} fill={span.color}>{span.text}</tspan>)
                 : piece.text}
@@ -858,6 +897,7 @@ const toHex = (r: number, g: number, b: number) =>
   `#${[r, g, b].map((value) => Math.max(0, Math.min(255, value)).toString(16).padStart(2, '0')).join('')}`;
 
 export interface BlockColors {
+  usedPixels?: boolean;
   ink: string;
   paper: string;
   /** True when everything that is not ink is the same colour, so a plain fill reproduces it. */
@@ -989,14 +1029,18 @@ export const samplePageBlockColors = (
       }
     }
 
-    // PDF.js joins runs that share a font whatever their colour, so a red word inside a black
-    // sentence is only visible here. Rotated text keeps the paragraph's single colour.
+    // Keep the pixels for highlights and for text without a reliable glyph trace.
     const inks = Math.abs(block.angle) <= 0.02
       ? sampleGlyphInks(data, pageWidth, canvas.height, block, canvasScale, [paperR, paperG, paperB], glyphWidth)
       : null;
-    const glyphs = inks ? glyphInkColors(inks, [paperR, paperG, paperB]) : null;
+    let usedPixels = false;
+    const glyphs = inks ? drawnGlyphColors(block, () => {
+      usedPixels = true;
+      return glyphInkColors(inks, [paperR, paperG, paperB]);
+    }) : null;
     const highlight = inks ? measureTextHighlight(data, pageWidth, canvas.height, block, canvasScale, inks) : null;
     colors[block.id] = {
+      usedPixels: usedPixels || !glyphs,
       ink: glyphs?.dominant ?? (inkCount > 0
         ? toHex(Math.round(inkR / inkCount), Math.round(inkG / inkCount), Math.round(inkB / inkCount))
         : '#000000'),

@@ -47,7 +47,7 @@ try {
       } catch (error) { return { error: error.message }; }
     }, Array.from(input));
     if (samePage || otherPage) {
-      assert.match(result.error, /removing a shared form would change text outside the edited paragraph/);
+      assert.match(result.error, /drawn together with other text in the document, on this page or another, and removing it would change that text too/);
       // A rejected engine attempt leaves the original input available for the editor's visual fallback.
       const original = await textPages(input);
       assert.equal(original[0].match(/SHARED ORIGINAL/g).length, samePage ? 2 : 1);

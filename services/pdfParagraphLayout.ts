@@ -4,7 +4,7 @@ import type { PdfTextBlock } from './pdfTextBlocks';
 import { substituteForStandardFont } from './pdfFontResolution.ts';
 import { measureEmbeddedText, type EmbeddedPdfFontId } from './pdfEmbeddedFonts.ts';
 
-type StandardParagraphFace = { family: string; bold?: boolean; italic?: boolean; embeddedFontId?: EmbeddedPdfFontId };
+type StandardParagraphFace = { family: string; bold?: boolean; italic?: boolean; embeddedFontId?: EmbeddedPdfFontId; tracking?: number; hScale?: number };
 type ParagraphStandardFontKey = Exclude<keyof typeof StandardFonts, 'Symbol' | 'ZapfDingbats'>;
 
 /** The redraw preview and PDF writer must choose the same face, including its style. */
@@ -23,26 +23,44 @@ const exportText = (text: string) => normalizeParagraphLineBreaks(substituteForS
   .replace(/\n/g, ' ')
   .replace(/\t/g, '    ');
 
-const metricFaces = new Map<ParagraphStandardFontKey, StandardFontEmbedder>();
+const metricFaces = new Map<ParagraphStandardFontKey, { font: StandardFontEmbedder; widths: Map<string, number> }>();
 
 /**
- * Use the PDF writer's advances and kerning, independently of browser or embedded preview fonts.
+ * Use the PDF writer's actual advances, independently of browser or embedded preview fonts.
  * An unsupported character throws so the caller can report that it cannot export this text;
  * guessing an advance would produce a preview that cannot be reproduced in the PDF.
  */
 export const measureParagraphText = (text: string, face: StandardParagraphFace, fontSize: number): number => {
-  if (face.embeddedFontId) return measureEmbeddedText(text, face.embeddedFontId, fontSize);
+  // The PDF adds character spacing after every character drawn, spaces and the last one included.
+  const tracking = face.tracking ? face.tracking * fontSize * [...text.replace(/\t/g, '    ')].length : 0;
+  // Horizontal scaling (Tz) scales every advance, the character spacing included.
+  const scale = face.hScale ?? 1;
+  if (face.embeddedFontId) return (measureEmbeddedText(text, face.embeddedFontId, fontSize) + tracking) * scale;
   const key = paragraphStandardFontKey(face);
   let metricFace = metricFaces.get(key);
   if (!metricFace) {
     // pdf-lib exposes equivalent font-name enums from its API and core as distinct TS types.
-    metricFace = StandardFontEmbedder.for(StandardFonts[key] as unknown as Parameters<typeof StandardFontEmbedder.for>[0]);
+    const font = StandardFontEmbedder.for(StandardFonts[key] as unknown as Parameters<typeof StandardFontEmbedder.for>[0]);
+    metricFace = { font, widths: new Map() };
     metricFaces.set(key, metricFace);
   }
-  return metricFace.widthOfTextAtSize(exportText(text), fontSize);
+  // A PDF Tj draws the encoded characters without applying kerning pairs.
+  let width = 0;
+  for (const character of exportText(text)) {
+    let advance = metricFace.widths.get(character);
+    if (advance === undefined) {
+      advance = metricFace.font.widthOfTextAtSize(character, 1000);
+      metricFace.widths.set(character, advance);
+    }
+    width += advance * (fontSize / 1000);
+  }
+  return (width + tracking) * scale;
 };
 
 export interface ParagraphLayoutPiece {
+  /** A null stroke marks an explicitly fill-only part of a mixed-weight line. */
+  sourceStroke?: number | null;
+  strokeStyle?: import('./pdfTextBlocks').TextStroke;
   text: string;
   face: ParagraphFace;
   fontSize: number;

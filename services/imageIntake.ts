@@ -90,6 +90,28 @@ export const readImageDimensions = (bytes: Uint8Array): ImageDimensions | null =
   return null;
 };
 
+/** The same brands Android's own file check accepts (AndroidDocumentIngressPolicy). AVIF says `avif`. */
+const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1']);
+
+/** A HEIC/HEIF photo, the format many phones save camera photos in, read from its `ftyp` box. */
+export const isHeifFamily = (bytes: Uint8Array): boolean =>
+  bytes.length >= 12 && ascii(bytes, 4, 4) === 'ftyp' && HEIF_BRANDS.has(ascii(bytes, 8, 4));
+
+/**
+ * Turns a picture the web view cannot read into a JPEG of at most `maxPixels`. Android's WebView has
+ * no HEIC decoder, but Android itself does, so the Android app registers one. Rejects with an
+ * ImageOpenError when it can say why.
+ */
+export type NativeImageDecoder = (file: Blob, maxPixels: number) => Promise<Blob>;
+
+let nativeDecoder: NativeImageDecoder | null = null;
+
+export const setNativeImageDecoder = (decode: NativeImageDecoder | null) => {
+  nativeDecoder = decode;
+};
+
+export const nativeImageDecoder = (): NativeImageDecoder | null => nativeDecoder;
+
 /** Refuse before decoding only what no phone could decode. */
 export const problemBeforeDecode = (size: ImageDimensions | null): ImageProblem | null =>
   size && size.width * size.height > MAX_OPENABLE_IMAGE_PIXELS ? 'too-large' : null;

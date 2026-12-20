@@ -846,10 +846,14 @@ test('fresh Android save and share deliver all generated types through native st
 
 test('fresh Android Save keeps a generated PDF in Recent without exporting it', async () => {
   const { platform, calls, transientFlags } = outputHarness();
-  await platform.keepFresh!({ blob: new Blob(['output']), name: 'kept.pdf', mimeType: 'application/pdf' });
+  const kept = await platform.keepFresh!({ blob: new Blob(['output']), name: 'kept.pdf', mimeType: 'application/pdf' });
   assert.deepEqual(calls, ['begin', 'finish']);
   assert.deepEqual(transientFlags, [false]);
-  assert.equal((await platform.records.list()).length, 1);
+  const records = await platform.records.list();
+  assert.equal(records.length, 1);
+  // Review C-35: the kept copy comes back, so Rename on the result sheet renames that copy.
+  assert.ok(kept, 'keepFresh returns the kept record');
+  assert.equal(kept.document?.ref, records[0].document?.ref);
 });
 
 test('fresh Android delivery preserves native failures and cleans up incomplete writes and staging', async () => {

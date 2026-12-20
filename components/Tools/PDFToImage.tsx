@@ -891,7 +891,7 @@ export const PDFToImage: React.FC = () => {
       title={title}
       file={{ name: file.name, meta: <>{t('format.pageCount', { count: file.pageCount })} · {formatBytes(file.size)}</> }}
       // In the header on phones too, as Watermark (round 6, mobile-03).
-      change={<ChangeFile label={t('tool.chooseAnotherFile')} onClick={handleStartOver} />}
+      change={<ChangeFile label={t('tool.chooseAnotherFile')} onClick={handleStartOver} disabled={status.isProcessing} />}
       leading={wide ? leading : undefined}
       homeLabel={t("pdfto-image.back.to.tools.e42d59")}
       kind={embeddedMode ? 'grid' : 'preview'}

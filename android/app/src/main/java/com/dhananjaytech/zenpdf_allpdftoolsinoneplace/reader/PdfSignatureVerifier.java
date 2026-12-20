@@ -12,7 +12,11 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 
+import org.bouncycastle.asn1.cms.Attribute;
+import org.bouncycastle.asn1.cms.AttributeTable;
+import org.bouncycastle.asn1.cms.ContentInfo;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x500.RDN;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
@@ -25,6 +29,10 @@ import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.SignerInformationStore;
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.DigestCalculator;
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
+import org.bouncycastle.tsp.TimeStampToken;
+import org.bouncycastle.tsp.TimeStampTokenInfo;
 import org.bouncycastle.util.Store;
 
 import java.io.ByteArrayInputStream;
@@ -76,18 +84,40 @@ final class PdfSignatureVerifier {
             "9a3fd3176798e842ddcb12c262f11cfacca70a8b84c6ea6fda30842a95a94cd8";
     private static final BouncyCastleProvider BC = new BouncyCastleProvider();
 
+    /** What a signer certificate must allow for a "Trusted" result (C-3); iOS uses the same rule. */
+    static final String EKU_ANY = "2.5.29.37.0";
+    static final String EKU_EMAIL_PROTECTION = "1.3.6.1.5.5.7.3.4";
+    static final String EKU_DOCUMENT_SIGNING = "1.3.6.1.5.5.7.3.36";
+    static final String EKU_ADOBE_AUTHENTIC_DOCUMENTS = "1.2.840.113583.1.1.5";
+    static final String EKU_MICROSOFT_DOCUMENT_SIGNING = "1.3.6.1.4.1.311.10.3.12";
+    static final String EKU_TIME_STAMPING = "1.3.6.1.5.5.7.3.8";
+    private static final Set<String> DOCUMENT_SIGNING_USAGES = Set.of(EKU_ANY,
+            EKU_EMAIL_PROTECTION, EKU_DOCUMENT_SIGNING, EKU_ADOBE_AUTHENTIC_DOCUMENTS,
+            EKU_MICROSOFT_DOCUMENT_SIGNING);
+
+    /** What a certificate is being trusted for. */
+    enum Purpose { DOCUMENT_SIGNING, TIME_STAMPING }
+
     private final Context context;
     private final Clock clock;
     private final TrustEvaluator trustEvaluator;
+    private final TrustEvaluator timestampTrustEvaluator;
 
     PdfSignatureVerifier(Context context) {
-        this(context, Clock.systemUTC(), androidTrustEvaluator(context));
+        this(context, Clock.systemUTC(), androidTrustEvaluator(context, Purpose.DOCUMENT_SIGNING));
     }
 
     PdfSignatureVerifier(Context context, Clock clock, TrustEvaluator trustEvaluator) {
+        this(context, clock, trustEvaluator,
+                androidTrustEvaluator(context, Purpose.TIME_STAMPING));
+    }
+
+    PdfSignatureVerifier(Context context, Clock clock, TrustEvaluator trustEvaluator,
+            TrustEvaluator timestampTrustEvaluator) {
         this.context = context.getApplicationContext();
         this.clock = clock;
         this.trustEvaluator = trustEvaluator;
+        this.timestampTrustEvaluator = timestampTrustEvaluator;
     }
 
     PdfSignatureReport verify(Path snapshot) {
@@ -115,7 +145,8 @@ final class PdfSignatureVerifier {
             } catch (InvalidPasswordException encrypted) {
                 return PdfSignatureReport.encrypted();
             }
-        } catch (Exception malformed) {
+        } catch (Exception | OutOfMemoryError malformed) {
+            // A PDF too large for this device's memory is reported, not a crash.
             return PdfSignatureReport.malformed();
         }
     }
@@ -179,19 +210,25 @@ final class PdfSignatureVerifier {
             // A certificate that has not signed these bytes says nothing about their signer.
             if (!documentBinding || !cmsValid) return invalid(subFilter, now);
 
-            ArrayList<X509Certificate> chainMaterial = new ArrayList<>();
-            for (X509CertificateHolder candidate : certificates.getMatches(null)) {
-                if (chainMaterial.size() >= 16) return invalid(subFilter, now);
-                chainMaterial.add(new JcaX509CertificateConverter()
-                        .setProvider(BC).getCertificate(candidate));
-            }
-            PdfSignatureReport.Trust trust = trustEvaluator.evaluate(certificate, chainMaterial, now);
-            PdfSignatureReport.CertificateValidity validity = validity(certificate, now);
-            PdfSignatureReport.TimestampLtv timestamp = timestampStatus(signer, ltvMaterial);
+            List<X509Certificate> chainMaterial = certificates(certificates);
+            if (chainMaterial == null) return invalid(subFilter, now);
+            // A validated RFC 3161 timestamp fixes when the signature existed, so the signer's
+            // certificate is judged at that time (eSign certificates expire soon after signing).
+            // Without one, everything is judged as of now. The signer's own signing date is a
+            // claim, never a time base.
+            Timestamp timestamp = timestamp(signer, timestampTrustEvaluator, now);
+            Instant judgedAt = timestamp.time != null ? timestamp.time : now;
+            PdfSignatureReport.Trust trust = trustEvaluator.evaluate(certificate, chainMaterial, judgedAt);
+            PdfSignatureReport.CertificateValidity validity = validity(certificate, judgedAt);
+            PdfSignatureReport.TimestampLtv timestampStatus = timestamp.status == null
+                    ? (ltvMaterial ? PdfSignatureReport.TimestampLtv.PRESENT_NOT_VERIFIED
+                            : PdfSignatureReport.TimestampLtv.ABSENT)
+                    : timestamp.status;
             return new PdfSignatureReport.Signature(commonName(certificate), subFilter,
                     PdfSignatureReport.Integrity.VALID, coverage, trust, validity,
-                    PdfSignatureReport.Revocation.OFFLINE_NOT_CHECKED, timestamp, now,
-                    certificate.getNotAfter().toInstant(), usesWeakAlgorithm(signer, subFilter));
+                    PdfSignatureReport.Revocation.OFFLINE_NOT_CHECKED, timestampStatus, now,
+                    certificate.getNotAfter().toInstant(), usesWeakAlgorithm(signer, subFilter),
+                    timestamp.time);
         } catch (Exception invalid) {
             return invalid(subFilter, now);
         }
@@ -360,13 +397,82 @@ final class PdfSignatureVerifier {
         }
     }
 
-    private static PdfSignatureReport.TimestampLtv timestampStatus(SignerInformation signer,
-            boolean ltvMaterial) {
-        boolean timestamp = signer.getUnsignedAttributes() != null
-                && signer.getUnsignedAttributes().get(
-                PKCSObjectIdentifiers.id_aa_signatureTimeStampToken) != null;
-        if (timestamp || ltvMaterial) return PdfSignatureReport.TimestampLtv.PRESENT_NOT_VERIFIED;
-        return PdfSignatureReport.TimestampLtv.ABSENT;
+    /** A signature's RFC 3161 timestamp: its status (null when absent) and, when valid, its time. */
+    static final class Timestamp {
+        static final Timestamp ABSENT = new Timestamp(null, null);
+        final PdfSignatureReport.TimestampLtv status;
+        final Instant time;
+
+        private Timestamp(PdfSignatureReport.TimestampLtv status, Instant time) {
+            this.status = status;
+            this.time = time;
+        }
+
+        private static Timestamp of(PdfSignatureReport.TimestampLtv status) {
+            return new Timestamp(status, null);
+        }
+    }
+
+    /**
+     * Validates the signature's RFC 3161 timestamp token: exactly one token, its message imprint
+     * is the hash of this signature value, its CMS signature verifies with the TSA certificate
+     * (which BouncyCastle requires to be valid at the token time and to carry the critical
+     * timeStamping usage), the time is not in the future, and the TSA chains to a trusted anchor
+     * at that time. A token whose TSA is not trusted is reported as present but not validated.
+     */
+    static Timestamp timestamp(SignerInformation signer, TrustEvaluator tsaTrust, Instant now) {
+        AttributeTable unsigned = signer.getUnsignedAttributes();
+        if (unsigned == null) return Timestamp.ABSENT;
+        org.bouncycastle.asn1.ASN1EncodableVector tokens =
+                unsigned.getAll(PKCSObjectIdentifiers.id_aa_signatureTimeStampToken);
+        if (tokens.size() == 0) return Timestamp.ABSENT;
+        try {
+            if (tokens.size() != 1) return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            Attribute attribute = Attribute.getInstance(tokens.get(0));
+            if (attribute.getAttrValues().size() != 1) {
+                return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            }
+            TimeStampToken token = new TimeStampToken(
+                    ContentInfo.getInstance(attribute.getAttrValues().getObjectAt(0)));
+            TimeStampTokenInfo info = token.getTimeStampInfo();
+            DigestCalculator imprint = new JcaDigestCalculatorProviderBuilder().setProvider(BC)
+                    .build().get(new AlgorithmIdentifier(info.getMessageImprintAlgOID()));
+            try (OutputStream output = imprint.getOutputStream()) {
+                output.write(signer.getSignature());
+            }
+            if (!MessageDigest.isEqual(imprint.getDigest(), info.getMessageImprintDigest())) {
+                return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            }
+            Store<X509CertificateHolder> store = token.getCertificates();
+            Collection<X509CertificateHolder> matches = store.getMatches(token.getSID());
+            if (matches.size() != 1) return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            X509Certificate authority = new JcaX509CertificateConverter().setProvider(BC)
+                    .getCertificate(matches.iterator().next());
+            token.validate(new JcaSimpleSignerInfoVerifierBuilder().setProvider(BC).build(authority));
+            Instant time = info.getGenTime().toInstant();
+            if (time.isAfter(now)) return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            List<X509Certificate> chain = certificates(store);
+            if (chain == null) return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+            PdfSignatureReport.Trust trust = tsaTrust.evaluate(authority, chain, time);
+            if (trust != PdfSignatureReport.Trust.TRUSTED
+                    && trust != PdfSignatureReport.Trust.TRUSTED_CCA_INDIA_2022) {
+                return Timestamp.of(PdfSignatureReport.TimestampLtv.PRESENT_NOT_VERIFIED);
+            }
+            return new Timestamp(PdfSignatureReport.TimestampLtv.VALID, time);
+        } catch (Exception | OutOfMemoryError invalid) {
+            return Timestamp.of(PdfSignatureReport.TimestampLtv.INVALID);
+        }
+    }
+
+    /** Up to 16 certificates from a CMS store, or null when it holds more. */
+    private static List<X509Certificate> certificates(Store<X509CertificateHolder> store)
+            throws GeneralSecurityException {
+        ArrayList<X509Certificate> result = new ArrayList<>();
+        for (X509CertificateHolder candidate : store.getMatches(null)) {
+            if (result.size() >= 16) return null;
+            result.add(new JcaX509CertificateConverter().setProvider(BC).getCertificate(candidate));
+        }
+        return result;
     }
 
     private static boolean usesWeakAlgorithm(SignerInformation signer, String subFilter) {
@@ -374,9 +480,9 @@ final class PdfSignatureVerifier {
         return PKCS7_SHA1.equals(subFilter) || "1.3.14.3.2.26".equals(digestOid);
     }
 
-    private static TrustEvaluator androidTrustEvaluator(Context context) {
+    private static TrustEvaluator androidTrustEvaluator(Context context, Purpose purpose) {
         List<X509Certificate> bundledAnchors = loadBundledAnchors(context);
-        return (leaf, chain, now) -> evaluateTrust(leaf, chain, now, bundledAnchors, true);
+        return (leaf, chain, at) -> evaluateTrust(leaf, chain, at, bundledAnchors, true, purpose);
     }
 
     private static List<X509Certificate> loadBundledAnchors(Context context) {
@@ -405,14 +511,28 @@ final class PdfSignatureVerifier {
     static PdfSignatureReport.Trust evaluateTrust(X509Certificate leaf,
             List<X509Certificate> chain, Instant now,
             Collection<X509Certificate> bundledAnchors, boolean includeSystemAnchors) {
+        return evaluateTrust(leaf, chain, now, bundledAnchors, includeSystemAnchors,
+                Purpose.DOCUMENT_SIGNING);
+    }
+
+    static PdfSignatureReport.Trust evaluateTrust(X509Certificate leaf,
+            List<X509Certificate> chain, Instant now,
+            Collection<X509Certificate> bundledAnchors, boolean includeSystemAnchors,
+            Purpose purpose) {
         try {
+            // A certificate issued for something else (a website's TLS certificate, say) chains
+            // to the same roots but says nothing about who signed a document.
+            if (!allowedFor(leaf, purpose)) return PdfSignatureReport.Trust.UNTRUSTED;
             Set<TrustAnchor> anchors = new HashSet<>();
             if (includeSystemAnchors) {
                 KeyStore store = KeyStore.getInstance("AndroidCAStore");
                 store.load(null);
                 Enumeration<String> aliases = store.aliases();
                 while (aliases.hasMoreElements()) {
-                    java.security.cert.Certificate candidate = store.getCertificate(aliases.nextElement());
+                    String alias = aliases.nextElement();
+                    // A user-added CA (often a work proxy's) must not make a signature "Trusted".
+                    if (!isSystemAnchorAlias(alias)) continue;
+                    java.security.cert.Certificate candidate = store.getCertificate(alias);
                     if (candidate instanceof X509Certificate) {
                         anchors.add(new TrustAnchor((X509Certificate) candidate, null));
                     }
@@ -432,6 +552,34 @@ final class PdfSignatureVerifier {
         } catch (Exception failure) {
             return PdfSignatureReport.Trust.INDETERMINATE;
         }
+    }
+
+    /** AndroidCAStore names the preinstalled roots "system:…" and user-added ones "user:…". */
+    static boolean isSystemAnchorAlias(String alias) {
+        return alias != null && alias.startsWith("system:");
+    }
+
+    /**
+     * The certificate's own usage limits. Key usage, when present, must allow digitalSignature
+     * or nonRepudiation; extended key usage, when present, must name document signing, email
+     * protection or any usage (C-3, same rule as iOS). A timestamp authority must name
+     * timeStamping.
+     */
+    static boolean allowedFor(X509Certificate certificate, Purpose purpose)
+            throws java.security.cert.CertificateParsingException {
+        List<String> extended = certificate.getExtendedKeyUsage();
+        if (purpose == Purpose.TIME_STAMPING) {
+            return extended != null && extended.contains(EKU_TIME_STAMPING);
+        }
+        boolean[] usage = certificate.getKeyUsage();
+        if (usage != null && !(usage.length > 0 && usage[0]) && !(usage.length > 1 && usage[1])) {
+            return false;
+        }
+        if (extended == null) return true;
+        for (String oid : extended) {
+            if (DOCUMENT_SIGNING_USAGES.contains(oid)) return true;
+        }
+        return false;
     }
 
     private static PKIXCertPathBuilderResult buildPath(X509Certificate leaf,
@@ -483,7 +631,7 @@ final class PdfSignatureVerifier {
                 PdfSignatureReport.Trust.INDETERMINATE,
                 PdfSignatureReport.CertificateValidity.INDETERMINATE,
                 PdfSignatureReport.Revocation.INDETERMINATE,
-                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false);
+                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false, null);
     }
 
     private static PdfSignatureReport.Signature unsupported(String subFilter,
@@ -493,7 +641,7 @@ final class PdfSignatureVerifier {
                 PdfSignatureReport.Trust.INDETERMINATE,
                 PdfSignatureReport.CertificateValidity.INDETERMINATE,
                 PdfSignatureReport.Revocation.INDETERMINATE,
-                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false);
+                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false, null);
     }
 
     private static PdfSignatureReport.Signature indeterminate(String subFilter, Instant now) {
@@ -503,7 +651,7 @@ final class PdfSignatureVerifier {
                 PdfSignatureReport.Trust.INDETERMINATE,
                 PdfSignatureReport.CertificateValidity.INDETERMINATE,
                 PdfSignatureReport.Revocation.INDETERMINATE,
-                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false);
+                PdfSignatureReport.TimestampLtv.INDETERMINATE, now, null, false, null);
     }
 
     private static final class RangeProcessable implements CMSProcessable {

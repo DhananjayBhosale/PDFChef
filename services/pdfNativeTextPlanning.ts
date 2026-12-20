@@ -6,9 +6,14 @@ export interface PdfTextObjectSnapshot {
   bounds: PdfSpaceRect;
   characters: PdfTextCharacterSnapshot[];
   appearance?: NativePdfTextAppearance;
-  /** Engine-local font identity and upright baseline, used to match fragmented source runs. */
+  /** Engine-local font identity and baseline origin, used to match fragmented source runs. */
   fontId?: number;
   baseline?: [number, number];
+  /**
+   * Quarter turns of the text's writing direction, counter-clockwise from upright: 1 for text that
+   * runs up the page, as a landscape table stored on a page turned with /Rotate 90 does.
+   */
+  turn?: 0 | 1 | 2 | 3;
   /** RGBA fill, so a word split across two colours is never merged into one of them. */
   fillColor?: [number, number, number, number];
 }
@@ -68,12 +73,15 @@ export type NativePdfTextTargetResolution =
 
 export interface PlannedNativePdfTextEdit extends NativePdfTextTarget {
   replacementText: string;
+  /** The edge the rewritten object keeps in place (see BlockRunEdit.anchor). */
+  anchor?: 'center' | 'right';
 }
 
 export interface PlannedPdfTextObjectChange {
   objectIndex: number;
   originalText: string;
   replacementText: string;
+  anchor?: 'center' | 'right';
 }
 
 /**
@@ -235,7 +243,8 @@ const expandDeletionGroups = (
 /**
  * PDF.js can join separately positioned words or glyphs into one source item. Keep a fitting
  * edit in those original objects instead of changing its font just because the engines disagree
- * about where an item ends. This path requires an exact, unambiguous upright run in one font.
+ * about where an item ends. This path requires an exact, unambiguous run in one font, upright or
+ * turned by a quarter.
  */
 const expandFragmentedRunEdit = (
   objects: PdfTextObjectSnapshot[],
@@ -245,21 +254,34 @@ const expandFragmentedRunEdit = (
   if (!source || source.start !== 0 || source.end !== source.text.length
     || source.text !== edit.sourceText || !source.pdfRect.every(Number.isFinite)) return null;
   const rect = normalizedRect(source.pdfRect);
-  const fragments = objects.filter((object) => {
-    if (!object.text.trim() || !object.baseline || object.fontId === undefined) return false;
-    // PDF.js reports the advance box from the baseline upwards. Commas and other low ink can
-    // sit entirely below it, so use the actual baseline to identify the row, not glyph centres.
-    if (Math.abs(object.baseline[1] - rect[1]) > 0.5) return false;
-    const ink = object.characters.filter((character) => !character.generated && character.text.trim());
-    return ink.length > 0 && ink.every(({ bounds }) => {
-      const cx = (bounds[0] + bounds[2]) / 2;
-      return cx >= rect[0] && cx <= rect[2];
-    });
-  }).sort((a, b) => a.baseline![0] - b.baseline![0]);
-  if (fragments.length < 2 || fragments.some((object) => (
-    object.fontId !== fragments[0].fontId
-    || Math.abs(object.baseline![1] - fragments[0].baseline![1]) > 0.15
+  const corners = [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]]];
+  // Measured along the writing direction and across it, so a run turned a quarter is matched the
+  // same way as an upright one. Upright, "along" is x and "across" is y.
+  const fragmentsFor = (turn: 0 | 1 | 2 | 3) => {
+    const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
+    const along = (x: number, y: number) => x * dx + y * dy;
+    const across = (x: number, y: number) => y * dx - x * dy;
+    const from = Math.min(...corners.map(([x, y]) => along(x, y)));
+    const to = Math.max(...corners.map(([x, y]) => along(x, y)));
+    const baseline = Math.min(...corners.map(([x, y]) => across(x, y)));
+    return objects.filter((object) => {
+      if (!object.text.trim() || !object.baseline || object.fontId === undefined || (object.turn ?? 0) !== turn) return false;
+      // PDF.js reports the advance box from the baseline upwards. Commas and other low ink can
+      // sit entirely below it, so use the actual baseline to identify the row, not glyph centres.
+      if (Math.abs(across(...object.baseline) - baseline) > 0.5) return false;
+      const ink = object.characters.filter((character) => !character.generated && character.text.trim());
+      return ink.length > 0 && ink.every(({ bounds }) => {
+        const centre = along((bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2);
+        return centre >= from && centre <= to;
+      });
+    }).map((object) => ({ object, along: along(...object.baseline!), across: across(...object.baseline!) }))
+      .sort((a, b) => a.along - b.along);
+  };
+  const placed = ([0, 1, 2, 3] as const).map(fragmentsFor).find((candidates) => candidates.length >= 2);
+  if (!placed || placed.some((fragment) => (
+    fragment.object.fontId !== placed[0].object.fontId || Math.abs(fragment.across - placed[0].across) > 0.15
   ))) return null;
+  const fragments = placed.map((fragment) => fragment.object);
 
   let offset = 0;
   const spans: Array<{ object: PdfTextObjectSnapshot; start: number; end: number }> = [];
@@ -308,6 +330,18 @@ const expandFragmentedRunEdit = (
   });
 };
 
+/**
+ * Text a direct rewrite must never touch. `FPDFText_SetText` maps each character to one glyph
+ * through the font's cmap with no shaping, and the only check after it is a text read-back, which
+ * passes even when every glyph is .notdef: Thai written in place showed as boxes yet extracted as
+ * typed (round 03 #1). Any script that needs shaping, reordering or mark positioning goes to the
+ * redraw (which has its own drawsSimply guard) or is refused: combining marks, Hebrew, Arabic,
+ * Syriac, Thaana, N'Ko, every Indic block, Sinhala, Thai, Lao, Tibetan, Myanmar, Khmer, Mongolian.
+ */
+const DIRECT_EDIT_UNSAFE = /[\p{M}\u0590-\u08FF\u0900-\u0DFF\u0E00-\u0FFF\u1000-\u109F\u1780-\u18AF\u1A00-\u1AFF\u1B00-\u1CFF\uA800-\uABFF\uFB1D-\uFDFF\uFE70-\uFEFF]/u;
+
+export const directEditUnsafe = (text: string): boolean => DIRECT_EDIT_UNSAFE.test(text);
+
 /** Build one replacement string per text object and reject overlapping edits. */
 export const planNativePdfTextEdits = (
   objects: PdfTextObjectSnapshot[],
@@ -327,12 +361,18 @@ export const planNativePdfTextEdits = (
   if (unsupported && 'reason' in unsupported.resolution) {
     return { supported: false, reason: unsupported.resolution.reason };
   }
+  const unshaped = resolved.find(({ edit, resolution }) => directEditUnsafe(edit.replacementText)
+    || (resolution.supported && directEditUnsafe(resolution.target.objectText)));
+  if (unshaped) {
+    return { supported: false, reason: 'This script needs shaping, so it cannot be rewritten in place.' };
+  }
 
   const byObject = new Map<number, Array<{
     start: number;
     end: number;
     replacementText: string;
     objectText: string;
+    anchor?: 'center' | 'right';
   }>>();
 
   resolved.forEach(({ edit, resolution }) => {
@@ -343,6 +383,7 @@ export const planNativePdfTextEdits = (
       end: resolution.target.end,
       replacementText: edit.replacementText,
       objectText: resolution.target.objectText,
+      ...(edit.anchor ? { anchor: edit.anchor } : {}),
     });
     byObject.set(resolution.target.objectIndex, list);
   });
@@ -366,8 +407,115 @@ export const planNativePdfTextEdits = (
       previousStart = edit.start;
     }
 
-    changes.push({ objectIndex, originalText, replacementText });
+    const anchor = objectEdits.find((edit) => edit.anchor)?.anchor;
+    changes.push({ objectIndex, originalText, replacementText, ...(anchor ? { anchor } : {}) });
   }
 
   return { supported: true, changes };
+};
+
+export interface NativePdfTextClearance {
+  pageIndex: number;
+  pdfRect: PdfSpaceRect;
+  /** Exact original runs can recover a wider native text box when PDF.js underreports its width. */
+  sourceTexts?: string[];
+  /** Horizontal ink allowance for this exact text object only. The area itself stays fixed. */
+  overhang?: { text: string; points: number };
+}
+
+/**
+ * The areas a redrawn paragraph's original text is cleared from: one per stretch of a line, each as
+ * wide as that stretch's own runs. Within a line the area keeps the paragraph's allowances, which
+ * carry an ascender, a descender or an italic overhang that pokes past a run's reported box.
+ *
+ * One box for the whole paragraph took whatever else lay inside it. A right-aligned Marathi
+ * heading whose first line is short shares that line with another paragraph (", लोणेरे," set in a
+ * second font), and that paragraph's words were erased along with the edited one's. `keepOut` is
+ * the other paragraphs' text on the page: a line is split around any of it that sits between its
+ * runs (a superscript "rd" set apart from "23 January"), and no area reaches into it.
+ */
+export const paragraphClearances = (
+  edit: {
+    pageIndex: number;
+    script?: 'devanagari';
+    runDeletions: Array<{ sourceText: string; sourcePdfRect: PdfSpaceRect }>;
+    keepOut?: PdfSpaceRect[];
+    /** Quarter turns of the paragraph's writing direction in page space (see PdfTextRun.sourceTurn). */
+    turn?: 0 | 1 | 2 | 3;
+  },
+  verifySource = false,
+): NativePdfTextClearance[] => {
+  if (edit.turn) {
+    // Worked out in the text's own frame, where it runs left to right, then turned back: a line's
+    // descenders hang across the writing direction, whichever way the page holds it.
+    const [dx, dy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][edit.turn];
+    const turnRect = (rect: PdfSpaceRect, map: (x: number, y: number) => [number, number]): PdfSpaceRect => {
+      const points = [map(rect[0], rect[1]), map(rect[2], rect[1]), map(rect[0], rect[3]), map(rect[2], rect[3])];
+      return [Math.min(...points.map(([x]) => x)), Math.min(...points.map(([, y]) => y)), Math.max(...points.map(([x]) => x)), Math.max(...points.map(([, y]) => y))];
+    };
+    const toFrame = (rect: PdfSpaceRect) => turnRect(rect, (x, y) => [x * dx + y * dy, y * dx - x * dy]);
+    const toPage = (rect: PdfSpaceRect) => turnRect(rect, (u, v) => [u * dx - v * dy, u * dy + v * dx]);
+    return paragraphClearances({
+      ...edit,
+      turn: 0,
+      runDeletions: edit.runDeletions.map((run) => ({ ...run, sourcePdfRect: toFrame(run.sourcePdfRect) })),
+      keepOut: edit.keepOut?.map(toFrame),
+    }, verifySource).map(({ pageIndex, pdfRect, sourceTexts }) => ({ pageIndex, pdfRect: toPage(pdfRect), sourceTexts }));
+  }
+  const box = ([x0, y0, x1, y1]: PdfSpaceRect) => ({ left: Math.min(x0, x1), right: Math.max(x0, x1), bottom: Math.min(y0, y1), top: Math.max(y0, y1) });
+  const runs = edit.runDeletions.map((run) => ({ sourceText: run.sourceText, ...box(run.sourcePdfRect) }));
+  if (runs.length === 0) return [];
+  const devanagari = edit.script === 'devanagari';
+  // A run's rectangle is measured from its baseline upwards, so every descender in the paragraph
+  // hangs below it. Without room for them a line ending in "g" or "y" reads as reaching outside
+  // the paragraph and is left in the file. One third of a line is the usual depth of a descender
+  // and stays well clear of the next paragraph's ink.
+  const lineHeight = Math.max(...runs.map((run) => run.top - run.bottom));
+  const descender = Math.max(1, lineHeight * (devanagari ? 0.5 : 0.34));
+  const above = devanagari ? Math.max(1, lineHeight * 0.15) : 0;
+  const paragraphLeft = Math.min(...runs.map((run) => run.left)) - (devanagari ? 1 : 0);
+  const paragraphRight = Math.max(...runs.map((run) => run.right)) + (devanagari ? 1 : 0);
+  const overhang = devanagari ? 1 : Math.min(1.5, Math.max(0.4, lineHeight * 0.06));
+  type Box = ReturnType<typeof box>;
+  // Two boxes share a line when they overlap by half the shorter one's height.
+  const sameLine = (a: Box, b: Box) => (
+    Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom) >= 0.5 * Math.min(a.top - a.bottom, b.top - b.bottom)
+  );
+  const rows: Array<typeof runs> = [];
+  for (const run of [...runs].sort((a, b) => b.top - a.top)) {
+    const row = rows.find((candidate) => candidate.some((other) => sameLine(other, run)));
+    if (row) row.push(run);
+    else rows.push([run]);
+  }
+  const keepOut = (edit.keepOut ?? []).map(box)
+    .filter((keep) => keep.right > paragraphLeft && keep.left < paragraphRight && keep.right - keep.left > 0.01);
+  return rows.flatMap((row) => {
+    const beside = keepOut.filter((keep) => row.some((run) => sameLine(run, keep)));
+    const ordered = [...row].sort((a, b) => a.left - b.left);
+    const stretches: Array<typeof runs> = [];
+    for (const run of ordered) {
+      const current = stretches.at(-1);
+      const end = current ? Math.max(...current.map((other) => other.right)) : -Infinity;
+      if (current && !beside.some((keep) => (keep.left + keep.right) / 2 > end && (keep.left + keep.right) / 2 < run.left + 0.5)) current.push(run);
+      else stretches.push([run]);
+    }
+    return stretches.map((stretch) => {
+      const left = Math.min(...stretch.map((run) => run.left));
+      const right = Math.max(...stretch.map((run) => run.right));
+      const limitLeft = Math.max(paragraphLeft, left - overhang, ...beside.filter((keep) => keep.right <= left + 0.5).map((keep) => keep.right));
+      const limitRight = Math.min(paragraphRight, right + overhang, ...beside.filter((keep) => keep.left >= right - 0.5).map((keep) => keep.left));
+      return {
+        pageIndex: edit.pageIndex,
+        pdfRect: [
+          Math.min(left, limitLeft),
+          Math.min(...stretch.map((run) => run.bottom)) - descender,
+          Math.max(right, limitRight),
+          Math.max(...stretch.map((run) => run.top)) + above,
+        ] as PdfSpaceRect,
+        sourceTexts: devanagari || verifySource ? stretch.map((run) => run.sourceText) : undefined,
+        overhang: !devanagari && !verifySource && runs.length === 1
+          ? { text: runs[0].sourceText, points: overhang } : undefined,
+      };
+    });
+  });
 };

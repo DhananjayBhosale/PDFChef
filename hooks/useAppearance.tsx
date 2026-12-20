@@ -1,4 +1,5 @@
 import { t } from '../services/i18n/core.ts';
+import { readStored } from '../services/safeStorage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style as StatusBarStyle } from '@capacitor/status-bar';
@@ -53,7 +54,7 @@ const isTextScale = (value: unknown): value is TextScale =>
 
 const readTheme = (): ThemePreference => {
   if (typeof window === 'undefined') return 'system';
-  const saved = window.localStorage.getItem(THEME_KEY);
+  const saved = readStored(THEME_KEY);
   return isTheme(saved) ? saved : 'system';
 };
 
@@ -339,7 +340,7 @@ const browserStorage: AppearanceStorage = {
 
 const readTextScale = (): TextScale => {
   if (typeof window === 'undefined') return 'default';
-  const saved = window.localStorage.getItem(TEXT_SCALE_KEY);
+  const saved = readStored(TEXT_SCALE_KEY);
   return isTextScale(saved) ? saved : 'default';
 };
 

@@ -4,4 +4,5 @@
     <string name="update_ready_message">PDF Chef를 다시 시작하여 업데이트를 완료하세요.</string>
     <string name="update_later">나중에</string>
     <string name="update_restart">다시 시작</string>
+    <string name="incoming_pdf_default_name">문서.pdf</string>
 </resources>

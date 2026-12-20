@@ -6,6 +6,7 @@
   "exclude": [
     "/assets/*",
     "/vendor/*",
+    "/models/*",
     "/tool-icons/*",
     "/webview-update/*",
     "/site.webmanifest",

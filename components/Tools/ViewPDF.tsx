@@ -41,30 +41,9 @@ import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { useMonetization } from '../../hooks/useMonetization';
 import { isConfirmEnter } from '../UI/keys';
 import { pageCanvasContext } from '../../services/pageCanvas';
+import { READER_TOOL_PATHS } from '../../services/readerToolPaths';
 
-const VIEWER_TOOL_PATHS = [
-  '/compress',
-  '/merge',
-  '/split',
-  '/edit',
-  '/make-fillable',
-  '/sign',
-  '/watermark',
-  '/protect',
-  '/unlock',
-  '/delete-pages',
-  '/page-numbers',
-  '/reorder',
-  '/rotate',
-  '/flatten',
-  '/extract',
-  '/pdf-to-jpg',
-  '/pdf-to-word',
-  '/ocr',
-  '/metadata',
-  '/repair',
-  '/compare',
-] as const;
+const VIEWER_TOOL_PATHS = READER_TOOL_PATHS;
 
 const viewerTools = VIEWER_TOOL_PATHS
   .map((path) => tools.find((tool) => tool.path === path))

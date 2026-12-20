@@ -8,4 +8,5 @@
     <string name="update_restart">Restart</string>
     <string name="package_name" translatable="false">com.dhananjaytech.pdfchef</string>
     <string name="custom_url_scheme" translatable="false">com.dhananjaytech.pdfchef</string>
+    <string name="incoming_pdf_default_name">Document.pdf</string>
 </resources>

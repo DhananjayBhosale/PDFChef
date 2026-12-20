@@ -273,7 +273,7 @@ final class PdfChefPdfBatcher {
         store: PdfChefDocumentStore,
         cancellation: PdfChefPdfBatchCancellationToken
     ) throws -> PdfChefStoredDocument {
-        let sessionID = try store.beginWrite(name: name, mimeType: "application/pdf")
+        let sessionID = try store.beginWrite(name: name, mimeType: "application/pdf", bounded: false)
         do {
             let input = try FileHandle(forReadingFrom: url)
             defer { try? input.close() }

@@ -26,6 +26,34 @@ public final class IncomingPdfIntakeNameTest {
         assertNull(IncomingPdfIntake.safeDisplayName(".."));
     }
 
+    // A shared PDF with no usable name was kept in Recent, then refused by the reader (C-44).
+    @Test public void aMissingOrUnusableNameFallsBackToTheTranslatedDocumentName() {
+        assertEquals("Invoice.pdf", IncomingPdfIntake.nameToKeep("Invoice", "Dokument.pdf"));
+        assertEquals("Dokument.pdf", IncomingPdfIntake.nameToKeep(null, "Dokument.pdf"));
+        assertEquals("Dokument.pdf", IncomingPdfIntake.nameToKeep(" .pdf", "Dokument.pdf"));
+        assertEquals("المستند.pdf", IncomingPdfIntake.nameToKeep("", "المستند.pdf"));
+        assertNull(IncomingPdfIntake.nameToKeep(null, null));
+    }
+
+    // Another app could make PDF Chef import its own private copies through a stream extra (N-1).
+    @Test public void ownAuthoritiesAndUngrantedStreamExtrasAreRefused() {
+        assertTrue(IncomingPdfIntake.isOwnAuthority("com.dhananjaytech.pdfchef.fileprovider",
+                "com.dhananjaytech.pdfchef"));
+        assertTrue(IncomingPdfIntake.isOwnAuthority("com.dhananjaytech.pdfchef.debug.fileprovider",
+                "com.dhananjaytech.pdfchef.debug"));
+        // Another build of PDF Chef on the same phone is a separate app with its own grants.
+        assertFalse(IncomingPdfIntake.isOwnAuthority("com.dhananjaytech.pdfchef.debug.fileprovider",
+                "com.dhananjaytech.pdfchef"));
+        assertFalse(IncomingPdfIntake.isOwnAuthority("com.android.providers.downloads.documents",
+                "com.dhananjaytech.pdfchef"));
+        assertFalse(IncomingPdfIntake.isOwnAuthority(null, "com.dhananjaytech.pdfchef"));
+
+        assertEquals("clip", IncomingPdfIntake.sharedItem(null, "clip"));
+        assertEquals("clip", IncomingPdfIntake.sharedItem("clip", "clip"));
+        assertEquals("stream", IncomingPdfIntake.sharedItem("stream", null));
+        assertNull(IncomingPdfIntake.sharedItem("stream", "clip"));
+    }
+
     @Test public void longNamesAreShortenedButKeepTheirExtension() {
         String name = IncomingPdfIntake.safeDisplayName("x".repeat(400) + ".pdf");
         assertEquals(124, name.length());

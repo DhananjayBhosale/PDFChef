@@ -4,4 +4,5 @@
     <string name="update_ready_message">Mulai ulang PDF Chef untuk menyelesaikan pembaruan.</string>
     <string name="update_later">Nanti</string>
     <string name="update_restart">Mulai ulang</string>
+    <string name="incoming_pdf_default_name">Dokumen.pdf</string>
 </resources>

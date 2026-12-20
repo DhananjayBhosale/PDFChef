@@ -47,6 +47,50 @@ const holdsXmpMetadata = (pdfDoc: PDFDocument): boolean => {
   return false;
 };
 
+/** A date or string pdf-lib cannot decode (`/Title 5`, an ISO date) reads as missing instead of failing. */
+export const readSafely = <T,>(read: () => T): T | undefined => { try { return read(); } catch { return undefined; } };
+
+/**
+ * Clean up's active-content pass (review N-14): document JavaScript, attached files, and the actions
+ * kept on form fields and widgets run or carry data the visible pages do not show. Private
+ * application data (/PieceInfo) goes too. Form fields themselves stay fillable.
+ */
+export const removeActiveContent = (pdfDoc: PDFDocument) => {
+  const names = pdfDoc.catalog.lookupMaybe(PDFName.of('Names'), PDFDict);
+  if (names) {
+    names.delete(PDFName.of('JavaScript'));
+    names.delete(PDFName.of('EmbeddedFiles'));
+    if (names.keys().length === 0) pdfDoc.catalog.delete(PDFName.of('Names'));
+  }
+  for (const [, object] of pdfDoc.context.enumerateIndirectObjects()) {
+    const dictionary = object instanceof PDFStream ? object.dict : object;
+    if (!(dictionary instanceof PDFDict)) continue;
+    dictionary.delete(PDFName.of('PieceInfo'));
+    const isWidget = dictionary.get(PDFName.of('Subtype')) === PDFName.of('Widget');
+    const isField = dictionary.has(PDFName.of('FT')) || dictionary.has(PDFName.of('Kids')) && dictionary.has(PDFName.of('T'));
+    if (isWidget || isField) {
+      dictionary.delete(PDFName.of('A'));
+      dictionary.delete(PDFName.of('AA'));
+    }
+  }
+  pdfDoc.catalog.delete(PDFName.of('PieceInfo'));
+};
+
+/** Remove comments and Clean up: every annotation except form widgets, and each page's actions. */
+export const removeCommentAnnotations = (pdfDoc: PDFDocument) => {
+  for (const page of pdfDoc.getPages()) {
+    const annotations = page.node.Annots();
+    if (annotations) {
+      for (let index = annotations.size() - 1; index >= 0; index -= 1) {
+        // A null or dangling entry is dropped instead of stopping the whole run (review C-26).
+        const annotation = annotations.lookup(index);
+        if (!(annotation instanceof PDFDict) || annotation.lookup(PDFName.of('Subtype')) !== PDFName.of('Widget')) annotations.remove(index);
+      }
+    }
+    page.node.delete(PDFName.of('AA'));
+  }
+};
+
 export type HiddenInfoKey = 'title' | 'author' | 'subject' | 'keywords' | 'creator' | 'producer' | 'created' | 'modified' | 'xmp';
 export interface HiddenInfoItem { key: HiddenInfoKey; value: string | Date | true }
 
@@ -67,8 +111,7 @@ export const readHiddenInfo = async (source: Blob | Uint8Array): Promise<HiddenI
     if (value === undefined || value === '' || (value instanceof Date && Number.isNaN(value.getTime()))) return;
     items.push({ key, value });
   };
-  // A date or string pdf-lib cannot decode is still there: it is listed without its value.
-  const safely = <T,>(read: () => T): T | undefined => { try { return read(); } catch { return undefined; } };
+  const safely = readSafely;
   add('title', text(safely(() => pdfDoc.getTitle())));
   add('author', text(safely(() => pdfDoc.getAuthor())));
   add('subject', text(safely(() => pdfDoc.getSubject())));

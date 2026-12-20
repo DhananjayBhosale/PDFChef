@@ -225,11 +225,13 @@ export interface LabelSuggestion {
 export type JoinedSuggestion = PageRect & { kind: VisualFormFieldSuggestion['kind']; name?: string };
 
 /**
- * Joins the two kinds of suggestion on one page. A shape found just right of a label or just under
- * it is that label's field: it takes the label's name, and the label suggests no box of its own
- * (which would sit beside "Signature" while the line is under it). Top to bottom, then left to right.
+ * Names the shapes found on one page from its labels. A shape found just right of a label or just
+ * under it is that label's field and takes the label's name (a name the shape already has, such as
+ * "signature", is kept when no label owns it). A label with no shape adds no box: guessed boxes
+ * beside labels were most of the wrong suggestions (F1 34.6 with them, 46.4 without, Dec 2026
+ * research). Top to bottom, then left to right.
  */
-export const joinSuggestions = (labels: LabelSuggestion[], shapes: VisualFormFieldSuggestion[]): JoinedSuggestion[] => {
+export const joinSuggestions = (labels: LabelSuggestion[], shapes: Array<VisualFormFieldSuggestion & { name?: string }>): JoinedSuggestion[] => {
   const used = new Set<LabelSuggestion>();
   const across = (left: PageRect, right: PageRect) => Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x);
   const down = (left: PageRect, right: PageRect) => Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y);
@@ -246,10 +248,6 @@ export const joinSuggestions = (labels: LabelSuggestion[], shapes: VisualFormFie
     if (!owner) return { ...shape };
     used.add(owner);
     return { ...shape, name: owner.name };
-  });
-  labels.forEach((label) => {
-    if (used.has(label) || joined.some((shape) => sharedArea(shape, label.box) > 0)) return;
-    joined.push({ ...label.box, kind: 'text', name: label.name });
   });
   return joined.sort((left, right) => (Math.abs(left.y - right.y) > 0.01 ? left.y - right.y : left.x - right.x));
 };
@@ -309,7 +307,7 @@ export const createFillablePdf = async (file: File, placements: FillableFieldPla
     }
 
     if (placement.kind === 'radio') {
-      const groupName = placement.radioGroup?.trim() || 'choice';
+      const groupName = placement.radioGroup?.trim() || 'group_1';
       let group = radioGroups.get(groupName);
       if (!group) {
         const uniqueGroupName = fieldName(groupName, index, used);

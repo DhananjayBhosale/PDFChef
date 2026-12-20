@@ -3,7 +3,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Unlock, UnlockKeyhole } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
-import { opensWithoutPassword, unlockPDF } from '../../services/pdfLazy';
+import { needsOpenPassword, unlockPDF } from '../../services/pdfLazy';
 import { fileHasPdfHeader, pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
@@ -64,8 +64,15 @@ export const UnlockPDF: React.FC = () => {
         setStatus({ ...EMPTY_STATUS, error: t('error.pdfNotPdf') });
         return;
       }
-      void opensWithoutPassword(selected).then((opens) => {
-        if (probeRef.current === probe) setNeedsPassword(!opens);
+      // A file that fails to open for another reason than a password is named unreadable straight
+      // away; asking it for a password would only end in "Check password" (review C-20).
+      void needsOpenPassword(selected).catch(() => null).then((locked) => {
+        if (probeRef.current !== probe) return;
+        if (locked === null) {
+          setStatus({ ...EMPTY_STATUS, error: t('error.pdfUnreadable') });
+          return;
+        }
+        setNeedsPassword(locked);
       });
     });
   };
@@ -111,7 +118,7 @@ export const UnlockPDF: React.FC = () => {
   }
 
   const notice = status.error
-    ? <Notice tone="error" role="alert">{status.error}</Notice>
+    ? <Notice tone="error" role="alert" id="unlock-password-error">{status.error}</Notice>
     : !status.isProcessing && status.progress === 100 && status.message
       ? <Notice role="status">{status.message}</Notice>
       : null;
@@ -138,7 +145,8 @@ export const UnlockPDF: React.FC = () => {
             autoComplete="current-password"
             spellCheck={false}
             disabled={status.isProcessing}
-            aria-describedby="unlock-password-required unlock-password-help"
+            aria-invalid={status.error ? true : undefined}
+            aria-describedby={status.error ? 'unlock-password-error unlock-password-help' : 'unlock-password-required unlock-password-help'}
             className="chef-field"
           />
           <button

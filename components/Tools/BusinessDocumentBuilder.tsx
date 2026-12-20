@@ -1,5 +1,5 @@
 import { localizeError } from '../../services/i18n/errors.ts';
-import { formatDate, t } from '../../services/i18n/core.ts';
+import { formatDate, getLocale, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Eye, Image as ImageIcon, Loader2, Lock, Plus, Save, Trash2, X } from 'lucide-react';
@@ -20,6 +20,7 @@ import {
   documentDate,
   BusinessDocumentValidationError,
   lineAmountOf,
+  decimalMarkOf,
   parseDocumentNumber,
   formatMoney,
   renderBusinessDocument,
@@ -110,7 +111,12 @@ const blankItem = (): LineItemDraft => ({ description: '', quantity: '1', unitPr
 /** A logo prints at most 150 x 54 points; half a megapixel is still sharp there. */
 const MAX_LOGO_PIXELS = 500_000;
 
-const numberOf = parseDocumentNumber;
+// Read in the app language's way: "19,50" in German is nineteen and a half (review F-15).
+const numberOf = (value: string) => parseDocumentNumber(value, decimalMarkOf(getLocale()));
+/** "Enter a number, such as 12.50", written the app language's way. */
+const unreadableAmount = (value: string) => (Number.isNaN(numberOf(value))
+  ? t('business-document-builder.amountUnreadable', { v0: new Intl.NumberFormat(getLocale(), { numberingSystem: 'latn', minimumFractionDigits: 2 }).format(12.5) })
+  : undefined);
 
 const itemOf = (draft: LineItemDraft): DocumentLineItem => ({
   description: draft.description,
@@ -129,15 +135,21 @@ const Field: React.FC<{
   label: string;
   hint?: string;
   hintInLabel?: boolean;
+  /** Why the value cannot be used, shown under the field instead of a silent zero. */
+  error?: string;
   children: React.ReactElement<React.InputHTMLAttributes<HTMLInputElement>>;
-}> = ({ label, hint, hintInLabel = false, children }) => {
+}> = ({ label, hint, hintInLabel = false, error, children }) => {
   useI18n();
   const hintId = useId();
+  const errorId = useId();
   const hasPlaceholder = children.props.placeholder !== undefined;
   const described = Boolean(hint && (hasPlaceholder || hintInLabel));
-  const field = hint
+  const hinted = hint
     ? React.cloneElement(children, described ? { 'aria-describedby': hintId } : { placeholder: hint })
     : children;
+  const field = error
+    ? React.cloneElement(hinted, { 'aria-invalid': true, 'aria-describedby': [described ? hintId : '', errorId].filter(Boolean).join(' ') })
+    : hinted;
   return (
     <div className="tk-bizfield">
       <label className="tk-field">
@@ -148,6 +160,7 @@ const Field: React.FC<{
         {field}
       </label>
       {described ? <span id={hintId} className="sr-only">{hint}</span> : null}
+      {error ? <span id={errorId} className="mt-1 block text-xs font-semibold text-[var(--status-danger-text)]">{error}</span> : null}
     </div>
   );
 };
@@ -587,7 +600,7 @@ export const BusinessDocumentBuilder: React.FC<{ kind: BusinessDocumentKind }> =
                   />
                 </Field>
                 <div className="tk-bizline-nums">
-                  <Field label={t("business-document-builder.how.many.e2a6ff")}>
+                  <Field label={t("business-document-builder.how.many.e2a6ff")} error={unreadableAmount(item.quantity)}>
                     <input
                       className="chef-field"
                       inputMode="decimal"
@@ -595,7 +608,7 @@ export const BusinessDocumentBuilder: React.FC<{ kind: BusinessDocumentKind }> =
                       onChange={(event) => setItem(index, { quantity: event.target.value })}
                     />
                   </Field>
-                  <Field label={t("business-document-builder.price.each.df302a")}>
+                  <Field label={t("business-document-builder.price.each.df302a")} error={unreadableAmount(item.unitPrice)}>
                     <input
                       className="chef-field"
                       inputMode="decimal"
@@ -636,7 +649,7 @@ export const BusinessDocumentBuilder: React.FC<{ kind: BusinessDocumentKind }> =
                 onChange={(event) => setSender({ ...sender, taxLabel: event.target.value })}
               />
             </Field>
-            <Field label={t("business-document-builder.tax.ce793a")} hint={t("business-document-builder.leave.blank.for.no.tax.044e69")} hintInLabel>
+            <Field label={t("business-document-builder.tax.ce793a")} hint={t("business-document-builder.leave.blank.for.no.tax.044e69")} hintInLabel error={unreadableAmount(sender.taxRate)}>
               <input
                 className="chef-field"
                 inputMode="decimal"

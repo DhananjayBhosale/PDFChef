@@ -11,7 +11,10 @@ import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';
 import { StatusToast } from '../UI/StatusToast';
-import { ActionRow, Notice, ResultSlot, useToolAnnounce } from '../Tool/parts';
+import { ActionRow, Notice, ProgressLine, ResultSlot, useToolAnnounce } from '../Tool/parts';
+import { Button, Sheet } from '../UI/Primitives';
+import { formatBytes } from '../UI/format';
+import { DETECTOR_DOWNLOAD_BYTES } from '../../services/formFieldModel';
 import { Pop, openerProps, usePop } from '../Tool/Popover';
 import { formatNumber } from '../../services/i18n/core.ts';
 import { useWide } from '../../hooks/useMediaQuery';
@@ -37,7 +40,14 @@ const fieldKinds: Array<{ value: FillableFieldKind; label: string }> = [
   { value: 'dropdown', get label() { return t("make-fillable.dropdown.2c84dd"); } },
 ];
 
+const DEFAULT_RADIO_GROUP = 'group_1';
+const radioGroupOf = (field: FillableFieldPlacement) => field.radioGroup?.trim() || DEFAULT_RADIO_GROUP;
+
 const makeId = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+// "Basic detection" chosen in the download prompt: not asked again until the app is opened again.
+let basicChosenThisVisit = false;
+/** How Detect runs: the detector (already stored, or downloaded now), or the heuristic by choice or as the fallback. */
+type DetectMode = 'detector' | 'download' | 'basic' | 'fallback';
 const validFieldName = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 
 export const MakeFillable: React.FC = () => {
@@ -58,12 +68,20 @@ export const MakeFillable: React.FC = () => {
   const [name, setName] = useState('');
   const [required, setRequired] = useState(false);
   const [options, setOptions] = useState('Option 1, Option 2');
+  // Radio buttons with the same group name are one question; a new name starts the next one. The
+  // box keeps the group last used (review C-13: every radio button went into one group, "choice").
+  const [radioGroup, setRadioGroup] = useState(DEFAULT_RADIO_GROUP);
   const [existingFieldCount, setExistingFieldCount] = useState(0);
   const [pendingReviewIds, setPendingReviewIds] = useState<Set<string>>(() => new Set());
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
   const [touchDrawMode, setTouchDrawMode] = useState(false);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
   const [preparingPreviews, setPreparingPreviews] = useState(false);
+  // The detector download prompt, the download's progress, and the running Detect's Cancel.
+  const [askDetector, setAskDetector] = useState(false);
+  const [download, setDownload] = useState<{ loaded: number; total: number } | null>(null);
+  const detectControllerRef = useRef<AbortController | null>(null);
+  useEffect(() => () => { detectControllerRef.current?.abort(); }, []);
   const [previewProgress, setPreviewProgress] = useState<PdfPreviewProgress | null>(null);
   const previewControllerRef = useRef<AbortController | null>(null);
   useEffect(() => () => { previewControllerRef.current?.abort(); }, []);
@@ -108,6 +126,10 @@ export const MakeFillable: React.FC = () => {
       const choices = (field.options ?? []).map((option) => option.trim());
       return choices.length === 0 || choices.some((option) => !option) || new Set(choices).size !== choices.length;
     })) messages.push(t("make-fillable.dropdown.options.required"));
+    // A radio group with one button is a question with one answer, which can never be unset.
+    const radioCounts = new Map<string, number>();
+    for (const field of fields) if (field.kind === 'radio') radioCounts.set(radioGroupOf(field), (radioCounts.get(radioGroupOf(field)) ?? 0) + 1);
+    for (const [group, count] of radioCounts) if (count < 2) messages.push(t('make-fillable.radioGroupNeedsTwo', { v0: group }));
     return messages;
   }, [fields, pendingReviewCount, locale]);
 
@@ -213,7 +235,7 @@ export const MakeFillable: React.FC = () => {
       height: isSquare ? Math.min(side / aspect, 1 - y) : Math.max(0.025, height),
       required,
       options: kind === 'dropdown' ? options.split(',') : undefined,
-      radioGroup: kind === 'radio' ? 'choice' : undefined,
+      radioGroup: kind === 'radio' ? radioGroup.trim() || DEFAULT_RADIO_GROUP : undefined,
     }]);
     setSelectedFieldId(id);
     setName('');
@@ -228,71 +250,94 @@ export const MakeFillable: React.FC = () => {
     };
   };
 
-  const suggestFields = async () => {
+  // Detect: the detector when the device can run it and it is stored (or the person downloads it
+  // now), else the heuristic. The first press asks once (download, or basic detection).
+  const startDetect = async () => {
+    if (!file || status.isProcessing) return;
+    const store = await import('../../services/formFieldModelStore');
+    if (store.detectorBlock()) return void suggestFields('fallback');
+    if (await store.isDetectorStored()) return void suggestFields('detector');
+    if (basicChosenThisVisit) return void suggestFields('basic');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return void suggestFields('fallback');
+    setAskDetector(true);
+  };
+
+  const suggestFields = async (mode: DetectMode) => {
     if (!file) return;
+    const controller = new AbortController();
+    detectControllerRef.current = controller;
     setStatus({ isProcessing: true, progress: 5, message: t("make-fillable.looking.for.places.a.box.should.go.7252d7") });
     let pdf: any = null;
+    let detector: import('../../services/formFieldModelStore').Detector | null = null;
+    let fellBack = mode === 'fallback';
     try {
-      pdf = await loadPDFDocument(file);
       // Loaded with detection itself, so the screen does not carry it before Detect is pressed.
-      const { findFormFieldShapes, joinSuggestions, overlapsExistingField } = await import('../../services/fillableForms');
-      // Nothing is suggested on top of a field the PDF already has.
-      const existingFields = await getPdfFormFields(pdf);
-      const suggestions: FillableFieldPlacement[] = [];
-      for (let index = 0; index < pdf.numPages; index += 1) {
-        if (suggestions.length >= 80) break;
-        const page = await pdf.getPage(index + 1);
-        const viewport = page.getViewport({ scale: 1 });
-        // The PDF's own fields, and the boxes already placed here (a second Detect adds nothing twice).
-        const fieldsHere: PageRect[] = [
-          ...existingFields
-            .filter((field) => field.pageIndex === index)
-            .map((field) => ({ x: field.x / viewport.width, y: field.y / viewport.height, width: field.width / viewport.width, height: field.height / viewport.height })),
-          ...fields.filter((field) => field.pageIndex === index),
-        ];
-        const lines = await getPageSelectableTextLines(pdf, index, 1);
-        const labels = lines
-          .filter((line) => /[:?]\s*$/.test(line.text) || /\b(name|date|email|phone|address|city|state|country|signature|amount|company|title)\b/i.test(line.text))
-          .map((line) => {
-            const left = Math.min(0.72, Math.max(0.03, (line.left + line.width + 10) / viewport.width));
-            return {
-              name: line.text.replace(/[:?]+$/, '').trim().replace(/\W+/g, '_').toLowerCase(),
-              label: { x: line.left / viewport.width, y: line.top / viewport.height, width: line.width / viewport.width, height: line.height / viewport.height },
-              box: {
-                x: left,
-                y: Math.max(0.02, (line.top - 2) / viewport.height),
-                width: Math.max(0.16, Math.min(0.42, 0.96 - left)),
-                height: Math.max(0.032, Math.min(0.07, line.height * 1.6 / viewport.height)),
-              },
-            };
-          })
-          .filter((label) => !overlapsExistingField(label.box, fieldsHere));
-        // A picture drawn for the job, about 1200 pixels wide: in the small preview a thin border is
-        // under one pixel, and each browser softens it differently (fix round 2 Dec 2026, item 8).
-        const detectScale = Math.min(1200 / viewport.width, 1600 / viewport.height);
-        const picture = await renderPdfPagePixels(page, detectScale);
-        // Lines with letters or digits: a box glyph alone ("☐") may still be a checkbox.
-        const text = lines
-          .filter((line) => /[\p{L}\p{N}]/u.test(line.text))
-          .map((line) => ({ x: line.left / viewport.width, y: line.top / viewport.height, width: line.width / viewport.width, height: line.height / viewport.height }));
-        const shapes = findFormFieldShapes(picture.pixels, picture.width, picture.height, { fields: fieldsHere, text });
-        for (const candidate of joinSuggestions(labels, shapes)) {
-          if (suggestions.length >= 80) break;
-          suggestions.push({
-            id: makeId(),
-            name: candidate.name || `${candidate.kind}_${suggestions.length + 1}`,
-            kind: candidate.kind,
-            pageIndex: index,
-            x: candidate.x,
-            y: candidate.y,
-            width: candidate.width,
-            height: candidate.height,
-            required: false,
-          });
+      const [{ detectFields }, store] = await Promise.all([import('../../services/formFieldDetection'), import('../../services/formFieldModelStore')]);
+      if (mode === 'detector' || mode === 'download') {
+        try {
+          let files = await store.loadDetectorFiles();
+          if (!files) {
+            setDownload({ loaded: 0, total: DETECTOR_DOWNLOAD_BYTES });
+            setStatus({ isProcessing: true, progress: 0, message: t('make-fillable.detector.downloading') });
+            files = await store.downloadDetector((loaded, total) => {
+              setDownload({ loaded, total });
+              setStatus((current) => ({ ...current, progress: Math.round(loaded / total * 100) }));
+            }, controller.signal);
+            setDownload(null);
+          }
+          setStatus({ isProcessing: true, progress: 5, message: t('make-fillable.detector.starting') });
+          detector = await store.startDetector(files);
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+          // Offline, a failed check, not enough memory: the heuristic instead.
+          setDownload(null);
+          fellBack = true;
         }
-        if (suggestions.length >= 80) break;
-        setStatus({ isProcessing: true, progress: Math.round((index + 1) / pdf.numPages * 90), message: t("make-fillable.checking.labels.and.visible.field.shapes.on.df18c3", { v0: index + 1, v1: pdf.numPages }) });
       }
+      pdf = await loadPDFDocument(file);
+      // Nothing is suggested on top of a field the PDF already has, or a box already placed.
+      const existingFields = await getPdfFormFields(pdf);
+      const run = (pageDetector: typeof detector) => detectFields({
+        pageCount: pdf.numPages,
+        detector: pageDetector,
+        taken: fields.map((field) => field.name),
+        signal: controller.signal,
+        page: async (index) => {
+          const page = await pdf.getPage(index + 1);
+          const viewport = page.getViewport({ scale: 1 });
+          return {
+            width: viewport.width,
+            height: viewport.height,
+            lines: await getPageSelectableTextLines(pdf, index, 1),
+            keepClear: [
+              ...existingFields
+                .filter((field) => field.pageIndex === index)
+                .map((field) => ({ x: field.x / viewport.width, y: field.y / viewport.height, width: field.width / viewport.width, height: field.height / viewport.height })),
+              ...fields.filter((field) => field.pageIndex === index),
+            ],
+            render: (scale: number) => renderPdfPagePixels(page, scale),
+          };
+        },
+        onPage: (done, total) => setStatus({
+          isProcessing: true,
+          progress: Math.round(done / total * 100),
+          message: pageDetector
+            ? t('make-fillable.detector.page', { v0: Math.min(done + 1, total), v1: total })
+            : t("make-fillable.checking.labels.and.visible.field.shapes.on.df18c3", { v0: Math.min(done + 1, total), v1: total }),
+        }),
+      });
+      let found: Awaited<ReturnType<typeof run>>;
+      try {
+        found = await run(detector);
+      } catch (error) {
+        if (controller.signal.aborted || !detector) throw error;
+        // The detector stopped part way (memory): the whole file again with the heuristic.
+        detector.close();
+        detector = null;
+        fellBack = true;
+        found = await run(null);
+      }
+      const suggestions: FillableFieldPlacement[] = found.map((candidate) => ({ id: makeId(), required: false, ...candidate }));
       setFields((current) => [...current, ...suggestions]);
       setPendingReviewIds((current) => {
         const next = new Set(current);
@@ -301,12 +346,21 @@ export const MakeFillable: React.FC = () => {
       });
       setSelectedFieldId(suggestions[0]?.id ?? null);
       if (suggestions[0]) setPageIndex(suggestions[0].pageIndex);
-      const resultLine = suggestions.length ? t("make-fillable.suggested.check.each.one.and.keep.or.8c1c0b", { count: suggestions.length }) : t("make-fillable.noPlacesFound");
+      const resultLine = !suggestions.length
+        ? t("make-fillable.noPlacesFound")
+        : fellBack
+          ? t('make-fillable.detector.basicResult', { count: suggestions.length })
+          : t("make-fillable.suggested.check.each.one.and.keep.or.8c1c0b", { count: suggestions.length });
       suggestedLineRef.current = suggestions.length ? resultLine : '';
       setStatus({ isProcessing: false, progress: 100, message: resultLine });
     } catch (error) {
-      setStatus({ isProcessing: false, progress: 0, message: '', error: error instanceof Error ? localizeError(error) : t("make-fillable.field.suggestions.failed.25903c") });
+      // Cancel: back to where Detect started; the progress line says "Canceled."
+      if (controller.signal.aborted) setStatus({ isProcessing: false, progress: 0, message: '' });
+      else setStatus({ isProcessing: false, progress: 0, message: '', error: error instanceof Error ? localizeError(error) : t("make-fillable.field.suggestions.failed.25903c") });
     } finally {
+      detector?.close();
+      setDownload(null);
+      if (detectControllerRef.current === controller) detectControllerRef.current = null;
       if (pdf?.destroy) void pdf.destroy();
     }
   };
@@ -376,8 +430,19 @@ export const MakeFillable: React.FC = () => {
   // blocks the export, else the field count. The opening "Ready. Draw the boxes…" is an
   // instruction: once a field exists it gives way to the count ("1 new field").
   const openingLine = status.message === t("make-fillable.ready.draw.the.boxes.yourself.or.let.c60493");
+  // While Detect runs (and downloads the detector), a progress line with Cancel.
+  const detecting = status.isProcessing && detectControllerRef.current !== null;
   const noticeLine = status.error
     ? <Notice tone="error" role="alert">{status.error}</Notice>
+    : detecting
+      ? (
+        <ProgressLine
+          label={status.message}
+          detail={download ? t('pdf-find-replace.of.ef59ff', { v0: formatBytes(download.loaded), v1: formatBytes(download.total) }) : undefined}
+          value={status.progress}
+          cancel={<button type="button" onClick={() => detectControllerRef.current?.abort()} className="tk-btn tk-btn-outline chef-pressable">{t('primitives.cancel.19766e')}</button>}
+        />
+      )
     : status.isProcessing
       ? <Notice tone="pending" role="status">{status.message}</Notice>
       : status.message && status.progress === 100 && !(openingLine && fields.length > 0)
@@ -387,7 +452,7 @@ export const MakeFillable: React.FC = () => {
           : <p className="tk-notice-line tk-fill-summary">{summaryText}</p>;
   const detectLabel = t("make-fillable.detect.fields.fb7a97");
   const detectButton = (
-    <button type="button" onClick={() => void suggestFields()} disabled={status.isProcessing} className="tk-btn tk-btn-outline chef-pressable"><ScanSearch aria-hidden size={18} />{detectLabel}</button>
+    <button type="button" onClick={() => void startDetect()} disabled={status.isProcessing} className="tk-btn tk-btn-outline chef-pressable"><ScanSearch aria-hidden size={18} />{detectLabel}</button>
   );
   const createButton = (
     <button type="button" onClick={() => void exportPdf()} disabled={status.isProcessing || validationMessages.length > 0} aria-describedby="fillable-validation" className="tk-primary chef-pressable">{status.isProcessing ? <Loader2 aria-hidden className="animate-spin" size={18} /> : <FormInput aria-hidden size={18} />}{t("make-fillable.create.fillable.pdf.c0c37b")}</button>
@@ -416,7 +481,16 @@ export const MakeFillable: React.FC = () => {
   const newFieldControls = (
     <>
       <label className="block text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.type.baaddf")}<select value={kind} onChange={(event) => setKind(event.target.value as FillableFieldKind)} className="chef-field mt-1">{fieldKinds.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-      <label className="block text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={name} onChange={(event) => setName(event.target.value)} placeholder={`${kind}_${fields.length + 1}` /* the automatic name, in ASCII digits as saved (B-033) */} className="chef-field mt-1" /></label>
+      {(() => {
+        const nameBox = <label className="block min-w-0 text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={name} onChange={(event) => setName(event.target.value)} placeholder={`${kind}_${fields.length + 1}` /* the automatic name, in ASCII digits as saved (B-033) */} className="chef-field mt-1" /></label>;
+        // Name and Group share the row for a radio button, each half as wide.
+        return kind === 'radio' ? (
+          <div className="grid grid-cols-2 gap-2">
+            {nameBox}
+            <label className="block min-w-0 text-sm font-semibold text-[var(--text-secondary)]">{t('make-fillable.group')}<input value={radioGroup} onChange={(event) => setRadioGroup(event.target.value)} placeholder={DEFAULT_RADIO_GROUP} className="chef-field mt-1" /></label>
+          </div>
+        ) : nameBox;
+      })()}
       {kind === 'dropdown' && <label className="block text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.options.d0db8b")}<input value={options} onChange={(event) => setOptions(event.target.value)} className="chef-field mt-1" /></label>}
       <label className="flex min-h-touch items-center gap-2 text-sm font-semibold text-[var(--text-secondary)]"><input type="checkbox" checked={required} onChange={(event) => setRequired(event.target.checked)} className="h-5 w-5 accent-[var(--accent-rest)]" />{t("make-fillable.required.d070b4")}</label>
     </>
@@ -496,8 +570,11 @@ export const MakeFillable: React.FC = () => {
               <span className={`text-xs font-bold ${needsReview ? 'text-[var(--status-caution-text)]' : 'text-[var(--text-secondary)]'}`}>{needsReview ? t("make-fillable.suggested.review.required.db3ee4") : t("make-fillable.reviewed.field.26721c")}</span>
               {field.required && <span className="text-xs text-[var(--text-secondary)]">{t("make-fillable.required.4850b1")}</span>}
             </div>
-            <label className="mt-2 block text-xs font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={field.name} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, name: event.target.value } : item))} className="mt-1 h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-transparent px-3 font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-rest)]" /></label>
-            <label className="mt-2 block text-xs font-semibold text-[var(--text-secondary)]">{t("make-fillable.type.baaddf")}<select value={field.kind} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, kind: event.target.value as FillableFieldKind } : item))} className="mt-1 h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text-primary)]">{fieldKinds.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+            <div className={field.kind === 'radio' ? 'grid grid-cols-2 gap-2' : undefined}>
+              <label className="mt-2 block min-w-0 text-xs font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={field.name} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, name: event.target.value } : item))} className="mt-1 h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-transparent px-3 font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-rest)]" /></label>
+              {field.kind === 'radio' && <label className="mt-2 block min-w-0 text-xs font-semibold text-[var(--text-secondary)]">{t('make-fillable.group')}<input value={field.radioGroup ?? ''} placeholder={DEFAULT_RADIO_GROUP} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, radioGroup: event.target.value } : item))} className="mt-1 h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-transparent px-3 font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-rest)]" /></label>}
+            </div>
+            <label className="mt-2 block text-xs font-semibold text-[var(--text-secondary)]">{t("make-fillable.type.baaddf")}<select value={field.kind} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, kind: event.target.value as FillableFieldKind, radioGroup: event.target.value === 'radio' ? item.radioGroup ?? (radioGroup.trim() || DEFAULT_RADIO_GROUP) : item.radioGroup } : item))} className="mt-1 h-11 w-full rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-raised)] px-3 text-sm text-[var(--text-primary)]">{fieldKinds.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
             {field.kind === 'dropdown' && <label className="mt-2 block text-xs font-semibold text-[var(--text-secondary)]">{t("make-fillable.options.d0db8b")}<input value={(field.options ?? []).join(',')} onFocus={() => setSelectedFieldId(field.id)} onChange={(event) => setFields((current) => current.map((item) => item.id === field.id ? { ...item, options: event.target.value.split(',') } : item))} className="chef-field mt-1" /></label>}
             <div className="mt-2 flex gap-2">
               {needsReview && <button type="button" onClick={() => keepSuggestion(field.id)} className="chef-hit-y chef-pressable min-h-11 flex-1 rounded-[var(--radius-control)] bg-[var(--accent-rest)] px-3 text-sm font-bold text-[var(--text-on-accent)]">{t("make-fillable.keep.183f00")}</button>}
@@ -561,7 +638,7 @@ export const MakeFillable: React.FC = () => {
           <button {...openerProps(newPop, 'fillable-new-field', 'new')} className="tk-foot-tab chef-pressable">
             <SlidersHorizontal aria-hidden size={18} /><span>{t("make-fillable.new.field.a3469d")}</span>
           </button>
-          <button type="button" onClick={() => void suggestFields()} disabled={status.isProcessing} className="tk-foot-tab chef-pressable">
+          <button type="button" onClick={() => void startDetect()} disabled={status.isProcessing} className="tk-foot-tab chef-pressable">
             <ScanSearch aria-hidden size={18} /><span>{detectLabel}</span>
           </button>
         </div>
@@ -601,9 +678,25 @@ export const MakeFillable: React.FC = () => {
       beta
       kind="editor"
       file={{ name: file.name }}
-      change={<ChangeFile label={t('tool.chooseAnotherFile')} onClick={chooseAnother} />}
+      change={<ChangeFile label={t('tool.chooseAnotherFile')} onClick={chooseAnother} disabled={status.isProcessing} />}
       body={body}
-      extra={discardPrompt.sheet}
+      extra={(
+        <>
+          {discardPrompt.sheet}
+          <Sheet
+            open={askDetector}
+            onClose={() => setAskDetector(false)}
+            title={t('make-fillable.detector.title')}
+            description={t('make-fillable.detector.size', { size: formatBytes(DETECTOR_DOWNLOAD_BYTES) })}
+            footer={(
+              <>
+                <Button tone="secondary" onClick={() => { basicChosenThisVisit = true; setAskDetector(false); void suggestFields('basic'); }}>{t('make-fillable.detector.basic')}</Button>
+                <Button tone="primary" onClick={() => { setAskDetector(false); void suggestFields('download'); }}>{t('make-fillable.detector.download')}</Button>
+              </>
+            )}
+          />
+        </>
+      )}
     />
   );
 };

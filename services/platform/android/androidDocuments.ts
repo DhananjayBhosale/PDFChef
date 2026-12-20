@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { READER_TOOL_PATHS as SHARED_READER_TOOL_PATHS, type ReaderToolPath } from '../../readerToolPaths.ts';
 
 export const ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES = 512 * 1024;
 /** OwnedDocumentWriter.MAXIMUM_FILE_BYTES: the largest file Android can keep or save. */
@@ -74,7 +75,7 @@ export type AndroidDeliveryResult = Readonly<{
 export type AndroidRenameResult = Readonly<{ readonly status: 'completed' }>;
 export type AndroidUndoReceipt = Readonly<{ readonly undoRef: string; readonly expiresAt: number }>;
 export interface AndroidWriteSession { readonly sessionRef: string; readonly maximumChunkBytes: number; }
-export type AndroidReaderToolPath = '/compress' | '/merge' | '/split' | '/edit' | '/make-fillable' | '/sign' | '/watermark' | '/protect' | '/unlock' | '/delete-pages' | '/page-numbers' | '/reorder' | '/rotate' | '/flatten' | '/extract' | '/pdf-to-jpg' | '/pdf-to-word' | '/ocr' | '/metadata' | '/repair' | '/compare';
+export type AndroidReaderToolPath = ReaderToolPath;
 export type AndroidReaderResult = Readonly<
   | { readonly action: 'closed' }
   | { readonly action: 'tool'; readonly toolPath: AndroidReaderToolPath }
@@ -109,7 +110,7 @@ export const ANDROID_PICKER_MIME_TYPES = Object.freeze<readonly SupportedPickerM
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ]);
 const PICKER_MIMES = new Set<SupportedPickerMime>(ANDROID_PICKER_MIME_TYPES);
-const READER_TOOL_PATHS = new Set<AndroidReaderToolPath>(['/compress', '/merge', '/split', '/edit', '/make-fillable', '/sign', '/watermark', '/protect', '/unlock', '/delete-pages', '/page-numbers', '/reorder', '/rotate', '/flatten', '/extract', '/pdf-to-jpg', '/pdf-to-word', '/ocr', '/metadata', '/repair', '/compare']);
+const READER_TOOL_PATHS = new Set<AndroidReaderToolPath>(SHARED_READER_TOOL_PATHS);
 const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const OUTPUT_KEYS = ['data', 'done', 'nextOffset'] as const;
 
@@ -132,7 +133,7 @@ const isExactInteger = (value: unknown, minimum: number, maximum: number): value
   && value >= minimum
   && value <= maximum;
 
-const encodeBase64 = (bytes: Uint8Array): string => {
+export const encodeBase64 = (bytes: Uint8Array): string => {
   let binary = '';
   const blockSize = 0x8000;
   for (let offset = 0; offset < bytes.length; offset += blockSize) {
@@ -143,7 +144,7 @@ const encodeBase64 = (bytes: Uint8Array): string => {
   return btoa(binary);
 };
 
-const decodeBase64 = (value: unknown, requestedLength: number): Uint8Array => {
+export const decodeBase64 = (value: unknown, requestedLength: number): Uint8Array => {
   const maximumEncodedLength = Math.ceil(ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES / 3) * 4;
   if (typeof value !== 'string'
       || value.length > maximumEncodedLength

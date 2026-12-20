@@ -86,7 +86,8 @@ public final class IncomingPdfActivity extends ComponentActivity {
                 ((PdfChefApplication) getApplicationContext()).getDocumentLifecycleCoordinator();
         try {
             String sourceName = IncomingPdfIntake.sourceDisplayName(getContentResolver(), handedOver);
-            String copied = new IncomingPdfIntake().accept(coordinator, handedOver, sourceName);
+            String copied = new IncomingPdfIntake().accept(coordinator, handedOver, sourceName,
+                    getString(R.string.incoming_pdf_default_name));
             String displayName = copied == null ? null : displayNameOf(coordinator, copied);
             if (displayName == null) {
                 runOnUiThread(() -> refuse(IncomingPdfIntake.rejectionReason(null)));

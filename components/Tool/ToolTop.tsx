@@ -390,7 +390,7 @@ export const ToolTop: React.FC<{
     </>
   );
   // Phones (owner decision D-1): the tool's mark and name go to Tools home, the way today's
-  // top-left "‹ Tools" did. Same look, and the link's name is the existing "Tools".
+  // top-left "‹ Tools" did. Same look; the link's name is the tool's name, then "Tools".
   const homeProps = useAskingLink(nav.items[0].linkProps);
   const asHomeLink = !wide && !bare && heading && nameLink;
   return (
@@ -400,7 +400,9 @@ export const ToolTop: React.FC<{
         {!bare && (leading ?? (wide && <BrandLink className="tk-top-brand" />))}
         {!bare && (leading || wide) && <span aria-hidden className="tk-top-sep" />}
         {(!bare || bareTitle) && (asHomeLink ? (
-          <Link {...homeProps} aria-label={homeLabel ?? nav.items[0].label} data-tk-home="" className="tk-top-name tk-top-home">
+          // The visible tool name starts the link's name, so speech input ("tap Merge PDF") finds it
+          // (WCAG 2.5.3; review F-21); where the link goes follows.
+          <Link {...homeProps} aria-label={t('tool.homeLinkName', { v0: title, v1: homeLabel ?? nav.items[0].label })} data-tk-home="" className="tk-top-name tk-top-home">
             {nameParts}
           </Link>
         ) : (

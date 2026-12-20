@@ -1,6 +1,7 @@
 import { LocalizedError } from './i18n/errors.ts';
 import english from './i18n/en-US.ts';
 import { t } from './i18n/core.ts';
+import type { DevanagariFontId } from './pdfDevanagari.ts';
 /**
  * Browser ports of the Android app's option parsing, clamping and layout maths, so the same
  * input produces the same output on both surfaces.
@@ -336,7 +337,18 @@ export const sanitizePageNumberPlacement = (options: {
   return { xPercent: centerX / safePageWidth, yPercent: centerY / safePageHeight };
 };
 
-/** `pageNumberLayout`. `yPercent` is from the bottom; `baselineY` sits half a line above centre. */
+/**
+ * `pageNumberLayout`. `yPercent` is from the bottom and names the middle of the number: the
+ * baseline sits 0.35 x the font size below the centre, so digits are centred on it. With the
+ * baseline half a line above the centre, a number at the top limit was drawn above the page
+ * (review C-31).
+ */
+/** The bundled face a Hindi or Marathi watermark is drawn in. */
+export const WATERMARK_DEVANAGARI_FONT: DevanagariFontId = 'MuktaBold';
+
+/** How far below the number's middle its baseline sits, in font sizes (about half a digit's height). */
+export const PAGE_NUMBER_BASELINE_BELOW_CENTRE = 0.35;
+
 export const pageNumberLayout = (options: {
   pageWidth: number;
   pageHeight: number;
@@ -372,7 +384,7 @@ export const pageNumberLayout = (options: {
     centerX,
     centerY,
     baselineX: centerX - textWidth / 2,
-    baselineY: centerY + safeFontSize / 2,
+    baselineY: centerY - PAGE_NUMBER_BASELINE_BELOW_CENTRE * safeFontSize,
     textWidth,
     boxWidth: textWidth,
     boxHeight: safeFontSize,
@@ -534,15 +546,6 @@ export const compressionQualityForLevel = (level: 'extreme' | 'recommended' | 'l
   if (level === 'extreme') return 0;
   if (level === 'less') return 1;
   return 0.5;
-};
-
-/** `compressionQualityLabel`. */
-export const compressionQualityLabel = (quality: number): string => {
-  const normalized = clamp(quality, 0, 1);
-  if (Math.abs(normalized - 0) <= 0.08) return t("android-parity.low.f793de");
-  if (Math.abs(normalized - 0.5) <= 0.08) return t("android-parity.medium.8e588c");
-  if (Math.abs(normalized - 1) <= 0.08) return t("android-parity.high.c4ebc6");
-  return normalized < 0.5 ? 'Low-Medium' : 'Medium-High';
 };
 
 /** `compressionQualityPercent`. */

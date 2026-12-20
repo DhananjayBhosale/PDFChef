@@ -83,7 +83,11 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  // Counts access updates, so the launch read never replaces a newer one that arrived first (N-8).
+  const accessUpdates = useRef(0);
+
   const applyAccess = useCallback((access: PdfChefPurchaseAccess) => {
+    accessUpdates.current += 1;
     setState(current => ({ ...current, loading: false, access, error: null }));
   }, []);
 
@@ -105,6 +109,7 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
     if (!native) return;
     let active = true;
     let listener: { remove(): Promise<void> } | null = null;
+    const updatesAtLaunch = accessUpdates.current;
     void Promise.allSettled([native.getProducts(), native.getAccessState()])
       .then(([productsResult, accessResult]) => {
         if (!active) return;
@@ -113,13 +118,14 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
           : accessResult.status === 'rejected'
             ? asError(accessResult.reason)
             : null;
-        setState({
+        const newerAccessArrived = accessUpdates.current !== updatesAtLaunch;
+        setState(current => ({
           available: true,
           loading: false,
           products: productsResult.status === 'fulfilled' ? productsResult.value.products : [],
-          access: accessResult.status === 'fulfilled' ? accessResult.value : null,
-          error,
-        });
+          access: newerAccessArrived ? current.access : accessResult.status === 'fulfilled' ? accessResult.value : current.access,
+          error: newerAccessArrived && accessResult.status === 'rejected' ? current.error : error,
+        }));
       });
     void native.addListener('accessChanged', access => {
       if (!active) return;

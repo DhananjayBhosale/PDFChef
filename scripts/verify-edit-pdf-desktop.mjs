@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const root = process.cwd();
 const fixture = path.join(root, 'qa-sample.pdf');
-const outputDir = path.join(root, 'output', 'edit-pdf-desktop-verification');
+const outputDir = path.join(process.env.PDF_CHEF_ALL_DIR || path.join(root, 'output'), 'edit-pdf-desktop-verification');
 const screenshotPath = path.join(outputDir, 'edit-pdf-inline-text-desktop.png');
 const replacementScreenshotPath = path.join(outputDir, 'edit-existing-pdf-text-desktop.png');
 

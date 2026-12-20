@@ -5,10 +5,13 @@ import { localizeError } from '../../services/i18n/errors.ts';
 import {
   ImageOpenError,
   imageProblemOf,
+  isHeifFamily,
+  nativeImageDecoder,
   problemAfterFailedDecode,
   problemBeforeDecode,
   readImageDimensions,
   readJpegFrame,
+  setNativeImageDecoder,
   skippedImagesMessage,
 } from '../../services/imageIntake.ts';
 
@@ -84,4 +87,29 @@ test('one notice names every picture that was left out, and why', () => {
     '5 pictures are too large to open, so they were left out: a.png, b.png, c.png and 2 more. Try smaller copies.',
   );
   assert.equal(skippedImagesMessage([]), '');
+});
+
+test('HEIC and HEIF photos are told apart from AVIF and video by their ftyp brand', () => {
+  const ftyp = (major: string, ...compatible: string[]) =>
+    bytes(u32be(16 + compatible.length * 4), 'ftyp', major, [0, 0, 0, 0], ...compatible);
+  assert.equal(isHeifFamily(ftyp('heic', 'mif1', 'heic')), true, 'Samsung and iPhone camera photos');
+  assert.equal(isHeifFamily(ftyp('mif1', 'heic')), true, 'generic HEIF image');
+  assert.equal(isHeifFamily(ftyp('heix')), true, '10-bit HEIC');
+  assert.equal(isHeifFamily(ftyp('avif', 'mif1', 'miaf')), false, 'AVIF, which the web view reads itself');
+  assert.equal(isHeifFamily(ftyp('isom', 'mp41')), false, 'an MP4 video');
+  assert.equal(isHeifFamily(bytes([0, 0, 0, 24], 'ftyp', 'he')), false, 'a cut-off header');
+  assert.equal(isHeifFamily(bytes([0xff, 0xd8, 0xff, 0xe0, 0, 16], 'JFIF', [0, 0, 0, 0])), false, 'a JPEG');
+  assert.equal(isHeifFamily(new Uint8Array(readFileSync('tests/fixtures/photos/tall.heic').subarray(0, 64))), true);
+});
+
+test('the platform image decoder is registered and cleared through one hook', async () => {
+  assert.equal(nativeImageDecoder(), null);
+  const decode = async () => new Blob(['jpeg'], { type: 'image/jpeg' });
+  setNativeImageDecoder(decode);
+  try {
+    assert.equal(nativeImageDecoder(), decode);
+  } finally {
+    setNativeImageDecoder(null);
+  }
+  assert.equal(nativeImageDecoder(), null);
 });

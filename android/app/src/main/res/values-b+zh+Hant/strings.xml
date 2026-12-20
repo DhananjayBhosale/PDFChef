@@ -4,4 +4,5 @@
     <string name="update_ready_message">重新啟動 PDF Chef 以完成更新。</string>
     <string name="update_later">稍後</string>
     <string name="update_restart">重新啟動</string>
+    <string name="incoming_pdf_default_name">文件.pdf</string>
 </resources>

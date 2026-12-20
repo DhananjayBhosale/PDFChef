@@ -68,3 +68,59 @@ test('readHiddenInfo rejects an encrypted file as locked instead of listing noth
   const error = await readHiddenInfo(locked).then(() => null, (reason: unknown) => reason);
   assert.equal(classifyPdfError(error), 'locked');
 });
+
+// Review N-14: Clean up kept document JavaScript, attached files and form-field actions.
+test('Clean up removes document JavaScript, attachments, field actions and PieceInfo but keeps the field', async () => {
+  const { PDFArray, PDFNumber } = await import('pdf-lib');
+  const { removeActiveContent, removeCommentAnnotations } = await import('../../services/pdfHiddenInfo.ts');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([200, 200]);
+  const form = doc.getForm();
+  const field = form.createTextField('name');
+  field.addToPage(page, { x: 10, y: 10, width: 100, height: 20 });
+  const js = doc.context.obj({ S: 'JavaScript', JS: PDFString.of('app.alert("hi")') });
+  const widget = field.acroField.getWidgets()[0].dict;
+  widget.set(PDFName.of('A'), js);
+  field.acroField.dict.set(PDFName.of('AA'), doc.context.obj({ K: js }));
+  const names = doc.context.obj({
+    JavaScript: doc.context.obj({ Names: [PDFString.of('a'), js] }),
+    EmbeddedFiles: doc.context.obj({ Names: [] }),
+  });
+  doc.catalog.set(PDFName.of('Names'), names);
+  page.node.set(PDFName.of('PieceInfo'), doc.context.obj({ App: { Private: PDFString.of('secret') } }));
+  // Review C-26: a null and a dangling /Annots entry stopped Remove comments and Clean up.
+  const annots = page.node.lookup(PDFName.of('Annots'), PDFArray);
+  annots.push(doc.context.obj(null));
+  annots.push(doc.context.nextRef());
+  annots.push(PDFNumber.of(5));
+  const loaded = await PDFDocument.load(await doc.save(), { updateMetadata: false });
+  removeCommentAnnotations(loaded);
+  clearPDFMetadataAndCatalogActions(loaded);
+  removeActiveContent(loaded);
+  removeUnusedPdfObjects(loaded);
+  const saved = await PDFDocument.load(await loaded.save(), { updateMetadata: false });
+  assert.equal(saved.catalog.has(PDFName.of('Names')), false);
+  const text = Buffer.from(await saved.save({ useObjectStreams: false })).toString('latin1');
+  assert.doesNotMatch(text, /JavaScript|app\.alert|PieceInfo|secret|EmbeddedFiles/);
+  assert.equal(saved.getForm().getTextField('name').acroField.getWidgets().length, 1, 'the field stays fillable');
+  assert.equal(saved.getPage(0).node.lookup(PDFName.of('Annots'), PDFArray).size(), 1, 'only the widget is left');
+});
+
+// Review C-25: Document Info could not open a PDF with /Title 5 or an ISO creation date.
+test('a malformed Info entry reads as missing instead of failing', async () => {
+  const { readSafely } = await import('../../services/pdfHiddenInfo.ts');
+  const { PDFNumber } = await import('pdf-lib');
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]);
+  doc.setAuthor('Kept');
+  const info = doc.context.lookup(doc.context.trailerInfo.Info, PDFDict);
+  info.set(PDFName.of('Title'), PDFNumber.of(5));
+  info.set(PDFName.of('CreationDate'), PDFString.of('2026-12-17T10:00:00Z'));
+  const loaded = await PDFDocument.load(await doc.save(), { updateMetadata: false });
+  assert.throws(() => { loaded.getTitle(); });
+  assert.equal(readSafely(() => loaded.getTitle()), undefined);
+  assert.equal(readSafely(() => loaded.getAuthor()), 'Kept');
+  const created = readSafely(() => loaded.getCreationDate());
+  assert.ok(created === undefined || created instanceof Date);
+  assert.match(readFileSync(new URL('../../services/pdfDocument.ts', import.meta.url), 'utf8'), /title: readSafely\(\(\) => pdfDoc\.getTitle\(\)\)/);
+});

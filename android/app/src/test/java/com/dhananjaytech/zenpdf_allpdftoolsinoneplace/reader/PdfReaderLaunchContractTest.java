@@ -28,9 +28,11 @@ public final class PdfReaderLaunchContractTest {
     @Test public void toolAllowlistExactlyMatchesTheFrozenViewerRoutes() {
         assertEquals(Set.of("/compress", "/merge", "/split", "/edit", "/make-fillable",
                 "/sign", "/watermark", "/protect", "/unlock", "/delete-pages",
-                "/page-numbers", "/reorder", "/rotate", "/flatten", "/extract",
-                "/pdf-to-jpg", "/pdf-to-word", "/ocr", "/metadata", "/repair",
-                "/compare"), PdfReaderLaunchContract.toolPaths());
+                "/remove-blank-pages", "/page-numbers", "/header-footer", "/reorder",
+                "/rotate", "/crop", "/flatten", "/extract", "/extract-images",
+                "/pdf-to-jpg", "/pdf-to-word", "/ocr", "/metadata", "/remove-metadata",
+                "/remove-annotations", "/sanitize", "/repair", "/compare"),
+                PdfReaderLaunchContract.toolPaths());
         assertFalse(PdfReaderLaunchContract.toolPaths().contains("/view"));
         assertEquals("verify-signatures",
                 PdfReaderLaunchContract.INITIAL_ACTION_VERIFY_SIGNATURES);

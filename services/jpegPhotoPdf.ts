@@ -25,7 +25,8 @@ export const createJpegPhotoPdf = async (files: readonly Blob[]): Promise<Blob |
   for (const file of files) {
     if (file.type !== 'image/jpeg') return null;
     const frame = readJpegFrame(new Uint8Array(await file.slice(0, IMAGE_HEADER_BYTES).arrayBuffer()));
-    if (!frame || frame.marker > 0xc2 || !COLOUR_SPACES[frame.components] || !frame.width || !frame.height) return null;
+    // A 12-bit JPEG would be written as 8-bit; the general writer re-encodes it (review F-14).
+    if (!frame || frame.marker > 0xc2 || frame.precision !== 8 || !COLOUR_SPACES[frame.components] || !frame.width || !frame.height) return null;
     frames.push(frame);
   }
 

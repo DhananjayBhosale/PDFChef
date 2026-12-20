@@ -21,6 +21,9 @@ enum PdfChefLocalization {
         }
     }
 
+    /// The app's language for dates and numbers on native screens.
+    static var locale: Locale { lock.withLock { current.locale } }
+
     /// UIKit mirrors only for the system language, so native screens take this from the app's.
     static var layoutDirection: UITraitEnvironmentLayoutDirection { lock.withLock { current.layoutDirection } }
 

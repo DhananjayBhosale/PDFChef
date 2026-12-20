@@ -139,7 +139,7 @@ const textPlanningReasons = [
   'error.textPlan.emptySource', 'error.textPlan.invalidCoordinates',
   'error.textPlan.missingSourceRun', 'error.textPlan.changedSourceRun',
   'error.textPlan.unmatchedObject', 'error.textPlan.ambiguousObject',
-  'error.textPlan.overlappingEdits',
+  'error.textPlan.overlappingEdits', 'error.textPlan.needsShaping',
 ] as const;
 export function nativeTextPlanningError(reason: string): LocalizedError {
   const key = textPlanningReasons.find(key => english[key] === reason);

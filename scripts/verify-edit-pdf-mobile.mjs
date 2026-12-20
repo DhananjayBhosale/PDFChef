@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 const baseUrl = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const root = process.cwd();
 const fixture = path.join(root, 'qa-sample.pdf');
-const outputDir = path.join(root, 'output', 'edit-pdf-mobile-verification');
+const outputDir = path.join(process.env.PDF_CHEF_ALL_DIR || path.join(root, 'output'), 'edit-pdf-mobile-verification');
 const screenshotPath = path.join(outputDir, 'edit-pdf-selected-mobile.png');
 const inlineTextScreenshotPath = path.join(outputDir, 'edit-pdf-inline-text-mobile.png');
 
@@ -337,7 +337,8 @@ try {
   const textBoxes = page.locator('[role="group"][aria-label^="text on page "]');
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="group"][aria-label^="text on page "]')]
     .some((box) => box.textContent?.includes('Dhananajay')));
-  assert.ok(await textBoxes.count() === 0 || (await canvasText.textContent())?.trim() === '',
+  // The empty box can disappear between two Playwright calls. Read one DOM snapshot.
+  assert.ok(await textBoxes.evaluateAll(boxes => !boxes.length || boxes.at(-1).textContent?.trim() === ''),
     'one Undo did not revert the inline typing session');
   await redo.click();
   await canvasText.click();

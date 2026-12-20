@@ -341,6 +341,10 @@ export const Portal: React.FC<{ children: React.ReactNode }> = ({ children }) =>
  * confirmation, a rename, a first-run explanation. Focus is trapped, Escape
  * closes, and focus returns to whatever opened it.
  */
+// Open sheets, oldest first. Stacked sheets share one scroll lock and one key handler (review N-5).
+const openSheets: object[] = [];
+let bodyOverflowBeforeSheets = '';
+
 export const Sheet: React.FC<{
   open: boolean;
   onClose: () => void;
@@ -389,7 +393,14 @@ export const Sheet: React.FC<{
       (preferred || focusablesIn(panel.current)[0])?.focus();
     }
 
+    const token = {};
+    if (openSheets.length === 0) bodyOverflowBeforeSheets = document.body.style.overflow;
+    openSheets.push(token);
+    document.body.style.overflow = 'hidden';
+
     const onKeyDown = (event: KeyboardEvent) => {
+      // Only the sheet on top answers keys, so Escape or Back closes one sheet at a time (N-5).
+      if (openSheets[openSheets.length - 1] !== token) return;
       // Android Back arrives as Escape. A sheet that cannot close yet still holds it, so Back
       // does not leave the screen behind a running rename or save.
       if (event.key === 'Escape') {
@@ -401,11 +412,12 @@ export const Sheet: React.FC<{
     };
 
     document.addEventListener('keydown', onKeyDown);
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = overflow;
+      const index = openSheets.indexOf(token);
+      if (index >= 0) openSheets.splice(index, 1);
+      // Sheets can close in any order; the page scrolls again only when the last one is gone.
+      if (openSheets.length === 0) document.body.style.overflow = bodyOverflowBeforeSheets;
       const chosen = returnFocusToRef.current?.();
       if (chosen) {
         chosen.focus();

@@ -1,11 +1,12 @@
 import { createQpdfRunner } from 'qpdf-run';
 import { LocalizedError } from './i18n/errors.ts';
 import { qpdfRanOutOfMemory } from './qpdfRetry';
+import { protectArgs } from './qpdfArgs';
 import qpdfWorkerUrl from 'qpdf-run/worker?url';
 import qpdfJsUrl from 'qpdf-run/qpdf.js?url';
 import qpdfWasmUrl from 'qpdf-run/qpdf.wasm?url';
 
-const runQpdf = async (input: Uint8Array, args: string[]) => {
+const runQpdf = async (input: Uint8Array, args: string[], failOnWarning?: RegExp) => {
   const runner = await createQpdfRunner({
     workerUrl: qpdfWorkerUrl,
     qpdfJsUrl,
@@ -13,12 +14,16 @@ const runQpdf = async (input: Uint8Array, args: string[]) => {
     timeoutMs: 120_000,
   });
   try {
-    return await runner.runOne({
-      input,
-      inputName: 'input.pdf',
-      outputName: 'output.pdf',
+    const result = await runner.run({
+      inputs: { 'input.pdf': input },
       args,
+      outputs: ['output.pdf'],
     });
+    // qpdf exits 3 ("done, with warnings") and still writes the file. A warning about the password
+    // means other readers may not open it, so that file is not handed out (review C-2).
+    const warning = failOnWarning && [...result.warnings, ...result.stderr].find(line => failOnWarning.test(line));
+    if (warning) throw new Error(warning);
+    return result.outputs['output.pdf'];
   } catch (error) {
     if (!qpdfRanOutOfMemory(error)) throw error;
     const tooLarge = new LocalizedError('error.pdfTooLargeForQpdf');
@@ -29,16 +34,7 @@ const runQpdf = async (input: Uint8Array, args: string[]) => {
   }
 };
 
-export const encryptPdfWithAes128 = (input: Uint8Array, password: string) => runQpdf(input, [
-  '--encrypt', password, password, '128',
-  '--use-aes=y',
-  '--print=full',
-  '--modify=none',
-  '--extract=n',
-  '--',
-  'input.pdf',
-  'output.pdf',
-]);
+export const encryptPdfWithAes256 = (input: Uint8Array, password: string) => runQpdf(input, protectArgs(password), /password/i);
 
 // With no password, qpdf opens the file with the empty one, which is how an owner-only file opens.
 export const decryptPdf = (input: Uint8Array, password: string) => runQpdf(input, [

@@ -35,7 +35,9 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
 - Phone: the test phone and its claim name are in `android/AGENTS.local.md` (local, not in Git). Claim it in `.team/android/claims.md`. Never open the photo picker; use QA files.
 - Emulator: `PDFChef_API36` (mine: API 36, Pixel 7, 4 GB, WebView 133, the oldest WebView we test). Claim it first.
   `~/Library/Android/sdk/emulator/emulator -avd PDFChef_API36 -port 5556 -no-snapshot-save -no-audio -no-boot-anim -no-window`
-  `PDFChef_LowMem2G_API36` is the 2 GB low-memory AVD. Other AVDs belong to other projects: never use or stop them.
+  The 2 GB low-memory AVD `PDFChef_LowMem2G_API36` was deleted on 2026-12-05 to free disk space. To make it again:
+  `avdmanager create avd -n PDFChef_LowMem2G_API36 -k "system-images;android-36;google_apis;arm64-v8a" -d pixel_7`,
+  then set `hw.ramSize=2048` and `vm.heapSize=228M` in its `config.ini`. Other AVDs belong to other projects: never use or stop them.
 - WebView 133 rejects Playwright's `connectOverCDP`; the harness in `output/web/verify-android-2026-11-26/dev.mjs` uses
   `_android` and forces light colour scheme, so check Theme "System" with plain `adb` screenshots. The app blocks plain-HTTP pages.
 
@@ -43,7 +45,9 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
 1. `npm run lint`, `npm run test:unit`, `npm run test:catalog`, `node scripts/check-localization.mjs`.
 2. `npm run android:sync`, then `npm run native:verify` and `npm run android:verify-apk -- <apk>`.
 3. `for f in plugin-catalogue app-metadata storage-stats webview-security; do node scripts/verify-android-$f.mjs; done`
-   (all pass 2026-11-11). Adding a native plugin: add it to the lists in plugin-catalogue and webview-security.
+   (all pass 2026-11-11). Adding a native plugin: add it to the lists in verify-android-plugin-catalogue, -webview-security,
+   -host-skeleton and -legacy-inspector, and in AndroidPluginCatalogueContractTest and AndroidDocumentScannerPluginContractTest
+   (nine plugins since AndroidImageDecoder, 16 Dec 2026).
 4. `verify-android-release-security`, `-release-minification`, `-minified-qa` read from `android/app/build/outputs/…`:
    build those without the init script, or they won't find the files.
 5. Install the release candidate over the Play version on the test phone; smoke-test open, a tool, save, share.
@@ -62,3 +66,12 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
   "Create new release" stays disabled while the last production release is a staged rollout (its tooltip:
   "roll out any staged releases to 100%"). Rolling the old one to 100% is a store change: ask the owner first.
 - Play history and certificate fingerprints: `android/AGENTS.local.md` (local, not in Git).
+- Crashes and ANRs, and pre-launch issue lists, render only while the Play Console tab is in front (the owner allows switching to it).
+- Store screenshots (2.5.0, 8 Dec 2026): `output/android/store-check-2026-12-08/screenshots/` — `make-samples.mjs` and
+  `make-lookbook.mjs` (sample PDFs), `capture.mjs` (emulator, demo-mode status bar), `compose.mjs` (1080×1920 framed JPEGs).
+  Uploaded 14 Dec: Store listings › Edit default listing › Phone screenshots › remove the old ones › Open asset library ›
+  upload › tick the tiles in order › "Attach to listing" › Next › "Don't label assets" › Save. Uploads attach in finish order, so re-attach in order.
+- File uploads from a script: `output/android/release-2.6.0-2026-12-14/upload_file.py` sets a page's `<input type=file>` in Chrome.
+- Publishing overview: the pre-review check blocks on the owner's trader status declaration until it is done
+  (due February 2027). Only with the owner's yes for the send: View issue › Proceed anyway › tick a reason › Ignore issue.
+  Sending a second change while one is in review restarts that review.

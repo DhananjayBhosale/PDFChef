@@ -29,6 +29,9 @@ interface Props {
   plan: BlockEditPlan | null;
   /** How far a redrawn paragraph would spill past the space it had, in points. 0 when it fits. */
   overrun?: number;
+  fittedSize?: number;
+  fittedRow?: boolean;
+  fallbackWords?: string[];
   /** A line now runs past the width the paragraph had. */
   overflowsWidth?: boolean;
   /** The colour the page draws the paragraph in, shown until one is picked. */
@@ -37,6 +40,9 @@ interface Props {
   /** On a phone, the field the paragraph is typed into, shown above B, I and size. */
   field?: React.ReactNode;
   onUpdate: (updates: Partial<BlockEditState>) => void;
+  onLink?: () => void;
+  onJoin?: () => void;
+  onSplit?: () => void;
   onRevert: () => void;
   onDone: () => void;
 }
@@ -77,17 +83,21 @@ export const PdfParagraphInspector: React.FC<Props> = ({
   font,
   plan,
   overrun = 0,
+  fittedSize, fittedRow, fallbackWords,
   overflowsWidth = false,
   ink,
   compact,
   field,
   onUpdate,
+  onLink,
+  onJoin,
+  onSplit,
   onRevert,
   onDone,
 }: Props) => {
   useI18n();
   const isDirty = Boolean(edit) && (edit!.text !== block.text || hasParagraphRestyle(edit, ink));
-  const fontSize = edit?.fontSize ?? block.fontSize;
+  const fontSize = fittedSize ?? edit?.fontSize ?? block.fontSize;
   const activeTypeface = edit?.fontOverride?.klass ?? 'original';
   const bold = edit?.fontOverride?.bold ?? descriptor?.bold ?? false;
   const italic = edit?.fontOverride?.italic ?? descriptor?.italic ?? false;
@@ -101,6 +111,7 @@ export const PdfParagraphInspector: React.FC<Props> = ({
     // reader can act on, so it stays out of the copy.
     : t("pdf-paragraph-inspector.substituted.da7416", { v0: t(`font.class.${font?.klass ?? 'sans-serif'}`), v1: '' });
 
+  const tooLong = plan?.mode === 'blocked' && plan.reason === t('editor.legacyTooLong');
   const outcome = !plan || plan.mode === 'unchanged'
     ? t("pdf-paragraph-inspector.no.changes.yet.9b1d0a")
     : plan.mode === 'direct'
@@ -111,7 +122,7 @@ export const PdfParagraphInspector: React.FC<Props> = ({
       : plan.mode === 'blocked'
       // The reason is left out on purpose: it names a font encoding or a text object, which is not
       // something a reader can do anything about. The one thing they can do is on the end.
-      ? t("pdf-paragraph-inspector.this.paragraph.cannot.be.changed.add.a.76c083")
+      ? tooLong ? plan.reason : t("pdf-paragraph-inspector.this.paragraph.cannot.be.changed.add.a.76c083")
       : t("pdf-paragraph-inspector.this.paragraph.will.be.redrawn.with.a.519080", { v0: overrun > 0
           ? t("pdf-paragraph-inspector.it.is.now.taller.than.the.space.deecb0")
           : '' });
@@ -121,20 +132,23 @@ export const PdfParagraphInspector: React.FC<Props> = ({
   // that will collide with what follows, then a font that is about to change. Nothing is said
   // until something has changed: found on a phone, "No changes yet" took a third of the dock.
   const pending = Boolean(plan) && plan!.mode !== 'unchanged';
-  const caution = plan?.mode === 'blocked' || (plan?.mode === 'reflow' && (overrun > 0 || overflowsWidth));
+  const notices = [
+    overrun > 0 ? t("pdf-paragraph-inspector.status.overlaps.below") : '',
+    fittedSize ? t('editor.headingFit') : fittedRow ? t('editor.rowFit') : '',
+    fallbackWords?.length ? t('editor.fallbackWords', { v0: fallbackWords.join(', ') }) : '',
+  ].filter(Boolean).join(' ');
+  const caution = plan?.mode === 'blocked' || (plan?.mode === 'reflow' && (overrun > 0 || overflowsWidth || Boolean(notices)));
   const status = !plan || plan.mode === 'unchanged'
     ? ''
     : plan.mode === 'direct'
       ? t("pdf-paragraph-inspector.status.saves.in.place")
       : plan.mode === 'blocked'
-        ? t("pdf-paragraph-inspector.status.cannot.change")
-        : overrun > 0
-          ? t("pdf-paragraph-inspector.status.overlaps.below")
-          : overflowsWidth
+        ? tooLong ? plan.reason : t("pdf-paragraph-inspector.status.cannot.change")
+        : notices || (overflowsWidth
             ? t("pdf-paragraph-inspector.status.longer.than.line")
             : font?.mode === 'embedded'
               ? t("pdf-paragraph-inspector.status.redraws")
-              : t("pdf-paragraph-inspector.status.redraws.in", { v0: t(`font.class.${font?.klass ?? 'sans-serif'}`) });
+              : t("pdf-paragraph-inspector.status.redraws.in", { v0: t(`font.class.${font?.klass ?? 'sans-serif'}`) }));
   const [detailsOpen, setDetailsOpen] = useState(false);
   // Found on a phone: details opened while typing stayed open once the keyboard closed, over the
   // typeface and colour rows. Opening or closing the keyboard puts them away.
@@ -220,7 +234,7 @@ export const PdfParagraphInspector: React.FC<Props> = ({
         className={`${segmentClass} grid place-items-center text-[var(--text-secondary)]`}
       ><Minus aria-hidden size={16} /></button>
       <span className={`tabular text-center text-xs font-bold text-[var(--text-primary)] ${compact ? 'min-w-[2.25rem]' : 'min-w-[2.75rem]'}`}>
-        {formatNumber(fontSize, { maximumFractionDigits: 1 })}
+        {formatNumber(fontSize, { maximumFractionDigits: fittedSize ? 2 : 1 })}
       </span>
       <button
         type="button"
@@ -271,6 +285,18 @@ export const PdfParagraphInspector: React.FC<Props> = ({
       </label>
     </div>
   );
+
+  const grouping = <>
+    {onLink && <button type="button" onClick={onLink}
+      className="chef-pressable chef-hit-y h-9 rounded-[var(--radius-control)] px-2 text-xs font-bold text-[var(--text-primary)]"
+    >{edit?.destination ? `${t('editor.unlinkFlow')} · ${t('editor.flowPage', { v0: edit.destination.pageIndex + 1 })}` : t('editor.linkFlow')}</button>}
+    {onJoin && <button type="button" onPointerDown={keepCaret} onClick={onJoin}
+      className="chef-pressable chef-hit-y h-9 rounded-[var(--radius-control)] px-2 text-xs font-bold text-[var(--text-primary)]"
+    >{t('editor.joinBelow')}</button>}
+    {onSplit && <button type="button" onPointerDown={keepCaret} onClick={onSplit}
+      className="chef-pressable chef-hit-y h-9 rounded-[var(--radius-control)] px-2 text-xs font-bold text-[var(--text-primary)]"
+    >{t('editor.splitLastLine')}</button>}
+  </>;
 
   const revertButton = isDirty ? (
     <button
@@ -345,6 +371,7 @@ export const PdfParagraphInspector: React.FC<Props> = ({
           <div className="chef-hide-while-typing flex flex-wrap items-center gap-1.5 pb-1.5">
             {typefaceGroup}
             <span className="flex-1" />
+            {grouping}
             {revertButton}
           </div>
           <div className="chef-hide-while-typing flex items-center">
@@ -377,6 +404,7 @@ export const PdfParagraphInspector: React.FC<Props> = ({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">{t("pdf-paragraph-inspector.pt.e75b11")}</span>
             {colourField}
             <span className="flex-1" />
+            {grouping}
             {revertButton}
             {doneButton}
           </div>

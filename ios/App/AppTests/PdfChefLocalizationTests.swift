@@ -62,6 +62,19 @@ final class PdfChefLocalizationTests: XCTestCase {
         XCTAssertEqual(PdfChefLocalization.layoutDirection, .leftToRight)
     }
 
+    func testEveryReaderToolHasATranslationInEveryLanguage() {
+        let languages = ["ar", "da", "de", "es", "es-419", "fr", "fr-CA", "hi", "id", "it", "ja", "ko", "nl", "pl",
+                         "pt-BR", "pt-PT", "ru", "sv", "tr", "zh-Hans", "zh-Hant"]
+        XCTAssertEqual(Set(PdfChefReaderViewController.tools.map(\.path)).count, 28)
+        for language in languages {
+            let bundle = PdfChefLocalization.bundle(for: language)
+            XCTAssertEqual(bundle.bundleURL.lastPathComponent, "\(language).lproj")
+            for tool in PdfChefReaderViewController.tools {
+                XCTAssertNotEqual(bundle.localizedString(forKey: tool.title, value: "\u{1}", table: nil), "\u{1}", "\(language): \(tool.title)")
+            }
+        }
+    }
+
     func testPluralsUseTheLanguagesOwnForms() {
         PdfChefLocalization.setLanguage("pl-PL")
 

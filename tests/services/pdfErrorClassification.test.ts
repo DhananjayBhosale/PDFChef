@@ -175,7 +175,9 @@ test('every screen that used a fixed sentence asks the classifier first', () => 
 
 test('Unlock PDF asks for no password when the file opens without one', () => {
   const unlock = read('components/Tools/UnlockPDF.tsx');
-  assert.match(unlock, /opensWithoutPassword\(selected\)/);
+  // Review C-20: a file that fails for another reason is named unreadable, not asked for a password.
+  assert.match(unlock, /needsOpenPassword\(selected\)/);
+  assert.match(unlock, /if \(locked === null\) \{\s+setStatus\(\{ \.\.\.EMPTY_STATUS, error: t\('error\.pdfUnreadable'\) \}\);/);
   assert.match(unlock, /const form = needsPassword \? \(/);
   assert.match(unlock, /unlockPDF\(file\.file, needsPassword \? password : ''\)/);
   assert.match(unlock, /\(needsPassword !== false && password\.length === 0\)/);

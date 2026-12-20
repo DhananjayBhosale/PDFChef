@@ -182,3 +182,75 @@ test('only a font with a Unicode character table is handed to the browser for th
   assert.match(editor, /const ownFamily = embedded\?\.browserFace \? embedded\.cssFamily : null;/);
   assert.doesNotMatch(editor, /cssFamily: piece\.face\.embeddedFontId \?/);
 });
+
+/** LiberationSans with its space glyph's advance set to zero, as XeTeX subsets store it. */
+const zeroWidthSpaceFont = () => {
+  const bytes = new Uint8Array(readFileSync('node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf'));
+  const view = new DataView(bytes.buffer);
+  const table = (tag: string) => {
+    for (let index = 0; index < view.getUint16(4); index += 1) {
+      const at = 12 + index * 16;
+      if (String.fromCharCode(...bytes.subarray(at, at + 4)) === tag) return view.getUint32(at + 8);
+    }
+    throw new Error(tag);
+  };
+  const space = (fontkit.create(bytes) as any).glyphForCodePoint(0x20).id as number;
+  assert.ok(space < view.getUint16(table('hhea') + 34));
+  view.setUint16(table('hmtx') + space * 4, 0);
+  return bytes;
+};
+
+// r04 resume-awesomecv: the XeTeX Roboto subset maps the space to a glyph with no advance, so a
+// redraw in the document's own font ran its words together ("Mapo-gu,Seoul,RepublicofKorea").
+test('a document font whose space has no width is not used for text with spaces', async () => {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const font = await pdf.embedFont(zeroWidthSpaceFont(), { subset: false });
+  pdf.addPage().drawText('AVtext', { font, size: 12 });
+  const bytes = await pdf.save();
+  const descriptor = pdf.context.enumerateIndirectObjects().map(([, value]) => value).find(value =>
+    value instanceof PDFDict && value.get(PDFName.of('Type'))?.toString() === '/FontDescriptor') as PDFDict;
+  const name = (descriptor.get(PDFName.of('FontName')) as PDFName).decodeText();
+  const file = new File([bytes], 'zero-space.pdf');
+  await loadDocumentEmbeddedFonts(file);
+  assert.ok(matchingEmbeddedPdfFont(file, name, 'AVtext'), 'text without spaces still uses the document font');
+  assert.equal(matchingEmbeddedPdfFont(file, name, 'AV text'), null, 'text with spaces does not');
+  releaseDocumentEmbeddedFonts(file);
+});
+
+test('symbol-only and Mac-only programs cannot claim Unicode coverage through fontkit', async () => {
+  const { file, psName } = await embeddedFixture();
+  await loadDocumentEmbeddedFonts(file);
+  const id = matchingEmbeddedPdfFont(file, psName, 'A')!;
+  const program = embeddedPdfFont(id)!;
+  const face = program.face;
+  try {
+    // Reproduce the false positive of the AIR subsets even on a machine
+    // without those files. Every character maps to the same inked outline.
+    program.face = { ...face, numGlyphs: face.numGlyphs, unitsPerEm: face.unitsPerEm,
+      hasGlyphForCodePoint: () => true, layout: () => face.layout('A'),
+      cmap: { tables: [{ platformID: 1, encodingID: 0 }, { platformID: 3, encodingID: 0 }] } };
+    assert.equal(matchingEmbeddedPdfFont(file, psName, 'A'), id);
+    assert.equal(matchingEmbeddedPdfFont(file, psName, '₹'), null);
+    assert.equal(matchingEmbeddedPdfFont(file, psName, 'ऑ'), null);
+  } finally {
+    program.face = face;
+    releaseDocumentEmbeddedFonts(file);
+  }
+});
+
+test('a legacy program with a Unicode cmap is still not a Unicode fallback', async () => {
+  const { bytes } = await embeddedFixture();
+  const pdf = await PDFDocument.load(bytes);
+  const name = 'ABCDEF+Kruti Dev 010';
+  for (const [, value] of pdf.context.enumerateIndirectObjects()) {
+    if (value instanceof PDFDict && value.get(PDFName.of('Type'))?.toString() === '/FontDescriptor') {
+      value.set(PDFName.of('FontName'), PDFName.of(name));
+    }
+  }
+  const file = new File([await pdf.save()], 'legacy.pdf');
+  await loadDocumentEmbeddedFonts(file);
+  assert.ok(matchingEmbeddedPdfFont(file, name, 'A'));
+  assert.equal(matchingDevanagariFont(file, name, 'A'), null);
+  releaseDocumentEmbeddedFonts(file);
+});

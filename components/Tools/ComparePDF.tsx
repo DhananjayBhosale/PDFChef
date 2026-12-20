@@ -26,7 +26,7 @@ import { PreviewFrame } from '../Tool/PreviewFrame';
 import { usePanZoom } from '../../hooks/usePanZoom';
 import { MAX_ZOOM } from '../../hooks/useZoom';
 import { PeekButton, usePagePreview } from '../Tool/PagePeek';
-import { getPageTextSignatures, loadPDFDocument, renderPageAsImage } from '../../services/pdfLazy';
+import { getPageTextSignatures, loadDisposablePDFDocument, renderPageAsImage } from '../../services/pdfLazy';
 import { downloadBlob } from '../../services/pdfShared';
 import { ProcessingStatus } from '../../types';
 import { compareExtractedPageText } from '../../services/pdfToolResults';
@@ -91,6 +91,8 @@ export const ComparePDF: React.FC = () => {
   const previewB = usePagePreview(file2, file2?.name);
   const wide = useWide();
   const previewRef = useRef<PreviewState | null>(null);
+  // One counter per slot: choosing Document B must not drop Document A still opening.
+  const openRequestRef = useRef({ left: 0, right: 0 });
 
   // The pager runs through the longer file; the shorter side says it has no such page (owner, 2 Dec 2026).
   const maxPageCount = Math.max(pdf1?.numPages ?? 0, pdf2?.numPages ?? 0);
@@ -161,12 +163,21 @@ export const ComparePDF: React.FC = () => {
 
   const handleFileSelection = async (slot: 'left' | 'right', file: File) => {
     const label = slot === 'left' ? t("compare-pdf.document.a.e39e3d") : t("compare-pdf.document.b.80d6f4");
+    // A slot that finishes opening after Change was pressed, or after a newer file was chosen for
+    // it, is dropped instead of coming back (review N-13).
+    const request = ++openRequestRef.current[slot];
     setSelectingSlot(slot);
     setResult(null);
     setStatus({ isProcessing: true, progress: 10, message: t("compare-pdf.opening.on.this.device.c5898b", { v0: label }) });
     setOpenErrors((errors) => ({ ...errors, [slot]: undefined }));
     try {
-      const nextDocument = await loadPDFDocument(file);
+      // Compare destroys its documents when a slot changes, so each is its own copy rather than
+      // the shared one other screens may hold (review N-6).
+      const nextDocument = await loadDisposablePDFDocument(file);
+      if (openRequestRef.current[slot] !== request) {
+        void nextDocument.destroy?.();
+        return;
+      }
       if (nextDocument.numPages < 1) throw new LocalizedError("compare-pdf.the.pdf.has.no.pages.264071");
       if (slot === 'left') {
         setFile1(file);
@@ -185,6 +196,7 @@ export const ComparePDF: React.FC = () => {
           : t("compare-pdf.both.pdfs.are.ready.to.compare.83c589"),
       });
     } catch (error) {
+      if (openRequestRef.current[slot] !== request) return;
       console.error(error);
       setStatus(emptyStatus());
       setOpenErrors((errors) => ({
@@ -192,11 +204,14 @@ export const ComparePDF: React.FC = () => {
         [slot]: pdfFailureMessage(error, t("compare-pdf.could.not.be.opened.choose.a.readable.159d1d", { v0: label })),
       }));
     } finally {
-      setSelectingSlot(null);
+      if (openRequestRef.current[slot] === request) setSelectingSlot((current) => (current === slot ? null : current));
     }
   };
 
   const reset = () => {
+    openRequestRef.current.left += 1;
+    openRequestRef.current.right += 1;
+    setSelectingSlot(null);
     revokePreview(previewRef.current?.left);
     revokePreview(previewRef.current?.right);
     previewRef.current = null;
@@ -539,7 +554,7 @@ export const ComparePDF: React.FC = () => {
       kind={wide ? 'preview' : 'file'}
       className="tk-comparetool"
       heavyJob={{ bytes: (file1?.size ?? 0) + (file2?.size ?? 0), files: 2 }}
-      change={<ChangeFile label={t("compare-pdf.choose.different.pdfs.ad084f")} onClick={reset} disabled={reportLoading} />}
+      change={<ChangeFile label={t("compare-pdf.choose.different.pdfs.ad084f")} onClick={reset} disabled={reportLoading || selectingSlot !== null} />}
       bodyLabel={title}
       body={body}
       sentence={statement}

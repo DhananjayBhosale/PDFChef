@@ -316,8 +316,21 @@ const OLD_SHELL = "/__old/";
 const readVersion = (request) =>
   /(?:^|;\s*)pdfchef_version=old(?:;|$)/.test(request.headers.get("cookie") || "") ? "old" : "new";
 
-const safeReturnPath = (value) =>
-  typeof value === "string" && /^\/(?!\/)/.test(value) && !value.startsWith("/__") ? value : "/";
+// Only a path on this site: no "//" or "/\\" (browsers read a backslash as a slash), no tab, newline
+// or other control character (stripped before parsing), and nothing that resolves to another host
+// (review C-4).
+const safeReturnPath = (value) => {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("/__")) return "/";
+  if (/[\\\u0000-\u001f\u007f]/.test(value) || value.startsWith("//")) return "/";
+  try {
+    const target = new URL(value, ORIGIN);
+    // Check the resolved path again: "/.//evil.example" resolves to "//evil.example".
+    const path = `${target.pathname}${target.search}${target.hash}`;
+    return target.origin === ORIGIN && !path.startsWith("//") && !path.startsWith("/__") ? path : "/";
+  } catch {
+    return "/";
+  }
+};
 
 const SWITCH_WORDS = {
   ar: ["الإصدار القديم", "الإصدار الجديد", "إصدار الموقع"], da: ["Gammel version", "Ny version", "Webstedsversion"],
@@ -375,7 +388,17 @@ const SWITCH_SCRIPT = `(() => {
 const fetchOldBuild = async (context, url, path) => {
   if (!context.env || !context.env.ASSETS) return null;
   const response = await context.env.ASSETS.fetch(new Request(new URL(path, url)));
-  return response.ok ? response : null;
+  if (response.ok) return response;
+  await response.body?.cancel();
+  return null;
+};
+
+/** Whether this deployment holds the old build. Only the status is needed, so the body is let go (review F-24). */
+const hasOldBuild = async (context, url) => {
+  const response = await fetchOldBuild(context, url, OLD_SHELL);
+  if (!response) return false;
+  await response.body?.cancel();
+  return true;
 };
 
 export async function onRequest(context) {
@@ -409,7 +432,11 @@ export async function onRequest(context) {
   let response = await context.next(request);
   // The old build's own service worker, so an old page and its files stay one version.
   if (version === "old" && url.pathname === "/sw.js" && context.request.method === "GET") {
-    response = (await fetchOldBuild(context, url, `${OLD_SHELL}sw.js`)) || response;
+    const oldWorker = await fetchOldBuild(context, url, `${OLD_SHELL}sw.js`);
+    if (oldWorker) {
+      await response.body?.cancel();
+      response = oldWorker;
+    }
   }
   const contentType = response.headers.get("content-type") || "";
   if (context.request.method !== "GET") {
@@ -439,9 +466,10 @@ export async function onRequest(context) {
   const oldShell = version === "old" && !url.pathname.startsWith("/__old/")
     ? await fetchOldBuild(context, url, OLD_SHELL)
     : null;
+  if (oldShell) await response.body?.cancel();
   const page = oldShell ? await oldShell.text() : await response.text();
   // Only a deployment that holds both builds offers the switch.
-  const switchable = version === "old" ? oldShell !== null : (await fetchOldBuild(context, url, OLD_SHELL)) !== null;
+  const switchable = version === "old" ? oldShell !== null : await hasOldBuild(context, url);
   const html = !switchable ? page
     : oldShell ? page.replace(/<\/head>/i, '<script src="/__version/switch.js" defer></script></head>')
       : page.replace(/<\/head>/i, '<meta name="pdfchef-version-switch" content="new" /></head>');
@@ -452,6 +480,10 @@ export async function onRequest(context) {
   headers.set("Cache-Control", "no-cache");
   headers.append("Vary", "Cookie");
   headers.delete("etag");
+  // Other sites may not frame the app (review F-2). index.html's meta policy cannot say this: a
+  // meta-delivered frame-ancestors is ignored, so it is sent as a header.
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   // `/*  /index.html  200` in public/_redirects means a typo, a stale backlink or
   // a scraped junk URL is served the shell with a 200 and the default metadata:
   // a soft 404, which Search Console flags and which lets any URL variant

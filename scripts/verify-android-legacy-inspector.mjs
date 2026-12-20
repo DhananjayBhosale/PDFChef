@@ -159,8 +159,8 @@ if (!(registration >= 0 && registration < writerRegistration
     && supportRegistration < superCreate)) {
   throw new Error('accepted seven-plugin order drifted');
 }
-if (occurrenceCount(activityCode, /\bregisterPlugin\s*\(/g) !== 7) {
-  throw new Error('MainActivity must contain exactly the accepted seven registrations');
+if (occurrenceCount(activityCode, /\bregisterPlugin\s*\(/g) !== 9) {
+  throw new Error('MainActivity must contain exactly the accepted nine registrations');
 }
 
 for (const [label, inspector] of [['history', source.history], ['settings', source.settings]]) {

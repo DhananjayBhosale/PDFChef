@@ -130,14 +130,16 @@ enum PdfChefVerifiedCopy {
                 guard let page = pages.page(at: index) else { throw PdfChefVerifiedCopyError.unreadable }
                 // Rotated output needs its own transform, which is not verified yet.
                 guard page.rotation % 360 == 0 else { throw PdfChefVerifiedCopyError.rotatedPage }
-                let mediaBox = page.bounds(for: .mediaBox)
+                // The copy shows what readers show: the crop box (the media box when none is set).
+                let cropBox = page.bounds(for: .cropBox)
                 let marked = boxes[index] ?? []
 
-                var pageBox = CGRect(origin: .zero, size: mediaBox.size)
+                var pageBox = CGRect(origin: .zero, size: cropBox.size)
                 let pageInfo = [kCGPDFContextMediaBox: Data(bytes: &pageBox, count: MemoryLayout<CGRect>.size)]
                 context.beginPDFPage(pageInfo as CFDictionary)
+                context.clip(to: pageBox)
                 if marked.isEmpty {
-                    page.draw(with: .mediaBox, to: context)
+                    page.draw(with: .cropBox, to: context)
                 } else {
                     // The original box would repaint "not verified". Draw the page contents, then
                     // every other annotation. PDFKit does not draw signature fields one by one,
@@ -145,13 +147,14 @@ enum PdfChefVerifiedCopy {
                     // appearance. Nothing in the document is changed.
                     guard let content = source.page(at: index + 1) else { throw PdfChefVerifiedCopyError.unreadable }
                     context.saveGState()
-                    context.translateBy(x: -mediaBox.minX, y: -mediaBox.minY)
+                    context.translateBy(x: -cropBox.minX, y: -cropBox.minY)
+                    context.clip(to: cropBox)
                     context.drawPDFPage(content)
                     context.restoreGState()
                     // PDFKit already draws annotations relative to the box origin.
                     for annotation in page.annotations
                     where annotation.shouldDisplay && annotation.widgetFieldType != .signature {
-                        annotation.draw(with: .mediaBox, in: context)
+                        annotation.draw(with: .cropBox, in: context)
                     }
                 }
 
@@ -161,7 +164,7 @@ enum PdfChefVerifiedCopy {
                         throw PdfChefVerifiedCopyError.tooComplex
                     }
                     context.saveGState()
-                    context.translateBy(x: box.rect.minX - mediaBox.minX, y: box.rect.minY - mediaBox.minY)
+                    context.translateBy(x: box.rect.minX - cropBox.minX, y: box.rect.minY - cropBox.minY)
                     context.drawPDFPage(appearancePage)
                     context.restoreGState()
                 }

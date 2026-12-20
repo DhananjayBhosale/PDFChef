@@ -4,4 +4,5 @@
     <string name="update_ready_message">Güncellemeyi tamamlamak için PDF Chef\'i yeniden başlatın.</string>
     <string name="update_later">Sonra</string>
     <string name="update_restart">Yeniden başlat</string>
+    <string name="incoming_pdf_default_name">Belge.pdf</string>
 </resources>

@@ -17,13 +17,17 @@ import { useDragReorder } from '../../hooks/useDragReorder';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { quoted, clipLength } from '../Tool/values';
 import { useWide } from '../../hooks/useMediaQuery';
-import { addPageNumbersToPDF, addWatermarkToPDF, analyzePDF, compressPDFAdaptive, convertPDFToDocx, extractTextFromPDF, flattenPDF, loadJSZip, loadPDFDocument, needsOpenPassword, pdfFileProblem, protectPDF, releasePDFDocument, removePDFMetadata, renderPageAsImage, repairPDF, rotatePDF, splitPDFByPagesPerFile, unlockPDF } from '../../services/pdfLazy';
+import { addPageNumbersToPDF, addWatermarkToPDF, analyzePDF, compressPDFAdaptive, convertPDFToDocx, extractTextFromPDF, flattenPDF, getPDFPageCount, loadJSZip, loadPDFDocument, needsOpenPassword, pdfFileProblem, protectPDF, releasePDFDocument, removePDFMetadata, renderPageAsImage, repairPDF, rotatePDF, splitPDFByPagesPerFile, unlockPDF } from '../../services/pdfLazy';
 import { downloadBlob, revokeObjectUrl } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { recordSavings } from '../../services/workspace';
 import type { ProcessingStatus } from '../../types';
 import { formatBytes, keptPdfName, toolOutputName, datedOutputName } from '../UI/format';
 import { useRemembered } from '../Tool/useRemembered';
+import type { PDFFont } from 'pdf-lib';
+import { useLineTextCheck } from '../../hooks/useLineTextCheck';
+import { getPdfPreviewFont } from '../../services/pdfPreviewFont';
+import { WATERMARK_DEVANAGARI_FONT, sanitizeWatermarkText } from '../../services/androidParity';
 
 type BatchAction = 'compress' | 'split' | 'pdf-to-image' | 'pdf-to-word' | 'rotate' | 'protect' | 'unlock' | 'metadata' | 'flatten' | 'extract-text' | 'watermark' | 'page-numbers' | 'repair';
 type BatchItemPhase = 'queued' | 'processing' | 'completed' | 'failed' | 'canceled';
@@ -127,6 +131,16 @@ export const BatchPDF: React.FC = () => {
   const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
   const selectedAction = useMemo(() => actions.find((item) => item.value === action)!, [action]);
   const totalSize = useMemo(() => files.reduce((sum, file) => sum + file.size, 0), [files]);
+  // The font Watermark PDF checks against, loaded only when the batch adds a watermark.
+  const [watermarkFont, setWatermarkFont] = useState<PDFFont | null>(null);
+  useEffect(() => {
+    if (action !== 'watermark' || watermarkFont) return undefined;
+    let live = true;
+    void getPdfPreviewFont(true).then((font) => { if (live) setWatermarkFont(font); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [action, watermarkFont]);
+  const watermarkText = useLineTextCheck(watermarkFont, action === 'watermark' ? [sanitizeWatermarkText(watermark)] : [], WATERMARK_DEVANAGARI_FONT);
+  const watermarkPending = action === 'watermark' && (!watermarkFont || watermarkText.pending);
   const validationMessage = useMemo(() => {
     if (!files.length) return t("batch-pdf.add.at.least.one.pdf.to.start.8ab537");
     if ((action === 'protect' || (action === 'unlock' && !noneLocked)) && password.length === 0) {
@@ -136,10 +150,13 @@ export const BatchPDF: React.FC = () => {
     if (action === 'protect' && !/\S/.test(password)) return t("security-pdf.password.is.required.to.protect.a.pdf.5153a4");
     if (action === 'protect' && password.length < 4) return t("security-pdf.at.least.4.characters.with.spaces.preserved.e0bf40");
     if (action === 'watermark' && watermark.trim().length === 0) return t("batch-pdf.enter.visible.watermark.text.7de701");
+    // Watermark PDF's own check and words: a character the PDF font cannot draw failed every file
+    // with the generic message (review N-3).
+    if (action === 'watermark' && watermarkText.message) return watermarkText.message;
     // Whole pages only: 1.5 would split into one-page parts (s3-04). The existing Split wording.
     if (action === 'split' && !(Number.isSafeInteger(pagesPerSplit) && pagesPerSplit >= 1)) return t("split-pdf.pages.per.file.must.be.a.positive.85ff63");
     return '';
-  }, [action, files.length, noneLocked, pagesPerSplit, password, watermark]);
+  }, [action, files.length, noneLocked, pagesPerSplit, password, watermark, watermarkText.message]);
 
   const clearRunFeedback = () => {
     if (status.isProcessing) return;
@@ -274,23 +291,19 @@ export const BatchPDF: React.FC = () => {
       return { blob: bytesBlob(bytes), filename: toolOutputName('watermark', file.name, 'pdf') };
     }
     if (action === 'page-numbers') {
-      const numbered = await loadPDFDocument(file);
-      const lastPage = Math.max(1, Number(numbered?.numPages) || 1);
-      try {
-        const bytes = finish(
-          await addPageNumbersToPDF(file, {
-            format: 'Page {n}',
-            fontSize: 10,
-            xPercent: 0.5,
-            yPercent: 0.045,
-            startPage: 1,
-            endPage: lastPage,
-          }),
-        );
-        return { blob: bytesBlob(bytes), filename: toolOutputName('page-numbers', file.name, 'pdf') };
-      } finally {
-        if (numbered?.destroy) void numbered.destroy();
-      }
+      // The page count comes from pdf-lib, which numbers the pages anyway; PDF.js is not opened (review N-7).
+      const lastPage = Math.max(1, await getPDFPageCount(file));
+      const bytes = finish(
+        await addPageNumbersToPDF(file, {
+          format: 'Page {n}',
+          fontSize: 10,
+          xPercent: 0.5,
+          yPercent: 0.045,
+          startPage: 1,
+          endPage: lastPage,
+        }),
+      );
+      return { blob: bytesBlob(bytes), filename: toolOutputName('page-numbers', file.name, 'pdf') };
     }
     return { blob: bytesBlob(finish(await repairPDF(file))), filename: toolOutputName('repair', file.name, 'pdf') };
   };
@@ -644,7 +657,7 @@ export const BatchPDF: React.FC = () => {
         chips={wide ? settings : undefined}
         notice={notice}
         onRun={() => void runBatch()}
-        runDisabled={status.isProcessing || Boolean(validationMessage)}
+        runDisabled={status.isProcessing || Boolean(validationMessage) || watermarkPending}
         runLabel={runLabel}
         toast={toast}
       />
@@ -759,7 +772,7 @@ export const BatchPDF: React.FC = () => {
         chips={wide ? settings : undefined}
         notice={notice}
         onRun={() => void runBatch()}
-        runDisabled={status.isProcessing || Boolean(validationMessage)}
+        runDisabled={status.isProcessing || Boolean(validationMessage) || watermarkPending}
         runLabel={runLabel}
         progress={progress}
         toast={toast}

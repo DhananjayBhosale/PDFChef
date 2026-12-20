@@ -88,6 +88,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidDocumentScannerPlugin.class);
         registerPlugin(AndroidSupportPlugin.class);
         registerPlugin(AndroidLanguagePlugin.class);
+        registerPlugin(AndroidImageDecoderPlugin.class);
         // Capacitor passes the launch intent to onNewIntent from inside onCreate; a hand-over
         // is delivered once below instead, after the bridge exists.
         creating = true;
@@ -211,16 +212,20 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private static final int SYSTEM_BAR_LIGHT = 0xFFF8F5EF;
+    private static final int SYSTEM_BAR_DARK = 0xFF16140F;
+
     private void synchronizeSystemBarBackground() {
         android.view.View decor = getWindow().getDecorView();
         if (systemBarBackgroundListener != null) return;
+        // Runs before every frame, so nothing is looked up or allocated per frame.
+        var controller = androidx.core.view.WindowCompat.getInsetsController(getWindow(), decor);
         systemBarBackgroundListener = () -> {
-            var controller = androidx.core.view.WindowCompat.getInsetsController(getWindow(), decor);
             // StatusBar.setStyle already receives the resolved web theme. Use
             // that native appearance signal instead of the OS theme, which can
             // differ from the app's explicit light/dark preference.
             boolean light = controller.isAppearanceLightStatusBars();
-            int color = android.graphics.Color.parseColor(light ? "#f8f5ef" : "#16140f");
+            int color = light ? SYSTEM_BAR_LIGHT : SYSTEM_BAR_DARK;
             // Android 15+ shows the decor view behind the status bar, and Capacitor's
             // SystemBars paints it with the theme's window background, which follows the
             // phone. Keep it in the app's colour so the icons stay readable when the

@@ -417,6 +417,40 @@ const multipage = await createMultipage();
 const browser = await chromium.launch({ headless: true });
 
 try {
+  // Grouping is an editing aid. Undo restores the source runs. Save writes only the user's text.
+  {
+    const doc = await PDFDocument.create();
+    const sheet = doc.addPage([460, 420]);
+    sheet.drawText('First line', { x: 40, y: 340, size: 14 });
+    sheet.drawText('Second line', { x: 40, y: 322, size: 14 });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { page, consoleErrors } = await openEditor(context, Buffer.from(await doc.save()));
+    const nextOutput = await installOutputCapture(page);
+    const blocks = page.getByTestId('pdf-text-block');
+    const count = n => page.waitForFunction(n => document.querySelectorAll('[data-testid="pdf-text-block"]').length === n, n, { timeout: 10000 });
+    await count(1);
+    await blocks.first().click();
+    await page.getByRole('button', { name: 'Split off last line' }).click();
+    await count(2);
+    await page.getByRole('button', { name: /^Undo/ }).first().click();
+    await count(1);
+    await page.getByRole('button', { name: /^Redo/ }).first().click();
+    await count(2);
+    await blocks.first().click();
+    await page.getByRole('button', { name: 'Join paragraph below' }).click();
+    await count(1);
+    await blocks.first().click();
+    await blocks.first().evaluate(el => getSelection().selectAllChildren(el));
+    await page.keyboard.insertText('Fresh line');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const saved = await saveAndRead(page, nextOutput);
+    assert.match(saved.text, /Fresh line/);
+    assert.doesNotMatch(saved.text, /First|Second/);
+    assert.deepEqual(consoleErrors, []);
+    await context.close();
+    console.log('PASS split, undo, redo, join, edit and save');
+  }
+
   // Real PDFs commonly store a visible line as separate words or glyphs. A fitting edit must
   // keep their embedded font, with no substitute face or background cover in the saved PDF.
   for (const glyphs of [false, true]) {
@@ -438,6 +472,12 @@ try {
     await waitForParagraphs(page);
     const paragraph = page.getByTestId('pdf-text-block').first();
     await paragraph.click();
+    // Focusing a paragraph starts rebuilding its document font, and the editor switches its runs to
+    // the rebuilt face whenever that arrives. On a fast machine it arrived between this reading and
+    // the one after typing, and the check blamed typing for it. Read once the face has settled.
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="pdf-text-block"]')[0]
+      .querySelectorAll('span[data-font]')].every(span => getComputedStyle(span).fontFamily.startsWith('"PDF Chef Embedded')),
+    null, { timeout: 15_000 }).catch(() => undefined);
     const before = await paragraphGeometry(paragraph);
     const fontsBefore = await spanAppearance(paragraph);
     if (!glyphs) await page.evaluate(() => {
@@ -518,6 +558,45 @@ try {
     }
     assert.deepEqual(consoleErrors, []);
     console.log(`PASS ${align} alignment survives Enter, Done and exported line placement`);
+    await context.close();
+  }
+
+  // A centred heading's line that grows stays one centred line, as the text box shows it, rather
+  // than breaking into a third row after Done that lands on the text below.
+  {
+    const document = await PDFDocument.create();
+    const font = await document.embedFont(StandardFonts.Helvetica);
+    const sheet = document.addPage([595, 842]);
+    const centre = 297.5;
+    ['TERMS AND CONDITIONS', 'BOOKLET'].forEach((text, index) => sheet.drawText(text, {
+      x: centre - font.widthOfTextAtSize(text, 20) / 2, y: 720 - index * 24, size: 20, font,
+    }));
+    sheet.drawText('Body text that follows the heading.', { x: 72, y: 660, size: 11, font });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { page, consoleErrors } = await openEditor(context, Buffer.from(await document.save()));
+    await waitForParagraphs(page);
+    const paragraph = page.getByTestId('pdf-text-block').first();
+    await paragraph.click();
+    await placeCaret(page, 0, 'TERMS'.length);
+    await page.keyboard.type('Z');
+    await waitForPlan(page);
+    const status = await page.getByTestId('pdf-paragraph-status').first().innerText({ timeout: 2000 }).catch(() => '');
+    assert.doesNotMatch(status, /overlap/i, 'the grown heading was flagged as overlapping the text below');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const preview = page.getByTestId('pdf-block-preview');
+    await preview.waitFor();
+    const rows = await preview.evaluate(svg => [...svg.querySelectorAll('[data-preview-line]')].map(piece => piece.textContent));
+    assert.deepEqual(rows, ['TERMSZ AND CONDITIONS', 'BOOKLET'], 'a grown centred line broke into another row');
+    const nextOutput = await installOutputCapture(page);
+    const result = await saveAndRead(page, nextOutput);
+    for (const text of ['TERMSZ AND CONDITIONS', 'BOOKLET']) {
+      const item = result.items.find(candidate => candidate.str.trim() === text);
+      assert.ok(item, `saved row ${text} is missing`);
+      assert.ok(Math.abs(item.transform[4] + font.widthOfTextAtSize(text, 20) / 2 - centre) < 0.5,
+        `saved row ${text} is no longer centred`);
+    }
+    assert.deepEqual(consoleErrors, []);
+    console.log('PASS a centred heading line that grows stays one centred line after Done and Save');
     await context.close();
   }
 
@@ -724,6 +803,14 @@ try {
     }
     console.log('PASS Enter inside a line and at paragraph end adds one newline; Undo restores its geometry');
 
+    await enterParagraph.click();
+    await enterParagraph.evaluate(el => getSelection().selectAllChildren(el));
+    await page.keyboard.insertText('First row here');
+    await page.keyboard.press('Enter');
+    await page.keyboard.insertText('and a second row');
+    assert.equal((await paragraphGeometry(enterParagraph)).text, 'First row here\nand a second row');
+    console.log('PASS full replacement keeps the caret on the new row after Enter');
+
     const mixed = page.getByTestId('pdf-text-block').nth(5);
     await mixed.click();
     const facesBefore = await spanAppearance(mixed);
@@ -761,6 +848,32 @@ try {
     console.log('PASS full-run replacement retains styling and caret; native IME composition and Undo remain functional');
 
     assert.deepEqual(consoleErrors, [], 'console errors during explicit-line regression checks');
+    await context.close();
+  }
+
+  // --- A damaged form list does not stop a text edit from saving ---------------------------------
+  // The signature check reads /AcroForm /Fields before every save; pdf-lib throws on a dangling
+  // entry, which used to fail the whole save of a file whose text edit HEAD wrote without trouble.
+  {
+    const doc = await PDFDocument.create();
+    const sheet = doc.addPage([460, 300]);
+    sheet.drawText('Damaged form line', { x: 40, y: 240, size: 14, font: await doc.embedFont(StandardFonts.Helvetica) });
+    const { PDFName, PDFRef } = await import('pdf-lib');
+    doc.catalog.set(PDFName.of('AcroForm'), doc.context.register(doc.context.obj({ Fields: [PDFRef.of(9999)] })));
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { page, consoleErrors } = await openEditor(context, Buffer.from(await doc.save()));
+    const nextOutput = await installOutputCapture(page);
+    await waitForParagraphs(page);
+    const block = page.getByTestId('pdf-text-block').first();
+    await block.click();
+    await block.evaluate(el => getSelection().selectAllChildren(el));
+    await page.keyboard.insertText('Edited form line');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const saved = await saveAndRead(page, nextOutput);
+    assert.match(saved.text, /Edited form line/);
+    assert.doesNotMatch(saved.text, /Damaged/);
+    assert.deepEqual(consoleErrors, []);
+    console.log('PASS a PDF with a damaged form list still saves a text edit');
     await context.close();
   }
 
@@ -994,6 +1107,35 @@ try {
     await context.close();
   }
 
+  // Replace All must carry wrap points between matches. Ordinary Courier spaces are
+  // 0.6 em wide, so several happen to line up without being a table.
+  {
+    const doc = await PDFDocument.create();
+    const sheet = doc.addPage([400, 320]);
+    const font = await doc.embedFont(StandardFonts.Courier);
+    const lines = ['Team A agreed to pay', 'the fee by next week', 'and Team A will sign', 'on Friday.'];
+    lines.forEach((text, index) => sheet.drawText(text, { x: 50, y: 250 - index * 17, font, size: 13 }));
+    sheet.drawText('Other paragraph', { x: 50, y: 146, font, size: 13 });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { page, consoleErrors } = await openEditor(context, Buffer.from(await doc.save()));
+    const nextOutput = await installOutputCapture(page);
+    await waitForParagraphs(page);
+    assert.deepEqual(await page.getByTestId('pdf-text-block').allInnerTexts(), [lines.join('\n'), 'Other paragraph']);
+    await page.getByRole('button', { name: 'Find' }).click();
+    await page.getByLabel('Find in this PDF').fill('Team A');
+    await page.getByRole('button', { name: 'Replace', exact: true }).click();
+    await page.getByLabel('Replace with').fill('Team Alpha');
+    await page.getByRole('button', { name: 'All' }).click();
+    await page.getByText(/Replaced 2 matches/).first().waitFor();
+    const saved = await saveAndRead(page, nextOutput);
+    const rows = exportedLines([...saved.items].sort((a, b) => b.transform[5] - a.transform[5]));
+    assert.deepEqual(rows,
+      ['Team Alpha agreed to', 'pay the fee by next', 'week and Team Alpha', 'will sign on Friday.', 'Other paragraph']);
+    assert.deepEqual(consoleErrors, []);
+    console.log('PASS Replace All rewraps a Courier paragraph without scrambling words or adding stray lines');
+    await context.close();
+  }
+
   // --- Find and replace reaches pages the reader has never opened ------------------------------
   {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -1043,8 +1185,11 @@ try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const { page, consoleErrors } = await openEditor(context, await createScan());
 
+    // The page draws before its text is read; the notice follows once the reading finds none.
+    const noticeRegion = page.locator('[role="status"]').filter({ hasText: /cannot be edited/i }).first();
+    await noticeRegion.waitFor({ timeout: 30_000 }).catch(() => undefined);
     assert.equal(await page.locator('[data-testid="pdf-text-block"]').count(), 0);
-    const notice = await page.locator('[role="status"]').first().innerText();
+    const notice = await noticeRegion.innerText().catch(() => page.locator('[role="status"]').first().innerText());
     assert.match(notice, /is a picture, so its words cannot be edited/i);
     assert.match(notice, /text box/i, 'a page that cannot be edited must say what to do instead');
     assert.match(notice, /Extract Text/, 'the notice must name the tool that reads a scan');

@@ -23,6 +23,7 @@ final class PdfChefSignatureVerifierTests: XCTestCase {
         XCTAssertEqual(report.revocation.status, .offline)
         XCTAssertEqual(report.timestampAndLTV.status, .notPresent)
         XCTAssertEqual(report.warnings, ["This signature uses legacy SHA-1 digesting."])
+        XCTAssertTrue(report.usesSHA1)
     }
 
     func testChangedSignedDigestFailsClosedBeforeTrustClaims() async throws {
@@ -309,6 +310,36 @@ final class PdfChefSignatureVerifierTests: XCTestCase {
         }
     }
 
+    func testVerifiedCopyUsesTheCropBoxReadersShow() throws {
+        // An unsigned update gives the 200 x 200 page a crop box inset to (10, 90)–(110, 190).
+        // The signature box at (20, 100)–(70, 130) is then at (10, 10)–(60, 40) on the visible page.
+        var document = try Data(contentsOf: try Self.fixtureURL("layered-appearance-rc4"))
+        let text = try XCTUnwrap(String(data: document, encoding: .isoLatin1))
+        let previous = try XCTUnwrap(text.components(separatedBy: "startxref\n").last?.split(separator: "\n").first)
+        let trailer = try XCTUnwrap(text.range(of: "trailer\n<< ", options: .backwards))
+        let trailerBody = try XCTUnwrap(text[trailer.upperBound...].range(of: " >>").map { text[trailer.upperBound..<$0.lowerBound] })
+        let pageOffset = document.count
+        document.append(Data("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /CropBox [10 90 110 190] /Contents 6 0 R /Annots [4 0 R] >>\nendobj\n".utf8))
+        let xrefOffset = document.count
+        document.append(Data(String(
+            format: "xref\n0 1\n0000000000 65535 f \n3 1\n%010ld 00000 n \ntrailer\n<< %@ /Prev %@ >>\nstartxref\n%ld\n%%%%EOF\n",
+            pageOffset, String(trailerBody), String(previous), xrefOffset
+        ).utf8))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("VerifiedCopyCrop-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try document.write(to: url)
+
+        let copy = try XCTUnwrap(PDFDocument(data: try PdfChefVerifiedCopy.render(
+            from: url, password: Self.fixturePassword, protected: false, checkedAt: Self.fixtureNow
+        )))
+
+        let page = try XCTUnwrap(copy.page(at: 0))
+        XCTAssertEqual(page.bounds(for: .mediaBox), CGRect(x: 0, y: 0, width: 100, height: 100))
+        // At 4 pixels per point the box spans columns 40–240.
+        XCTAssertGreaterThan(Self.greenPixels(in: page, columns: 40..<240), 40, "the check mark sits in the box")
+        XCTAssertEqual(Self.greenPixels(in: page, columns: 260..<400), 0)
+    }
+
     func testVerifiedCopyNeedsAVisibleSignatureBox() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("VerifiedCopy-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -400,6 +431,174 @@ final class PdfChefSignatureVerifierTests: XCTestCase {
         XCTAssertFalse(PdfChefSignatureReportViewController.isFullyVerified([]))
     }
 
+    // MARK: Certificate purpose, RFC 3161 timestamps and container encoding.
+    // Fixtures from ios/App/AppTests/generate-signature-cms-fixtures.mjs (throwaway keys).
+
+    private static let cmsDigest = Data(hex: "32147871d49463c348f7c2bfc2ae4400345c0296")!
+    private static let afterTimestamp = ISO8601DateFormatter().date(from: "2028-01-01T00:00:00Z")!
+    private static let beforeTimestamp = ISO8601DateFormatter().date(from: "2026-06-01T00:00:00Z")!
+
+    private func cmsReport(_ base64: String, now: Date, trustingTestRoot: Bool = true) async throws -> PdfChefSignatureReport {
+        let anchors = trustingTestRoot
+            ? [try XCTUnwrap(SecCertificateCreateWithData(nil, try XCTUnwrap(Data(base64Encoded: Self.cmsRoot)) as CFData))]
+            : []
+        return await fixtureReport(
+            cmsData: try XCTUnwrap(Data(base64Encoded: base64)),
+            signedContentDigest: Self.cmsDigest,
+            now: now,
+            anchors: anchors
+        )
+    }
+
+    func testATLSServerCertificateIsNotTrustedToSignDocuments() async throws {
+        let report = try await cmsReport(Self.cmsTLSOnly, now: Self.beforeTimestamp)
+
+        XCTAssertEqual(report.integrity.status, .valid)
+        XCTAssertEqual(report.certificateValidity.status, .valid)
+        XCTAssertEqual(report.trust.status, .untrusted)
+        XCTAssertEqual(report.trust.detail, "The signer certificate is not issued for signing documents.")
+        XCTAssertFalse(PdfChefSignatureReportViewController.isFullyVerified([report]))
+    }
+
+    func testAKeyUsageWithoutSigningIsNotTrusted() async throws {
+        let report = try await cmsReport(Self.cmsEncipherOnly, now: Self.beforeTimestamp)
+
+        XCTAssertEqual(report.trust.status, .untrusted)
+    }
+
+    func testADocumentSigningCertificateIsTrusted() async throws {
+        // Its timestamp does not match, so it is checked as of now, while the certificate is valid.
+        let report = try await cmsReport(Self.cmsWrongImprint, now: ISO8601DateFormatter().date(from: "2026-12-31T00:00:00Z")!)
+
+        XCTAssertEqual(report.trust.status, .trusted)
+        XCTAssertEqual(report.certificateValidity.status, .valid)
+        XCTAssertEqual(report.certificateValidity.detail, "The signer certificate is valid at this device’s current time.")
+    }
+
+    func testATrustedTimestampChecksTheCertificatesAtItsTime() async throws {
+        let report = try await cmsReport(Self.cmsTimestamped, now: Self.afterTimestamp)
+
+        XCTAssertEqual(report.timestampAndLTV.status, .valid)
+        let time = try XCTUnwrap(report.timestampAndLTV.date)
+        XCTAssertGreaterThan(time, ISO8601DateFormatter().date(from: "2026-12-01T00:00:00Z")!)
+        XCTAssertLessThan(time, ISO8601DateFormatter().date(from: "2027-01-01T00:00:00Z")!)
+        XCTAssertEqual(report.certificateValidity.status, .valid, "expired now, valid when stamped")
+        XCTAssertEqual(report.certificateValidity.detail, "The signer certificate was valid at the time of the trusted timestamp.")
+        XCTAssertEqual(report.trust.status, .trusted)
+    }
+
+    func testATimestampOverOtherDataIsNotUsed() async throws {
+        let report = try await cmsReport(Self.cmsWrongImprint, now: Self.afterTimestamp)
+
+        XCTAssertEqual(report.timestampAndLTV.status, .invalid)
+        XCTAssertEqual(report.certificateValidity.status, .expired)
+        XCTAssertEqual(report.trust.status, .indeterminate)
+    }
+
+    func testATimestampFromAnUntrustedAuthorityIsNotUsed() async throws {
+        let report = try await cmsReport(Self.cmsTimestamped, now: Self.afterTimestamp, trustingTestRoot: false)
+
+        XCTAssertEqual(report.timestampAndLTV.status, .invalid)
+        XCTAssertEqual(report.certificateValidity.status, .expired)
+    }
+
+    func testATimestampLaterThanNowIsNotUsed() async throws {
+        let report = try await cmsReport(Self.cmsTimestamped, now: Self.beforeTimestamp)
+
+        XCTAssertEqual(report.timestampAndLTV.status, .invalid)
+    }
+
+    func testWithoutATimestampTheReportSaysCertificatesWereCheckedNow() async throws {
+        let report = try await cmsReport(Self.cmsTLSOnly, now: Self.beforeTimestamp)
+
+        XCTAssertEqual(report.timestampAndLTV.status, .notPresent)
+        XCTAssertEqual(report.timestampAndLTV.detail, "No trusted timestamp is present, so certificates were checked as of now.")
+    }
+
+    func testIndefiniteLengthCMSIsAccepted() async throws {
+        var der = try XCTUnwrap(Data(base64Encoded: Self.realFixtureCMS))
+        XCTAssertEqual(Array(der.prefix(4)), [0x30, 0x82, 0x08, 0xdb])
+        let end = 4 + 0x08db
+        der.replaceSubrange(end..<(end + 2), with: [0, 0])
+        let ber = Data([0x30, 0x80]) + der.dropFirst(4)
+        let digest = try XCTUnwrap(Data(hex: "2446237d77be93ad786752b4844ec0b9bb9dcb96"))
+        let now = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-09T00:00:00Z"))
+
+        let report = await fixtureReport(cmsData: ber, signedContentDigest: digest, now: now)
+
+        XCTAssertEqual(report.integrity.status, .valid)
+        XCTAssertEqual(report.signerName, "DS GOODS AND SERVICES TAX NETWORK 07")
+
+        var trailing = ber
+        trailing[trailing.count - 1] = 1
+        let rejected = await fixtureReport(cmsData: trailing, signedContentDigest: digest, now: now)
+        XCTAssertEqual(rejected.integrity.status, .invalid)
+        XCTAssertEqual(rejected.integrity.detail, "The signature container is malformed.")
+    }
+
+    func testAPDFTooLargeToCheckIsUnsupportedNotInvalid() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PdfChefSignatureLarge-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: Data("%PDF-1.7\n".utf8)))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(PdfChefSignatureVerifier.maximumFileSizeBytes + 1))
+        try handle.close()
+
+        let reports = await PdfChefSignatureVerifier().verifyDocument(at: url)
+
+        XCTAssertEqual(reports.first?.integrity.status, .unsupported)
+        XCTAssertEqual(reports.first?.integrity.detail, "This PDF is too large to check its signatures on this device.")
+    }
+
+    func testASHA1SignatureNeverGetsTheVerifiedCopy() {
+        let pass = { (status: PdfChefSignatureStatus) in PdfChefSignatureCheck(status: status, detail: "") }
+        let report = { (usesSHA1: Bool) in
+            PdfChefSignatureReport(
+                signerName: nil,
+                integrity: pass(.valid),
+                trust: pass(.trusted),
+                certificateValidity: pass(.valid),
+                revocation: pass(.offline),
+                timestampAndLTV: pass(.notPresent),
+                warnings: usesSHA1 ? ["This signature uses legacy SHA-1 digesting."] : [],
+                usesSHA1: usesSHA1
+            )
+        }
+
+        XCTAssertTrue(PdfChefSignatureReportViewController.isFullyVerified([report(false)]))
+        XCTAssertFalse(PdfChefSignatureReportViewController.isFullyVerified([report(true)]))
+    }
+
+    func testReportTextFollowsTheAppLanguage() {
+        let saved = UserDefaults.standard.string(forKey: "PdfChefLanguage")
+        defer { PdfChefLocalization.setLanguage(saved ?? "system") }
+        PdfChefLocalization.setLanguage("de-DE")
+
+        for detail in [
+            "The signer certificate has expired.",
+            "The signer certificate is not issued for signing documents.",
+            "No trusted timestamp is present, so certificates were checked as of now.",
+            "This PDF is too large to check its signatures on this device.",
+        ] {
+            XCTAssertNotEqual(PdfChefSignatureCheck(status: .valid, detail: detail).localizedDetail, detail)
+        }
+        let stamped = PdfChefSignatureCheck(
+            status: .valid,
+            detail: "A trusted timestamp dated %@ was verified. Certificates were checked at that time.",
+            date: Self.afterTimestamp
+        ).localizedDetail
+        XCTAssertFalse(stamped.contains("%@"))
+        XCTAssertTrue(stamped.contains("2028"), stamped)
+        XCTAssertFalse(stamped.contains("trusted timestamp"), stamped)
+    }
+
+    private static let cmsRoot = "MIIBhTCCASygAwIBAgIUZR4JOR/9ksLYmiDowwQ8iW/H/9cwCgYIKoZIzj0EAwIwITEfMB0GA1UEAwwWUERGIENoZWYgQ01TIFRlc3QgUm9vdDAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBaMCExHzAdBgNVBAMMFlBERiBDaGVmIENNUyBUZXN0IFJvb3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT5Wq5rF6NJiKAjEXuMVkroUfAmwA7uLxcJPovEvNra7o3JE2pgelr5GPevNn+0gTlQ6VNXjcsLF7Ayx+uSwd1yo0IwQDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUVDQL5PV11ESpw/XhZJBO4eMMYCQwCgYIKoZIzj0EAwIDRwAwRAIgR0ifg/ymuO0zIgV6DwkrCXqQPAs90O/prbxf3zEoBvACIB4SslMylkb0dw/XqwUCFmGDvvVFUlF92iaV5Dfo4gG3"
+    private static let cmsTimestamped = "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"
+    private static let cmsWrongImprint = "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"
+    private static let cmsTLSOnly = "MIIDGQYJKoZIhvcNAQcCoIIDCjCCAwYCAQExDTALBglghkgBZQMEAgEwIwYJKoZIhvcNAQcBoBYEFDIUeHHUlGPDSPfCv8KuRAA0XAKWoIIBhjCCAYIwggEnoAMCAQICAQswCgYIKoZIzj0EAwIwITEfMB0GA1UEAwwWUERGIENoZWYgQ01TIFRlc3QgUm9vdDAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBaMBsxGTAXBgNVBAMMEHRscy5leGFtcGxlLnRlc3QwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAT20bTHY+B5cMlR96QKePac0CJBUGLiI7qSoQEg7HgSkEYhpsfWQ7bFCZSCmIJbt5hy7wVPKA89z+hrZx/66oZpo1YwVDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIFoDATBgNVHSUEDDAKBggrBgEFBQcDATAfBgNVHSMEGDAWgBRUNAvk9XXURKnD9eFkkE7h4wxgJDAKBggqhkjOPQQDAgNJADBGAiEA54M8O/03XO+1oKE3fm0xz4/WxqGsPVKdpw41nGG4rP4CIQCBLRntGn9iJhlrvFy2HVgtwWpJOQFsvm1ZRmbShf0XkDGCAUEwggE9AgEBMCYwITEfMB0GA1UEAwwWUERGIENoZWYgQ01TIFRlc3QgUm9vdAIBCzALBglghkgBZQMEAgGgga0wGAYJKoZIhvcNAQkDMQsGCSqGSIb3DQEHATAcBgkqhkiG9w0BCQUxDxcNMjYxMjE3MTE1MzM5WjAvBgkqhkiG9w0BCQQxIgQgIoTUnw56iX3uEBT7vBueklfFjdfssOsBDDykaO/wLdwwQgYJKoZIhvcNAQkPMTUwMzALBglghkgBZQMEASowCwYJYIZIAWUDBAEWMAsGCWCGSAFlAwQBAjAKBggqhkiG9w0DBzAKBggqhkjOPQQDAgRHMEUCIBxtKYQJUUjXwto5iumh2kUGIXoiE2I0dnI1rnJ/9AGlAiEApZpO/1XaaK4S6NT/l771lIJ3+xHHwe4pcucaJQfHSYk="
+    private static let cmsEncipherOnly = "MIIDHgYJKoZIhvcNAQcCoIIDDzCCAwsCAQExDTALBglghkgBZQMEAgEwIwYJKoZIhvcNAQcBoBYEFDIUeHHUlGPDSPfCv8KuRAA0XAKWoIIBizCCAYcwggEtoAMCAQICAQwwCgYIKoZIzj0EAwIwITEfMB0GA1UEAwwWUERGIENoZWYgQ01TIFRlc3QgUm9vdDAeFw0yNjAxMDEwMDAwMDBaFw00NjAxMDEwMDAwMDBaMCExHzAdBgNVBAMMFlBERiBDaGVmIEVuY2lwaGVyIE9ubHkwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARUwCNVp6QAGxgdaH1BIjLSa0URakytojV9ufu8Dc8gbivXCg1/JQmj/aZ4EYG6Uu5Dow1vHLrc1mBUYA8mpM50o1YwVDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIFIDATBgNVHSUEDDAKBggrBgEFBQcDBDAfBgNVHSMEGDAWgBRUNAvk9XXURKnD9eFkkE7h4wxgJDAKBggqhkjOPQQDAgNIADBFAiEA7FuyncM2gm+SkVAVZ7Rq1PNojQDL6TY87qtcA61Y6gsCIHIPG5pCJkz1kgF02cjCBzd6x95D5h16B9sq3m95EnMOMYIBQTCCAT0CAQEwJjAhMR8wHQYDVQQDDBZQREYgQ2hlZiBDTVMgVGVzdCBSb290AgEMMAsGCWCGSAFlAwQCAaCBrTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEPFw0yNjEyMTcxMTUzMzlaMC8GCSqGSIb3DQEJBDEiBCAihNSfDnqJfe4QFPu8G56SV8WN1+yw6wEMPKRo7/At3DBCBgkqhkiG9w0BCQ8xNTAzMAsGCWCGSAFlAwQBKjALBglghkgBZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSIb3DQMHMAoGCCqGSM49BAMCBEcwRQIgLi8ukKy748JyESGG4xBQwX9aYrvpg/raX2TloBFXqn4CIQCQmdVBlo266b/t4v0nMA74EBubnITiH8RnDV/jULNMwQ=="
+
     private static func greenPixels(in page: PDFPage, columns: Range<Int> = 0..<Int.max) -> Int {
         let image = page.thumbnail(of: CGSize(width: 400, height: 400), for: .mediaBox)
         guard let cgImage = image.cgImage,
@@ -437,11 +636,12 @@ final class PdfChefSignatureVerifierTests: XCTestCase {
         signedContentDigest: Data,
         now: Date,
         coversWholeDocument: Bool = true,
-        hasDSS: Bool = false
+        hasDSS: Bool = false,
+        anchors: [SecCertificate] = PdfChefSignatureVerifier.bundledAnchors
     ) async -> PdfChefSignatureReport {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                continuation.resume(returning: PdfChefSignatureVerifier().verifyCMSFixture(
+                continuation.resume(returning: PdfChefSignatureVerifier(additionalAnchors: anchors).verifyCMSFixture(
                     cmsData: cmsData,
                     signedContentDigest: signedContentDigest,
                     now: now,

@@ -43,6 +43,8 @@ test('a page rotation that is not a quarter turn counts as none, as the preview 
 test('Rotate PDF starts from the rotation the preview shows', () => {
   const source = read('services/pdfDocument.ts');
   const rotate = source.slice(source.indexOf('export const rotateSpecificPages'), source.indexOf('export const rotatePDF'));
-  assert.equal((rotate.match(/getRotation\(\)\.angle/g) ?? []).length, 3);
-  assert.equal((rotate.match(/shownPageRotation\([a-zA-Z]+\.getRotation\(\)\.angle\)/g) ?? []).length, 3);
+  // One quarter-turn path since the unreachable free-angle redraw was removed (review N-18 / F-4).
+  assert.equal((rotate.match(/getRotation\(\)\.angle/g) ?? []).length, 1);
+  assert.equal((rotate.match(/shownPageRotation\([a-zA-Z]+\.getRotation\(\)\.angle\)/g) ?? []).length, 1);
+  assert.match(rotate, /throw new Error\('Rotate accepts quarter turns only\.'\)/);
 });

@@ -237,10 +237,12 @@ final class PdfChefSignatureReportViewController: UIViewController {
         }
     }
 
-    /// The copy's check mark is only offered when every signature passed every offline check.
-    static func isFullyVerified(_ reports: [PdfChefSignatureReport]) -> Bool {
+    /// The copy's check mark is only offered when every signature passed every offline check
+    /// and none relies on SHA-1, which can be forged.
+    nonisolated static func isFullyVerified(_ reports: [PdfChefSignatureReport]) -> Bool {
         !reports.isEmpty && reports.allSatisfy {
             $0.integrity.status == .valid && $0.trust.status == .trusted && $0.certificateValidity.status == .valid
+                && !$0.usesSHA1
         }
     }
 
@@ -335,7 +337,7 @@ final class PdfChefSignatureReportViewController: UIViewController {
 
         let titleLabel = headerLabel(title, style: .subheadline, color: .secondaryLabel)
         let statusLabel = headerLabel(presentation.label, style: .headline, color: presentation.color)
-        let detailLabel = headerLabel(localized(check.detail), style: .footnote, color: .secondaryLabel)
+        let detailLabel = headerLabel(check.localizedDetail, style: .footnote, color: .secondaryLabel)
         detailLabel.numberOfLines = 0
 
         let labels = UIStackView(arrangedSubviews: [titleLabel, statusLabel, detailLabel])
@@ -361,7 +363,7 @@ final class PdfChefSignatureReportViewController: UIViewController {
         ])
         card.isAccessibilityElement = true
         card.accessibilityLabel = title
-        card.accessibilityValue = "\(presentation.label). \(localized(check.detail))"
+        card.accessibilityValue = "\(presentation.label). \(check.localizedDetail)"
         card.accessibilityHint = nil
         return card
     }

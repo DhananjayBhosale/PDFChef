@@ -203,13 +203,17 @@ export const revokeObjectUrls = (urls: Iterable<string | null | undefined>) => {
   }
 };
 
+export const DOWNLOAD_URL_LIFETIME_MS = 45_000;
+
 export const triggerBrowserDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Some browsers start the download only after the click returns, and a slow phone can take
+  // seconds; revoking after one second could cancel it (review F-27).
+  window.setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
   return url;
 };
 

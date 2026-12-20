@@ -42,6 +42,36 @@ export const inkResidual = (color: Rgb, ink: Rgb, paper: Rgb) => {
   return Math.hypot(...offset.map((value, index) => value - along * direction[index]));
 };
 
+/** Use a pixel estimate only at positions missing a reliable drawing
+ * trace. Grey and black cannot be separated from edge pixels alone. */
+export function drawnGlyphColors(block: PdfTextBlock, pixels?: () => ReturnType<typeof glyphInkColors>) {
+  const counts = new Map<string, number>();
+  const lines: string[][] = [];
+  let fallback: ReturnType<typeof glyphInkColors> | undefined;
+  for (const line of block.lines) {
+    const colors: string[] = [];
+    for (const run of line.runs) {
+      for (let i = 0; i < run.text.length; i++) {
+        let ink = run.sourceInks?.[run.charStart + i];
+        if (run.text[i].trim()) {
+          if (!ink) {
+            if (fallback === undefined) fallback = pixels?.() ?? null;
+            ink = fallback?.lines?.[lines.length]?.[colors.length] ?? fallback?.dominant;
+            if (!ink) return null;
+          }
+          counts.set(ink, (counts.get(ink) ?? 0) + 1);
+        }
+        colors.push(ink || '');
+      }
+    }
+    lines.push(colors);
+  }
+  if (!counts.size) return null;
+  const dominant = [...counts].reduce((a, b) => a[1] >= b[1] ? a : b)[0];
+  return { dominant, lines: counts.size === 1 ? null : lines.map(row => row.map((ink, i) => ink ||
+    (row[i - 1] && row[i - 1] === row[i + 1] ? row[i - 1] : dominant))) };
+}
+
 /**
  * Find the paragraph's main colour, and give every character of every line a colour when it has
  * more than one. Null when no character has enough ink to tell.

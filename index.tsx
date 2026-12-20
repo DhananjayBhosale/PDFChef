@@ -11,6 +11,7 @@ import {
 import { startAndroidOnboardingContinuity } from './services/platform/android/androidOnboardingContinuity';
 import { createAndroidWorkspacePlatform } from './services/platform/android/androidWorkspacePlatform';
 import { browserPlatform } from './hooks/useWorkspaceRuntime';
+import { reloadOnceForStaleChunk } from './services/staleChunkReload';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/manrope';
 import '@fontsource/cormorant-garamond/600.css';
@@ -143,6 +144,14 @@ const shellTarget = resolveShellTarget(readCapacitorPlatform(), shellOrigin);
 if (isPackagedNativeShell(shellTarget, shellOrigin)) document.documentElement.setAttribute('data-chef-native', '');
 // The Android shell draws the page under a see-through status bar; the stylesheet gives it a strip there.
 if (readCapacitorPlatform() === 'android') document.documentElement.setAttribute('data-chef-android', '');
+// The iOS shell also draws under the status bar; its tab pages get the same strip (review N-16).
+if (readCapacitorPlatform() === 'ios') document.documentElement.setAttribute('data-chef-ios', '');
+
+// A new release removed a file this open page still asks for: reload once for the new files instead
+// of showing an error (review C-6). A repeat within a minute falls through to the error screen.
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadOnceForStaleChunk()) event.preventDefault();
+});
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

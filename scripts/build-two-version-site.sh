@@ -73,4 +73,27 @@ else
   echo "no previous deployment folder found: its hashed files are not kept"
 fi
 [ "$PREVIOUS" != "$OUT.previous" ] || rm -rf "$OUT.previous"
+# Make Fillable's field detector and its WebAssembly runtime (Dec 2026): never in dist/ (precached,
+# packaged into the apps), so they are copied from output/models/ (git-ignored; see its README.md).
+# The names and SHA-256 are the ones services/formFieldModel.ts asks for. PDF_CHEF_SKIP_MODELS=1
+# deploys without them: Detect fields then uses basic detection.
+if [ "${PDF_CHEF_SKIP_MODELS:-}" != "1" ]; then
+  mkdir -p "$OUT/models"
+  node -e '
+    const { copyFileSync, existsSync, readFileSync } = require("node:fs");
+    const { createHash } = require("node:crypto");
+    const { gunzipSync } = require("node:zlib");
+    const [root, out] = process.argv.slice(1);
+    const source = readFileSync(`${root}/services/formFieldModel.ts`, "utf8");
+    const files = [...source.matchAll(/path: [\x27"]([^\x27"]+)[\x27"],\s*sha256: [\x27"]([0-9a-f]{64})[\x27"]/g)].map(([, path, sha]) => ({ path, sha }));
+    if (files.length !== 2) throw new Error("could not read the detector file names from services/formFieldModel.ts");
+    for (const { path, sha } of files) {
+      const from = `${root}/output/models/${path}`;
+      if (!existsSync(from)) { console.error(`missing ${from} (see output/models/README.md, or set PDF_CHEF_SKIP_MODELS=1)`); process.exit(1); }
+      if (createHash("sha256").update(gunzipSync(readFileSync(from))).digest("hex") !== sha) { console.error(`${from} does not match its SHA-256`); process.exit(1); }
+      copyFileSync(from, `${out}/models/${path}`);
+    }
+    console.log(`copied ${files.length} detector files into models/`);
+  ' "$ROOT" "$OUT"
+fi
 echo "two-version site in $OUT (old: $REF)"

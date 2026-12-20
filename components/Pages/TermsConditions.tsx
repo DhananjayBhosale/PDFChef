@@ -15,12 +15,17 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </section>
 ); };
 
-export const TermsConditions: React.FC = () => {
+/**
+ * `onOpenOther` shows the page inside a sheet (the Pro sheet): the sheet carries the title, and
+ * the link to the other legal page stays in the sheet instead of leaving the screen behind it.
+ */
+export const TermsConditions: React.FC<{ onOpenOther?: () => void }> = ({ onOpenOther }) => {
   useI18n();
+  const embedded = Boolean(onOpenOther);
   return (
-    <div className="chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className={embedded ? 'chef-legal-page' : 'chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10'}>
       {/* The same plain page title as Open-source licences, with the date as one footnote line (ui14 PDF-F-050). */}
-      <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>
+      {!embedded && <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("terms-conditions.terms.and.conditions.34e6fa")}</h1>}
       <p className="chef-wrap-words type-footnote mb-4 mt-1 text-[var(--text-secondary)]">{t("terms-conditions.effective.date.september.13.2026.3614b6")}</p>
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -32,7 +37,7 @@ export const TermsConditions: React.FC = () => {
 
           <Section title={t("terms-conditions.2.what.pdf.chef.provides.cc2400")}>
             <p>{t("terms-conditions.pdf.chef.provides.tools.for.common.pdf.34b4ec")}</p>
-            <p>{t("terms-conditions.most.document.operations.are.performed.locally.on.c66c10")}</p>
+            <p>{t("terms-conditions.localProcessingNetworkUses")}</p>
           </Section>
 
           <Section title={t("terms-conditions.3.your.responsibilities.e19ea7")}>
@@ -91,7 +96,9 @@ export const TermsConditions: React.FC = () => {
           </Section>
 
           <div className="border-t border-slate-200 pt-8 dark:border-slate-800">
-            <Link to="/privacy" className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("terms-conditions.read.privacy.policy.b916b0")}</Link>
+            {onOpenOther
+              ? <button type="button" onClick={onOpenOther} className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("terms-conditions.read.privacy.policy.b916b0")}</button>
+              : <Link to="/privacy" className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("terms-conditions.read.privacy.policy.b916b0")}</Link>}
           </div>
         </div>
       </article>

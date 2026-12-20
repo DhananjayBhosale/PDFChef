@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.BuildConfig;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -43,6 +44,7 @@ public final class IncomingPdfIntake {
             if (intent.hasCategory(Intent.CATEGORY_BROWSABLE)) return false;
             Uri uri = uriOf(intent);
             return uri != null && "content".equals(uri.getScheme())
+                    && !isOwnAuthority(uri.getAuthority(), BuildConfig.APPLICATION_ID)
                     && (intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0;
         } catch (RuntimeException malformedExtra) {
             return false;
@@ -58,7 +60,7 @@ public final class IncomingPdfIntake {
      */
     public String accept(DocumentLifecycleCoordinator coordinator, Intent intent)
             throws DocumentLifecycleCoordinator.Failure {
-        return accept(coordinator, intent, null);
+        return accept(coordinator, intent, null, null);
     }
 
     /**
@@ -67,15 +69,28 @@ public final class IncomingPdfIntake {
      * Gmail showed as "Document", and every later save was called "edited-Document".
      * Opening the same file again reuses its existing copy instead of adding another
      * identical row to Recent.
+     *
+     * A sender that gives no usable name, or a name storage refuses, gets
+     * {@code fallbackDisplayName} (the translated "Document.pdf"): a copy with no name
+     * was kept in Recent and then refused by the reader.
      */
     public String accept(DocumentLifecycleCoordinator coordinator, Intent intent,
-            String sourceDisplayName) throws DocumentLifecycleCoordinator.Failure {
+            String sourceDisplayName, String fallbackDisplayName)
+            throws DocumentLifecycleCoordinator.Failure {
         String ref = importCopy(coordinator, intent);
-        String name = safeDisplayName(sourceDisplayName);
-        if (ref == null || name == null) return ref;
+        if (ref == null) return null;
+        String fallback = safeDisplayName(fallbackDisplayName);
+        String name = nameToKeep(sourceDisplayName, fallbackDisplayName);
+        if (name == null) return ref;
         try {
-            DocumentLifecycleCoordinator.DocumentRecord named =
-                    coordinator.renameOwnedDocument(ref, name);
+            DocumentLifecycleCoordinator.DocumentRecord named;
+            try {
+                named = coordinator.renameOwnedDocument(ref, name);
+            } catch (DocumentLifecycleCoordinator.Failure | RuntimeException refused) {
+                if (fallback == null || fallback.equals(name)) throw refused;
+                name = fallback;
+                named = coordinator.renameOwnedDocument(ref, name);
+            }
             for (DocumentLifecycleCoordinator.DocumentRecord existing
                     : coordinator.listOwnedDocuments()) {
                 if (!existing.ref().equals(ref) && existing.available()
@@ -90,6 +105,33 @@ public final class IncomingPdfIntake {
             // The copy is already safe under its unnamed ref; a name is a courtesy.
         }
         return ref;
+    }
+
+    /** The sender's name made safe, else the safe fallback, else null. */
+    static String nameToKeep(String sourceDisplayName, String fallbackDisplayName) {
+        String name = safeDisplayName(sourceDisplayName);
+        return name != null ? name : safeDisplayName(fallbackDisplayName);
+    }
+
+    /**
+     * True for this app's own FileProvider ({@code <applicationId>.fileprovider}, the only
+     * provider in the manifest). Such a URI never comes from a sender's own grant, so a
+     * hand-over naming one is refused instead of importing this app's private copies into Recent.
+     */
+    static boolean isOwnAuthority(String authority, String applicationId) {
+        return authority != null && applicationId != null
+                && authority.equals(applicationId + ".fileprovider");
+    }
+
+    /**
+     * The one item a share hands over. The read grant travels with the ClipData, so it is
+     * preferred; a stream extra that names a different item than the ClipData is refused,
+     * because the sender was never required to grant it.
+     */
+    static <T> T sharedItem(T stream, T clipItem) {
+        if (clipItem == null) return stream;
+        if (stream != null && !stream.equals(clipItem)) return null;
+        return clipItem;
     }
 
     /** The sender's name for the handed-over file, or null when it gives none. */
@@ -205,10 +247,9 @@ public final class IncomingPdfIntake {
         Uri data = intent.getData();
         if (data != null) return data;
         if (!Intent.ACTION_SEND.equals(intent.getAction())) return null;
-        Uri stream = streamExtra(intent);
-        if (stream != null) return stream;
-        return intent.getClipData() != null && intent.getClipData().getItemCount() > 0
+        Uri clipItem = intent.getClipData() != null && intent.getClipData().getItemCount() > 0
                 ? intent.getClipData().getItemAt(0).getUri()
                 : null;
+        return sharedItem(streamExtra(intent), clipItem);
     }
 }

@@ -16,12 +16,17 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </section>
 ); };
 
-export const PrivacyPolicy: React.FC = () => {
+/**
+ * `onOpenOther` shows the page inside a sheet (the Pro sheet): the sheet carries the title, and
+ * the link to the other legal page stays in the sheet instead of leaving the screen behind it.
+ */
+export const PrivacyPolicy: React.FC<{ onOpenOther?: () => void }> = ({ onOpenOther }) => {
   useI18n();
+  const embedded = Boolean(onOpenOther);
   return (
-    <div className="chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
+    <div className={embedded ? 'chef-legal-page' : 'chef-legal-page mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10'}>
       {/* The same plain page title as Open-source licences, with the date as one footnote line (ui14 PDF-F-050). */}
-      <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("privacy-policy.privacy.policy.506ff3")}</h1>
+      {!embedded && <h1 className="chef-wrap-words text-3xl font-bold text-[var(--text-primary)]">{t("privacy-policy.privacy.policy.506ff3")}</h1>}
       <p className="chef-wrap-words type-footnote mb-4 mt-1 text-[var(--text-secondary)]">{t("privacy-policy.effective.date.september.13.2026.3614b6")}</p>
       <LegalTranslationNotice />
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -32,7 +37,7 @@ export const PrivacyPolicy: React.FC = () => {
           <div className="space-y-3 text-base leading-7 text-[var(--text-primary)]">
             <p>{t("privacy-policy.pdf.chef.processes.documents.locally.on.your.bab7de")}</p>
             <p>{t("privacy-policy.the.android.and.ios.apps.do.not.5b978c")}</p>
-            <p>{t("privacy-policy.network.access.exists.only.for.google.play.5726b5")}</p>
+            <p>{t("privacy-policy.networkAccessSummary")}</p>
           </div>
         </div>
 
@@ -59,7 +64,7 @@ export const PrivacyPolicy: React.FC = () => {
               <li>
                 <strong>{t("privacy-policy.camera.or.document.scanner.3d4bad")}</strong>{t("privacy-policy.requested.only.when.you.tap.scan.from.9d7559")}</li>
               <li>
-                <strong>{t("privacy-policy.internet.and.network.state.android.1c31f1")}</strong>{t("privacy-policy.used.for.google.play.in.app.updates.35b7ed")}</li>
+                <strong>{t("privacy-policy.internet.and.network.state.android.1c31f1")}</strong>{t("privacy-policy.internetPermissionUses")}</li>
             </ul>
           </Section>
 
@@ -70,6 +75,10 @@ export const PrivacyPolicy: React.FC = () => {
                 <strong>{t("privacy-policy.google.play.core.a4cac7")}</strong>{t("privacy-policy.used.to.check.for.and.install.app.b28488")}</li>
               <li>
                 <strong>{t("privacy-policy.google.play.services.document.scanner.486603")}</strong>{t("privacy-policy.used.to.support.document.scanning.on.compatible.bbdb6d")}</li>
+              <li>
+                <strong>{t("privacy-policy.googlePlayBilling")}</strong>{t("privacy-policy.googlePlayBillingUse")}</li>
+              <li>
+                <strong>{t("privacy-policy.googlePlayInAppReview")}</strong>{t("privacy-policy.googlePlayInAppReviewUse")}</li>
             </ul>
             <p>{t("privacy-policy.these.services.are.governed.by.google.s.976d0b")}</p>
             <p>{t("privacy-policy.the.ios.app.uses.apple.app.store.3f45a7")}</p>
@@ -109,7 +118,9 @@ export const PrivacyPolicy: React.FC = () => {
           </Section>
 
           <div className="border-t border-slate-200 pt-8 dark:border-slate-800">
-            <Link to="/terms" className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("privacy-policy.read.terms.and.conditions.586b2e")}</Link>
+            {onOpenOther
+              ? <button type="button" onClick={onOpenOther} className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("privacy-policy.read.terms.and.conditions.586b2e")}</button>
+              : <Link to="/terms" className="chef-target inline-flex items-center font-medium text-[var(--accent-text)] underline underline-offset-2 hover:text-[var(--accent-hover)]">{t("privacy-policy.read.terms.and.conditions.586b2e")}</Link>}
           </div>
         </div>
       </article>

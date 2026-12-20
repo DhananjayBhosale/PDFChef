@@ -680,6 +680,8 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
             return ("The retained document is unavailable.", "DOCUMENT_NOT_FOUND")
         case .invalidPresentationName:
             return ("The presentation filename is invalid.", "INVALID_ARGUMENT")
+        case .limitExceeded:
+            return ("The document limit was exceeded.", "DOCUMENT_LIMIT_EXCEEDED")
         }
     }
 

@@ -40,6 +40,17 @@ public final class PdfSignatureReportTest {
         assertFalse(PdfSignatureReport.fullyVerified(null));
     }
 
+    // N-2 part 2: SHA-1 keeps its security note but no longer earns a verified copy.
+    @Test public void aLegacySha1SignatureIsNeverFullyVerified() {
+        PdfSignatureReport.Signature sha1 = new PdfSignatureReport.Signature("Signer",
+                "adbe.pkcs7.sha1", PdfSignatureReport.Integrity.VALID,
+                PdfSignatureReport.Coverage.WHOLE_DOCUMENT, PdfSignatureReport.Trust.TRUSTED,
+                PdfSignatureReport.CertificateValidity.VALID,
+                PdfSignatureReport.Revocation.OFFLINE_NOT_CHECKED,
+                PdfSignatureReport.TimestampLtv.ABSENT, Instant.EPOCH, null, true, null);
+        assertFalse(PdfSignatureReport.fullyVerified(new PdfSignatureReport(List.of(sha1), false, false)));
+    }
+
     private static void rejectAlongside(PdfSignatureReport.Signature valid, PdfSignatureReport.Signature rejected) {
         assertFalse(PdfSignatureReport.fullyVerified(new PdfSignatureReport(List.of(valid, rejected), false, false)));
     }
@@ -49,6 +60,6 @@ public final class PdfSignatureReportTest {
             PdfSignatureReport.CertificateValidity validity) {
         return new PdfSignatureReport.Signature("Signer", "adbe.pkcs7.detached", integrity, coverage,
                 trust, validity, PdfSignatureReport.Revocation.OFFLINE_NOT_CHECKED,
-                PdfSignatureReport.TimestampLtv.ABSENT, Instant.EPOCH, null, false);
+                PdfSignatureReport.TimestampLtv.ABSENT, Instant.EPOCH, null, false, null);
     }
 }

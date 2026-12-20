@@ -128,7 +128,8 @@ public final class AndroidDocumentIngressPolicy {
         return true;
     }
 
-    private static boolean isHeif(byte[] bytes) {
+    /** A HEIC/HEIF photo by its ftyp brand; also used by AndroidImageDecoderPlugin. */
+    public static boolean isHeif(byte[] bytes) {
         if (bytes.length < 12 || !beginsAt(bytes, 4, 0x66, 0x74, 0x79, 0x70)) return false;
         String brand = new String(bytes, 8, 4, java.nio.charset.StandardCharsets.US_ASCII);
         return Set.of("heic", "heix", "hevc", "hevx", "mif1", "msf1").contains(brand);

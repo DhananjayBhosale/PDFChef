@@ -73,7 +73,8 @@ final class PdfVerifiedCopyPrintAdapter extends PrintDocumentAdapter {
                 })) {
                     checkCancelled(cancellation);
                     PdfVerifiedCopy.writeForPrint(copy.path, password, checkedAt, output);
-                } catch (Exception failure) {
+                } catch (Exception | OutOfMemoryError failure) {
+                    // A PDF too large for this device fails the print instead of the app.
                     main.post(() -> {
                         if (finished || cancellation.isCanceled()) callback.onWriteCancelled();
                         else callback.onWriteFailed(context.getString(R.string.pdf_reader_verified_copy_failed));

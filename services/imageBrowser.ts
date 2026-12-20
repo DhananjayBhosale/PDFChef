@@ -2,6 +2,8 @@ import { LocalizedError } from './i18n/errors.ts';
 import {
   IMAGE_HEADER_BYTES,
   ImageOpenError,
+  isHeifFamily,
+  nativeImageDecoder,
   problemAfterFailedDecode,
   problemBeforeDecode,
   readImageDimensions,
@@ -23,35 +25,55 @@ export interface ImageNormalizationOptions {
   previewMaxPixels?: number;
 }
 
-const loadImageElement = async (file: File): Promise<{ image: HTMLImageElement; url: string }> => {
-  const size = readImageDimensions(new Uint8Array(await file.slice(0, IMAGE_HEADER_BYTES).arrayBuffer()));
+type LoadedImage = { image: HTMLImageElement; url: string };
+
+/** The web view's own decode; null when it cannot read the picture. */
+const decodeImageElement = (picture: Blob): Promise<LoadedImage | null> => new Promise((resolve) => {
+  const url = URL.createObjectURL(picture);
+  const image = new Image();
+  image.onload = () => resolve({ image, url });
+  image.onerror = () => {
+    URL.revokeObjectURL(url);
+    resolve(null);
+  };
+  image.src = url;
+});
+
+/** A HEIC photo the web view cannot read goes to the platform's decoder, which hands back a JPEG. */
+const decodeWithPlatform = async (header: Uint8Array, file: File, maxPixels: number): Promise<LoadedImage | null> => {
+  const decode = nativeImageDecoder();
+  if (!decode || !isHeifFamily(header)) return null;
+  let jpeg: Blob;
+  try {
+    jpeg = await decode(file, maxPixels);
+  } catch (error) {
+    throw error instanceof ImageOpenError ? error : new ImageOpenError('unreadable');
+  }
+  const loaded = await decodeImageElement(jpeg);
+  if (!loaded) throw new ImageOpenError('unreadable');
+  return loaded;
+};
+
+const loadImageElement = async (file: File, maxPixels: number): Promise<LoadedImage> => {
+  const header = new Uint8Array(await file.slice(0, IMAGE_HEADER_BYTES).arrayBuffer());
+  const size = readImageDimensions(header);
   const refused = problemBeforeDecode(size);
   if (refused) throw new ImageOpenError(refused);
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      // HEIC, AVIF and the like have no size this reader knows, so the decoder's answer counts too.
-      const late = problemBeforeDecode({ width: image.naturalWidth, height: image.naturalHeight });
-      if (!late) {
-        resolve({ image, url });
-        return;
-      }
-      URL.revokeObjectURL(url);
-      reject(new ImageOpenError(late));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new ImageOpenError(problemAfterFailedDecode(size)));
-    };
-    image.src = url;
-  });
+  const loaded = await decodeImageElement(file) ?? await decodeWithPlatform(header, file, maxPixels);
+  if (!loaded) throw new ImageOpenError(problemAfterFailedDecode(size));
+  // HEIC, AVIF and the like have no size this reader knows, so the decoder's answer counts too.
+  const late = problemBeforeDecode({ width: loaded.image.naturalWidth, height: loaded.image.naturalHeight });
+  if (late) {
+    URL.revokeObjectURL(loaded.url);
+    throw new ImageOpenError(late);
+  }
+  return loaded;
 };
 
 const normalizeImageAsset = async (file: File, options: ImageNormalizationOptions = {}) => {
   const { rotation = 0, previewMaxPixels } = options;
   const maxPixels = options.maxPixels ?? await photoPixelCap();
-  const { image, url } = await loadImageElement(file);
+  const { image, url } = await loadImageElement(file, maxPixels);
   // The plan decides the pixel size and the encoding; the canvas only ever holds that many pixels.
   const plan = planImageNormalization(image.naturalWidth, image.naturalHeight, file.type, maxPixels);
   const canvas = document.createElement('canvas');

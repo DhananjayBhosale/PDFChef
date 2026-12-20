@@ -86,29 +86,46 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private static final String STATE_SIGNATURE_PRESENTED = "pdfchef.reader.signaturePresented";
     private static final long MESSAGE_VISIBLE_MS = 6000L;
 
-    /** Path plus the exact tool name used everywhere else in the product. */
-    private static final String[][] TOOLS = {
-            {"/compress", "Compress PDF"},
-            {"/merge", "Merge PDF"},
-            {"/split", "Split PDF"},
-            {"/edit", "Edit PDF"},
-            {"/make-fillable", "Make Fillable"},
-            {"/sign", "Sign PDF"},
-            {"/watermark", "Watermark PDF"},
-            {"/protect", "Protect PDF"},
-            {"/unlock", "Unlock PDF"},
-            {"/delete-pages", "Delete Pages"},
-            {"/page-numbers", "Page Numbers"},
-            {"/reorder", "Reorder Pages"},
-            {"/rotate", "Rotate Pages"},
-            {"/flatten", "Flatten PDF"},
-            {"/extract", "Extract Pages"},
-            {"/pdf-to-jpg", "PDF to Image"},
-            {"/pdf-to-word", "PDF to Word"},
-            {"/ocr", "Extract Text"},
-            {"/metadata", "Metadata"},
-            {"/repair", "Repair PDF"},
-            {"/compare", "Compare Summary"},
+    /** A tool route and its name, translated with the same text as the web tool catalogue. */
+    private static final class ReaderTool {
+        final String path;
+        final int name;
+
+        ReaderTool(String path, int name) {
+            this.path = path;
+            this.name = name;
+        }
+    }
+
+    private static final ReaderTool[] TOOLS = {
+            new ReaderTool("/compress", R.string.pdf_reader_tool_compress),
+            new ReaderTool("/merge", R.string.pdf_reader_tool_merge),
+            new ReaderTool("/split", R.string.pdf_reader_tool_split),
+            new ReaderTool("/edit", R.string.pdf_reader_tool_edit),
+            new ReaderTool("/make-fillable", R.string.pdf_reader_tool_make_fillable),
+            new ReaderTool("/sign", R.string.pdf_reader_tool_sign),
+            new ReaderTool("/watermark", R.string.pdf_reader_tool_watermark),
+            new ReaderTool("/protect", R.string.pdf_reader_tool_protect),
+            new ReaderTool("/unlock", R.string.pdf_reader_tool_unlock),
+            new ReaderTool("/delete-pages", R.string.pdf_reader_tool_delete_pages),
+            new ReaderTool("/remove-blank-pages", R.string.pdf_reader_tool_remove_blank_pages),
+            new ReaderTool("/page-numbers", R.string.pdf_reader_tool_page_numbers),
+            new ReaderTool("/header-footer", R.string.pdf_reader_tool_header_footer),
+            new ReaderTool("/reorder", R.string.pdf_reader_tool_reorder),
+            new ReaderTool("/rotate", R.string.pdf_reader_tool_rotate),
+            new ReaderTool("/crop", R.string.pdf_reader_tool_crop),
+            new ReaderTool("/flatten", R.string.pdf_reader_tool_flatten),
+            new ReaderTool("/extract", R.string.pdf_reader_tool_extract),
+            new ReaderTool("/extract-images", R.string.pdf_reader_tool_extract_images),
+            new ReaderTool("/pdf-to-jpg", R.string.pdf_reader_tool_pdf_to_jpg),
+            new ReaderTool("/pdf-to-word", R.string.pdf_reader_tool_pdf_to_word),
+            new ReaderTool("/ocr", R.string.pdf_reader_tool_ocr),
+            new ReaderTool("/metadata", R.string.pdf_reader_tool_metadata),
+            new ReaderTool("/remove-metadata", R.string.pdf_reader_tool_remove_metadata),
+            new ReaderTool("/remove-annotations", R.string.pdf_reader_tool_remove_annotations),
+            new ReaderTool("/sanitize", R.string.pdf_reader_tool_sanitize),
+            new ReaderTool("/repair", R.string.pdf_reader_tool_repair),
+            new ReaderTool("/compare", R.string.pdf_reader_tool_compare),
     };
 
     /** The one live session, carried across a configuration change rather than re-staged. */
@@ -970,12 +987,13 @@ public final class PdfReaderActivity extends AppCompatActivity {
         verifyRow.setContentDescription(getString(R.string.pdf_reader_verify_signatures_description));
         verifyRow.setOnClickListener(view -> verifyDigitalSignatures());
         list.addView(verifyRow);
-        for (String[] tool : TOOLS) {
-            if (!PdfReaderLaunchContract.toolPaths().contains(tool[0])) continue;
+        for (ReaderTool tool : TOOLS) {
+            if (!PdfReaderLaunchContract.toolPaths().contains(tool.path)) continue;
             TextView row = (TextView) inflater.inflate(R.layout.pdf_reader_tool_row, list, false);
-            row.setText(tool[1]);
-            row.setContentDescription(getString(R.string.pdf_reader_tool_row, tool[1]));
-            final String path = tool[0];
+            String name = getString(tool.name);
+            row.setText(name);
+            row.setContentDescription(getString(R.string.pdf_reader_tool_row, name));
+            final String path = tool.path;
             row.setOnClickListener(view -> finishWithTool(path));
             list.addView(row);
         }
@@ -1045,7 +1063,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         try {
             return new PdfSignatureVerifier(getApplicationContext())
                     .verify(activeSession.snapshotForVerification(), password);
-        } catch (RuntimeException unavailable) {
+        } catch (RuntimeException | OutOfMemoryError unavailable) {
             return PdfSignatureReport.malformed();
         } finally {
             clearPassword(password);
@@ -1137,8 +1155,9 @@ public final class PdfReaderActivity extends AppCompatActivity {
                             ? PdfVerifiedCopy.prepareForPrint(getApplicationContext(), snapshot, password)
                             : PdfVerifiedCopy.create(getApplicationContext(), snapshot, password, name,
                                     checkedAt, outputDir);
-                } catch (Exception failure) {
+                } catch (Exception | OutOfMemoryError failure) {
                     // Keep file contents, paths and credentials out of logs and UI messages.
+                    // A PDF too large for this device's memory fails the copy, not the app.
                 } finally {
                     clearPassword(password);
                 }
@@ -1221,7 +1240,11 @@ public final class PdfReaderActivity extends AppCompatActivity {
 
     private String validityText(PdfSignatureReport.Signature signature) {
         switch (signature.certificateValidity) {
-            case VALID: return getString(R.string.pdf_reader_signature_certificate_valid);
+            case VALID: return signature.trustedTimestamp == null
+                    ? getString(R.string.pdf_reader_signature_certificate_valid)
+                    : getString(R.string.pdf_reader_signature_certificate_valid_at_timestamp,
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,
+                            java.text.DateFormat.SHORT).format(Date.from(signature.trustedTimestamp)));
             case EXPIRED: return signature.certificateNotAfter == null
                     ? getString(R.string.pdf_reader_signature_certificate_expired)
                     : getString(R.string.pdf_reader_signature_certificate_expired_on,

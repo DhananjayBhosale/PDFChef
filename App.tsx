@@ -18,6 +18,7 @@ import { AppearanceProvider } from './hooks/useAppearance';
 import { WorkspacePlatformProvider, type WorkspacePlatform } from './hooks/useWorkspaceRuntime';
 import { OutputCenter } from './components/UI/OutputCenter';
 import { ProPaywall } from './components/UI/ProPaywall';
+import { RouteErrorScreen } from './components/UI/RouteErrorScreen';
 import { SupportPrompt } from './components/UI/SupportPDFChef';
 import { Onboarding } from './components/UI/Onboarding';
 import { MobileAppWelcome } from './components/UI/MobileAppWelcome';
@@ -299,7 +300,7 @@ const AppProviders: React.FC<AppRootProps> = ({ platform }) => { return (
 /** The whole application, with the platform seam exposed. */
 export const AppRoot: React.FC<AppRootProps> = ({ platform }) => {
   const router = useMemo(
-    () => createBrowserRouter([{ path: '*', element: <AppProviders platform={platform} /> }]),
+    () => createBrowserRouter([{ path: '*', element: <AppProviders platform={platform} />, errorElement: <RouteErrorScreen /> }]),
     [platform],
   );
 

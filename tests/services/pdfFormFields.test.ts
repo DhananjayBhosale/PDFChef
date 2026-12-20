@@ -39,3 +39,33 @@ test('a radio group with nothing chosen reads as empty, not as an option called 
   assert.deepEqual(fields.map((field) => field.value), ['', '']);
   await document.cleanup();
 });
+
+// Review F-3: on a /Rotate 90 page, or one whose CropBox starts away from 0,0, the inputs were drawn
+// as sideways strips away from the boxes.
+test('a field on a rotated or cropped page sits on its box as the page is shown', async () => {
+  const source = await PDFDocument.create();
+  const rotated = source.addPage([600, 800]);
+  source.getForm().createTextField('rotated').addToPage(rotated, { x: 100, y: 700, width: 200, height: 20 });
+  rotated.setRotation((await import('pdf-lib')).degrees(90));
+  const cropped = source.addPage([600, 800]);
+  source.getForm().createTextField('cropped').addToPage(cropped, { x: 150, y: 650, width: 100, height: 30 });
+  cropped.setCropBox(100, 100, 400, 600);
+
+  const document = await pdfjs.getDocument({ data: await source.save() }).promise;
+  const fields = await getPdfFormFields(document);
+  // pdf-lib draws the widget half its 1 pt border wider on each side.
+  const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) <= 1, `${actual} ≈ ${expected}`);
+  const turned = fields.find((field) => field.fieldName === 'rotated')!;
+  // Shown 800 wide and 600 tall, turned a quarter: the 200 x 20 box stands 20 wide and 200 tall.
+  near(turned.width, 20);
+  near(turned.height, 200);
+  near(turned.x, 700);
+  near(turned.y, 100);
+  const crop = fields.find((field) => field.fieldName === 'cropped')!;
+  near(crop.x, 50);
+  // The CropBox starts at 100,100 and ends at 500,700: the box's top edge (680) is 20 below its top.
+  near(crop.y, 20);
+  near(crop.width, 100);
+  near(crop.height, 30);
+  await document.cleanup();
+});

@@ -25,6 +25,11 @@ export interface BlockRunEdit {
   sourceText: string;
   sourcePdfRect: PdfSpaceRect;
   replacementText: string;
+  /**
+   * The edge the rewritten text object keeps where it is: its centre for a centred line, its right
+   * edge for a flush-right one. Absent, the object keeps its start, as left-aligned text does.
+   */
+  anchor?: 'center' | 'right';
 }
 
 export type BlockEditPlan =
@@ -44,6 +49,12 @@ export interface BlockEditPlanOptions {
   measure?: (text: string, fontSize: number, fontKey: string) => number;
   /** Reading-space coordinate past which text would leave the page. */
   maxU?: number;
+  /**
+   * Where text of another paragraph starts to the right of this line, on the same row: a line the
+   * page splits into two paragraphs ("LM358, LM358A," and "LM358B, LM358BA") cannot grow into
+   * the second in place.
+   */
+  rowLimitU?: (line: PdfTextLine) => number | undefined;
   /** False when the original run's font cannot draw its replacement. */
   canDraw?: (text: string, fontKey: string) => boolean;
   /** The colour of every character of every original line, when the paragraph mixes colours. */
@@ -161,11 +172,13 @@ const planLineChange = (
   if (measure && rebuiltText) {
     const nextUntouched = spans.find((span) => span.start >= last.end && span.run.text.trim() !== '');
     const axisAligned = Math.abs(block.angle) <= AXIS_ALIGNED_TOLERANCE;
+    const besideU = axisAligned ? options.rowLimitU?.(line) : undefined;
     const limitU = nextUntouched
       ? nextUntouched.run.u0
-      : axisAligned && Number.isFinite(options.maxU ?? NaN)
-        ? options.maxU!
-        : Number.POSITIVE_INFINITY;
+      : Math.min(
+        axisAligned && Number.isFinite(options.maxU ?? NaN) ? options.maxU! : Number.POSITIVE_INFINITY,
+        besideU !== undefined && besideU >= last.run.u1 - 0.5 ? besideU : Number.POSITIVE_INFINITY,
+      );
     const available = limitU - first.run.u0;
     if (Number.isFinite(available)) {
       // The PDF advance is authoritative. A substitute face can be much wider than the
@@ -182,9 +195,35 @@ const planLineChange = (
           // works even though adding does not.
           reason: nextUntouched
             ? `the new text needs more room than the ${Math.max(0, available).toFixed(1)} points before the next word, and this PDF fixes each word's position`
-            : 'the new text would run off the edge of the page',
+            : besideU !== undefined && limitU === besideU
+              ? 'the new text would run into the text beside it on the same row'
+              : 'the new text would run off the edge of the page',
         };
       }
+    }
+  }
+
+  // A centred or flush-right line keeps its alignment only when the whole line moves with the
+  // change. That is one shift of one text object; a line drawn in several objects is redrawn.
+  let anchor: BlockRunEdit['anchor'];
+  // Rotated text cannot be redrawn at all, so it keeps being rewritten in place from its start.
+  if ((block.align === 'center' || block.align === 'right') && Math.abs(block.angle) <= AXIS_ALIGNED_TOLERANCE) {
+    const inkSpans = spans.filter((span) => span.run.text.trim() !== '');
+    const previousWidth = measure?.(originalText.slice(first.start, last.end), first.run.fontSize, first.run.fontKey);
+    const nextWidth = measure?.(rebuiltText, first.run.fontSize, first.run.fontKey);
+    const widthChanges = previousWidth === undefined || nextWidth === undefined
+      ? rebuiltText.length !== last.end - first.start
+      : Math.abs(nextWidth - previousWidth) > Math.max(0.5, first.run.fontSize * 0.05);
+    if (widthChanges) {
+      if (inkSpans.length !== 1 || fallbackTouched.length !== 1 || inkSpans[0] !== first) {
+        return {
+          runEdits: [],
+          reason: block.align === 'center'
+            ? 'the line is centred and is drawn in pieces that cannot move together'
+            : 'the line is aligned right and is drawn in pieces that cannot move together',
+        };
+      }
+      anchor = block.align;
     }
   }
 
@@ -200,6 +239,7 @@ const planLineChange = (
       sourceText,
       sourcePdfRect,
       replacementText,
+      ...(anchor && index === 0 ? { anchor } : {}),
     });
   });
 
@@ -271,10 +311,15 @@ export interface StyledSegment {
    * paragraph's own colour applies.
    */
   color?: string;
+  /**
+   * Words the document's own font cannot draw, split off so only they take a standard face. Kept
+   * apart from their neighbours when lines are wrapped.
+   */
+  fallback?: true;
 }
 
 const sameStyle = (first: StyledSegment, second: StyledSegment) => first.fontKey === second.fontKey
-  && first.fontSize === second.fontSize && first.color === second.color;
+  && first.fontSize === second.fontSize && first.color === second.color && first.fallback === second.fallback;
 
 /** Compare appearance independently of how the browser split adjacent equal-style spans. */
 export const styledTextEqual = (
@@ -312,6 +357,7 @@ export const wrapStyledText = (
   maxWidth: number,
 ): StyledSegment[][] => {
   const wrapped: StyledSegment[][] = [];
+  let clusters: Intl.Segmenter | undefined;
 
   lines.forEach((line) => {
     let current: StyledSegment[] = [];
@@ -356,10 +402,11 @@ export const wrapStyledText = (
       if (current.length === 0 && blank) return;
       word.forEach(({ text: piece, segment }, index) => {
         // A URL or a long replacement without spaces still has to fit the explicit line model.
-        // Split by Unicode character rather than UTF-16 units so surrogate pairs stay intact.
+        // Never detach a vowel sign or split a conjunct at a line break.
         if (!blank && maxWidth > 0 && advance > maxWidth) {
           let chunk = '';
-          for (const character of piece) {
+          clusters ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+          for (const { segment: character } of clusters.segment(piece)) {
             const candidate = chunk + character;
             if (chunk && width + measure(candidate, segment.fontKey, segment) > maxWidth) {
               push(chunk, segment, measure(chunk, segment.fontKey, segment));
@@ -385,6 +432,33 @@ export const wrapStyledText = (
 export const styledLineText = (line: StyledSegment[]) => line.map((segment) => segment.text).join('');
 
 const LIST_MARKER = /^\s*(?:[\u2022\u25e6\u25aa\u2023\u00b7*\u2013\u2014-]|\d{1,3}[.)])\s/;
+
+/** Replace All and accent composition can change several lines without inserting any
+ * line breaks. Keep each break's meaning by row, even between the first and last change. */
+export const remapSoftBreaks = (before: string, after: string, soft: number[]): number[] => {
+  const rows = before.split('\n');
+  const next = after.split('\n');
+  if (rows.length !== next.length) return moveSoftBreaks(soft, before, after);
+  const original = new Set(soft);
+  const moved: number[] = [];
+  let offset = 0;
+  let drawn = 0;
+  rows.forEach((row, index) => {
+    offset += row.length;
+    drawn += next[index].length;
+    if (original.has(offset)) moved.push(drawn);
+    offset += 1;
+    drawn += 1;
+  });
+  return moved;
+};
+
+/** Compose pasted accents only within one style for drawing. Leave live caret and source
+ * offsets alone, and never normalize another script as a side effect. */
+export const composeLatinAccents = (lines: StyledSegment[][]) => lines.map(line => line.map(segment => {
+  const text = segment.text.replace(/\p{Script=Latin}\p{M}+/gu, (cluster) => cluster.normalize('NFC'));
+  return text === segment.text ? segment : { ...segment, text };
+}));
 
 /**
  * Where a paragraph's line breaks only mark the PDF wrapping its text, as the indexes of those `\n`
@@ -497,7 +571,7 @@ export const flowStyledLines = (
   const result = lines.slice(0, first);
   let flow: StyledSegment[] = [];
   const flush = () => {
-    result.push(...wrapStyledText([flow], (text, _fontKey, segment) => measure(text, segment), maxWidth));
+    result.push(...wrapStyledText([flow], (text, _fontKey, segment) => measure(text, segment), maxWidth + tolerance));
     flow = [];
   };
   for (let index = first; index < lines.length; index += 1) {
@@ -728,3 +802,13 @@ export const blockStyledSegments = (block: PdfTextBlock, inks?: string[][]): Sty
       return splitByInk(run.text, lineInks.slice(start, offset)).map((part) => ({ ...part, ...style }));
     });
   });
+
+/** Only retain the original PDF prefix when the same letters also have the same appearance. */
+export const canKeepStyledPrefix = (block: PdfTextBlock, lines: StyledSegment[][], inks?: string[][]) => {
+  if (lines.length !== 1 || block.lines.length !== 1) return false;
+  const text = styledLineText(lines[0]);
+  if (!text || !block.text.startsWith(text) || text.length >= block.text.length) return false;
+  const prefix = preserveStyledTextEdit(blockStyledSegments(block, inks), text,
+    { text: '', fontKey: block.fontKey, fontSize: block.fontSize });
+  return styledTextEqual(lines, prefix, block.fontSize);
+};

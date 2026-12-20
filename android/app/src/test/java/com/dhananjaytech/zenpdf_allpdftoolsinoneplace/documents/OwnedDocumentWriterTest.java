@@ -603,6 +603,33 @@ public final class OwnedDocumentWriterTest {
         assertFalse(Files.exists(marker));
     }
 
+    // An unreadable marker used to fail every operation on owned documents (C-51).
+    @Test public void unreadableOperationMarkersAreMovedAsideInsteadOfBlockingEveryOperation()
+            throws Exception {
+        Path files = Files.createTempDirectory("owned-unreadable-markers");
+        OwnedDocumentWriter writer = writer(files, tokens("abcdefghijklmnopqrstuv",
+                "zyxwvutsrqponmlkjihgfe"), ignored -> {});
+        String session = writer.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        writer.append(session, PDF, () -> false);
+        OwnedDocumentWriter.OwnedDocument document = writer.finish(session, () -> false);
+        Path operations = files.resolve("pdfchef_documents/operations");
+        Path badDelete = Files.write(operations.resolve("delete_not-a-ref.delete"), new byte[0]);
+        Path nonEmptyClear = Files.write(operations.resolve("clear_"
+                + document.ref.substring(3) + ".payload-clear"), new byte[] {7});
+        Path garbledTransient = Files.write(operations.resolve("garbled.transient"),
+                new byte[] {(byte) 0xff, 0});
+
+        OwnedDocumentWriter restarted = writer(files, tokens("mnopqrstuvabcdefghijkl"), ignored -> {});
+        assertEquals(1, restarted.listOwned().size());
+        assertTrue(restarted.listOwned().get(0).available);
+        assertFalse(Files.exists(badDelete));
+        assertFalse(Files.exists(nonEmptyClear));
+        assertFalse(Files.exists(garbledTransient));
+        try (var kept = Files.list(files.resolve("pdfchef_documents/" + StorageQuarantine.DIRECTORY))) {
+            assertEquals(3, kept.count());
+        }
+    }
+
     @Test public void trashAndRestorePreserveExactPayloadAndAreResponseLossIdempotent()
             throws Exception {
         Path files = Files.createTempDirectory("owned-undo-happy");

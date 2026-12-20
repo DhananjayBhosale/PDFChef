@@ -77,46 +77,52 @@ final class PdfVerifiedCopy {
         if (snapshot.toRealPath().startsWith(root)) throw new IOException("Source cannot be in output directory");
         deleteStaleCopies(root);
         PDFBoxResourceLoader.init(context.getApplicationContext());
-        try (PDDocument document = PDDocument.load(snapshot.toFile(),
-                password == null ? "" : new String(password), memory())) {
-            boolean encrypted = document.isEncrypted();
-            if (encrypted && !canPreservePassword(password)) {
-                return new Result(Outcome.PASSWORD_UNSUPPORTED, null, 0, true);
-            }
-            Outcome outcome = markDocument(document, checkedAt);
-            if (outcome != Outcome.CREATED) return new Result(outcome, null, 0, encrypted);
-            if (encrypted) {
-                StandardProtectionPolicy policy = new StandardProtectionPolicy(
-                        UUID.randomUUID().toString(), password == null ? "" : new String(password),
-                        new AccessPermission());
-                policy.setEncryptionKeyLength(128);
-                policy.setPreferAES(true);
-                document.protect(policy);
-            } else {
-                document.setAllSecurityToBeRemoved(true);
-            }
-            Path directory = Files.createTempDirectory(root, "copy-");
-            Path output = directory.resolve(copyName(displayName));
-            boolean saved = false;
-            try {
+        Path directory = null;
+        Path output = null;
+        boolean saved = false;
+        try {
+            boolean encrypted;
+            int pageCount;
+            try (PDDocument document = PDDocument.load(snapshot.toFile(),
+                    password == null ? "" : new String(password), memory())) {
+                encrypted = document.isEncrypted();
+                if (encrypted && !canPreservePassword(password)) {
+                    return new Result(Outcome.PASSWORD_UNSUPPORTED, null, 0, true);
+                }
+                Outcome outcome = markDocument(document, checkedAt);
+                if (outcome != Outcome.CREATED) return new Result(outcome, null, 0, encrypted);
+                if (encrypted) {
+                    StandardProtectionPolicy policy = new StandardProtectionPolicy(
+                            UUID.randomUUID().toString(), password == null ? "" : new String(password),
+                            new AccessPermission());
+                    policy.setEncryptionKeyLength(128);
+                    policy.setPreferAES(true);
+                    document.protect(policy);
+                } else {
+                    document.setAllSecurityToBeRemoved(true);
+                }
+                directory = Files.createTempDirectory(root, "copy-");
+                output = directory.resolve(copyName(displayName));
                 try (OutputStream sink = boundedOutput(Files.newOutputStream(output,
                         StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))) {
                     document.save(sink);
                 }
-                if (encrypted) {
-                    try (PDDocument reopened = PDDocument.load(output.toFile(),
-                            password == null ? "" : new String(password), memory())) {
-                        if (!reopened.isEncrypted()) throw new IOException("Copy lost password protection");
-                    }
+                pageCount = document.getNumberOfPages();
+            }
+            // The marked document is closed first, so a large PDF is never held twice in memory.
+            if (encrypted) {
+                try (PDDocument reopened = PDDocument.load(output.toFile(),
+                        password == null ? "" : new String(password), memory())) {
+                    if (!reopened.isEncrypted()) throw new IOException("Copy lost password protection");
                 }
-                checkInterrupted();
-                saved = true;
-                return new Result(Outcome.CREATED, output, document.getNumberOfPages(), encrypted);
-            } finally {
-                if (!saved) {
-                    Files.deleteIfExists(output);
-                    Files.deleteIfExists(directory);
-                }
+            }
+            checkInterrupted();
+            saved = true;
+            return new Result(Outcome.CREATED, output, pageCount, encrypted);
+        } finally {
+            if (!saved) {
+                if (output != null) Files.deleteIfExists(output);
+                if (directory != null) Files.deleteIfExists(directory);
             }
         }
     }

@@ -39,7 +39,8 @@ import { joinSentences, numberList, pair, points, quoted, clipLength, sharedPict
 import { useWide } from '../../hooks/useMediaQuery';
 import { useRemembered } from '../Tool/useRemembered';
 import type { PDFFont } from 'pdf-lib';
-import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont';
+import { getPdfPreviewFont } from '../../services/pdfPreviewFont';
+import { useLineTextCheck } from '../../hooks/useLineTextCheck';
 
 interface FileToolScreenProps {
   title: string;
@@ -374,7 +375,7 @@ export const RemoveAnnotationsPDF: React.FC = () => { useI18n(); return (
 export const SanitizePDF: React.FC = () => { useI18n(); return (
   <SimpleTransformTool
     title={t("pdf-advanced-tools.clean.up.pdf.33d903")}
-    statement="pdf-advanced-tools.removes.hidden.info.and.comments.in.one.732679"
+    statement="pdf-advanced-tools.cleanUpStatement"
     uploadLabel={t("pdf-advanced-tools.choose.a.pdf.to.clean.e0a661")}
     actionLabel={t("pdf-advanced-tools.clean.up.pdf.0b4aaa")}
     outputPrefix="clean"
@@ -800,7 +801,8 @@ const HeaderFooterPreview: React.FC<{ file: File; name: string; options: HeaderF
   const size = headerFooterFontSize(options.fontSize);
   const lines = headerFooterLines(options, index + 1, Math.max(1, total));
   const line = (text: string, y: number) => (
-    <text x={(page?.width ?? 0) / 2} y={y} textAnchor="middle" fontFamily="Helvetica, Arial, sans-serif" fontSize={size} fill="#404040">{text}</text>
+    // A Devanagari line falls through to the bundled face once it has loaded, as the saved line uses it.
+    <text x={(page?.width ?? 0) / 2} y={y} textAnchor="middle" fontFamily={'Helvetica, Arial, "PDF Chef Mukta Regular", sans-serif'} fontSize={size} fill="#404040">{text}</text>
   );
   const pageWithLines = page && (
     <>
@@ -852,8 +854,9 @@ export const HeaderFooterPDF: React.FC = () => {
   const hfSettingsRef = useRef<HTMLDivElement>(null);
   const hasContent = Boolean(headerText.trim() || footerText.trim() || includePageNumbers);
   const hfStatusNotice = useStatusNotice(status);
-  // The saved lines use Helvetica, as Watermark and Page Numbers do: a character it cannot print
-  // keeps Add off and is named, instead of a save that fails with a general message (s3-06).
+  // The saved lines use Helvetica, as Watermark and Page Numbers do, and Hindi or Marathi lines the
+  // bundled Devanagari face (16 Dec 2026 review): a character neither can print keeps Add off and is
+  // named, instead of a save that fails with a general message (s3-06).
   // Loaded with the first file, not the empty screen: it brings pdf-lib (about 175 KB compressed).
   // Add waits for it, so text typed before it arrives is checked too; a font that fails to load
   // does not hold Add off (the save then reports its own error).
@@ -869,6 +872,9 @@ export const HeaderFooterPDF: React.FC = () => {
     );
     return () => { live = false; };
   }, [hasFile, previewFont]);
+  // Page 1's lines, checked here because the early return for "no file" comes before they are shown.
+  const firstPage = headerFooterLines({ headerText, footerText, fontSize, includePageNumbers }, 1, Math.max(1, pageTotal));
+  const lineText = useLineTextCheck(previewFont, [firstPage.header, firstPage.footer].filter(Boolean), 'MuktaRegular');
 
   const clearTerminalStatus = () => {
     if (!status.isProcessing && (status.error || status.progress === 100)) setStatus(idleStatus());
@@ -935,7 +941,7 @@ export const HeaderFooterPDF: React.FC = () => {
   // The slots show page 1 as it will print ("Page 1 of 3"), once the page count is known (T-13).
   const options: HeaderFooterOptions = { headerText, footerText, fontSize, includePageNumbers };
   // A file whose pages could not be counted still shows page 1 of 1, not the raw "{n}" codes (ui14 PDF-F-294).
-  const printed = headerFooterLines(options, 1, Math.max(1, pageTotal));
+  const printed = firstPage;
   const headerLabel = t("pdf-advanced-tools.header.text.a16987");
   const footerLabel = t("pdf-advanced-tools.footer.text.0b0272");
   const sizeLabel = t("pdf-advanced-tools.font.size.6d784d");
@@ -956,11 +962,7 @@ export const HeaderFooterPDF: React.FC = () => {
       : hasHeader ? 'sentence.headerFooter.addHeader'
         : hasFooter ? 'sentence.headerFooter.addFooter' : 'sentence.headerFooter.addNumbers';
   const noticeId = `header-footer-notice-${file.id}`;
-  const unsupportedCharacter = unsupportedPdfPreviewCharacter(previewFont, `${printed.header}${printed.footer}`);
-  const fontMessage = unsupportedCharacter ? t("business-document.error.b7890f176a", {
-    v0: unsupportedCharacter,
-    v1: unsupportedCharacter.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
-  }) : null;
+  const fontMessage = lineText.message;
 
   const sizeField = (
     <label className="tk-field">
@@ -1166,7 +1168,7 @@ export const HeaderFooterPDF: React.FC = () => {
       chips={wide ? undefined : numbersCheck}
       notice={notice}
       onRun={() => void handleApply()}
-      runDisabled={!hasContent || Boolean(fontMessage) || !fontSettled || status.isProcessing}
+      runDisabled={!hasContent || Boolean(fontMessage) || lineText.pending || !fontSettled || status.isProcessing}
       runDescribedBy={hasContent && !fontMessage ? undefined : noticeId}
       runLabel={runLabel}
       progress={progress}

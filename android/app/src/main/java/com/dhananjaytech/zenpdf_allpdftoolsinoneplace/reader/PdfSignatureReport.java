@@ -24,11 +24,16 @@ final class PdfSignatureReport {
         public final Instant evaluatedAt;
         public final Instant certificateNotAfter;
         public final boolean legacyWeakAlgorithm;
+        /**
+         * The time of a validated RFC 3161 timestamp, at which trust and certificate validity
+         * were judged; null when they were judged as of {@link #evaluatedAt} (now).
+         */
+        public final Instant trustedTimestamp;
 
         Signature(String signerName, String subFilter, Integrity integrity, Coverage coverage,
                 Trust trust, CertificateValidity certificateValidity, Revocation revocation,
                 TimestampLtv timestampLtv, Instant evaluatedAt, Instant certificateNotAfter,
-                boolean legacyWeakAlgorithm) {
+                boolean legacyWeakAlgorithm, Instant trustedTimestamp) {
             this.signerName = signerName;
             this.subFilter = subFilter;
             this.integrity = integrity;
@@ -40,6 +45,7 @@ final class PdfSignatureReport {
             this.evaluatedAt = evaluatedAt;
             this.certificateNotAfter = certificateNotAfter;
             this.legacyWeakAlgorithm = legacyWeakAlgorithm;
+            this.trustedTimestamp = trustedTimestamp;
         }
     }
 
@@ -71,7 +77,9 @@ final class PdfSignatureReport {
                     || signature.coverage != Coverage.WHOLE_DOCUMENT
                     || (signature.trust != Trust.TRUSTED
                         && signature.trust != Trust.TRUSTED_CCA_INDIA_2022)
-                    || signature.certificateValidity != CertificateValidity.VALID) {
+                    || signature.certificateValidity != CertificateValidity.VALID
+                    // SHA-1 keeps its security note but never earns a verified copy.
+                    || signature.legacyWeakAlgorithm) {
                 return false;
             }
         }

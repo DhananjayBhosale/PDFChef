@@ -11,7 +11,8 @@ import { ChefSliderField } from '../UI/ChefSlider';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { addPageNumbersToPDF, getPDFPageCount, loadPDFDocument, renderPageAsImage } from '../../services/pdfLazy';
 import { getPdfPreviewLayoutSize } from '../../services/pdfPageGeometry';
-import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont';
+import { getPdfPreviewFont } from '../../services/pdfPreviewFont';
+import { useLineTextCheck } from '../../hooks/useLineTextCheck';
 import type { PDFFont } from 'pdf-lib';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
@@ -218,22 +219,20 @@ export const PageNumbersPDF: React.FC = () => {
    * The layout the export will use, in page points, so the dashed box shows the label's real
    * clamped position and size instead of a separately invented one.
    */
-  const unsupportedCharacter = unsupportedPdfPreviewCharacter(previewFont, previewText);
-  const textValidationMessage = unsupportedCharacter ? t("business-document.error.b7890f176a", {
-    v0: unsupportedCharacter,
-    v1: unsupportedCharacter.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
-  }) : null;
+  // Hindi or Marathi is saved in the bundled Devanagari face (16 Dec 2026 review).
+  const lineText = useLineTextCheck(previewFont, [previewText], 'MuktaRegular');
+  const textValidationMessage = lineText.message;
   const layout = useMemo(
     () =>
-      unsupportedCharacter || !previewFont ? null : pageNumberLayout({
+      textValidationMessage || lineText.pending || !previewFont ? null : pageNumberLayout({
         pageWidth: previewDimensions.width,
         pageHeight: previewDimensions.height,
         text: previewText,
         placement: { xPercent, yPercent },
         fontSize,
-        measureTextWidth: (value, fontSize) => previewFont?.widthOfTextAtSize(value, fontSize) ?? 0,
+        measureTextWidth: lineText.measure,
       }),
-    [previewFont, fontSize, previewDimensions.height, previewDimensions.width, previewText, xPercent, yPercent, unsupportedCharacter],
+    [previewFont, fontSize, previewDimensions.height, previewDimensions.width, previewText, xPercent, yPercent, textValidationMessage, lineText.pending],
   );
 
   const previewScaleX = previewSize.width / Math.max(1, previewDimensions.width);
@@ -244,7 +243,7 @@ export const PageNumbersPDF: React.FC = () => {
   const overlayCenterX = (layout?.placement.xPercent ?? xPercent) * previewSize.width;
   // The layout's Y is measured from the bottom of the page; CSS `top` runs the other way.
   const overlayCenterY = layout
-    ? (previewDimensions.height - layout.baselineY - layout.fontSize * 0.35) * previewScaleY
+    ? (previewDimensions.height - layout.centerY) * previewScaleY
     : (1 - yPercent) * previewSize.height;
   const overlayLeft = clamp(overlayCenterX - overlayBoxWidth / 2, 0, Math.max(0, previewSize.width - overlayBoxWidth));
   const overlayTop = clamp(overlayCenterY - overlayBoxHeight / 2, 0, Math.max(0, previewSize.height - overlayBoxHeight));
@@ -314,7 +313,7 @@ export const PageNumbersPDF: React.FC = () => {
   }, [editing, previewSize.height, previewSize.width]);
 
   const handleApply = async () => {
-    if (!file || !previewFont || validationMessage || textValidationMessage) return;
+    if (!file || !previewFont || validationMessage || textValidationMessage || lineText.pending) return;
     setStatus({ isProcessing: true, progress: 10, message: t("page-numbers-pdf.applying.page.numbers.e12e84") });
 
     try {
@@ -391,7 +390,7 @@ export const PageNumbersPDF: React.FC = () => {
   const sizeLabel = t("page-numbers-pdf.font.size.6d784d");
   const pagesLabel = t('sentence.pageNumbers.pagesLabel');
   const noticeId = `page-numbers-notice-${file.id}`;
-  const blocked = !previewFont || Boolean(validationMessage) || Boolean(textValidationMessage);
+  const blocked = !previewFont || Boolean(validationMessage) || Boolean(textValidationMessage) || lineText.pending;
 
   const hintId = `page-numbers-format-hint-${file.id}`;
   // Errors in the notice line (M-17): Save says why it is off, and the open editor shows the line too.
@@ -583,10 +582,10 @@ export const PageNumbersPDF: React.FC = () => {
           <text
             x={layout.baselineX}
             y={previewDimensions.height - layout.baselineY}
-            fontFamily="Helvetica, Arial, sans-serif"
+            fontFamily={lineText.family(layout.text)}
             fontSize={layout.fontSize}
             fill="#4d4d4d"
-            textLength={previewFont?.widthOfTextAtSize(layout.text, layout.fontSize) || undefined}
+            textLength={lineText.measure(layout.text, layout.fontSize) || undefined}
             lengthAdjust="spacingAndGlyphs"
           >{layout.text}</text>
         </svg>
@@ -638,7 +637,9 @@ export const PageNumbersPDF: React.FC = () => {
             {previewIsNumbered && (
               <div
                 className={`absolute border-2 border-dashed ${editing ? 'border-ink-600' : 'border-ink-500'}`}
-                aria-label={t("page-numbers-pdf.drag.page.number.to.reposition.ff2e2e")}
+                // Touch and mouse only: keyboard and screen-reader users move and size the number
+                // with the Position chip and the font size slot (review N-25).
+                aria-hidden
                 style={{
                   left: overlayLeft,
                   top: overlayTop,
@@ -655,7 +656,7 @@ export const PageNumbersPDF: React.FC = () => {
                   onPointerDown={(event) => startEditing(event, 'resize')}
                   disabled={previewLoading}
                   className="tk-pn-resize chef-pressable"
-                  aria-label={t("page-numbers-pdf.resize.page.number.ce2930")}
+                  tabIndex={-1}
                 >
                   <MoveDiagonal2 aria-hidden size={12} />
                 </button>

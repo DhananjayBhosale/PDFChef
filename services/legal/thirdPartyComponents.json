@@ -125,6 +125,78 @@
   "url": "https://github.com/Hopding/upng"
  },
  {
+  "name": "@protobufjs/aspromise",
+  "version": "1.1.2",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/base64",
+  "version": "1.1.2",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/codegen",
+  "version": "2.0.5",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/eventemitter",
+  "version": "1.1.1",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/fetch",
+  "version": "1.1.1",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/float",
+  "version": "1.0.2",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/path",
+  "version": "1.1.2",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/pool",
+  "version": "1.1.0",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
+  "name": "@protobufjs/utf8",
+  "version": "1.1.2",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://github.com/protobufjs/protobuf.js"
+ },
+ {
   "name": "@tesseract.js-data/eng",
   "version": "1.0.0",
   "kind": "js",
@@ -159,6 +231,15 @@
   "license": "BSD-3-Clause",
   "copyright": "Copyright 1997, 1998, 2002, 2007, 2010 Adobe Systems Incorporated.",
   "url": "https://github.com/adobe-type-tools/agl-aglfn"
+ },
+ {
+  "name": "FFDetr form-field detector",
+  "version": "768 px int8",
+  "kind": "asset",
+  "license": "Apache-2.0",
+  "copyright": "Copyright Joe Barrow (jbarrow/FFDetr); based on RF-DETR, Copyright Roboflow",
+  "url": "https://huggingface.co/jbarrow/FFDetr",
+  "note": "Make Fillable’s field detector. Downloaded from the website on request and kept on the device; not part of the app download."
  },
  {
   "name": "androidx.activity:activity",
@@ -1008,6 +1089,22 @@
   "url": "https://101arrowz.github.io/fflate"
  },
  {
+  "name": "flatbuffers",
+  "version": "25.9.23",
+  "kind": "js",
+  "license": "Apache-2.0",
+  "copyright": "Copyright Google Inc.",
+  "url": "https://google.github.io/flatbuffers/"
+ },
+ {
+  "name": "guid-typescript",
+  "version": "1.0.9",
+  "kind": "js",
+  "license": "ISC",
+  "copyright": "Copyright (c) Nicolas Developer",
+  "url": "https://github.com/NicolasDeveloper/guid-typescript"
+ },
+ {
   "name": "Foxit standard fonts (PDF.js standard fonts)",
   "version": "6.3.289 (via pdfjs-dist)",
   "kind": "asset",
@@ -1150,6 +1247,87 @@
   "note": "LiberationSans-Regular.ttf inside pdfbox-android."
  },
  {
+  "name": "Edit PDF stand-in fonts: Liberation (Sans, Serif, Mono), renamed ChefFillSans, ChefFillSerif, ChefFillMono",
+  "version": "2.1.5",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Digitized data copyright (c) 2010 Google Corporation, with Reserved Font Arimo, Tinos and Cousine; Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name Liberation",
+  "url": "https://github.com/liberationfonts/liberation-fonts",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited. The ₹ sign is taken from Arimo 1.341 and Tinos 1.340 (same copyright)."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Carlito, renamed ChefFillOffice",
+  "version": "1.104",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2013 The Carlito Project Authors (https://github.com/googlefonts/carlito), with Reserved Font Name \"Carlito\"",
+  "url": "https://github.com/googlefonts/carlito",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Lato, renamed ChefFillHumanist",
+  "version": "2.015",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright (c) 2010-2014 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name \"Lato\"",
+  "url": "https://github.com/google/fonts/tree/main/ofl/lato",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Inter",
+  "version": "4.001",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)",
+  "url": "https://github.com/rsms/inter",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Montserrat",
+  "version": "9.000",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)",
+  "url": "https://github.com/JulietaUla/Montserrat",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Noto Sans and Noto Serif",
+  "version": "2.015",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
+  "url": "https://github.com/notofonts/latin-greek-cyrillic",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Open Sans",
+  "version": "3.003",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2020 The Open Sans Project Authors (https://github.com/googlefonts/opensans); ₹ sign: Copyright 2022 The Noto Project Authors",
+  "url": "https://github.com/googlefonts/opensans",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Poppins",
+  "version": "4.004",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)",
+  "url": "https://github.com/itfoundry/Poppins",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
+  "name": "Edit PDF stand-in fonts: Roboto",
+  "version": "3.015",
+  "kind": "asset",
+  "license": "OFL-1.1",
+  "copyright": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)",
+  "url": "https://github.com/googlefonts/roboto-classic",
+  "note": "Shipped in assets/fonts/pdf-edit/lookalike, subset to Latin, to draw letters a PDF font lacks when its text is edited."
+ },
+ {
   "name": "libjpeg (IJG)",
   "version": "bundled in Tesseract and QPDF",
   "kind": "asset",
@@ -1188,6 +1366,14 @@
   "license": "MIT",
   "copyright": "Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband",
   "url": "https://github.com/calvinmetcalf/lie"
+ },
+ {
+  "name": "long",
+  "version": "5.3.2",
+  "kind": "js",
+  "license": "Apache-2.0",
+  "copyright": "Copyright Daniel Wirtz",
+  "url": "https://github.com/dcodeIO/long.js"
  },
  {
   "name": "Little CMS (lcms2)",
@@ -1239,6 +1425,23 @@
   "copyright": "Copyright (c) 2016 David Frank",
   "url": "https://github.com/bitinn/node-fetch",
   "note": "Declared dependency of tesseract.js; used only by its Node.js entry point, not by the browser build."
+ },
+ {
+  "name": "onnxruntime-common",
+  "version": "1.31.1",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright (c) Microsoft Corporation",
+  "url": "https://github.com/microsoft/onnxruntime"
+ },
+ {
+  "name": "onnxruntime-web",
+  "version": "1.31.1",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright (c) Microsoft Corporation",
+  "url": "https://github.com/microsoft/onnxruntime",
+  "note": "Runs Make Fillable’s field detector. Its WebAssembly is downloaded from the website with the detector, on request."
  },
  {
   "name": "opencollective-postinstall",
@@ -1423,12 +1626,28 @@
   "url": "https://github.com/braveg1rl/performance-now"
  },
  {
+  "name": "platform",
+  "version": "1.3.6",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright 2014-2020 Benjamin Tan, Copyright 2011-2013 John-David Dalton",
+  "url": "https://github.com/bestiejs/platform.js"
+ },
+ {
   "name": "process-nextick-args",
   "version": "2.0.1",
   "kind": "js",
   "license": "MIT",
   "copyright": "Copyright (c) 2015 Calvin Metcalf",
   "url": "https://github.com/calvinmetcalf/process-nextick-args"
+ },
+ {
+  "name": "protobufjs",
+  "version": "7.6.6",
+  "kind": "js",
+  "license": "BSD-3-Clause",
+  "copyright": "Copyright (c) 2016, Daniel Wirtz",
+  "url": "https://protobufjs.github.io/protobuf.js/"
  },
  {
   "name": "qcms colour management (qcms_bg.wasm)",
@@ -1662,6 +1881,15 @@
   "license": "0BSD",
   "copyright": "Copyright (c) Microsoft Corporation",
   "url": "https://www.typescriptlang.org/"
+ },
+ {
+  "name": "undici-types",
+  "version": "6.21.0",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright (c) Matteo Collina and Undici contributors",
+  "url": "https://undici.nodejs.org",
+  "note": "Type declarations only, pulled in by protobufjs; no code is shipped."
  },
  {
   "name": "Unicode data files (Scripts.txt, BidiMirroring.txt)",

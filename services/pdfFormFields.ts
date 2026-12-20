@@ -61,6 +61,29 @@ const normalizePdfFieldValue = (annotation: any): PdfFormFieldValue => {
   return typeof annotation.fieldValue === 'string' ? annotation.fieldValue : '';
 };
 
+/** A rectangle in PDF space (x1, y1, x2, y2) as it lies on the page as shown, at the viewport's scale. */
+export const viewportRectFromPdfRect = (
+  viewport: { convertToViewportPoint(x: number, y: number): number[] },
+  rect: readonly number[],
+) => {
+  const corners = [
+    viewport.convertToViewportPoint(rect[0], rect[1]),
+    viewport.convertToViewportPoint(rect[2], rect[1]),
+    viewport.convertToViewportPoint(rect[0], rect[3]),
+    viewport.convertToViewportPoint(rect[2], rect[3]),
+  ];
+  const xValues = corners.map(([x]) => x);
+  const yValues = corners.map(([, y]) => y);
+  const left = Math.min(...xValues);
+  const top = Math.min(...yValues);
+  return {
+    left,
+    top,
+    width: Math.max(1, Math.max(...xValues) - left),
+    height: Math.max(1, Math.max(...yValues) - top),
+  };
+};
+
 export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinition[]> => {
   const fields: PdfFormFieldDefinition[] = [];
 
@@ -77,13 +100,11 @@ export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinit
       const rect = Array.isArray(annotation.rect) ? annotation.rect : null;
       if (!rect || rect.length < 4) return;
 
-      const left = Math.min(rect[0], rect[2]);
-      const right = Math.max(rect[0], rect[2]);
-      const bottom = Math.min(rect[1], rect[3]);
-      const top = Math.max(rect[1], rect[3]);
-      const width = Math.max(1, right - left);
-      const height = Math.max(1, top - bottom);
-      const y = Math.max(0, viewport.height - top);
+      // PDF.js turns the field's PDF rectangle into the page as shown: rotation and an offset
+      // CropBox included. Flipping y alone put fields on a /Rotate 90 page as sideways strips
+      // over the labels (review F-3).
+      const { left, top, width, height } = viewportRectFromPdfRect(viewport, rect);
+      const y = Math.max(0, top);
 
       let kind: PdfFormFieldKind | null = null;
       if (annotation.fieldType === 'Tx') {
@@ -116,7 +137,7 @@ export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinit
         label: annotation.alternativeText || prettifyFieldName(annotation.fieldName),
         kind,
         pageIndex,
-        x: left,
+        x: Math.max(0, left),
         y,
         width,
         height,

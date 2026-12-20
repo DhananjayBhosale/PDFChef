@@ -27,8 +27,7 @@ public final class PdfReaderDocumentSessionTest {
         AtomicInteger reads = new AtomicInteger();
         PdfReaderDocumentSession.Source source = source(pdf, reads);
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
-                "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
 
         assertEquals(2, reads.get());
         assertEquals(pdf.length, session.sizeBytes());
@@ -69,8 +68,7 @@ public final class PdfReaderDocumentSessionTest {
         };
 
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
-                "d1_abcdefghijklmnopqrstuv", "Large.pdf", source, () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                "d1_abcdefghijklmnopqrstuv", "Large.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
         assertEquals(3, reads.get());
         assertEquals(1, windows.size());
         session.close();
@@ -95,8 +93,7 @@ public final class PdfReaderDocumentSessionTest {
         };
 
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
-                "d1_abcdefghijklmnopqrstuv", "Large.pdf", source, () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                "d1_abcdefghijklmnopqrstuv", "Large.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
         assertEquals(1, windows.size());
         assertArrayEquals(pdf, Files.readAllBytes(session.snapshotForTest()));
         session.close();
@@ -118,8 +115,7 @@ public final class PdfReaderDocumentSessionTest {
         };
 
         assertFailure("DOCUMENT_INVALID_ARGUMENT", () -> PdfReaderDocumentSession.prepare(files,
-                "d1_abcdefghijklmnopqrstuv", "Too large.pdf", source, () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+                "d1_abcdefghijklmnopqrstuv", "Too large.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
         assertEquals(0, reads.get());
     }
 
@@ -131,11 +127,10 @@ public final class PdfReaderDocumentSessionTest {
                 "%PDF-old".getBytes(StandardCharsets.US_ASCII));
         Path part = Files.write(root.resolve("r1_zyxwvutsrqponmlkjihgfe.part"), new byte[] {1});
         Files.setLastModifiedTime(stale,
-                FileTime.fromMillis(1_000 - PdfReaderDocumentSession.SESSION_EXPIRY_MILLIS));
+                FileTime.fromMillis(1_000));
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                 "a1_7", "Legacy.pdf", source("%PDF-new".getBytes(StandardCharsets.US_ASCII),
-                        new AtomicInteger()), () -> 1_000,
-                () -> "mnopqrstuvabcdefghijkl", required -> required + 1_000_000);
+                        new AtomicInteger()), () -> "mnopqrstuvabcdefghijkl", required -> required + 1_000_000);
         assertFalse(Files.exists(stale));
         assertFalse(Files.exists(part));
         session.close();
@@ -143,8 +138,7 @@ public final class PdfReaderDocumentSessionTest {
         Files.createDirectory(root.resolve("nested"));
         assertFailure("DOCUMENT_UNSAFE_STATE", () -> PdfReaderDocumentSession.prepare(files,
                 "a1_7", "Legacy.pdf", source("%PDF-new".getBytes(StandardCharsets.US_ASCII),
-                        new AtomicInteger()), () -> 2_000,
-                    () -> "ponmlkjihgfedcbazyxwvu", required -> required + 1_000_000));
+                        new AtomicInteger()), () -> "ponmlkjihgfedcbazyxwvu", required -> required + 1_000_000));
     }
 
     @Test public void recentSnapshotFromADeadProcessIsReclaimedBeforeOpeningAgain()
@@ -157,8 +151,7 @@ public final class PdfReaderDocumentSessionTest {
 
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "Recovered.pdf",
-                source(pdf(), new AtomicInteger()), () -> 1_000,
-                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
+                source(pdf(), new AtomicInteger()), () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
 
         assertFalse(Files.exists(orphan, LinkOption.NOFOLLOW_LINKS));
         assertTrue(Files.exists(session.snapshotForTest(), LinkOption.NOFOLLOW_LINKS));
@@ -168,22 +161,113 @@ public final class PdfReaderDocumentSessionTest {
     @Test public void openingAnotherSessionDoesNotReclaimALiveSnapshot()
             throws Exception {
         Path files = Files.createTempDirectory("reader-live-snapshot");
-        long now = System.currentTimeMillis() + 10_000;
         PdfReaderDocumentSession first = PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "First.pdf",
-                source(pdf(), new AtomicInteger()), () -> now,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                source(pdf(), new AtomicInteger()), () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
         Path firstSnapshot = first.snapshotForTest();
 
         PdfReaderDocumentSession second = PdfReaderDocumentSession.prepare(files,
                 "d1_zyxwvutsrqponmlkjihgfe", "Second.pdf",
-                source(pdf(), new AtomicInteger()), () -> now + 1,
-                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
+                source(pdf(), new AtomicInteger()), () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
 
         assertTrue(Files.isRegularFile(firstSnapshot, LinkOption.NOFOLLOW_LINKS));
         assertTrue(Files.isRegularFile(second.snapshotForTest(), LinkOption.NOFOLLOW_LINKS));
         second.close();
         first.close();
+    }
+
+    @Test public void anActiveSnapshotIsNeverAgedOutAndAnInactiveFutureOneIsReclaimed()
+            throws Exception {
+        Path files = Files.createTempDirectory("reader-snapshot-age");
+        PdfReaderDocumentSession first = PdfReaderDocumentSession.prepare(files,
+                "d1_abcdefghijklmnopqrstuv", "First.pdf",
+                source(pdf(), new AtomicInteger()),
+                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+        Path firstSnapshot = first.snapshotForTest();
+        // Open for days: still in use, so it must survive another reader opening.
+        Files.setLastModifiedTime(firstSnapshot, FileTime.fromMillis(1_000));
+        // From a dead process, stamped in the future (the clock was moved back since).
+        Path orphan = Files.write(firstSnapshot.resolveSibling("r1_qrstuvwxyzabcdefghijkl.pdf"), pdf());
+        Files.setPosixFilePermissions(orphan, Set.of(PosixFilePermission.OWNER_READ));
+        Files.setLastModifiedTime(orphan,
+                FileTime.fromMillis(System.currentTimeMillis() + 7L * 24 * 60 * 60 * 1000));
+
+        PdfReaderDocumentSession second = PdfReaderDocumentSession.prepare(files,
+                "d1_zyxwvutsrqponmlkjihgfe", "Second.pdf",
+                source(pdf(), new AtomicInteger()),
+                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
+
+        assertTrue(Files.isRegularFile(firstSnapshot, LinkOption.NOFOLLOW_LINKS));
+        assertFalse(Files.exists(orphan, LinkOption.NOFOLLOW_LINKS));
+        second.close();
+        first.close();
+    }
+
+    @Test public void aReaderOpeningDuringAnotherCopyKeepsThatCopyAndItsSnapshot()
+            throws Exception {
+        Path files = Files.createTempDirectory("reader-concurrent-open");
+        byte[] large = new byte[3 * PdfReaderDocumentSession.COPY_CHUNK_BYTES];
+        System.arraycopy(pdf(), 0, large, 0, pdf().length);
+        java.util.concurrent.CountDownLatch copying = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        PdfReaderDocumentSession.Source slow = new PdfReaderDocumentSession.Source() {
+            @Override public String mimeType() { return "application/pdf"; }
+            @Override public long sizeBytes() { return large.length; }
+            @Override public int read(long offset, byte[] target) throws Exception {
+                if (offset > 0) {
+                    copying.countDown();
+                    release.await();
+                }
+                int count = (int) Math.min(target.length, large.length - offset);
+                System.arraycopy(large, (int) offset, target, 0, count);
+                return count;
+            }
+        };
+        java.util.concurrent.atomic.AtomicReference<Object> firstResult =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread opening = new Thread(() -> {
+            try {
+                firstResult.set(PdfReaderDocumentSession.prepare(files,
+                        "d1_abcdefghijklmnopqrstuv", "First.pdf", slow,
+                        () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000_000L));
+            } catch (Exception failure) {
+                firstResult.set(failure);
+            }
+        });
+        opening.start();
+        assertTrue(copying.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        Path part = files.resolve("pdfchef_documents/reader/r1_abcdefghijklmnopqrstuv.part");
+        assertTrue(Files.isRegularFile(part, LinkOption.NOFOLLOW_LINKS));
+
+        PdfReaderDocumentSession second = PdfReaderDocumentSession.prepare(files,
+                "d1_zyxwvutsrqponmlkjihgfe", "Second.pdf",
+                source(pdf(), new AtomicInteger()),
+                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000_000L);
+        assertTrue(Files.isRegularFile(part, LinkOption.NOFOLLOW_LINKS));
+
+        release.countDown();
+        opening.join(10_000);
+        assertTrue(String.valueOf(firstResult.get()),
+                firstResult.get() instanceof PdfReaderDocumentSession);
+        PdfReaderDocumentSession first = (PdfReaderDocumentSession) firstResult.get();
+        assertEquals(large.length, Files.size(first.snapshotForTest()));
+        second.close();
+        first.close();
+    }
+
+    // An unknown file in the reader folder used to refuse every document from then on (C-51).
+    @Test public void anUnknownFileInTheReaderFolderIsMovedAside() throws Exception {
+        Path files = Files.createTempDirectory("reader-unknown-file");
+        Path root = Files.createDirectories(files.resolve("pdfchef_documents/reader"));
+        Path unknown = Files.write(root.resolve("notes.txt"), new byte[] {1});
+
+        PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
+                "d1_abcdefghijklmnopqrstuv", "Opened.pdf", source(pdf(), new AtomicInteger()),
+                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+
+        assertFalse(Files.exists(unknown, LinkOption.NOFOLLOW_LINKS));
+        assertTrue(Files.isDirectory(files.resolve("pdfchef_documents/quarantine")));
+        session.close();
     }
 
     @Test public void interruptionStopsAtWindowBoundaryAndCleansPartialSnapshot()
@@ -205,8 +289,7 @@ public final class PdfReaderDocumentSessionTest {
         };
         try {
             assertFailure("DOCUMENT_INTERRUPTED", () -> PdfReaderDocumentSession.prepare(files,
-                    "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> 1_000,
-                    () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+                    "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
         } finally {
             Thread.interrupted();
         }
@@ -233,8 +316,7 @@ public final class PdfReaderDocumentSessionTest {
         };
         try {
             assertFailure("DOCUMENT_INTERRUPTED", () -> PdfReaderDocumentSession.prepare(files,
-                    "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> 1_000,
-                    () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+                    "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
         } finally {
             Thread.interrupted();
         }
@@ -253,8 +335,7 @@ public final class PdfReaderDocumentSessionTest {
             try {
                 assertFailure("DOCUMENT_INTERRUPTED", () -> PdfReaderDocumentSession.prepare(
                         files, "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
-                        source(pdf(), new AtomicInteger()), () -> 1_000,
-                        () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000,
+                        source(pdf(), new AtomicInteger()), () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000,
                         observed -> {
                             if (observed == checkpoint) Thread.currentThread().interrupt();
                         }));
@@ -278,8 +359,7 @@ public final class PdfReaderDocumentSessionTest {
 
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
-                source(pdf(), new AtomicInteger()), () -> 1_000,
-                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
+                source(pdf(), new AtomicInteger()), () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000);
         assertFalse(Files.exists(writable));
         assertFalse(Files.getPosixFilePermissions(session.snapshotForTest())
                 .contains(PosixFilePermission.OWNER_WRITE));
@@ -293,8 +373,7 @@ public final class PdfReaderDocumentSessionTest {
         AtomicInteger directorySyncs = new AtomicInteger();
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
-                source(pdf(), new AtomicInteger()), () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000,
+                source(pdf(), new AtomicInteger()), () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000,
                 checkpoint -> {
                     if (checkpoint == PdfReaderDocumentSession.Checkpoint.BEFORE_CLOSE_DELETE
                             && failDelete.get()) throw new java.io.IOException("unlink");
@@ -327,14 +406,12 @@ public final class PdfReaderDocumentSessionTest {
         }
         assertFailure("DOCUMENT_LIMIT_EXCEEDED", () -> PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
-                source(pdf(), new AtomicInteger()), () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+                source(pdf(), new AtomicInteger()), () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
         try (var children = Files.list(root)) { assertEquals(0, children.count()); }
 
         PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                 "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
-                source(pdf(), new AtomicInteger()), () -> 1_000,
-                () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                source(pdf(), new AtomicInteger()), () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
         session.close();
     }
 
@@ -367,7 +444,7 @@ public final class PdfReaderDocumentSessionTest {
             Path files = Files.createTempDirectory("reader-session-lead");
             PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
                     "d1_abcdefghijklmnopqrstuv", "Bom.pdf", source(bytes, new AtomicInteger()),
-                    () -> 1_000, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
+                    () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000);
             assertArrayEquals(bytes, Files.readAllBytes(session.snapshotForTest()));
             session.close();
         }
@@ -382,7 +459,7 @@ public final class PdfReaderDocumentSessionTest {
             Path files = Files.createTempDirectory("reader-session-notpdf");
             assertFailure("DOCUMENT_CORRUPT", () -> PdfReaderDocumentSession.prepare(files,
                     "d1_abcdefghijklmnopqrstuv", "NotPdf.pdf", source(bytes, new AtomicInteger()),
-                    () -> 1_000, () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
+                    () -> "abcdefghijklmnopqrstuv", required -> required + 1_000_000));
         }
     }
 

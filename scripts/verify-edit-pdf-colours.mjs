@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { PDFDocument, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
@@ -194,6 +194,32 @@ try {
     assertDrawnIn(drawn, 'A plain black line', BLACK, label);
     assert.deepEqual(errors, [], `${label}: console errors`);
     console.log(`PASS ${label}: edited words keep their own colours while typing, in the preview and in the saved PDF`);
+    await context.close();
+  }
+
+  // A black rule already exists, so a palette-only check would miss a spot band turning black.
+  {
+    const doc = await PDFDocument.create();
+    const sheet = doc.addPage([400, 300]);
+    const font = sheet.node.newFontDictionary('F1', (await doc.embedFont(StandardFonts.Helvetica)).ref);
+    const tint = doc.context.obj({ FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: [1, 0.45, 0, 0.18], N: 1 });
+    sheet.node.Resources().set(PDFName.of('ColorSpace'), doc.context.obj({
+      CS0: [PDFName.of('Separation'), PDFName.of('SpotBlue'), PDFName.of('DeviceCMYK'), tint],
+    }));
+    const stream = doc.context.stream(`q /CS0 cs 1 scn 20 240 360 40 re f Q
+      q 0 g 20 20 360 10 re f Q BT ${font} 18 Tf 50 180 Td (Due 45) Tj ET`);
+    sheet.node.set(PDFName.of('Contents'), doc.context.register(stream));
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { page, errors } = await openEditor(context, Buffer.from(await doc.save()));
+    const nextOutput = await installOutputCapture(page);
+    assert.ok(await placeCaretIn(page, 'Due', 3));
+    await page.keyboard.insertText(' now');
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    const drawn = await saveAndRead(page, nextOutput);
+    assertDrawnIn(drawn, 'Due now 45', BLACK, 'spot-colour page');
+    assert.ok(!drawn.some(item => item.text.includes('Due 45')));
+    assert.deepEqual(errors, []);
+    console.log('PASS an edit beside a spot-colour band saves without the old words');
     await context.close();
   }
 

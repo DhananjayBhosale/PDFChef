@@ -33,10 +33,14 @@ public final class PdfReaderLaunchContract {
     static {
         LinkedHashSet<String> paths = new LinkedHashSet<>();
         Collections.addAll(paths,
+                // The same single-PDF tools, in the same order, as the web reader
+                // (components/Tools/ViewPDF.tsx VIEWER_TOOL_PATHS).
                 "/compress", "/merge", "/split", "/edit", "/make-fillable", "/sign",
-                "/watermark", "/protect", "/unlock", "/delete-pages", "/page-numbers",
-                "/reorder", "/rotate", "/flatten", "/extract", "/pdf-to-jpg",
-                "/pdf-to-word", "/ocr", "/metadata", "/repair", "/compare");
+                "/watermark", "/protect", "/unlock", "/delete-pages", "/remove-blank-pages",
+                "/page-numbers", "/header-footer", "/reorder", "/rotate", "/crop", "/flatten",
+                "/extract", "/extract-images", "/pdf-to-jpg", "/pdf-to-word", "/ocr",
+                "/metadata", "/remove-metadata", "/remove-annotations", "/sanitize",
+                "/repair", "/compare");
         TOOL_PATHS = Collections.unmodifiableSet(paths);
     }
 

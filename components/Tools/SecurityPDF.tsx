@@ -36,7 +36,8 @@ export const SecurityPDF: React.FC = () => {
 
   // Match Android's isNotBlank check without normalizing the credential itself.
   const passwordHasText = /\S/.test(password);
-  const confirmationProvided = /\S/.test(confirmPassword);
+  // Anything typed in Confirm counts, spaces too: "   " must not pass as no confirmation (review F-17).
+  const confirmationProvided = confirmPassword.length > 0;
   const confirmationMismatch = confirmationProvided && confirmPassword !== password;
   const canProtect = passwordHasText && password.length >= 4 && !confirmationMismatch;
 

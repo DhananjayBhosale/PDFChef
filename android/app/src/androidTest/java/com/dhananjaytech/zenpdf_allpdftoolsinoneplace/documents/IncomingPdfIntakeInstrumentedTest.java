@@ -47,6 +47,15 @@ public final class IncomingPdfIntakeInstrumentedTest {
         assertFalse(IncomingPdfIntake.isIncomingPdf(new Intent(view).setAction(Intent.ACTION_SEND_MULTIPLE)));
         assertFalse(IncomingPdfIntake.isIncomingPdf(new Intent(Intent.ACTION_SEND)
                 .putExtra(Intent.EXTRA_STREAM, new Intent()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
+        // This app's own provider is never a sender's grant (N-1).
+        Uri own = Uri.parse("content://" + com.dhananjaytech.zenpdf_allpdftoolsinoneplace.BuildConfig.APPLICATION_ID
+                + ".fileprovider/verified/copy.pdf");
+        assertFalse(IncomingPdfIntake.isIncomingPdf(new Intent(view).setData(own)));
+        assertFalse(IncomingPdfIntake.isIncomingPdf(new Intent(share).putExtra(Intent.EXTRA_STREAM, own)));
+        // A stream extra that is not the granted ClipData item is refused.
+        Intent mismatched = new Intent(clip).putExtra(Intent.EXTRA_STREAM,
+                Uri.parse("content://other/elsewhere.pdf"));
+        assertFalse(IncomingPdfIntake.isIncomingPdf(mismatched));
     }
 
     @Test public void externalViewLaunchOpensNativeReaderAfterColdWebBootstrap() throws Exception {

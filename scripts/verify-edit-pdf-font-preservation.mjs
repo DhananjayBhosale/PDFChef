@@ -57,7 +57,9 @@ const cases = [
   { label: 'embedded explicit newline', action: 'newline' },
   { label: 'embedded direct replacement', action: 'replace' },
   { label: 'embedded new Unicode glyph', action: 'unicode' },
-  { label: 'subset missing glyph fallback', subset: true, action: 'missing' },
+  // Letters the subset never had are filled from the bundled lookalike inside a rebuilt copy of
+  // the original font, so the run keeps its font name and size instead of turning into Helvetica.
+  { label: 'subset missing glyphs filled', subset: true, action: 'missing' },
   { label: 'embedded mixed sizes colour only', mixed: true, action: 'colour' },
   { label: 'embedded mixed sizes size only', mixed: true, action: 'size' },
   { label: 'standard mixed sizes colour only', family: 'Helvetica', mixed: true, action: 'colour' },
@@ -130,7 +132,7 @@ try {
     await page.getByRole('button', { name: 'Done', exact: true }).click();
     const preview = page.getByTestId('pdf-block-preview');
     await preview.waitFor();
-    if (!item.family && item.action !== 'replace' && item.action !== 'missing') {
+    if (!item.family && item.action !== 'replace') {
       await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="pdf-block-preview"] text')]
         .every(piece => piece.getAttribute('font-family').includes('PDF Chef Embedded')));
     }
@@ -155,10 +157,10 @@ try {
     assert.ok(changed.map(run => run.text).join(' ').includes(inserted.trim()), `${item.label}: the edit was not saved`);
     for (const [index, run] of changed.entries()) {
       const expected = item.mixed ? before[index] : before[0];
-      assert.equal(run.name, item.action === 'missing' ? 'Helvetica' : expected.name, `${item.label}: Save substituted the original font`);
+      assert.equal(run.name, expected.name, `${item.label}: Save substituted the original font`);
       assert.ok(Math.abs(run.size - expected.size * sizeRatio) < 0.001, `${item.label}: Save changed the font size`);
       const piece = pieces.find(piece => piece.text === run.text);
-      if (piece && !item.family && item.action !== 'replace' && item.action !== 'missing') {
+      if (piece && !item.family && item.action !== 'replace') {
         // PDF.js omits leading/trailing spaces from its extracted ink bounds.
         assert.ok(Math.abs(piece.width - measure(piece.raw, piece.size, run.name)) < 0.03,
           `${item.label}: preview uses different font advances`);
@@ -174,7 +176,7 @@ try {
     for (const key of ['size', 'x', 'y', 'width']) assert.ok(Math.abs(untouchedAfter[key] - untouchedBefore[key]) < 0.001,
       `${item.label}: an unrelated paragraph changed its ${key}`);
     assert.deepEqual(errors, []);
-    console.log(`PASS ${item.label}: typing, Done and Save preserve ${item.action === 'missing' ? 'size with a drawable fallback' : 'original font and sizes'}`);
+    console.log(`PASS ${item.label}: typing, Done and Save preserve original font and sizes`);
     await context.close();
   }
   if (!process.env.PDF_CHEF_FONT_CASE) {
@@ -191,8 +193,9 @@ try {
       const paragraph = page.getByTestId('pdf-text-block').filter({ hasText: 'Lead Body small' });
       await paragraph.waitFor();
       await paragraph.focus();
-      await page.waitForFunction(() => [...document.fonts].some(face => face.family.includes('PDF Chef Embedded')));
-      assert.equal(await fontCount(), 2);
+      // The two original programs, then a rebuilt copy of each for editing.
+      await page.waitForFunction(() => [...document.fonts].filter(face => face.family.includes('PDF Chef Embedded')).length >= 4);
+      assert.equal(await fontCount(), 4);
       if (exit === 'navigation') await page.getByRole('link', { name: /^PDF Chef/ }).first().click();
       else {
         await page.setViewportSize({ width: 390, height: 844 });

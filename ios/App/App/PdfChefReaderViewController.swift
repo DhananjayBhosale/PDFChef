@@ -94,7 +94,8 @@ private final class PdfChefPillLabel: UIView {
 final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdating, PDFDocumentDelegate {
     private static let maximumHighlightedSearchMatches = 100
     private static let maximumToolHandoffBytes: Int64 = 200 * 1024 * 1024
-    private static let tools: [(title: String, path: String)] = [
+    /// Mirrors VIEWER_TOOL_PATHS in components/Tools/ViewPDF.tsx.
+    nonisolated static let tools: [(title: String, path: String)] = [
         ("Compress PDF", "/compress"),
         ("Merge PDF", "/merge"),
         ("Split PDF", "/split"),
@@ -105,15 +106,22 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         ("Protect PDF", "/protect"),
         ("Unlock PDF", "/unlock"),
         ("Delete Pages", "/delete-pages"),
+        ("Remove Blank Pages", "/remove-blank-pages"),
         ("Page Numbers", "/page-numbers"),
+        ("Header & Footer", "/header-footer"),
         ("Reorder Pages", "/reorder"),
         ("Rotate Pages", "/rotate"),
+        ("Crop", "/crop"),
         ("Flatten PDF", "/flatten"),
         ("Extract Pages", "/extract"),
+        ("Extract Images", "/extract-images"),
         ("PDF to Image", "/pdf-to-jpg"),
         ("PDF to Word", "/pdf-to-word"),
         ("Extract Text", "/ocr"),
         ("Document Info", "/metadata"),
+        ("Remove Hidden Info", "/remove-metadata"),
+        ("Remove Comments", "/remove-annotations"),
+        ("Clean Up", "/sanitize"),
         ("Repair PDF", "/repair"),
         ("Compare Summary", "/compare")
     ]

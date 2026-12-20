@@ -129,12 +129,34 @@ export const documentDate = (localDate: string, now: Date): string => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
-/** Accept decimal amounts (including grouped thousands), never reinterpret text. */
-export const parseDocumentNumber = (value: string): number => {
+/** The decimal mark a language writes, "." or ",", as Intl formats 1.5 for it. */
+export const decimalMarkOf = (locale: string): '.' | ',' => {
+  try {
+    return new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === 'decimal')?.value === ',' ? ',' : '.';
+  } catch {
+    return '.';
+  }
+};
+
+const GROUPED_POINT = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d*)?$|^\.\d+$/;
+const GROUPED_COMMA = /^(?:\d+|\d{1,3}(?:[. \u00a0\u202f]\d{3})+)(?:,\d*)?$|^,\d+$/;
+
+/**
+ * Accept decimal amounts, never reinterpret text. "." languages take "1,234.50" and Indian
+ * grouping "1,23,456.50". "," languages take "19,50" and "1.234,50" (or spaces between groups),
+ * and "19.50" too, since phone keypads and habits mix the two: a "." before other than exactly
+ * three digits cannot be a group. "19,50" read as nothing and gave $0.00 (review F-15).
+ */
+export const parseDocumentNumber = (value: string, decimalMark: '.' | ',' = '.'): number => {
   const trimmed = value.trim();
   if (!trimmed) return 0;
-  if (!/^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)$/.test(trimmed)) return Number.NaN;
-  const parsed = Number(trimmed.replace(/,/g, ''));
+  const sign = /^[+-]/.test(trimmed) ? trimmed[0] : '';
+  const body = sign ? trimmed.slice(1) : trimmed;
+  let normal: string | null = null;
+  if (decimalMark === ',' && GROUPED_COMMA.test(body)) normal = body.replace(/[. \u00a0\u202f]/g, '').replace(',', '.');
+  else if (GROUPED_POINT.test(body)) normal = body.replace(/,/g, '');
+  if (normal === null) return Number.NaN;
+  const parsed = Number(`${sign}${normal}`);
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 };
 

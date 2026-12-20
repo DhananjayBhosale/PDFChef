@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  directEditUnsafe,
   planNativePdfTextEdits,
   resolveNativePdfTextTarget,
   sameSourceRun,
@@ -329,4 +330,22 @@ test('a word split across two colours is never merged into one of them', () => {
   assert.equal(planNativePdfTextEdits(objects, [{ ...target, replacementText: 'Importent' }]).supported, false);
   objects[1].fillColor = [0, 0, 0, 255];
   assert.equal(planNativePdfTextEdits(objects, [{ ...target, replacementText: 'Importent' }]).supported, true);
+});
+
+// Round 03 #1: Thai written in place through FPDFText_SetText drew .notdef boxes while the text
+// read back as typed, so the read-back check passed. Scripts that need shaping never go in place.
+test('text that needs shaping is never planned as an in-place rewrite', () => {
+  for (const text of ['ดี', 'ทศม', 'مرحبا', 'שלום', 'नमस्ते', 'বাংলা', 'ລາວ', 'ខ្មែរ', 'e\u0301']) {
+    assert.equal(directEditUnsafe(text), true, text);
+  }
+  for (const text of ['Plain Latin 123', 'Ελληνικά', 'Кириллица', '中文汉字', 'かなカナ', '한국어', 'Ơn Việt', '₹45,000 €']) {
+    assert.equal(directEditUnsafe(text), false, text);
+  }
+  const thai = planNativePdfTextEdits([lineObject], [{ ...targetFor(lineObject, 'PDF'), replacementText: 'ดี' }]);
+  assert.equal(thai.supported, false);
+  const thaiObject = createObject('ทศม is here', 4, 72);
+  const fromThai = planNativePdfTextEdits([thaiObject], [{ ...targetFor(thaiObject, 'here'), replacementText: 'there' }]);
+  assert.equal(fromThai.supported, false, 'an object that already holds Thai is not rewritten either');
+  const latin = planNativePdfTextEdits([lineObject], [{ ...targetFor(lineObject, 'PDF'), replacementText: 'Ελλ' }]);
+  assert.equal(latin.supported, true);
 });

@@ -20,11 +20,12 @@ export const serializeEditorState = (
   elements: elements.map(snapshotElement),
   formValues,
   // Only the typed result matters for the dirty check; the cached repaint image does not.
-  blocks: Object.values(blockEdits).map(({ blockId, text, fontOverride, color, fontSize }) => ({
+  blocks: Object.values(blockEdits).map(({ blockId, text, fontOverride, color, fontSize, destination }) => ({
     blockId,
     text,
     fontOverride,
     color,
     fontSize,
+    destination,
   })),
 });

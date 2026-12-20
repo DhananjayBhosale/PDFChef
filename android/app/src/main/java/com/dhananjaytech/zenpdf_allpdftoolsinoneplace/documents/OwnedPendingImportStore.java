@@ -681,29 +681,43 @@ public final class OwnedPendingImportStore {
         fsyncDirectory(layout.batchesDirectory);
     }
 
-    /** Removes only a crash-left exact temp name; published manifests are validated and retained. */
+    /**
+     * Removes only a crash-left exact temp name; published manifests are validated and retained.
+     * A regular file whose name no batch can have is moved aside (StorageQuarantine) instead of
+     * failing every later import.
+     */
     private static void cleanupBatchTemps(Path directory, String publishedSuffix)
             throws IOException, Failure {
         boolean deleted = false;
+        ArrayList<Path> unknown = new ArrayList<>();
         try (var paths = Files.list(directory)) {
             Iterator<Path> iterator = paths.iterator();
             while (iterator.hasNext()) {
                 Path path = iterator.next();
                 String name = path.getFileName().toString();
-                if (name.endsWith(publishedSuffix)) {
-                    batchRefForName(name, publishedSuffix);
+                if (name.endsWith(publishedSuffix) && isBatchName(name, publishedSuffix)) {
                     requireRegularFile(path, -1);
-                } else if (name.endsWith(".tmp")) {
-                    batchRefForName(name, ".tmp");
+                } else if (name.endsWith(".tmp") && isBatchName(name, ".tmp")) {
                     requireRegularFile(path, -1);
                     Files.delete(path);
                     deleted = true;
                 } else {
-                    throw corrupt();
+                    requireRegularFile(path, -1);
+                    unknown.add(path);
                 }
             }
         }
         if (deleted) fsyncDirectory(directory);
+        for (Path path : unknown) StorageQuarantine.moveAside(directory.getParent(), path);
+    }
+
+    private static boolean isBatchName(String name, String suffix) {
+        try {
+            batchRefForName(name, suffix);
+            return true;
+        } catch (Failure invalid) {
+            return false;
+        }
     }
 
     private static Path ensureDirectDirectory(Path parent, Path child) throws IOException {

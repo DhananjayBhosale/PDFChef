@@ -4,4 +4,5 @@
     <string name="update_ready_message">Starta om PDF Chef för att slutföra uppdateringen.</string>
     <string name="update_later">Senare</string>
     <string name="update_restart">Starta om</string>
+    <string name="incoming_pdf_default_name">Dokument.pdf</string>
 </resources>

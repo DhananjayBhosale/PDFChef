@@ -968,139 +968,276 @@
         }
       }
     },
-    "A timestamp is present but cannot be validated on this device." : {
+    "A timestamp is present but could not be verified, so certificates were checked as of now." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يوجد طابع زمني ولكن لا يمكن التحقق منه على هذا الجهاز."
+            "value" : "يوجد طابع زمني ولكن تعذّر التحقق منه، لذا فُحصت الشهادات وفق الوقت الحالي."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der findes et tidsstempel, men det kan ikke valideres på denne enhed."
+            "value" : "Der findes et tidsstempel, men det kunne ikke bekræftes, så certifikaterne blev kontrolleret ud fra det aktuelle tidspunkt."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Zeitstempel ist vorhanden, kann aber auf diesem Gerät nicht geprüft werden."
+            "value" : "Ein Zeitstempel ist vorhanden, konnte aber nicht bestätigt werden. Die Zertifikate wurden daher zum aktuellen Zeitpunkt geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A timestamp is present but cannot be validated on this device."
+            "value" : "A timestamp is present but could not be verified, so certificates were checked as of now."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay un sello de tiempo, pero no se puede validar en este dispositivo."
+            "value" : "Hay un sello de tiempo, pero no se pudo verificar, así que los certificados se comprobaron con la hora actual."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay una marca de tiempo, pero no se puede validar en este dispositivo."
+            "value" : "Hay una marca de tiempo, pero no se pudo verificar, así que los certificados se comprobaron con la hora actual."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un horodatage est présent, mais il ne peut pas être validé sur cet appareil."
+            "value" : "Un horodatage est présent, mais il n’a pas pu être vérifié : les certificats ont donc été contrôlés à l’heure actuelle."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un horodatage est présent, mais il ne peut pas être validé sur cet appareil."
+            "value" : "Un horodatage est présent, mais il n’a pas pu être vérifié : les certificats ont donc été contrôlés à l’heure actuelle."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टाइमस्टैम्प मौजूद है, पर इस डिवाइस पर उसे सत्यापित नहीं किया जा सकता।"
+            "value" : "टाइमस्टैम्प मौजूद है, पर उसे सत्यापित नहीं किया जा सका, इसलिए प्रमाणपत्र अभी के समय के अनुसार जाँचे गए।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ada stempel waktu, tetapi tidak dapat divalidasi di perangkat ini."
+            "value" : "Ada stempel waktu, tetapi tidak dapat diverifikasi, sehingga sertifikat diperiksa menurut waktu saat ini."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "È presente una marca temporale, ma non può essere convalidata su questo dispositivo."
+            "value" : "È presente una marca temporale, ma non è stato possibile verificarla, quindi i certificati sono stati controllati all’ora attuale."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムスタンプがありますが、このデバイスでは検証できません。"
+            "value" : "タイムスタンプはありますが確認できなかったため、証明書は現在の時刻で確認しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "타임스탬프가 있지만 이 기기에서는 검증할 수 없습니다."
+            "value" : "타임스탬프가 있지만 확인할 수 없어 인증서를 현재 시간 기준으로 확인했습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Er is een tijdstempel, maar die kan op dit apparaat niet worden gevalideerd."
+            "value" : "Er is een tijdstempel, maar die kon niet worden geverifieerd. De certificaten zijn daarom op het huidige moment gecontroleerd."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Znacznik czasu jest obecny, ale nie można go zweryfikować na tym urządzeniu."
+            "value" : "Znacznik czasu jest obecny, ale nie udało się go zweryfikować, więc certyfikaty sprawdzono według bieżącej chwili."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Há um carimbo de data/hora, mas ele não pode ser validado neste dispositivo."
+            "value" : "Há um carimbo de data/hora, mas não foi possível verificá-lo, então os certificados foram verificados no horário atual."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Existe um carimbo temporal, mas não pode ser validado neste dispositivo."
+            "value" : "Existe um carimbo temporal, mas não foi possível verificá-lo, por isso os certificados foram verificados na hora atual."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Метка времени есть, но её нельзя проверить на этом устройстве."
+            "value" : "Метка времени есть, но её не удалось проверить, поэтому сертификаты проверены на текущий момент."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En tidsstämpel finns men kan inte valideras på den här enheten."
+            "value" : "En tidsstämpel finns men kunde inte verifieras, så certifikaten kontrollerades enligt aktuell tid."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zaman damgası var ancak bu cihazda doğrulanamıyor."
+            "value" : "Zaman damgası var ancak doğrulanamadı; bu nedenle sertifikalar şu anki zamana göre denetlendi."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存在时间戳，但无法在此设备上验证。"
+            "value" : "存在时间戳，但无法验证，因此证书按当前时间检查。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有時間戳記，但無法在此裝置上驗證。"
+            "value" : "有時間戳記，但無法驗證，因此憑證依目前時間檢查。"
+          }
+        }
+      }
+    },
+    "A trusted timestamp dated %@ was verified. Certificates were checked at that time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التحقق من طابع زمني موثوق بتاريخ %@. فُحصت الشهادات وفق ذلك الوقت."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et betroet tidsstempel dateret %@ blev bekræftet. Certifikaterne blev kontrolleret på det tidspunkt."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein vertrauenswürdiger Zeitstempel vom %@ wurde bestätigt. Die Zertifikate wurden zu diesem Zeitpunkt geprüft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A trusted timestamp dated %@ was verified. Certificates were checked at that time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se verificó un sello de tiempo de confianza con fecha %@. Los certificados se comprobaron en ese momento."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se verificó una marca de tiempo de confianza con fecha %@. Los certificados se comprobaron en ese momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un horodatage de confiance daté du %@ a été vérifié. Les certificats ont été contrôlés à ce moment-là."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un horodatage de confiance daté du %@ a été vérifié. Les certificats ont été contrôlés à ce moment-là."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का एक विश्वसनीय टाइमस्टैम्प सत्यापित हुआ। प्रमाणपत्र उसी समय के अनुसार जाँचे गए।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stempel waktu tepercaya bertanggal %@ telah diverifikasi. Sertifikat diperiksa pada waktu tersebut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È stata verificata una marca temporale attendibile del %@. I certificati sono stati controllati a quella data."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の信頼できるタイムスタンプを確認しました。証明書はその時点で確認されています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@의 신뢰할 수 있는 타임스탬프를 확인했습니다. 인증서는 그 시점을 기준으로 확인했습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een vertrouwde tijdstempel van %@ is geverifieerd. De certificaten zijn op dat moment gecontroleerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zweryfikowano zaufany znacznik czasu z %@. Certyfikaty sprawdzono według tej chwili."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um carimbo de data/hora confiável de %@ foi verificado. Os certificados foram verificados nesse momento."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foi verificado um carimbo temporal fidedigno de %@. Os certificados foram verificados nesse momento."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверена доверенная метка времени от %@. Сертификаты проверены на этот момент."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En betrodd tidsstämpel daterad %@ har verifierats. Certifikaten kontrollerades vid den tidpunkten."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tarihli güvenilir bir zaman damgası doğrulandı. Sertifikalar o zamana göre denetlendi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已验证日期为 %@ 的受信任时间戳。证书按该时间检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已驗證日期為 %@ 的受信任時間戳記。憑證依該時間檢查。"
           }
         }
       }
@@ -2060,6 +2197,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查簽名…"
+          }
+        }
+      }
+    },
+    "Clean Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنظيف"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ryd op"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Up"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्लीन अप करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bersihkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulisci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーンアップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uporządkuj"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpeza"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистка"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rensa upp"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
           }
         }
       }
@@ -3853,6 +4127,143 @@
         }
       }
     },
+    "Crop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قص"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskær"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuschneiden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recadrer"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rogner"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्रॉप करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pangkas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritaglia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トリミング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자르기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bijsnijden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przytnij"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обрезать"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskär"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kırp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁剪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "裁切"
+          }
+        }
+      }
+    },
     "Delete Pages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4949,6 +5360,143 @@
         }
       }
     },
+    "Extract Images" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخراج الصور"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udtræk billeder"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder extrahieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extract Images"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer imágenes"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer imágenes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire les images"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire les images"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इमेज निकालें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekstrak gambar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai immagini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像を抽出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지 추출"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afbeeldingen extraheren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyodrębnij obrazy"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair imagens"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair imagens"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Извлечь изображения"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrahera bilder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görselleri ayıkla"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提取图片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取圖片"
+          }
+        }
+      }
+    },
     "Extract Pages" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5356,6 +5904,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平面化 PDF"
+          }
+        }
+      }
+    },
+    "Header & Footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رأس وتذييل الصفحة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidehoved og sidefod"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopf- und Fußzeile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Header & Footer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encabezado y pie de página"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encabezado y pie de página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En-tête et pied de page"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En-tête et pied de page"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हेडर और फ़ूटर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Header & Footer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intestazione e piè di pagina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヘッダーとフッター"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "머리글 및 바닥글"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koptekst en voettekst"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nagłówek i stopka"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cabeçalho e rodapé"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cabeçalho e rodapé"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Колонтитулы"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sidhuvud & sidfot"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üstbilgi ve Altbilgi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "页眉和页脚"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頁首與頁尾"
           }
         }
       }
@@ -5908,139 +6593,139 @@
         }
       }
     },
-    "Long-term validation data is present but cannot be validated on this device." : {
+    "Long-term validation data is present but cannot be validated on this device. Certificates were checked as of now." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "توجد بيانات تحقق طويل الأمد ولكن لا يمكن التحقق منها على هذا الجهاز."
+            "value" : "توجد بيانات تحقق طويل الأمد ولكن لا يمكن التحقق منها على هذا الجهاز. فُحصت الشهادات وفق الوقت الحالي."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der findes data til langtidsvalidering, men de kan ikke valideres på denne enhed."
+            "value" : "Der findes data til langtidsvalidering, men de kan ikke valideres på denne enhed. Certifikaterne blev kontrolleret ud fra det aktuelle tidspunkt."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Langzeitvalidierungsdaten sind vorhanden, können aber auf diesem Gerät nicht geprüft werden."
+            "value" : "Langzeitvalidierungsdaten sind vorhanden, können aber auf diesem Gerät nicht geprüft werden. Die Zertifikate wurden zum aktuellen Zeitpunkt geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Long-term validation data is present but cannot be validated on this device."
+            "value" : "Long-term validation data is present but cannot be validated on this device. Certificates were checked as of now."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay datos de validación a largo plazo, pero no se pueden validar en este dispositivo."
+            "value" : "Hay datos de validación a largo plazo, pero no se pueden validar en este dispositivo. Los certificados se comprobaron con la hora actual."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay datos de validación a largo plazo, pero no se pueden validar en este dispositivo."
+            "value" : "Hay datos de validación a largo plazo, pero no se pueden validar en este dispositivo. Los certificados se comprobaron con la hora actual."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Des données de validation à long terme sont présentes, mais elles ne peuvent pas être validées sur cet appareil."
+            "value" : "Des données de validation à long terme sont présentes, mais elles ne peuvent pas être validées sur cet appareil. Les certificats ont été contrôlés à l’heure actuelle."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Des données de validation à long terme sont présentes, mais elles ne peuvent pas être validées sur cet appareil."
+            "value" : "Des données de validation à long terme sont présentes, mais elles ne peuvent pas être validées sur cet appareil. Les certificats ont été contrôlés à l’heure actuelle."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "दीर्घकालिक सत्यापन डेटा मौजूद है, पर इस डिवाइस पर उसे सत्यापित नहीं किया जा सकता।"
+            "value" : "दीर्घकालिक सत्यापन डेटा मौजूद है, पर इस डिवाइस पर उसे सत्यापित नहीं किया जा सकता। प्रमाणपत्र अभी के समय के अनुसार जाँचे गए।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ada data validasi jangka panjang, tetapi tidak dapat divalidasi di perangkat ini."
+            "value" : "Ada data validasi jangka panjang, tetapi tidak dapat divalidasi di perangkat ini. Sertifikat diperiksa menurut waktu saat ini."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sono presenti dati di convalida a lungo termine, ma non possono essere convalidati su questo dispositivo."
+            "value" : "Sono presenti dati di convalida a lungo termine, ma non possono essere convalidati su questo dispositivo. I certificati sono stati controllati all’ora attuale."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "長期検証データがありますが、このデバイスでは検証できません。"
+            "value" : "長期検証データがありますが、このデバイスでは検証できません。証明書は現在の時刻で確認しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "장기 검증 데이터가 있지만 이 기기에서는 검증할 수 없습니다."
+            "value" : "장기 검증 데이터가 있지만 이 기기에서는 검증할 수 없습니다. 인증서는 현재 시간 기준으로 확인했습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Er zijn gegevens voor langetermijnvalidatie, maar die kunnen op dit apparaat niet worden gevalideerd."
+            "value" : "Er zijn gegevens voor langetermijnvalidatie, maar die kunnen op dit apparaat niet worden gevalideerd. De certificaten zijn op het huidige moment gecontroleerd."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dane walidacji długoterminowej są obecne, ale nie można ich zweryfikować na tym urządzeniu."
+            "value" : "Dane walidacji długoterminowej są obecne, ale nie można ich zweryfikować na tym urządzeniu. Certyfikaty sprawdzono według bieżącej chwili."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Há dados de validação de longo prazo, mas eles não podem ser validados neste dispositivo."
+            "value" : "Há dados de validação de longo prazo, mas eles não podem ser validados neste dispositivo. Os certificados foram verificados no horário atual."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Existem dados de validação de longo prazo, mas não podem ser validados neste dispositivo."
+            "value" : "Existem dados de validação de longo prazo, mas não podem ser validados neste dispositivo. Os certificados foram verificados na hora atual."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Данные долговременной проверки есть, но их нельзя проверить на этом устройстве."
+            "value" : "Данные долговременной проверки есть, но их нельзя проверить на этом устройстве. Сертификаты проверены на текущий момент."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Data för långtidsvalidering finns men kan inte valideras på den här enheten."
+            "value" : "Data för långtidsvalidering finns men kan inte valideras på den här enheten. Certifikaten kontrollerades enligt aktuell tid."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uzun süreli doğrulama verileri var ancak bu cihazda doğrulanamıyor."
+            "value" : "Uzun süreli doğrulama verileri var ancak bu cihazda doğrulanamıyor. Sertifikalar şu anki zamana göre denetlendi."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "存在长期验证数据，但无法在此设备上验证。"
+            "value" : "存在长期验证数据，但无法在此设备上验证。证书按当前时间检查。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有長期驗證資料，但無法在此裝置上驗證。"
+            "value" : "有長期驗證資料，但無法在此裝置上驗證。憑證依目前時間檢查。"
           }
         }
       }
@@ -7004,139 +7689,139 @@
         }
       }
     },
-    "No trusted timestamp or long-term validation data is present." : {
+    "No trusted timestamp is present, so certificates were checked as of now." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يوجد طابع زمني موثوق أو بيانات تحقق طويل الأمد."
+            "value" : "لا يوجد طابع زمني موثوق، لذا فُحصت الشهادات وفق الوقت الحالي."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der findes intet betroet tidsstempel eller data til langtidsvalidering."
+            "value" : "Der er intet betroet tidsstempel, så certifikaterne blev kontrolleret ud fra det aktuelle tidspunkt."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es ist kein vertrauenswürdiger Zeitstempel und keine Langzeitvalidierung vorhanden."
+            "value" : "Es ist kein vertrauenswürdiger Zeitstempel vorhanden. Die Zertifikate wurden daher zum aktuellen Zeitpunkt geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No trusted timestamp or long-term validation data is present."
+            "value" : "No trusted timestamp is present, so certificates were checked as of now."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay un sello de tiempo de confianza ni datos de validación a largo plazo."
+            "value" : "No hay ningún sello de tiempo de confianza, así que los certificados se comprobaron con la hora actual."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay una marca de tiempo de confianza ni datos de validación a largo plazo."
+            "value" : "No hay ninguna marca de tiempo de confianza, así que los certificados se comprobaron con la hora actual."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun horodatage fiable ni aucune donnée de validation à long terme n’est présent."
+            "value" : "Aucun horodatage de confiance n’est présent : les certificats ont donc été contrôlés à l’heure actuelle."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun horodatage fiable ni aucune donnée de validation à long terme n’est présent."
+            "value" : "Aucun horodatage de confiance n’est présent : les certificats ont donc été contrôlés à l’heure actuelle."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कोई भरोसेमंद टाइमस्टैम्प या दीर्घकालिक सत्यापन डेटा मौजूद नहीं है।"
+            "value" : "कोई विश्वसनीय टाइमस्टैम्प मौजूद नहीं है, इसलिए प्रमाणपत्र अभी के समय के अनुसार जाँचे गए।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak ada stempel waktu tepercaya atau data validasi jangka panjang."
+            "value" : "Tidak ada stempel waktu tepercaya, sehingga sertifikat diperiksa menurut waktu saat ini."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non sono presenti marche temporali attendibili né dati di convalida a lungo termine."
+            "value" : "Non è presente alcuna marca temporale attendibile, quindi i certificati sono stati controllati all’ora attuale."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "信頼できるタイムスタンプや長期検証データはありません。"
+            "value" : "信頼できるタイムスタンプがないため、証明書は現在の時刻で確認しました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "신뢰할 수 있는 타임스탬프나 장기 검증 데이터가 없습니다."
+            "value" : "신뢰할 수 있는 타임스탬프가 없어 인증서를 현재 시간 기준으로 확인했습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Er is geen vertrouwd tijdstempel of langetermijnvalidatie aanwezig."
+            "value" : "Er is geen vertrouwde tijdstempel. De certificaten zijn daarom op het huidige moment gecontroleerd."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brak zaufanego znacznika czasu i danych walidacji długoterminowej."
+            "value" : "Brak zaufanego znacznika czasu, więc certyfikaty sprawdzono według bieżącej chwili."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não há carimbo de data/hora confiável nem dados de validação de longo prazo."
+            "value" : "Não há carimbo de data/hora confiável, então os certificados foram verificados no horário atual."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não existe carimbo temporal fidedigno nem dados de validação de longo prazo."
+            "value" : "Não existe um carimbo temporal fidedigno, por isso os certificados foram verificados na hora atual."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нет ни доверенной метки времени, ни данных долговременной проверки."
+            "value" : "Доверенной метки времени нет, поэтому сертификаты проверены на текущий момент."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det finns ingen betrodd tidsstämpel eller data för långtidsvalidering."
+            "value" : "Det finns ingen betrodd tidsstämpel, så certifikaten kontrollerades enligt aktuell tid."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Güvenilir zaman damgası veya uzun süreli doğrulama verisi yok."
+            "value" : "Güvenilir bir zaman damgası yok; bu nedenle sertifikalar şu anki zamana göre denetlendi."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有受信任的时间戳或长期验证数据。"
+            "value" : "没有受信任的时间戳，因此证书按当前时间检查。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有受信任的時間戳記或長期驗證資料。"
+            "value" : "沒有受信任的時間戳記，因此憑證依目前時間檢查。"
           }
         }
       }
@@ -11521,6 +12206,417 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保護 PDF"
+          }
+        }
+      }
+    },
+    "Remove Blank Pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة الصفحات الفارغة"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern tomme sider"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leere Seiten entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Blank Pages"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar páginas en blanco"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar páginas en blanco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les pages blanches"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les pages vierges"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खाली पेज हटाएं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus halaman kosong"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi pagine vuote"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空白ページを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "빈 페이지 제거"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege pagina's verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń puste strony"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover páginas em branco"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover páginas em branco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить пустые страницы"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort tomma sidor"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boş sayfaları kaldır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除空白页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除空白頁面"
+          }
+        }
+      }
+    },
+    "Remove Comments" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة التعليقات"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern kommentarer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentare entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Comments"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar comentarios"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar comentarios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les commentaires"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les commentaires"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टिप्पणियां हटाएं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus komentar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi commenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コメントを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "주석 제거"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opmerkingen verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń komentarze"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover comentários"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover comentários"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить комментарии"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort kommentarer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yorumları kaldır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除批注"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除註解"
+          }
+        }
+      }
+    },
+    "Remove Hidden Info" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة المعلومات المخفية"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fjern skjulte oplysninger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verborgene Informationen entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Hidden Info"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar información oculta"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar información oculta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les informations masquées"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les infos masquées"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छिपी हुई जानकारी हटाएं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus info tersembunyi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi informazioni nascoste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示情報を削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "숨겨진 정보 제거"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verborgen gegevens verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń ukryte informacje"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover informações ocultas"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover informações ocultas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить скрытые данные"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta bort dold information"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli bilgileri kaldır"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除隐藏信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除隱藏資訊"
           }
         }
       }
@@ -17827,6 +18923,143 @@
         }
       }
     },
+    "The signer certificate is not issued for signing documents." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شهادة المُوقّع غير صادرة لتوقيع المستندات."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Underskriverens certifikat er ikke udstedt til at underskrive dokumenter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zertifikat des Unterzeichners ist nicht zum Signieren von Dokumenten ausgestellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The signer certificate is not issued for signing documents."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El certificado del firmante no se emitió para firmar documentos."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El certificado del firmante no se emitió para firmar documentos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du signataire n’est pas délivré pour signer des documents."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat du signataire n’est pas délivré pour signer des documents."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हस्ताक्षरकर्ता का प्रमाणपत्र दस्तावेज़ों पर हस्ताक्षर के लिए जारी नहीं किया गया है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sertifikat penanda tangan tidak diterbitkan untuk menandatangani dokumen."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il certificato del firmatario non è emesso per firmare documenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "署名者の証明書は文書への署名用に発行されていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명자 인증서는 문서 서명용으로 발급되지 않았습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het certificaat van de ondertekenaar is niet uitgegeven voor het ondertekenen van documenten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certyfikat podpisującego nie jest wydany do podpisywania dokumentów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O certificado do signatário não foi emitido para assinar documentos."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O certificado do signatário não foi emitido para assinar documentos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сертификат подписанта выдан не для подписи документов."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undertecknarens certifikat är inte utfärdat för att signera dokument."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmzalayanın sertifikası belge imzalamak için verilmemiş."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "签名者证书并非为签署文档而颁发。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簽署者憑證並非為簽署文件而核發。"
+          }
+        }
+      }
+    },
     "The signer certificate is not valid yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18238,139 +19471,139 @@
         }
       }
     },
-    "The signer trust could not be evaluated." : {
+    "The signer certificate was valid at the time of the trusted timestamp." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعذر تقييم موثوقية المُوقّع."
+            "value" : "كانت شهادة المُوقّع صالحة وقت الطابع الزمني الموثوق."
           }
         },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tilliden til underskriveren kunne ikke vurderes."
+            "value" : "Underskriverens certifikat var gyldigt på det betroede tidsstempels tidspunkt."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Vertrauen in den Unterzeichner konnte nicht bewertet werden."
+            "value" : "Das Zertifikat des Unterzeichners war zum Zeitpunkt des vertrauenswürdigen Zeitstempels gültig."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The signer trust could not be evaluated."
+            "value" : "The signer certificate was valid at the time of the trusted timestamp."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido evaluar la confianza en el firmante."
+            "value" : "El certificado del firmante era válido en el momento del sello de tiempo de confianza."
           }
         },
         "es-419" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo evaluar la confianza en el firmante."
+            "value" : "El certificado del firmante era válido en el momento de la marca de tiempo de confianza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La fiabilité du signataire n’a pas pu être évaluée."
+            "value" : "Le certificat du signataire était valide à l’heure de l’horodatage de confiance."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La fiabilité du signataire n’a pas pu être évaluée."
+            "value" : "Le certificat du signataire était valide à l’heure de l’horodatage de confiance."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हस्ताक्षरकर्ता पर भरोसे का आकलन नहीं किया जा सका।"
+            "value" : "विश्वसनीय टाइमस्टैम्प के समय हस्ताक्षरकर्ता का प्रमाणपत्र वैध था।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kepercayaan terhadap penanda tangan tidak dapat dinilai."
+            "value" : "Sertifikat penanda tangan valid pada waktu stempel waktu tepercaya."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile valutare l’affidabilità del firmatario."
+            "value" : "Il certificato del firmatario era valido all’ora della marca temporale attendibile."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "署名者の信頼性を評価できませんでした。"
+            "value" : "信頼できるタイムスタンプの時点で、署名者の証明書は有効でした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "서명자 신뢰를 평가할 수 없습니다."
+            "value" : "신뢰할 수 있는 타임스탬프 시점에 서명자 인증서가 유효했습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Het vertrouwen in de ondertekenaar kon niet worden beoordeeld."
+            "value" : "Het certificaat van de ondertekenaar was geldig op het tijdstip van de vertrouwde tijdstempel."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nie udało się ocenić zaufania do podpisującego."
+            "value" : "Certyfikat podpisującego był ważny w chwili zaufanego znacznika czasu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível avaliar a confiança no signatário."
+            "value" : "O certificado do signatário era válido no horário do carimbo de data/hora confiável."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível avaliar a confiança no signatário."
+            "value" : "O certificado do signatário era válido na hora do carimbo temporal fidedigno."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Не удалось оценить доверие к подписанту."
+            "value" : "Сертификат подписанта был действителен на момент доверенной метки времени."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Förtroendet för undertecknaren kunde inte bedömas."
+            "value" : "Undertecknarens certifikat var giltigt vid den betrodda tidsstämpelns tidpunkt."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İmzalayanın güvenilirliği değerlendirilemedi."
+            "value" : "İmzalayanın sertifikası güvenilir zaman damgasının zamanında geçerliydi."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法评估签名者的可信度。"
+            "value" : "在受信任时间戳的时间，签名者证书有效。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法評估簽署者的可信度。"
+            "value" : "在受信任時間戳記的時間，簽署者憑證有效。"
           }
         }
       }
@@ -18919,6 +20152,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此 PDF 沒有可準備的頁面。"
+          }
+        }
+      }
+    },
+    "This PDF is too large to check its signatures on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف PDF هذا كبير جدًا للتحقق من توقيعاته على هذا الجهاز."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne PDF er for stor til at kontrollere signaturerne på denne enhed."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses PDF ist zu groß, um seine Signaturen auf diesem Gerät zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF is too large to check its signatures on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PDF es demasiado grande para comprobar sus firmas en este dispositivo."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PDF es demasiado grande para comprobar sus firmas en este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce PDF est trop volumineux pour vérifier ses signatures sur cet appareil."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce PDF est trop volumineux pour vérifier ses signatures sur cet appareil."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह PDF इस डिवाइस पर उसके हस्ताक्षर जाँचने के लिए बहुत बड़ी है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF ini terlalu besar untuk memeriksa tanda tangannya di perangkat ini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo PDF è troppo grande per verificarne le firme su questo dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFは大きすぎるため、このデバイスでは署名を確認できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 PDF는 너무 커서 이 기기에서 서명을 확인할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf is te groot om de handtekeningen op dit apparaat te controleren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten plik PDF jest za duży, aby sprawdzić jego podpisy na tym urządzeniu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PDF é grande demais para verificar as assinaturas neste dispositivo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este PDF é demasiado grande para verificar as assinaturas neste dispositivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот PDF слишком большой, чтобы проверить его подписи на этом устройстве."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här PDF-filen är för stor för att kontrollera dess signaturer på den här enheten."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu PDF, imzalarını bu cihazda denetlemek için çok büyük."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 PDF 太大，无法在此设备上检查其签名。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 PDF 太大，無法在此裝置上檢查其簽名。"
           }
         }
       }
@@ -20700,6 +22070,143 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前無法建立信任：簽發者可能不受信任、某個憑證可能已過期，或憑證鏈可能不完整。"
+          }
+        }
+      }
+    },
+    "Trust could not be established at the timestamp’s time; the issuer may be untrusted or the chain may be incomplete." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إثبات الثقة وفق وقت الطابع الزمني؛ قد تكون الجهة المُصدِرة غير موثوقة أو قد تكون السلسلة غير مكتملة."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tillid kunne ikke fastslås på tidsstemplets tidspunkt. Udstederen er måske ikke betroet, eller kæden er ufuldstændig."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Zeitpunkt des Zeitstempels konnte kein Vertrauen hergestellt werden. Der Aussteller ist möglicherweise nicht vertrauenswürdig oder die Kette unvollständig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trust could not be established at the timestamp’s time; the issuer may be untrusted or the chain may be incomplete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo establecer la confianza en el momento del sello de tiempo; puede que el emisor no sea de confianza o que la cadena esté incompleta."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo establecer la confianza en el momento de la marca de tiempo; puede que el emisor no sea de confianza o que la cadena esté incompleta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La confiance n’a pas pu être établie à l’heure de l’horodatage ; l’émetteur n’est peut-être pas fiable ou la chaîne est incomplète."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La confiance n’a pas pu être établie à l’heure de l’horodatage; l’émetteur n’est peut-être pas fiable ou la chaîne est incomplète."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमस्टैम्प के समय के अनुसार भरोसा स्थापित नहीं हो सका; जारीकर्ता अविश्वसनीय हो सकता है या शृंखला अधूरी हो सकती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kepercayaan tidak dapat ditetapkan pada waktu stempel waktu; penerbit mungkin tidak tepercaya atau rantainya tidak lengkap."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile stabilire l’attendibilità all’ora della marca temporale; l’emittente potrebbe non essere attendibile o la catena potrebbe essere incompleta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイムスタンプの時刻で信頼を確立できませんでした。発行者が信頼されていないか、チェーンが不完全な可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "타임스탬프 시간 기준으로 신뢰를 확인할 수 없습니다. 발급자를 신뢰할 수 없거나 체인이 불완전할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertrouwen kon niet worden vastgesteld op het tijdstip van de tijdstempel; de uitgever is mogelijk niet vertrouwd of de keten is onvolledig."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się ustalić zaufania według chwili znacznika czasu; wystawca może być niezaufany lub łańcuch może być niekompletny."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível estabelecer a confiança no horário do carimbo de data/hora; o emissor pode não ser confiável ou a cadeia pode estar incompleta."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível estabelecer a confiança na hora do carimbo temporal; o emissor pode não ser fidedigno ou a cadeia pode estar incompleta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось установить доверие на момент метки времени: издатель может быть недоверенным или цепочка неполной."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förtroende kunde inte fastställas vid tidsstämpelns tidpunkt. Utfärdaren kanske inte är betrodd eller så är kedjan ofullständig."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaman damgasının zamanına göre güven kurulamadı; düzenleyen güvenilir olmayabilir veya zincir eksik olabilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法按时间戳的时间建立信任；颁发者可能不受信任，或证书链可能不完整。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法依時間戳記的時間建立信任；核發者可能不受信任，或憑證鏈可能不完整。"
           }
         }
       }

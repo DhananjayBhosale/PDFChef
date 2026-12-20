@@ -1,29 +1,8 @@
 import type { StoredDocument } from '../../domain/workspaceModels.ts';
 import type { PdfReaderResult, PdfReaderService } from '../contracts.ts';
+import { READER_TOOL_PATHS } from '../../readerToolPaths.ts';
 
-export const IOS_PDF_READER_TOOL_PATHS = [
-  '/compress',
-  '/merge',
-  '/split',
-  '/edit',
-  '/make-fillable',
-  '/sign',
-  '/watermark',
-  '/protect',
-  '/unlock',
-  '/delete-pages',
-  '/page-numbers',
-  '/reorder',
-  '/rotate',
-  '/flatten',
-  '/extract',
-  '/pdf-to-jpg',
-  '/pdf-to-word',
-  '/ocr',
-  '/metadata',
-  '/repair',
-  '/compare',
-] as const;
+export const IOS_PDF_READER_TOOL_PATHS = READER_TOOL_PATHS;
 
 export type IOSPdfReaderNativeResult =
   | PdfReaderResult

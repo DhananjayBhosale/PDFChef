@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import {
   layoutParagraphLines,
@@ -78,15 +79,28 @@ test('redraw retains irregular PDF baselines and indents, while Enter creates on
 
 test('reflow measurement uses the exact export face for all twelve standard styles', async () => {
   const document = await PDFDocument.create();
+  const text = 'AV home fine — £25';
+  const measured: number[] = [];
   for (const family of ['Helvetica', 'TimesRoman', 'Courier'] as const) {
     for (const bold of [false, true]) {
       for (const italic of [false, true]) {
         const face = { family, bold, italic };
         const embedded = await document.embedFont(StandardFonts[paragraphStandardFontKey(face)]);
-        near(measureParagraphText('AV home fine — £25', face, 12), embedded.widthOfTextAtSize('AV home fine — £25', 12));
+        document.addPage().drawText(text, { font: embedded, size: 12, x: 30, y: 300 });
+        measured.push(measureParagraphText(text, face, 12));
       }
     }
   }
+  const job = pdfjs.getDocument({ data: await document.save(), verbosity: 0 });
+  try {
+    const pdf = await job.promise;
+    for (const [i, width] of measured.entries()) {
+      const { items } = await (await pdf.getPage(i + 1)).getTextContent();
+      const row = items.filter(item => 'str' in item);
+      assert.equal(row.map(item => item.str).join(''), text);
+      near(width, row.reduce((sum, item) => sum + item.width, 0));
+    }
+  } finally { await job.destroy(); }
 });
 
 test('plain typography substitutions are measured and placed as the exported text', () => {
@@ -193,5 +207,23 @@ test('every BMP character allowed by the standard-font guard can be measured', (
       () => measureParagraphText(character, regular, 12),
       `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')} passed the guard but could not be measured`,
     );
+  }
+});
+
+test('overlong Devanagari words break only between entire clusters', () => {
+  const clusters = ['कि', 'ता', 'बों', 'क्ष', 'त्रि', 'य'];
+  const word = clusters.join('').repeat(3);
+  const ends = new Set(Array.from({ length: 18 }, (_, i) => clusters[i % clusters.length])
+    .map((_, i, all) => all.slice(0, i + 1).join('').length));
+  const measure = (text: string) => [...text].filter(c => !/\p{Mn}/u.test(c)).length * 10;
+  for (const width of [25, 35, 45, 55]) {
+    const rows = wrapStyledText([[{ text: word, fontKey: 'regular' }]], measure, width).map(styledLineText);
+    assert.equal(rows.join(''), word);
+    let offset = 0;
+    for (const row of rows) {
+      offset += row.length;
+      assert.ok(ends.has(offset), row);
+      assert.ok(measure(row) <= width || clusters.includes(row), row);
+    }
   }
 });

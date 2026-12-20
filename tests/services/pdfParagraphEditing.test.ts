@@ -10,12 +10,15 @@ import {
 } from '../../services/pdfTextBlocks.ts';
 import {
   blockStyledSegments,
+  canKeepStyledPrefix,
   findInStyledLines,
   carrySoftBreaks,
+  composeLatinAccents,
   flowStyledLines,
   moveSoftBreaks,
   planBlockEdit,
   preserveStyledTextEdit,
+  remapSoftBreaks,
   replaceInStyledLines,
   softLineBreaks,
   styledLineText,
@@ -402,6 +405,13 @@ test('wrapping drops the space a line would otherwise start with', () => {
 test('font classification reads the PostScript name before the CSS fallback', () => {
   assert.equal(classifyFont({ psName: 'ABCDEF+Times-Roman', fallbackFamily: 'sans-serif' }), 'serif');
   assert.equal(classifyFont({ psName: 'ABCDEF+Courier', fallbackFamily: 'serif' }), 'monospace');
+  // Names that contain "serif" or "Roman" but are sans faces, and TeX names that say neither.
+  assert.equal(classifyFont({ psName: 'MicrosoftSansSerif', fallbackFamily: 'serif' }), 'sans-serif');
+  assert.equal(classifyFont({ psName: 'ABCDEF+HelveticaLTStd-Roman', fallbackFamily: 'serif' }), 'sans-serif');
+  assert.equal(classifyFont({ psName: 'Univers-Roman', fallbackFamily: 'serif' }), 'sans-serif');
+  assert.equal(classifyFont({ psName: 'ABCDEF+CMR10', fallbackFamily: 'sans-serif' }), 'serif');
+  assert.equal(classifyFont({ psName: 'CMBX12', fallbackFamily: 'sans-serif' }), 'serif');
+  assert.equal(classifyFont({ psName: 'TimesNewRomanPSMT', fallbackFamily: 'sans-serif' }), 'serif');
   assert.equal(classifyFont({ psName: '', fallbackFamily: 'monospace' }), 'monospace');
   assert.equal(classifyFont({ psName: 'Unknown-Face', fallbackFamily: 'serif' }), 'serif');
 });
@@ -849,11 +859,13 @@ test('a repeated-text selection uses its actual range and rejects a differently 
     { text: 'bc', fontKey: 'bold', fontSize: 12 },
   ]]);
   assert.equal(planBlockEdit(block, 'abc', { segments }).mode, 'reflow');
+  assert.equal(canKeepStyledPrefix(block, segments), false);
   // Deleting the final bold occurrence really does leave the first regular occurrence intact.
   const deleteLast = preserveStyledTextEdit(blockStyledSegments(block), 'abc',
     { text: '', fontKey: 'regular', fontSize: 12 }, { start: 3, end: 6 });
   assert.deepEqual(deleteLast, [[{ text: 'abc', fontKey: 'regular', fontSize: 12 }]]);
   assert.equal(planBlockEdit(block, 'abc', { segments: deleteLast }).mode, 'direct');
+  assert.equal(canKeepStyledPrefix(block, deleteLast), true);
   // If a browser omits a usable range, mismatched offsets must not change the result's text.
   assert.equal(preserveStyledTextEdit(blockStyledSegments(block), 'Newabc',
     { text: '', fontKey: 'regular', fontSize: 12 }, { start: 5, end: 6 })[0].map(run => run.text).join(''), 'Newabc');
@@ -864,6 +876,9 @@ test('a redrawn paragraph wraps from its first too-wide line and keeps the write
   const plain = (...lines: string[]) => lines.map((text) => [{ text, fontKey: 'regular' }]);
   const text = (lines: ReturnType<typeof plain>) => lines.map(styledLineText);
   // Nothing is too wide: the lines are left exactly as they were.
+  // Appending a word to a full row must not also dislodge its last word
+  // when the PDF and our sum of advances differ by a rounding error.
+  assert.deepEqual(text(flowStyledLines(plain('aaaa bbbb cc'), width, 9 - 1e-12)), ['aaaa bbbb', 'cc']);
   assert.deepEqual(text(flowStyledLines(plain('one two', 'three'), width, 10)), ['one two', 'three']);
   // The second line grew; the first stays, the rest flows across the soft break.
   assert.deepEqual(text(flowStyledLines(plain('aaaa bbbb', 'cc dd ee ff', 'gg'), width, 9)),
@@ -902,4 +917,27 @@ test('the dock field shows only the PDF\'s own wrapping as spaces and carries it
   assert.deepEqual(carrySoftBreaks(undefined, block, text, 'Volunteers keep the beds\nhealthy and\nName\nX'), [24]);
   assert.deepEqual(carrySoftBreaks([24], block, text, 'Volunteers\n keep the beds\nhealthy and\nName'), [25]);
   assert.deepEqual(carrySoftBreaks([24], block, text, 'Volunteers keep the beds healthy and\nName'), []);
+});
+
+test('composing pasted accents moves soft breaks without changing source styles, other scripts or hard breaks', () => {
+  const latin = { text: 'Cafe\u0301', fontKey: 'A', color: '#123456' };
+  const lines = [[latin], [{ ...latin, text: 'o\u030b' }], [{ ...latin, text: 'क़' }], [latin]];
+  const composed = composeLatinAccents(lines);
+  assert.deepEqual(composed.map(styledLineText), ['Café', 'ő', 'क़', 'Café']);
+  assert.deepEqual(remapSoftBreaks(lines.map(styledLineText).join('\n'), composed.map(styledLineText).join('\n'), [5, 10]), [4, 8]);
+  assert.deepEqual(composed[0][0], { ...latin, text: 'Café' });
+  assert.equal(latin.text.length, 5);
+  const mixed = [[{ ...latin, text: 'e' }, { text: '\u0301', fontKey: 'B' }]];
+  assert.deepEqual(composeLatinAccents(mixed), mixed);
+});
+
+test('Replace All carries the original wrap points between separate replacements', () => {
+  const lines = ['aa bb xx', 'cc dd', 'aa ee', 'note'].map(text => [{ text, fontKey: 'body' }]);
+  const next = replaceInStyledLines(lines, 'aa', 'aaaa').lines;
+  const before = lines.map(styledLineText).join('\n');
+  const after = next.map(styledLineText).join('\n');
+  const soft = remapSoftBreaks(before, after, [8, 14]);
+  assert.deepEqual(soft, [10, 16]);
+  assert.deepEqual(flowStyledLines(next, text => text.length, 8, soft).map(styledLineText),
+    ['aaaa bb', 'xx cc dd', 'aaaa ee', 'note']);
 });

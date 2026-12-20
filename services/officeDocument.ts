@@ -1,12 +1,26 @@
 import { LocalizedError } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import JSZip from 'jszip';
-import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
+import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 // The `latin` subset, not `latin-ext`. The extended subset carries only the
 // accented additions — it has no A-Z, a-z or digits at all, so every ordinary
 // English word embedded from it comes out as .notdef boxes.
 import notoSansUrl from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff?url';
+import notoSansLatinExtUrl from '@fontsource/noto-sans/files/noto-sans-latin-ext-400-normal.woff?url';
+import notoSansCyrillicUrl from '@fontsource/noto-sans/files/noto-sans-cyrillic-400-normal.woff?url';
+import notoSansCyrillicExtUrl from '@fontsource/noto-sans/files/noto-sans-cyrillic-ext-400-normal.woff?url';
+import notoSansGreekUrl from '@fontsource/noto-sans/files/noto-sans-greek-400-normal.woff?url';
+import notoSansGreekExtUrl from '@fontsource/noto-sans/files/noto-sans-greek-ext-400-normal.woff?url';
+import notoSansVietnameseUrl from '@fontsource/noto-sans/files/noto-sans-vietnamese-400-normal.woff?url';
+import {
+  DevanagariPdfWriter,
+  firstUnshapedDevanagariCharacter,
+  hasDevanagari,
+  loadDevanagariFonts,
+  measureDevanagariText,
+} from './pdfDevanagari.ts';
+import { measureWordRuns, splitWordRuns, uncoveredCharacters, type WordFace } from './wordTextFaces.ts';
 import type {
   PresentationData,
   PptxFiles,
@@ -22,6 +36,7 @@ export interface DocxBlock {
 export type PptxPageRotation = 'keep' | 'rotate_clockwise';
 
 const WORD_NAMESPACE = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const MARKUP_COMPATIBILITY_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const MAX_DOCX_BYTES = 64 * 1024 * 1024;
 const MAX_DOCX_XML_BYTES = 16 * 1024 * 1024;
 const MAX_DOCX_ENTRIES = 4000;
@@ -144,6 +159,9 @@ const readParagraph = (paragraph: Element): DocxBlock[] => {
   const visit = (node: Node) => {
     if (node.nodeType === Node.ELEMENT_NODE) {
       const element = node as Element;
+      // A text box is stored twice, as mc:Choice and as its mc:Fallback copy; reading both printed
+      // its text twice (review N-21).
+      if (element.namespaceURI === MARKUP_COMPATIBILITY_NAMESPACE && element.localName === 'Fallback') return;
       if (element.namespaceURI === WORD_NAMESPACE && element.localName === 't') {
         text += element.textContent || '';
         return;
@@ -225,12 +243,14 @@ export const extractDocxBlocks = async (file: File): Promise<DocxBlock[]> => {
   return blocks;
 };
 
-const splitLongWord = (word: string, font: PDFFont, size: number, width: number): string[] => {
+type MeasureText = (text: string) => number;
+
+const splitLongWord = (word: string, measure: MeasureText, width: number): string[] => {
   const chunks: string[] = [];
   let current = '';
   for (const character of Array.from(word)) {
     const candidate = current + character;
-    if (current && font.widthOfTextAtSize(candidate, size) > width) {
+    if (current && measure(candidate) > width) {
       chunks.push(current);
       current = character;
     } else {
@@ -241,7 +261,7 @@ const splitLongWord = (word: string, font: PDFFont, size: number, width: number)
   return chunks;
 };
 
-const wrapLine = (line: string, font: PDFFont, size: number, width: number): string[] => {
+const wrapLine = (line: string, measure: MeasureText, width: number): string[] => {
   if (!line) return [''];
   const words = line.replace(/\t/g, ' ').split(/ +/).filter(Boolean);
   const lines: string[] = [];
@@ -249,12 +269,12 @@ const wrapLine = (line: string, font: PDFFont, size: number, width: number): str
 
   words.forEach((word) => {
     const candidate = current ? `${current} ${word}` : word;
-    if (font.widthOfTextAtSize(candidate, size) <= width) {
+    if (measure(candidate) <= width) {
       current = candidate;
       return;
     }
     if (current) lines.push(current);
-    const chunks = splitLongWord(word, font, size, width);
+    const chunks = splitLongWord(word, measure, width);
     lines.push(...chunks.slice(0, -1));
     current = chunks[chunks.length - 1] || '';
   });
@@ -263,29 +283,27 @@ const wrapLine = (line: string, font: PDFFont, size: number, width: number): str
 };
 
 /**
- * Which characters this font has no glyph for.
- *
- * This used to ask pdf-lib to measure each character and treat a throw as
- * "missing". It never throws: a codepoint the font does not cover maps to glyph
- * 0 and measures at the .notdef advance, so the check passed for text that was
- * about to be drawn as a row of boxes. Ask the font itself instead.
+ * Noto Sans in the subsets Word to PDF can embed, in the order a character looks for its glyph.
+ * Only the subsets a document needs are fetched and embedded. With the Latin subset alone, Polish,
+ * Turkish and Russian documents were refused (review N-21, part 2).
  */
-const unsupportedCharacters = (coverage: FontCoverage, blocks: DocxBlock[]) => {
-  const unsupported = new Set<string>();
-  for (const block of blocks) {
-    for (const character of Array.from(block.text)) {
-      if (/\s/.test(character)) continue;
-      const codePoint = character.codePointAt(0);
-      if (codePoint !== undefined && !coverage.has(codePoint)) unsupported.add(character);
-      if (unsupported.size >= 6) return [...unsupported];
-    }
-  }
-  return [...unsupported];
-};
+const WORD_FONT_SUBSETS = [
+  notoSansUrl,
+  notoSansLatinExtUrl,
+  notoSansCyrillicUrl,
+  notoSansCyrillicExtUrl,
+  notoSansGreekUrl,
+  notoSansGreekExtUrl,
+  notoSansVietnameseUrl,
+];
 
-interface FontCoverage {
-  has(codePoint: number): boolean;
-}
+const fetchFontBytes = (url: string) => fetch(url).then((response) => {
+  if (!response.ok) throw new LocalizedError("office-document.the.font.needed.for.the.pdf.could.10b58d");
+  return response.arrayBuffer();
+});
+
+/** Hindi and Marathi lines are shaped and drawn with the bundled Devanagari face (review N-21). */
+const DOCX_DEVANAGARI_FONT = 'MuktaRegular';
 
 export const convertDocxToPdf = async (
   file: File,
@@ -294,18 +312,35 @@ export const convertDocxToPdf = async (
   const blocks = await extractDocxBlocks(file);
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const fontBytes = await fetch(notoSansUrl).then((response) => {
-    if (!response.ok) throw new LocalizedError("office-document.the.font.needed.for.the.pdf.could.10b58d");
-    return response.arrayBuffer();
-  });
-  const font = await pdf.embedFont(fontBytes, { subset: true });
-  const coverage = fontkit.create(new Uint8Array(fontBytes)) as unknown as {
-    hasGlyphForCodePoint(codePoint: number): boolean;
-  };
-  const unsupported = unsupportedCharacters(
-    { has: (codePoint) => coverage.hasGlyphForCodePoint(codePoint) },
-    blocks,
-  );
+
+  const allLines = blocks.flatMap((block) => block.text.split('\n'));
+  const devanagariLines = allLines.filter(hasDevanagari);
+  if (devanagariLines.length) {
+    await loadDevanagariFonts();
+    const unshaped = devanagariLines.map((line) => firstUnshapedDevanagariCharacter(line, DOCX_DEVANAGARI_FONT)).filter(Boolean);
+    if (unshaped.length) {
+      throw new LocalizedError("office-document.pdf.text.cannot.be.exported.exactly.unsupported.624412", { v0: [...new Set(unshaped)].slice(0, 6).join(' ') });
+    }
+  }
+  const devanagariWriter = devanagariLines.length ? new DevanagariPdfWriter(pdf) : null;
+
+  // Every other line: each character in the first Noto subset that has it. A subset is embedded
+  // only when it draws a character the ones before it could not.
+  const otherLines = allLines.filter((line) => !hasDevanagari(line));
+  const faces: WordFace[] = [];
+  let remaining = otherLines;
+  for (const [index, url] of WORD_FONT_SUBSETS.entries()) {
+    if (index > 0 && uncoveredCharacters(remaining, () => false).length === 0) break;
+    const bytes = await fetchFontBytes(url);
+    const coverage = fontkit.create(new Uint8Array(bytes)) as unknown as { hasGlyphForCodePoint(codePoint: number): boolean };
+    const has = (codePoint: number) => coverage.hasGlyphForCodePoint(codePoint);
+    const covers = (character: string) => has(character.codePointAt(0)!);
+    if (index === 0 || remaining.some((line) => Array.from(line).some(covers))) {
+      faces.push({ font: await pdf.embedFont(bytes, { subset: true }), has });
+    }
+    remaining = remaining.map((line) => Array.from(line).filter((character) => !covers(character)).join(''));
+  }
+  const unsupported = uncoveredCharacters(otherLines, (codePoint) => faces.some((face) => face.has(codePoint)));
   if (unsupported.length) {
     throw new LocalizedError("office-document.pdf.text.cannot.be.exported.exactly.unsupported.624412", { v0: unsupported.join(' ') });
   }
@@ -324,22 +359,38 @@ export const convertDocxToPdf = async (
     y = pageHeight - margin;
   };
 
-  blocks.forEach((block, index) => {
+  const textColor = rgb(0.08, 0.1, 0.14);
+  // A source line with Devanagari wraps with the shaped face's widths; any other line with Noto's.
+  const measureFor = (source: string): MeasureText => (hasDevanagari(source)
+    ? (text) => measureDevanagariText(text, DOCX_DEVANAGARI_FONT, fontSize)
+    : (text) => measureWordRuns(text, faces, fontSize));
+
+  for (const [index, block] of blocks.entries()) {
     if (pageBreakPending || (block.breakBefore && y !== pageHeight - margin)) {
       newPage();
       pageBreakPending = false;
     }
 
-    const lines = block.text.split('\n').flatMap((line) => wrapLine(line, font, fontSize, pageWidth - margin * 2));
-    lines.forEach((line) => {
+    const lines = block.text.split('\n').flatMap((line) => wrapLine(line, measureFor(line), pageWidth - margin * 2));
+    for (const line of lines) {
       if (y < margin) newPage();
-      if (line) page.drawText(line, { x: margin, y, font, size: fontSize, color: rgb(0.08, 0.1, 0.14) });
+      if (line && hasDevanagari(line)) {
+        const width = measureDevanagariText(line, DOCX_DEVANAGARI_FONT, fontSize);
+        await devanagariWriter!.drawLine(page, [{ text: line, fontId: DOCX_DEVANAGARI_FONT, x: margin, y, width }], fontSize, textColor, 0);
+      } else if (line) {
+        let x = margin;
+        for (const run of splitWordRuns(line, faces)) {
+          page.drawText(run.text, { x, y, font: run.face.font, size: fontSize, color: textColor });
+          x += run.face.font.widthOfTextAtSize(run.text, fontSize);
+        }
+      }
       y -= lineHeight;
-    });
+    }
     if (block.breakAfter) pageBreakPending = true;
     onProgress?.(index + 1, blocks.length);
-  });
+  }
 
+  devanagariWriter?.finish();
   return pdf.save();
 };
 
@@ -439,6 +490,8 @@ export const renderPptxFirstSlide = async (file: File, longEdge = 960): Promise<
     const scale = longEdge / Math.max(presentation.width, presentation.height);
     const canvas = await drawSlide(renderer, html2canvasModule.default, presentation, 0, scale, root);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    canvas.width = 0;
+    canvas.height = 0;
     if (!blob) throw new Error('The slide could not be drawn.');
     return URL.createObjectURL(blob);
   } finally {
@@ -505,6 +558,11 @@ export const convertPptxToPdf = async (
 
       if (index > 0) pdf.addPage([pageWidth, pageHeight], orientation);
       pdf.addImage(imageCanvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
+      // The JPEG is in the PDF now: free each slide's pixels before the next one (review N-17 / F-18).
+      for (const used of new Set([canvas, imageCanvas])) {
+        used.width = 0;
+        used.height = 0;
+      }
       onProgress?.(index + 1, presentation.slides.length);
     }
   } finally {

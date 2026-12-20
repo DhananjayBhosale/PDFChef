@@ -312,6 +312,11 @@ const checks = {
             await page.waitForTimeout(1500);
             const box = page.locator('input[type=password]:visible').first();
             if (await box.count()) await box.fill('corpus-open');
+            // Unlock names a file it cannot read as soon as it is chosen (review C-20).
+            if (file === 'corrupt-no-root') {
+              await page.getByRole('alert').filter({ hasText: /could not be read.*Repair PDF/ }).waitFor({ timeout: 30_000 });
+              continue;
+            }
           }
           const run = page.locator('button[data-run]:visible').first();
           await run.and(page.locator(':enabled')).waitFor({ timeout: 15_000 });
@@ -336,11 +341,15 @@ const checks = {
       const { context, page } = await open(browser, '/unlock');
       try {
         await page.locator('input[type=file]').first().setInputFiles(corpus(file));
+        // Either the file is named unreadable as soon as it is chosen (review C-20), or after a try.
+        const alert = page.getByRole('alert').filter({ hasText: words });
         const box = page.locator('input[type=password]:visible').first();
-        await box.waitFor({ timeout: 15_000 });
-        await box.fill('corpus-open');
-        await page.locator('button[data-run]:visible').first().click();
-        await page.getByRole('alert').filter({ hasText: words }).waitFor({ timeout: 15_000 });
+        await alert.or(box).first().waitFor({ timeout: 15_000 });
+        if (!(await alert.count())) {
+          await box.fill('corpus-open');
+          await page.locator('button[data-run]:visible').first().click();
+        }
+        await alert.waitFor({ timeout: 15_000 });
       } catch (error) {
         throw new Error(`${file}: ${error.message.split('\n')[0]}`);
       } finally { await context.close(); }

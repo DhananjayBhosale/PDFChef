@@ -25,11 +25,12 @@ import { useReplaceOnDrop } from '../../hooks/useFileDrop';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { addWatermarkToPDF, loadPDFDocument, pdfFileProblem, renderPageAsImage } from '../../services/pdfLazy';
 import { WATERMARK_DEVANAGARI_FONT } from '../../services/pdfDevanagari';
-import { devanagariCssFamily, devanagariFontsReady, firstUnshapedDevanagariCharacter, hasDevanagari, loadDevanagariFonts, measureDevanagariText } from '../../services/pdfDevanagari';
+import { devanagariCssFamily } from '../../services/pdfDevanagari';
+import { useLineTextCheck } from '../../hooks/useLineTextCheck';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { getPdfPreviewLayoutSize } from '../../services/pdfPageGeometry';
-import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont';
+import { getPdfPreviewFont } from '../../services/pdfPreviewFont';
 import type { PDFFont } from 'pdf-lib';
 import { toolOutputName } from '../UI/format';
 import { DEFAULT_WATERMARK_COLOR_HEX, DEFAULT_WATERMARK_OPACITY, DEFAULT_WATERMARK_ROTATION_DEGREES, DEFAULT_WATERMARK_SIZE, DEFAULT_WATERMARK_TEXT, DEFAULT_WATERMARK_X_PERCENT, DEFAULT_WATERMARK_Y_PERCENT, MAX_PDF_TEXT_LENGTH, WATERMARK_MAX_ROTATION_DEGREES, WATERMARK_MAX_SIZE, WATERMARK_MIN_OPACITY, WATERMARK_MIN_ROTATION_DEGREES, WATERMARK_MIN_SIZE, isOnWatermark, sanitizeWatermarkText, watermarkLayout } from '../../services/androidParity';
@@ -157,42 +158,23 @@ export const WatermarkPDF: React.FC = () => {
   // Devanagari (Hindi, Marathi) is shaped with the bundled Mukta Bold that Edit PDF and Invoice
   // embed; it loads the first time such text is typed (research r2, mobile-01).
   const safeText = sanitizeWatermarkText(text);
-  const devanagari = hasDevanagari(safeText);
-  const [devanagariFonts, setDevanagariFonts] = useState<'idle' | 'ready' | 'failed'>(() => (devanagariFontsReady() ? 'ready' : 'idle'));
-  useEffect(() => {
-    if (!devanagari || devanagariFonts !== 'idle') return undefined;
-    let live = true;
-    loadDevanagariFonts()
-      .then(() => { if (live) setDevanagariFonts('ready'); })
-      .catch(() => { if (live) setDevanagariFonts('failed'); });
-    return () => { live = false; };
-  }, [devanagari, devanagariFonts]);
-  const devanagariReady = devanagari && devanagariFonts === 'ready';
-  const unsupportedCharacter = !devanagari
-    ? unsupportedPdfPreviewCharacter(previewFont, safeText)
-    : devanagariReady
-      ? firstUnshapedDevanagariCharacter(safeText, WATERMARK_DEVANAGARI_FONT)
-      : devanagariFonts === 'failed' ? [...safeText].find((character) => hasDevanagari(character)) ?? null : null;
+  const lineText = useLineTextCheck(previewFont, [safeText], WATERMARK_DEVANAGARI_FONT);
+  const devanagari = lineText.devanagari;
   // Waiting for the Devanagari face: nothing to draw or save yet.
-  const textPending = devanagari && !devanagariReady;
-  const textValidationMessage = unsupportedCharacter ? t("business-document.error.b7890f176a", {
-    v0: unsupportedCharacter,
-    v1: unsupportedCharacter.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
-  }) : null;
+  const textPending = lineText.pending;
+  const textValidationMessage = lineText.message;
   const layout = useMemo(
     () =>
-      unsupportedCharacter || !previewFont || textPending ? null : watermarkLayout({
+      textValidationMessage || !previewFont || textPending ? null : watermarkLayout({
         pageWidth: previewDimensions.width,
         pageHeight: previewDimensions.height,
         text,
         fontSize: size,
         rotationDegrees: rotation,
         placement: { xPercent, yPercent },
-        measureTextWidth: (value, fontSize) => (devanagari
-          ? measureDevanagariText(value, WATERMARK_DEVANAGARI_FONT, fontSize)
-          : previewFont?.widthOfTextAtSize(value, fontSize) ?? 0),
+        measureTextWidth: lineText.measure,
       }),
-    [previewFont, previewDimensions.height, previewDimensions.width, rotation, size, text, xPercent, yPercent, unsupportedCharacter, textPending, devanagari],
+    [previewFont, previewDimensions.height, previewDimensions.width, rotation, size, text, xPercent, yPercent, textValidationMessage, textPending],
   );
 
   const handleFilesSelected = (files: File[]) => {

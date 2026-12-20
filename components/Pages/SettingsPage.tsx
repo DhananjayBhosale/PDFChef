@@ -30,6 +30,7 @@ import {
 } from '../../hooks/useWorkspaceRuntime';
 import { forgetToolSettings } from '../../services/toolSettings';
 import { siteVersionSwitchAvailable, siteVersionUrl, type SiteVersion } from '../../services/siteVersion';
+import { isDetectorStored, removeDetector, STORED_DETECTOR_BYTES } from '../../services/formFieldModelStore';
 
 /* -------------------------------------------------------------- Group --- */
 
@@ -122,8 +123,14 @@ export const SettingsPage: React.FC = () => {
   const metadata = useApplicationMetadata();
 
   const [settings, setSettings] = useState<WorkspaceSettings>(() => getWorkspaceSettings());
-  const [confirm, setConfirm] = useState<'history' | 'reset' | null>(null);
+  const [confirm, setConfirm] = useState<'history' | 'reset' | 'detector' | null>(null);
+  // Make Fillable's field detector, when it is on the device (services/formFieldModelStore.ts).
+  const [detectorStored, setDetectorStored] = useState(false);
+  useEffect(() => { void isDetectorStored().then(setDetectorStored, () => setDetectorStored(false)); }, []);
   const [notice, setNotice] = useState('');
+  // A purchase or restore in progress: its button spins and the others wait, as on the Pro sheet (review N-24).
+  const [busyProduct, setBusyProduct] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [problem, setProblem] = useState('');
 
   const save = useCallback((patch: Partial<WorkspaceSettings>) => {
@@ -200,11 +207,12 @@ export const SettingsPage: React.FC = () => {
                   <Button
                     key={product.productId}
                     tone={product.kind === 'lifetime' ? 'primary' : 'secondary'}
-                    busy={monetization.loading}
-                    disabled={Boolean(monetization.access?.unlocked)}
+                    busy={monetization.loading || busyProduct === product.productId}
+                    disabled={Boolean(monetization.access?.unlocked) || busyProduct !== null || restoring}
                     onClick={() => {
                       setNotice('');
                       setProblem('');
+                      setBusyProduct(product.productId);
                       void monetization.purchase(product.productId)
                         .then(result => {
                           setNotice(result.status === 'pending'
@@ -213,7 +221,8 @@ export const SettingsPage: React.FC = () => {
                               ? t("settings-page.purchase.cancelled.no.charge.was.made.c6979a")
                               : t("settings-page.pro.access.is.active.194781"));
                         })
-                        .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.purchase.could.not.be.completed.7dc3ee")));
+                        .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.purchase.could.not.be.completed.7dc3ee")))
+                        .finally(() => setBusyProduct(null));
                     }}
                   >
                     {product.kind === 'lifetime'
@@ -239,14 +248,18 @@ export const SettingsPage: React.FC = () => {
                   (fix round 2 Dec 2026, item 11). */}
               <div className="flex flex-col items-start gap-2">
                 <div className="flex flex-wrap gap-2">
-                  <Button tone="quiet" onClick={() => {
+                  <Button tone="quiet" busy={restoring} disabled={busyProduct !== null} onClick={() => {
                     setNotice('');
                     setProblem('');
+                    setRestoring(true);
                     void monetization.restore()
                       .then(access => setNotice(access.unlocked ? t("settings-page.your.pro.access.has.been.restored.ff4ea5") : t("settings-page.no.previous.pro.purchase.was.found.d53b6c")))
-                      .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.restore.could.not.be.completed.ccc989")));
+                      .catch(caught => setProblem(caught instanceof Error ? localizeError(caught) : t("settings-page.restore.could.not.be.completed.ccc989")))
+                      .finally(() => setRestoring(false));
                   }}>{t("settings-page.restore.purchases.c63999")}</Button>
-                  <Button tone="quiet" disabled={!monetization.access?.monthlyActive} onClick={() => void monetization.manageSubscriptions()}>{t("settings-page.manage.subscription.9041c6")}</Button>
+                  {/* Always open: a subscription in billing retry is not "active" here, and its owner
+                      still has to reach Apple's page to fix or cancel it (review N-24). */}
+                  <Button tone="quiet" onClick={() => void monetization.manageSubscriptions()}>{t("settings-page.manage.subscription.9041c6")}</Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link to="/terms" state={BACK_TO_SETTINGS} className="chef-pressable chef-target inline-flex items-center rounded-[var(--radius-control)] px-4 text-sm font-semibold text-[var(--accent-text)] underline underline-offset-2">{t("settings-page.terms.ede548")}</Link>
@@ -293,7 +306,8 @@ export const SettingsPage: React.FC = () => {
               value={textScale}
               options={TEXT_SCALE_OPTIONS}
               onChange={setTextScale}
-              columns={textScale === 'small' || textScale === 'default' ? 4 : undefined}
+              // A wide font (Monospace) cannot fit four labels in a row either (review F-29).
+              columns={(textScale === 'small' || textScale === 'default') && settings.interfaceFont !== 'monospace' ? 4 : undefined}
             />
           </Row>
           <Row label={t("settings-page.interface.font.ad55b7")} stacked>
@@ -357,6 +371,11 @@ export const SettingsPage: React.FC = () => {
           >
             <Button tone="destructive" disabled={records.length === 0} onClick={() => setConfirm('history')}>{t("settings-page.clear.83b12c")}</Button>
           </Row>
+          {detectorStored && (
+            <Row label={t('settings-page.fieldDetector')} detail={t('settings-page.fieldDetector.stored', { size: formatBytes(STORED_DETECTOR_BYTES) })} stacked>
+              <Button tone="destructive" onClick={() => setConfirm('detector')}>{t('settings-page.fieldDetector.remove')}</Button>
+            </Row>
+          )}
         </Group>
 
         <Group title={t("settings-page.large.documents.767508")}>
@@ -502,6 +521,27 @@ export const SettingsPage: React.FC = () => {
                 ? caught.message
                 : t("settings-page.recent.could.not.be.cleared.nothing.was.30ad92"),
             );
+          } finally {
+            setConfirm(null);
+          }
+        }}
+      />
+
+      <ConfirmSheet
+        open={confirm === 'detector'}
+        title={t('settings-page.fieldDetector.confirmTitle')}
+        description={t('settings-page.fieldDetector.confirmDescription')}
+        confirmLabel={t('settings-page.fieldDetector.remove')}
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          setNotice('');
+          setProblem('');
+          try {
+            await removeDetector();
+            setDetectorStored(await isDetectorStored());
+            setNotice(t('settings-page.fieldDetector.removed'));
+          } catch {
+            setProblem(t('settings-page.fieldDetector.removeFailed'));
           } finally {
             setConfirm(null);
           }

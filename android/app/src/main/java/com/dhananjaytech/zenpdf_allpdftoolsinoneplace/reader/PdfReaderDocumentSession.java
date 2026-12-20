@@ -2,6 +2,7 @@ package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader;
 
 import android.net.Uri;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentIngressPolicy;
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.StorageQuarantine;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -28,7 +29,6 @@ import java.util.regex.Pattern;
 public final class PdfReaderDocumentSession implements AutoCloseable {
     static final int MAXIMUM_SESSIONS = 4;
     static final long MAXIMUM_RETAINED_BYTES = 256L * 1024L * 1024L;
-    static final long SESSION_EXPIRY_MILLIS = 24L * 60L * 60L * 1000L;
     static final long STORAGE_RESERVE_BYTES = 1024L * 1024L;
     static final int COPY_CHUNK_BYTES = 512 * 1024;
     static final int RECOVERY_BATCH_LIMIT = MAXIMUM_SESSIONS * 2 + 1;
@@ -37,7 +37,15 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{22,64}");
     private static final Pattern SNAPSHOT = Pattern.compile("r1_[A-Za-z0-9_-]{22,64}\\.pdf");
     private static final Pattern PART = Pattern.compile("r1_[A-Za-z0-9_-]{22,64}\\.part");
+    /** Snapshots this process published or is about to publish; recovery never touches them. */
     private static final Set<Path> ACTIVE_SNAPSHOTS = ConcurrentHashMap.newKeySet();
+    /** Copies in progress in this process; recovery never touches them. */
+    private static final Set<Path> ACTIVE_PARTS = ConcurrentHashMap.newKeySet();
+    /**
+     * Serializes recovery with registration and publish, so one reader opening never
+     * reclaims another reader's copy in progress or its just-published snapshot.
+     */
+    private static final Object RECOVERY_LOCK = new Object();
 
     private final String ref;
     private final String displayName;
@@ -65,20 +73,20 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
     /** Called only by DocumentLifecycleCoordinator after opaque-ref resolution. */
     public static PdfReaderDocumentSession prepareForCoordinator(Path filesDir, String ref,
             String displayName, Source source) throws Failure {
-        return prepare(filesDir, ref, displayName, source, System::currentTimeMillis,
+        return prepare(filesDir, ref, displayName, source,
                 secureTokens(), required -> filesDir.toFile().getUsableSpace());
     }
 
     static PdfReaderDocumentSession prepare(Path filesDir, String ref, String displayName,
-            Source source, Clock clock, TokenSource tokens, StorageProbe storage) throws Failure {
-        return prepare(filesDir, ref, displayName, source, clock, tokens, storage,
+            Source source, TokenSource tokens, StorageProbe storage) throws Failure {
+        return prepare(filesDir, ref, displayName, source, tokens, storage,
                 ignored -> {});
     }
 
     static PdfReaderDocumentSession prepare(Path filesDir, String ref, String displayName,
-            Source source, Clock clock, TokenSource tokens, StorageProbe storage,
+            Source source, TokenSource tokens, StorageProbe storage,
             FaultInjector faults) throws Failure {
-        if (filesDir == null || source == null || clock == null || tokens == null
+        if (filesDir == null || source == null || tokens == null
                 || storage == null || faults == null
                 || !PdfReaderLaunchContract.isCanonicalRef(ref)
                 || !PdfReaderLaunchContract.isSafeDisplayName(displayName)
@@ -88,50 +96,62 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         }
         Path part = null;
         Path complete = null;
+        boolean registered = false;
         try {
-            long now = clock.nowMillis();
-            if (now < 0) throw unsafe();
             throwIfInterrupted();
             Path root = prepareRoot(filesDir);
-            List<Path> retained = recoverAndList(root, now, faults);
-            long aggregate = 0;
-            for (Path path : retained) {
-                long size = attributes(path).size();
-                if (aggregate > MAXIMUM_RETAINED_BYTES - size) throw unsafe();
-                aggregate += size;
-            }
-            if (retained.size() >= MAXIMUM_SESSIONS
-                    || aggregate > MAXIMUM_RETAINED_BYTES - source.sizeBytes()) throw limit();
-            long required = source.sizeBytes() + STORAGE_RESERVE_BYTES;
-            if (storage.availableBytes(required) < required) throw storageFull();
+            synchronized (RECOVERY_LOCK) {
+                List<Path> retained = recoverAndList(root, faults);
+                long aggregate = 0;
+                for (Path path : retained) {
+                    long size = attributes(path).size();
+                    if (aggregate > MAXIMUM_RETAINED_BYTES - size) throw unsafe();
+                    aggregate += size;
+                }
+                if (retained.size() >= MAXIMUM_SESSIONS
+                        || aggregate > MAXIMUM_RETAINED_BYTES - source.sizeBytes()) throw limit();
+                long required = source.sizeBytes() + STORAGE_RESERVE_BYTES;
+                if (storage.availableBytes(required) < required) throw storageFull();
 
-            String token = tokens.next();
-            if (token == null || !TOKEN.matcher(token).matches()) throw unsafe();
-            part = direct(root, "r1_" + token + ".part");
-            complete = direct(root, "r1_" + token + ".pdf");
-            if (Files.exists(part, LinkOption.NOFOLLOW_LINKS)
-                    || Files.exists(complete, LinkOption.NOFOLLOW_LINKS)) throw unsafe();
+                String token = tokens.next();
+                if (token == null || !TOKEN.matcher(token).matches()) throw unsafe();
+                part = direct(root, "r1_" + token + ".part");
+                complete = direct(root, "r1_" + token + ".pdf");
+                if (Files.exists(part, LinkOption.NOFOLLOW_LINKS)
+                        || Files.exists(complete, LinkOption.NOFOLLOW_LINKS)) {
+                    part = null;
+                    complete = null;
+                    throw unsafe();
+                }
+                // Registered before the copy and the move, so a reader opening meanwhile
+                // never reclaims either stage of this one.
+                ACTIVE_PARTS.add(part);
+                ACTIVE_SNAPSHOTS.add(complete);
+                registered = true;
+            }
             copyOnce(source, part);
             makeReadOnly(part);
             fsyncFile(part);
             if (!isReadOnly(part)) throw unsafe();
             faults.checkpoint(Checkpoint.BEFORE_ATOMIC_PUBLISH);
             throwIfInterrupted();
-            Files.move(part, complete, StandardCopyOption.ATOMIC_MOVE);
+            synchronized (RECOVERY_LOCK) {
+                Files.move(part, complete, StandardCopyOption.ATOMIC_MOVE);
+                ACTIVE_PARTS.remove(part);
+            }
             faults.checkpoint(Checkpoint.AFTER_ATOMIC_PUBLISH);
             throwIfInterrupted();
             fsyncDirectory(root);
             BasicFileAttributes published = attributes(complete);
             if (!published.isRegularFile() || published.size() != source.sizeBytes()
                     || Files.isSymbolicLink(complete) || !isReadOnly(complete)) throw unsafe();
-            ACTIVE_SNAPSHOTS.add(complete);
             return new PdfReaderDocumentSession(ref, displayName, source.sizeBytes(), complete,
                     faults);
         } catch (Failure failure) {
-            cleanupFailure(part, complete);
+            cleanupFailure(part, complete, registered);
             throw failure;
         } catch (IOException | RuntimeException failure) {
-            cleanupFailure(part, complete);
+            cleanupFailure(part, complete, registered);
             throw unsafe();
         }
     }
@@ -223,7 +243,8 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         if (Thread.currentThread().isInterrupted()) throw interrupted();
     }
 
-    private static List<Path> recoverAndList(Path root, long now, FaultInjector faults)
+    /** Called only while holding {@link #RECOVERY_LOCK}. */
+    private static List<Path> recoverAndList(Path root, FaultInjector faults)
             throws IOException, Failure {
         ArrayList<Path> candidates = new ArrayList<>();
         try (var stream = Files.list(root)) {
@@ -239,19 +260,26 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
             BasicFileAttributes attributes = attributes(path);
             if (!attributes.isRegularFile()) throw unsafe();
             if (PART.matcher(name).matches()) {
+                if (ACTIVE_PARTS.contains(path)) {
+                    retained.add(path);
+                    continue;
+                }
                 faults.checkpoint(Checkpoint.BEFORE_RECOVERY_DELETE);
                 deleteVerified(path);
                 changed = true;
                 continue;
             }
-            if (!SNAPSHOT.matcher(name).matches()) throw unsafe();
-            long age = now - attributes.lastModifiedTime().toMillis();
-            if (age < 0) throw unsafe();
-            // A snapshot not registered in this process cannot belong to a live reader.
-            // Reclaim it immediately after process death instead of making the next large
-            // document wait for the 24-hour stale-session deadline.
-            if (!ACTIVE_SNAPSHOTS.contains(path)
-                    || age >= SESSION_EXPIRY_MILLIS || !isReadOnly(path)) {
+            if (!SNAPSHOT.matcher(name).matches()) {
+                // Not a snapshot this reader could have written: moved aside, not a reason to
+                // refuse every document from now on.
+                StorageQuarantine.moveAside(root.getParent(), path);
+                changed = true;
+                continue;
+            }
+            // A snapshot not registered in this process cannot belong to a live reader, so it is
+            // reclaimed whatever its age (a clock moved back included). A registered one belongs
+            // to a reader that is still open, however long ago it opened.
+            if (!ACTIVE_SNAPSHOTS.contains(path) || !isReadOnly(path)) {
                 faults.checkpoint(Checkpoint.BEFORE_RECOVERY_DELETE);
                 deleteVerified(path);
                 changed = true;
@@ -343,7 +371,7 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("present");
     }
 
-    private static void cleanupFailure(Path part, Path complete) {
+    private static void cleanupFailure(Path part, Path complete, boolean registered) {
         boolean restoreInterrupt = Thread.interrupted();
         Path parent = part != null ? part.getParent()
                 : complete == null ? null : complete.getParent();
@@ -356,6 +384,10 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         } catch (IOException | Failure | RuntimeException ignored) {
             // Explicit recovery will account for and retry any verified regular remnant.
         } finally {
+            if (registered) {
+                ACTIVE_PARTS.remove(part);
+                ACTIVE_SNAPSHOTS.remove(complete);
+            }
             if (restoreInterrupt) Thread.currentThread().interrupt();
         }
     }
@@ -369,7 +401,6 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         };
     }
 
-    @FunctionalInterface interface Clock { long nowMillis(); }
     @FunctionalInterface interface TokenSource { String next(); }
     @FunctionalInterface interface StorageProbe { long availableBytes(long required) throws IOException; }
     @FunctionalInterface interface FaultInjector { void checkpoint(Checkpoint checkpoint) throws IOException; }

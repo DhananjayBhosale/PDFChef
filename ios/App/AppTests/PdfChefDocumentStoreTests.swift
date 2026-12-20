@@ -291,6 +291,48 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: part.path))
     }
 
+    func testAFailedIncomingImportDoesNotComeBackOnTheNextLaunch() throws {
+        let source = rootURL.appendingPathComponent("source.pdf")
+        try Data("%PDF failed import".utf8).write(to: source)
+        // The queue file cannot be read, so the import fails after its bytes were staged.
+        let queue = rootURL.appendingPathComponent("pending-imports.json")
+        try FileManager.default.createDirectory(at: queue, withIntermediateDirectories: false)
+
+        XCTAssertThrowsError(try store.copyIn(url: source, name: "failed.pdf", mimeType: "application/pdf", enqueuePending: true))
+        try FileManager.default.removeItem(at: queue)
+        store = try PdfChefDocumentStore(rootURL: rootURL)
+
+        XCTAssertEqual(try store.listDocuments(), [])
+        XCTAssertEqual(try store.takePendingImports(), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: rootURL.appendingPathComponent("mutation.json").path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: rootURL.appendingPathComponent("Documents").path), [])
+    }
+
+    func testWritesFromTheWebAppShareAndroidsLimits() throws {
+        store = try PdfChefDocumentStore(
+            rootURL: rootURL,
+            limits: .init(fileBytes: 10, openBytes: 15, openWrites: 2)
+        )
+        let first = try store.beginWrite(name: "a.pdf", mimeType: "application/pdf")
+        try store.append(sessionID: first, data: Data(count: 10))
+        XCTAssertThrowsError(try store.append(sessionID: first, data: Data(count: 1)), "one file") { error in
+            guard case .limitExceeded? = error as? PdfChefDocumentStoreError else { return XCTFail("\(error)") }
+        }
+        let second = try store.beginWrite(name: "b.pdf", mimeType: "application/pdf")
+        try store.append(sessionID: second, data: Data(count: 5))
+        XCTAssertThrowsError(try store.append(sessionID: second, data: Data(count: 1)), "all open writes")
+        XCTAssertThrowsError(try store.beginWrite(name: "c.pdf", mimeType: "application/pdf"), "open writes")
+
+        // Native copies, such as a large PDF opened in the reader, are not limited.
+        let source = rootURL.appendingPathComponent("large.pdf")
+        try Data(count: 64).write(to: source)
+        XCTAssertEqual(try store.copyIn(url: source, name: "large.pdf", mimeType: "application/pdf").sizeBytes, 64)
+
+        try store.abortWrite(sessionID: first)
+        XCTAssertNoThrow(try store.beginWrite(name: "c.pdf", mimeType: "application/pdf"))
+        XCTAssertEqual(PdfChefDocumentStore.maximumWriteBytes, 256 * 1024 * 1024)
+    }
+
     func testBridgeOffsetsRejectNonFiniteFractionalAndOutOfRangeValuesBeforeConversion() throws {
         XCTAssertEqual(try PdfChefDocumentsPlugin.validatedOffset(nil), 0)
         XCTAssertEqual(try PdfChefDocumentsPlugin.validatedOffset(512), 512)

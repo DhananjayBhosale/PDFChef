@@ -72,6 +72,7 @@ export const removePDFMetadata = lazy(pdfDocument, 'removePDFMetadata');
 export const readHiddenInfo = lazy(pdfDocument, 'readHiddenInfo');
 export const reorderPDFPages = lazy(pdfDocument, 'reorderPDFPages');
 export const repairPDF = lazy(pdfDocument, 'repairPDF');
+export const preparePdfEdit = lazy(pdfDocument, 'preparePdfEdit');
 export const savePDFWithAnnotations = lazy(pdfDocument, 'savePDFWithAnnotations');
 export const rotatePDF = lazy(pdfDocument, 'rotatePDF');
 export const rotateSpecificPages = lazy(pdfDocument, 'rotateSpecificPages');

@@ -1,39 +1,56 @@
+import { spacedText, withStrokeWidths, originalFill, type InkRun } from './pdfStreamStyle';
 import english from './i18n/en-US.ts';
 import { LocalizedError, classifyPdfError, namedPdfError } from './i18n/errors.ts';
 import { t } from './i18n/core.ts';
 import {
+  PDFAcroSignature,
+  PDFHexString,
+  PDFString,
   PDFArray,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
   PDFDropdown,
   PDFName,
+  PDFOperator,
+  PDFNumber,
+  drawText,
   PDFOptionList,
   PDFRadioGroup,
   PDFRef,
   PDFStream,
   PDFTextField,
   rgb,
+  grayscale,
+  cmyk,
   degrees,
+  popGraphicsState,
+  pushGraphicsState,
+  setCharacterSpacing,
+  setLineWidth, setDashPattern, setLineCap, setLineJoin,
+  setStrokingColor,
+  setTextRenderingMode,
+  setGraphicsState,
+  setCharacterSqueeze,
   StandardFonts,
 } from 'pdf-lib';
 import { flattenFormFields } from './pdfFormFlatten';
-import { loadPdfLib } from './pdfPageTree';
+import { loadPdfLib, namesEncryption } from './pdfPageTree';
 import JSZip from 'jszip';
 import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
 import { copyPagesWithForms } from './pdfPageCopy';
 import { planSizeChunks } from './sizeChunks.ts';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
-import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument, opensWithoutPassword } from './pdfBrowser';
+import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument, opensWithoutPassword, releaseCanvas } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
-import { clearPDFMetadataAndCatalogActions, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
+import { clearPDFMetadataAndCatalogActions, readSafely, removeActiveContent, removeCommentAnnotations, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
 export { readHiddenInfo, type HiddenInfoItem, type HiddenInfoKey } from './pdfHiddenInfo.ts';
 import { headerFooterFontSize, headerFooterLines, type HeaderFooterOptions } from './headerFooterText';
 import { getPdfPageVisualGeometry } from './pdfPageGeometry';
-import { layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
-import { decryptPdf, encryptPdfWithAes128 } from './qpdfBrowser';
+import { assertFormValuesDrawable, formFieldText, layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
+import { decryptPdf, encryptPdfWithAes256 } from './qpdfBrowser';
 import { qpdfStoppedOnFile, runQpdfOnCopy } from './qpdfRetry';
 import { type LoadedPageDrawers, pageDrawingsMatchInLoads } from './pageDrawingMatch';
 import {
@@ -45,15 +62,16 @@ import {
   visualPointToPdf,
   visualRectangleToPdf,
 } from './pdfEditorGeometry';
-import type { PdfSpaceRect } from './pdfNativeTextPlanning';
+import { paragraphClearances, type PdfSpaceRect } from './pdfNativeTextPlanning';
+import type { StrokedTextScale } from './pdfTextBlocks';
 import { layoutParagraphLines, paragraphStandardFontKey } from './pdfParagraphLayout';
 import { highlightPatches, type TextHighlight } from './pdfTextHighlight';
 import { embeddedPdfFont, type EmbeddedPdfFontId } from './pdfEmbeddedFonts';
+import { createLineTextFont } from './pdfLineText';
+import { nearestInk, redrawInk } from './pdfRedrawInk.ts';
 import {
   DevanagariPdfWriter,
-  canShapeDevanagari,
-  hasDevanagari,
-  loadDevanagariFonts,
+  textAlphaKey,
   measureDevanagariText,
   WATERMARK_DEVANAGARI_FONT,
   type DevanagariFontId,
@@ -91,7 +109,6 @@ import {
   DEFAULT_WATERMARK_Y_PERCENT,
   WATERMARK_MAX_ROTATION_DEGREES,
   WATERMARK_MIN_ROTATION_DEGREES,
-  pageRotationFitScale,
   pageRotationMetadataDegreesOrNull,
   sanitizePageRotationDegrees,
 } from './androidParity';
@@ -144,10 +161,9 @@ export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Ui
   return bytes;
 };
 
-export const createPDFFromImages = async (
-  files: File[],
-  layout: { fit: 'contain' | 'cover' | 'fill'; margin: number } = { fit: 'contain', margin: 0 },
-): Promise<Uint8Array> => {
+// Each image is drawn whole and centred on an A4 page. No caller chose another fit, so the unused
+// `layout` option is gone (review F-25).
+export const createPDFFromImages = async (files: File[]): Promise<Uint8Array> => {
   const pdfDoc = await PDFDocument.create();
 
   for (const file of files) {
@@ -162,9 +178,7 @@ export const createPDFFromImages = async (
     const pageHeight = 841.89;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
     const { width, height } = image.scale(1);
-    const availableWidth = pageWidth - layout.margin * 2;
-    const availableHeight = pageHeight - layout.margin * 2;
-    const scale = Math.min(availableWidth / width, availableHeight / height);
+    const scale = Math.min(pageWidth / width, pageHeight / height);
     const displayWidth = width * scale;
     const displayHeight = height * scale;
 
@@ -496,9 +510,6 @@ export const reorderPDFPages = async (file: File, pageOrderIndices: number[]): P
  * `RotatePagesToolProcessor` in the Android app.
  *
  * Quarter turns are written as `/Rotate`, which costs nothing and keeps the page byte-identical.
- * Any other angle has to be redrawn, and is redrawn shrunk by `pageRotationFitScale` so the
- * corners stay on the sheet. The app rasterizes at that point; embedding the page as a form
- * XObject keeps the text selectable, which is strictly better and produces the same geometry.
  *
  * `rotations` carries 0-based page indices and degrees relative to the page's current orientation.
  */
@@ -521,63 +532,25 @@ export const rotateSpecificPages = async (
     if (sanitized !== 0) requested.set(pageIndex, sanitized);
   });
 
-  const allQuarterTurns = [...requested.values()].every(
-    (degreesValue) => pageRotationMetadataDegreesOrNull(degreesValue) !== null,
-  );
-
-  if (allQuarterTurns) {
-    const pages = sourcePdf.getPages();
-    let completed = 0;
-    [...requested.entries()]
-      .sort(([left], [right]) => left - right)
-      .forEach(([pageIndex, degreesValue]) => {
-        completed += 1;
-        onProgress?.(completed, requested.size);
-        const page = pages[pageIndex];
-        const current = shownPageRotation(page.getRotation().angle);
-        const metadataDegrees = pageRotationMetadataDegreesOrNull(degreesValue) ?? 0;
-        page.setRotation(degrees((current + metadataDegrees) % 360));
-      });
-    return sourcePdf.save();
+  // Every caller (Rotate, Batch) sends quarter turns. The old free-angle redraw was never reached and
+  // turned pages the wrong way (review N-18 / F-4), so another angle is refused instead.
+  if ([...requested.values()].some((degreesValue) => pageRotationMetadataDegreesOrNull(degreesValue) === null)) {
+    throw new Error('Rotate accepts quarter turns only.');
   }
 
-  const outputPdf = await PDFDocument.create();
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
-    onProgress?.(pageIndex + 1, totalPages);
-    const requestedDegrees = requested.get(pageIndex) ?? 0;
-    const metadataDegrees = pageRotationMetadataDegreesOrNull(requestedDegrees);
-
-    if (metadataDegrees !== null) {
-      const [copied] = await outputPdf.copyPages(sourcePdf, [pageIndex]);
-      const current = shownPageRotation(copied.getRotation().angle);
-      copied.setRotation(degrees((current + metadataDegrees) % 360));
-      outputPdf.addPage(copied);
-      continue;
-    }
-
-    // A free angle is applied to the page's *visual* orientation, so any existing `/Rotate` is
-    // folded into the total and dropped from the output rather than being applied twice.
-    const sourcePage = sourcePdf.getPage(pageIndex);
-    const { width, height } = sourcePage.getSize();
-    const existingRotation = shownPageRotation(sourcePage.getRotation().angle);
-    const totalRotation = sanitizePageRotationDegrees(existingRotation + requestedDegrees);
-    const fitScale = pageRotationFitScale(width, height, totalRotation);
-    const drawnWidth = width * fitScale;
-    const drawnHeight = height * fitScale;
-    const origin = rotatedBoxOrigin(width / 2, height / 2, drawnWidth, drawnHeight, totalRotation);
-
-    const embedded = await outputPdf.embedPage(sourcePage);
-    const outputPage = outputPdf.addPage([width, height]);
-    outputPage.drawPage(embedded, {
-      x: origin.x,
-      y: origin.y,
-      width: drawnWidth,
-      height: drawnHeight,
-      rotate: degrees(totalRotation),
+  const pages = sourcePdf.getPages();
+  let completed = 0;
+  [...requested.entries()]
+    .sort(([left], [right]) => left - right)
+    .forEach(([pageIndex, degreesValue]) => {
+      completed += 1;
+      onProgress?.(completed, requested.size);
+      const page = pages[pageIndex];
+      const current = shownPageRotation(page.getRotation().angle);
+      const metadataDegrees = pageRotationMetadataDegreesOrNull(degreesValue) ?? 0;
+      page.setRotation(degrees((current + metadataDegrees) % 360));
     });
-  }
-
-  return outputPdf.save();
+  return sourcePdf.save();
 };
 
 /** Every page by the same amount, which is the app's `degrees=<n>` option with no `pages=` token. */
@@ -754,21 +727,22 @@ export const protectPDF = async (file: File, password: string): Promise<Uint8Arr
   }
 
   const input = new Uint8Array(await readFileAsArrayBuffer(file));
-  return runQpdfOnReadableCopy(file, input, (bytes) => encryptPdfWithAes128(bytes, exactPassword));
+  return runQpdfOnReadableCopy(file, input, (bytes) => encryptPdfWithAes256(bytes, exactPassword));
 };
 
 export const getPDFMetadata = async (file: File): Promise<PDFMetadata> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
   const pdfDoc = await loadPdfLib(arrayBuffer, { updateMetadata: false });
+  // A malformed Info entry (`/Title 5`, an ISO date) shows as empty instead of refusing the file (review C-25).
   return {
-    title: pdfDoc.getTitle(),
-    author: pdfDoc.getAuthor(),
-    subject: pdfDoc.getSubject(),
-    keywords: pdfDoc.getKeywords(),
-    creator: pdfDoc.getCreator(),
-    producer: pdfDoc.getProducer(),
-    creationDate: pdfDoc.getCreationDate(),
-    modificationDate: pdfDoc.getModificationDate(),
+    title: readSafely(() => pdfDoc.getTitle()),
+    author: readSafely(() => pdfDoc.getAuthor()),
+    subject: readSafely(() => pdfDoc.getSubject()),
+    keywords: readSafely(() => pdfDoc.getKeywords()),
+    creator: readSafely(() => pdfDoc.getCreator()),
+    producer: readSafely(() => pdfDoc.getProducer()),
+    creationDate: readSafely(() => pdfDoc.getCreationDate()),
+    modificationDate: readSafely(() => pdfDoc.getModificationDate()),
   };
 };
 
@@ -878,19 +852,6 @@ export const repairPDF = async (file: File): Promise<Uint8Array> => {
   return pdfDoc.save({ useObjectStreams: false });
 };
 
-const removeCommentAnnotations = (pdfDoc: PDFDocument) => {
-  for (const page of pdfDoc.getPages()) {
-    const annotations = page.node.Annots();
-    if (annotations) {
-      for (let index = annotations.size() - 1; index >= 0; index -= 1) {
-        const annotation = annotations.lookup(index, PDFDict);
-        if (annotation.lookup(PDFName.of('Subtype')) !== PDFName.of('Widget')) annotations.remove(index);
-      }
-    }
-    page.node.delete(PDFName.of('AA'));
-  }
-};
-
 /** pdf-lib otherwise serializes detached objects, leaving removed private data recoverable. */
 export const removePDFMetadata = async (file: File): Promise<Uint8Array> =>
   removeHiddenInfo(await readFileAsArrayBuffer(file));
@@ -914,6 +875,7 @@ export const sanitizePDF = async (file: File): Promise<Uint8Array> => {
   // Loading a saved intermediate document makes pdf-lib stamp a new Producer/ModDate. Clear
   // metadata after every structural mutation and save once so sanitize stays metadata-free.
   clearPDFMetadataAndCatalogActions(pdfDoc);
+  removeActiveContent(pdfDoc);
   removeUnusedPdfObjects(pdfDoc);
 
   return pdfDoc.save();
@@ -971,44 +933,34 @@ export { headerFooterFontSize, headerFooterLines, interpolateHeaderFooterText, t
 export const addHeaderFooterToPDF = async (file: File, options: HeaderFooterOptions): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
   const pdfDoc = await loadPdfLib(arrayBuffer);
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
   const fontSize = headerFooterFontSize(options.fontSize);
   const totalPages = pages.length;
+  const firstLines = headerFooterLines(options, 1, totalPages);
+  const textFont = await createLineTextFont(pdfDoc, [firstLines.header, firstLines.footer].filter(Boolean),
+    StandardFonts.Helvetica, 'MuktaRegular', "pdf-advanced-tools.the.header.and.footer.could.not.be.90a336");
+  const color = rgb(0.25, 0.25, 0.25);
 
-  pages.forEach((page, index) => {
+  for (const [index, page] of pages.entries()) {
     const pageNumber = index + 1;
     const geometry = getPdfPageVisualGeometry(page);
     const { width, height } = getVisualPageSize(geometry);
     const { header, footer } = headerFooterLines(options, pageNumber, totalPages);
 
     if (header) {
-      const headerWidth = font.widthOfTextAtSize(header, fontSize);
+      const headerWidth = textFont.measure(header, fontSize);
       const origin = visualPointToPdf(geometry, Math.max(24, (width - headerWidth) / 2), fontSize + 18);
-      page.drawText(header, {
-        x: origin.x,
-        y: origin.y,
-        rotate: degrees(geometry.rotation),
-        size: fontSize,
-        font,
-        color: rgb(0.25, 0.25, 0.25),
-      });
+      await textFont.draw(page, header, { x: origin.x, y: origin.y, size: fontSize, color, rotation: geometry.rotation });
     }
 
     if (footer) {
-      const footerWidth = font.widthOfTextAtSize(footer, fontSize);
+      const footerWidth = textFont.measure(footer, fontSize);
       const origin = visualPointToPdf(geometry, Math.max(24, (width - footerWidth) / 2), height - 18);
-      page.drawText(footer, {
-        x: origin.x,
-        y: origin.y,
-        rotate: degrees(geometry.rotation),
-        size: fontSize,
-        font,
-        color: rgb(0.25, 0.25, 0.25),
-      });
+      await textFont.draw(page, footer, { x: origin.x, y: origin.y, size: fontSize, color, rotation: geometry.rotation });
     }
-  });
+  }
 
+  textFont.finish();
   return pdfDoc.save();
 };
 
@@ -1019,38 +971,45 @@ const BLANK_CHECK_SCALE = 0.4;
 
 const isPageBlank = async (pdfDoc: any, pageIndex: number, threshold: number) => {
   const page = await pdfDoc.getPage(pageIndex + 1);
-  // Any word on the page means it is not blank, however small it is drawn.
-  const text = await page.getTextContent();
-  if (text.items.some((item: { str?: unknown }) => typeof item.str === 'string' && item.str.trim() !== '')) return false;
-  const viewport = page.getViewport({ scale: BLANK_CHECK_SCALE });
+  // Each page's canvas and PDF.js page data are let go once it is checked, so a long file does not
+  // hold every page's pixels until the run ends (review N-17).
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.floor(viewport.width));
-  canvas.height = Math.max(1, Math.floor(viewport.height));
+  try {
+    // Any word on the page means it is not blank, however small it is drawn.
+    const text = await page.getTextContent();
+    if (text.items.some((item: { str?: unknown }) => typeof item.str === 'string' && item.str.trim() !== '')) return false;
+    const viewport = page.getViewport({ scale: BLANK_CHECK_SCALE });
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
 
-  const context = pageCanvasContext(canvas);
-  if (!context) {
-    throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
-  }
-
-  context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: context, viewport }).promise;
-  whiteBehind(context);
-
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  let nonWhite = 0;
-  const maxDelta = 28;
-
-  for (let index = 0; index < pixels.length; index += 4) {
-    const alpha = pixels[index + 3];
-    if (alpha < 20) continue;
-    const delta = 255 - Math.min(pixels[index], pixels[index + 1], pixels[index + 2]);
-    if (delta > maxDelta) {
-      nonWhite += 1;
+    const context = pageCanvasContext(canvas);
+    if (!context) {
+      throw new LocalizedError("pdf-document.canvas.context.failed.0fc40a");
     }
-  }
 
-  return nonWhite / Math.max(1, pixels.length / 4) <= threshold;
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: context, viewport }).promise;
+    whiteBehind(context);
+
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let nonWhite = 0;
+    const maxDelta = 28;
+
+    for (let index = 0; index < pixels.length; index += 4) {
+      const alpha = pixels[index + 3];
+      if (alpha < 20) continue;
+      const delta = 255 - Math.min(pixels[index], pixels[index + 1], pixels[index + 2]);
+      if (delta > maxDelta) {
+        nonWhite += 1;
+      }
+    }
+
+    return nonWhite / Math.max(1, pixels.length / 4) <= threshold;
+  } finally {
+    releaseCanvas(canvas);
+    page.cleanup?.();
+  }
 };
 
 /**
@@ -1161,10 +1120,13 @@ export interface EditorElement {
 export interface ParagraphDirectEdit {
   mode: 'direct';
   pageIndex: number;
+  /** See PageTextBlocks.strokedText. */
+  strokedText?: StrokedTextScale[];
   runEdits: Array<{
     sourceText: string;
     sourcePdfRect: PdfSpaceRect;
     replacementText: string;
+    anchor?: 'center' | 'right';
   }>;
 }
 
@@ -1182,12 +1144,24 @@ export interface ParagraphReflowEdit {
   mode: 'reflow';
   script?: 'devanagari';
   pageIndex: number;
+  /** See PageTextBlocks.strokedText. */
+  strokedText?: StrokedTextScale[];
   /** Paragraph box as fractions of the visual page. */
   x: number;
   y: number;
   width: number;
   height: number;
+  /** A simple suffix deletion can keep the remaining glyphs in the source stream. */
+  keepPrefix?: boolean;
+  keepSpacing?: boolean;
+  /** Only the stream writer can distinguish clipped or coincident passes. */
+  verifiedRedraw?: boolean;
+  linked?: import('./pdfLinkedFlow').LinkedFlow;
   runDeletions: Array<{ sourceText: string; sourcePdfRect: PdfSpaceRect }>;
+  /** Other paragraphs' text on the page, which clearing this one must leave alone. */
+  keepOut?: PdfSpaceRect[];
+  /** Quarter turns of the paragraph's writing direction in page space. */
+  turn?: 0 | 1 | 2 | 3;
   /** Raster re-render of the area, used only when the paragraph does not sit on a flat colour. */
   backgroundImage?: string;
   backgroundColor: string;
@@ -1212,24 +1186,8 @@ export interface ParagraphReflowEdit {
    * exact colours of the text this redraw removes may stand in for them.
    */
   colorsSampled?: boolean;
+  usedPixels?: boolean;
 }
-
-/** The removed text's own colour nearest a colour read off the screen, when one is that close. */
-const exactInk = (sampled: string, exact: string[] | undefined) => {
-  const [r, g, b] = [1, 3, 5].map((index) => Number.parseInt(sampled.slice(index, index + 2), 16));
-  let best = sampled;
-  let bestDistance = 64;
-  exact?.forEach((candidate) => {
-    const distance = Math.abs(Number.parseInt(candidate.slice(1, 3), 16) - r)
-      + Math.abs(Number.parseInt(candidate.slice(3, 5), 16) - g)
-      + Math.abs(Number.parseInt(candidate.slice(5, 7), 16) - b);
-    if (distance < bestDistance) {
-      best = candidate;
-      bestDistance = distance;
-    }
-  });
-  return best;
-};
 
 /**
  * One typeface a redrawn paragraph needs.
@@ -1239,6 +1197,7 @@ const exactInk = (sampled: string, exact: string[] | undefined) => {
  * browser copy of a font is never used as an export font because its metrics can differ.
  */
 export interface ParagraphFace {
+  legacy?: import('./pdfDevanagariLegacy').LegacyPageFont;
   /** Stable key so the same face is embedded once per document. */
   key: string;
   family: 'Helvetica' | 'TimesRoman' | 'Courier' | DevanagariFontId;
@@ -1246,6 +1205,15 @@ export interface ParagraphFace {
   italic: boolean;
   /** Original font program used by a Latin redraw when it covers the edited text. */
   embeddedFontId?: EmbeddedPdfFontId;
+  /**
+   * Extra space after each character, in ems, that the original text was set with. Designers
+   * track text tighter or looser than the font's own spacing, and a redraw without it looks a
+   * size larger and breaks its lines in different places.
+   */
+  tracking?: number;
+  /** The original text's slant and horizontal scale (see PdfTextRun.skew), kept by a redraw. */
+  skew?: number;
+  hScale?: number;
 }
 
 export type ParagraphSaveEdit = ParagraphDirectEdit | ParagraphReflowEdit;
@@ -1253,26 +1221,84 @@ export type ParagraphSaveEdit = ParagraphDirectEdit | ParagraphReflowEdit;
 /** Shown when a document's own permissions forbid writing it back. */
 export const PDF_EDIT_PERMISSION_MESSAGE = english["error.pdfEditPermission"];
 
+// PDF.js reports null for both signed and empty signature widgets.
+// A signing tool can reserve a zero-filled /Contents before signing.
+function hasSignedFields(pdf: PDFDocument): boolean {
+  const signed = (value: unknown) => {
+    const contents = value instanceof PDFDict && value.lookup(PDFName.of('Contents'));
+    return (contents instanceof PDFString || contents instanceof PDFHexString) && contents.asBytes().some(byte => byte !== 0);
+  };
+  // pdf-lib throws on a damaged /Fields entry (a dangling or non-dictionary reference). Such a form
+  // must not stop a text edit from saving: its signatures are still found from the page widgets below.
+  let fields: Array<[unknown, unknown]> = [];
+  try {
+    fields = pdf.catalog.getAcroForm()?.getAllFields() ?? [];
+  } catch {
+    fields = [];
+  }
+  if (fields.some(([field]) => field instanceof PDFAcroSignature && signed(field.V()))) return true;
+  // Some widgets are only reachable from the page, outside /Fields.
+  return pdf.getPages().some(page => page.node.Annots()?.asArray().some(ref => {
+    const widget = pdf.context.lookup(ref);
+    if (!(widget instanceof PDFDict) || widget.lookup(PDFName.of('Subtype')) !== PDFName.of('Widget')) return false;
+    const seen = new Set<PDFDict>();
+    let field: unknown = widget, type, value;
+    while (field instanceof PDFDict && !seen.has(field)) {
+      seen.add(field);
+      type ??= field.lookup(PDFName.of('FT'));
+      value ??= field.lookup(PDFName.of('V'));
+      field = field.lookup(PDFName.of('Parent'));
+    }
+    return type === PDFName.of('Sig') && signed(value);
+  }));
+}
+
+// Check the original before any writer runs. The first save reuses
+// the parse for colour checks or for writing annotations and fields.
+export async function preparePdfEdit(file: File) {
+  const bytes = await readEditableBytes(file);
+  const pdf = await loadPdfLib(bytes);
+  return {
+    signed: hasSignedFields(pdf),
+    save: (elements: EditorElement[], values: Record<string, PdfFormFieldValue>, edits: ParagraphSaveEdit[]) =>
+      saveAnnotations(file, elements, values, edits, true, { bytes, pdf }),
+  };
+}
+
 export const savePDFWithAnnotations = async (
   file: File,
   elements: EditorElement[],
   formValues: Record<string, PdfFormFieldValue> = {},
   paragraphEdits: ParagraphSaveEdit[] = [],
+): Promise<Uint8Array> => saveAnnotations(file, elements, formValues, paragraphEdits, true);
+
+// Check before loading the form or running an in-place rewrite. Even
+// a readable owner-protected document cannot be saved by pdf-lib.
+async function readEditableBytes(file: File) {
+  const sourceBytes = new Uint8Array(await readFileAsArrayBuffer(file));
+  if (namesEncryption(sourceBytes)) throw new LocalizedError("error.pdfEditPermission");
+  return sourceBytes;
+}
+
+const saveAnnotations = async (
+  file: File, elements: EditorElement[], formValues: Record<string, PdfFormFieldValue>,
+  paragraphEdits: ParagraphSaveEdit[], preferStreams: boolean, prepared?: { bytes: Uint8Array; pdf: PDFDocument },
 ): Promise<Uint8Array> => {
-  const arrayBuffer = await readFileAsArrayBuffer(file);
+  if (paragraphEdits.length) (await import('./pdfStreamText')).releaseStreamPreview(file);
   const directParagraphEdits = paragraphEdits.filter(
     (edit): edit is ParagraphDirectEdit => edit.mode === 'direct',
   );
   const reflowParagraphEdits = paragraphEdits.filter(
     (edit): edit is ParagraphReflowEdit => edit.mode === 'reflow',
   );
-  let sourceBytes = new Uint8Array(arrayBuffer);
+  let sourceBytes = prepared?.bytes ?? await readEditableBytes(file);
   const nativeEdits = [
     ...directParagraphEdits.flatMap((edit) => edit.runEdits.map((run) => ({
       pageIndex: edit.pageIndex,
       sourceText: run.sourceText,
       replacementText: run.replacementText,
       pdfRect: run.sourcePdfRect,
+      ...(run.anchor ? { anchor: run.anchor } : {}),
       // A paragraph edit rewrites whole source runs, so the run and the target are the same span.
       sourceRun: {
         text: run.sourceText,
@@ -1286,34 +1312,26 @@ export const savePDFWithAnnotations = async (
   // are about to be painted over, so what has to leave the file is whatever the PDF drew inside
   // those rectangles — a question geometry answers even for documents that set each glyph as its
   // own text object, which is where asking the engine to find a matching word used to give up.
-  // One area per paragraph, not per run. A single run's rectangle is the box PDF.js reports for
-  // that run's advance, and a glyph's real ink routinely reaches past it — an ascender, a descender,
-  // an italic overhang. Measured against the whole paragraph those overshoots are interior, so the
-  // objects that belong to it are recognised while a line running on past the paragraph still is
-  // not.
+  // One area per line, not per run: a single run's rectangle is the box PDF.js reports for that
+  // run's advance, and a glyph's real ink routinely reaches past it. `paragraphClearances` says how
+  // far each line's area reaches.
   const clearedEdits: ParagraphReflowEdit[] = [];
-  const clearances = reflowParagraphEdits.flatMap((edit) => {
-    const rects = edit.runDeletions.map((run) => run.sourcePdfRect);
-    if (rects.length === 0) return [];
+  const retained = new Set<ParagraphReflowEdit>();
+  const clearances = reflowParagraphEdits.flatMap((edit) => paragraphClearances(edit).map((clearance) => {
     clearedEdits.push(edit);
-    // A run's rectangle is measured from its baseline upwards, so every descender in the paragraph
-    // hangs below it. Without room for them a line ending in "g" or "y" reads as reaching outside
-    // the paragraph and is left in the file. One third of a line is the usual depth of a descender
-    // and stays well clear of the next paragraph's ink.
-    const lineHeight = Math.max(...rects.map((rect) => Math.abs(rect[3] - rect[1])));
-    const descender = Math.max(1, lineHeight * (edit.script === 'devanagari' ? 0.5 : 0.34));
-    return [{
-      pageIndex: edit.pageIndex,
-      pdfRect: [
-        Math.min(...rects.map((rect) => Math.min(rect[0], rect[2]))) - (edit.script === 'devanagari' ? 1 : 0),
-        Math.min(...rects.map((rect) => Math.min(rect[1], rect[3]))) - descender,
-        Math.max(...rects.map((rect) => Math.max(rect[0], rect[2]))) + (edit.script === 'devanagari' ? 1 : 0),
-        Math.max(...rects.map((rect) => Math.max(rect[1], rect[3]))) + (edit.script === 'devanagari' ? Math.max(1, lineHeight * 0.15) : 0),
-      ] as PdfSpaceRect,
-      sourceTexts: edit.script === 'devanagari' ? edit.runDeletions.map((run) => run.sourceText) : undefined,
-    }];
-  });
+    return clearance;
+  }));
+  let verifyStreams: Awaited<ReturnType<typeof import('./pdfStreamText').prepareStreamText>>['verifyOutput'] | undefined;
+  const optionalPages = new Set<number>();
+  const originalGlyphs = new Map<ParagraphReflowEdit, import('./pdfTextBlocks').DrawnGlyph[]>();
+  const streamFills = new Map<ParagraphReflowEdit, InkRun[]>();
+  const nativeAlphas = new Map<ParagraphReflowEdit, Set<number>>();
   const removedInks = new Map<ParagraphReflowEdit, string[]>();
+  const removedTags = new Map<ParagraphReflowEdit, { tag: string; mcid: number }>();
+  // Shared by both rewrites: a page's stroke widths are corrected once, by whichever writes it first.
+  const strokeScales = new Map(paragraphEdits.flatMap((edit) => (
+    edit.strokedText ? [[edit.pageIndex, edit.strokedText] as [number, StrokedTextScale[]]] : []
+  )));
   if (nativeEdits.length > 0 || clearances.length > 0) {
     const {
       applyNativePdfTextEdits,
@@ -1321,17 +1339,111 @@ export const savePDFWithAnnotations = async (
       releaseNativePdfTextDocument,
     } = await import('./pdfNativeTextEditor');
     await releaseNativePdfTextDocument(file);
+    const { printColourPages, prepareStreamText, readNativeFills } = await import('./pdfStreamText');
+    const exactPages = new Set<number>();
+    const printPages = await printColourPages(prepared?.pdf ?? sourceBytes, [...new Set(paragraphEdits.map(edit => edit.pageIndex))],
+      clearances.length ? exactPages : undefined);
+    if (nativeEdits.some(edit => printPages.has(edit.pageIndex))) {
+      throw new LocalizedError('pdf-native-text-editor.direct.text.edit.failed.a.serialized.pdf.f899d6');
+    }
     if (nativeEdits.length > 0) {
-      sourceBytes = await applyNativePdfTextEdits(sourceBytes, nativeEdits);
+      try {
+        sourceBytes = await applyNativePdfTextEdits(sourceBytes, nativeEdits, strokeScales);
+      } catch (error) {
+        // Text rewritten in place that would run off the page can still be redrawn, wrapped, so it
+        // goes back to the editor as that paragraph's refusal rather than failing the whole save.
+        if (error instanceof Error && error.message === english['error.pdfTextOverflow']) {
+          throw new LocalizedError("pdf-native-text-editor.direct.text.edit.failed.the.saved.text.e2f09e");
+        }
+        throw error;
+      }
     }
     if (clearances.length > 0) {
-      const cleared = await clearNativePdfTextInAreas(sourceBytes, clearances);
-      sourceBytes = cleared.bytes;
-      cleared.inks.forEach((inks, index) => removedInks.set(clearedEdits[index], inks));
-      if (cleared.uncleared > 0) {
-        // Text that reaches outside the repainted area is left where it is, so say so rather than
-        // letting the save claim the paragraph's originals are gone.
-        throw new LocalizedError("pdf-document.direct.text.edit.failed.some.original.text.0b7352");
+      const destinations = reflowParagraphEdits.flatMap(edit => edit.linked ? [edit.linked.pageIndex] : []);
+      const strictPages = new Set([...printPages, ...destinations,
+        ...reflowParagraphEdits.filter(edit => edit.linked || edit.verifiedRedraw).map(edit => edit.pageIndex)]);
+      // PDFium regenerates an entire page. Clear ordinary pages first, so they
+      // never enter a linked page's proof or inherit its stricter requirements.
+      // PDFium returns independent sets of colours and opacities. Only
+      // stream removal preserves which ink and opacity belong together.
+      const preferred = new Set(preferStreams ? reflowParagraphEdits.filter(edit => exactPages.has(edit.pageIndex) || edit.keepPrefix ||
+        (edit.colorsSampled && new Set(edit.lines.flatMap(line => line.map(piece => piece.color ?? edit.color))).size > 1) ||
+        (edit.keepSpacing && edit.lines[0]?.some(piece => piece.face.tracking))).map(edit => edit.pageIndex) : []);
+      const indexes = clearances.map((_, i) => i);
+      const stream = indexes.filter(i => strictPages.has(clearances[i].pageIndex) || preferred.has(clearances[i].pageIndex));
+      const record = (group: number[], result: Awaited<ReturnType<typeof clearNativePdfTextInAreas>>) => {
+        if (result.uncleared > 0) throw new LocalizedError('pdf-document.direct.text.edit.failed.some.original.text.0b7352');
+        sourceBytes = result.bytes;
+        result.inks.forEach((inks, i) => {
+          const edit = clearedEdits[group[i]];
+          nativeAlphas.set(edit, new Set([...(nativeAlphas.get(edit) ?? []), ...result.alphas[i]]));
+          removedInks.set(edit, [...new Set([...(removedInks.get(edit) ?? []), ...inks])]);
+          const tag = result.tags[i];
+          if (tag && !removedTags.has(edit)) removedTags.set(edit, tag);
+        });
+      };
+      const native = async (group: number[]) => {
+        if (!group.length) return;
+        const exact = group.filter(i => exactPages.has(clearances[i].pageIndex));
+        if (exact.length) {
+          try {
+            const rows = reflowParagraphEdits.flatMap(edit => paragraphClearances(edit, true));
+            const fills = await readNativeFills(sourceBytes, exact.map(i => rows[i]));
+            fills.forEach((runs, i) => {
+              // PDFium can rename colour resources. Only device spaces
+              // can be copied without looking up the regenerated names.
+              if (runs.some(run => !['/DeviceGray', '/DeviceRGB', '/DeviceCMYK'].includes(run.fill.space))) return;
+              const edit = clearedEdits[exact[i]];
+              streamFills.set(edit, [...(streamFills.get(edit) ?? []), ...runs]);
+            });
+          } catch { /* The native colour check still governs unmatched text. */ }
+        }
+        record(group, await clearNativePdfTextInAreas(sourceBytes, group.map(i => clearances[i]), strokeScales));
+      };
+      const ordinary = indexes.filter(i => !stream.includes(i));
+      try { await native(ordinary); }
+      catch (error) {
+        // PDFium may put a re-ordered mark over the edge of the line.
+        // Retry only under the stream writer's independent text and ink checks.
+        const crossedEdge = error instanceof LocalizedError
+          && error.translationKey === 'pdf-document.direct.text.edit.failed.some.original.text.0b7352'
+          && ordinary.every(i => clearedEdits[i].script === 'devanagari');
+        if (!crossedEdge && (!(error instanceof Error) || error.message !== english['pdf-native-text-editor.direct.text.edit.failed.a.serialized.pdf.f899d6'])) throw error;
+        stream.push(...ordinary);
+      }
+      if (stream.length) {
+        const areas = reflowParagraphEdits.flatMap((edit, paragraph) => {
+          const rows = paragraphClearances(edit, true).map(row => ({ ...row, paragraph, verifiedRedraw: edit.verifiedRedraw }));
+          if (rows.length !== 1 || (!edit.keepPrefix && !edit.keepSpacing)) return rows;
+          return [{ ...rows[0], prefix: edit.keepPrefix ? edit.lines[0].map(segment => segment.text).join('') : undefined,
+            capture: (glyphs: import('./pdfTextBlocks').DrawnGlyph[]) => originalGlyphs.set(edit, glyphs) }];
+        });
+        const prepare = (group: number[]) => prepareStreamText(sourceBytes, group.map(i => areas[i]), destinations);
+        let group = stream;
+        let result: Awaited<ReturnType<typeof prepare>> | undefined;
+        try { result = await prepare(group); }
+        catch (error) {
+          const optional = stream.filter(i => preferred.has(clearances[i].pageIndex) && !strictPages.has(clearances[i].pageIndex));
+          if (!optional.length) throw error;
+          await native(optional);
+          group = stream.filter(i => !optional.includes(i));
+          if (group.length) result = await prepare(group);
+        }
+        if (result) {
+          for (const i of group) {
+            const index = clearances[i].pageIndex;
+            if (preferred.has(index) && !strictPages.has(index)) optionalPages.add(index);
+          }
+          sourceBytes = result.bytes;
+          result.fills.forEach((fills, i) => {
+            const edit = clearedEdits[group[i]];
+            const tag = result.tags[i];
+            if (tag) removedTags.set(edit, tag);
+            streamFills.set(edit, [...(streamFills.get(edit) ?? []), ...fills]);
+          });
+          for (const i of result.retained) retained.add(clearedEdits[group[i]]);
+          verifyStreams = result.verifyOutput;
+        }
       }
     }
   }
@@ -1344,7 +1456,7 @@ export const savePDFWithAnnotations = async (
   if (containsOnlyDirectText) return sourceBytes;
   let pdfDoc: PDFDocument;
   try {
-    pdfDoc = await loadPdfLib(sourceBytes);
+    pdfDoc = prepared?.bytes === sourceBytes ? prepared.pdf : await loadPdfLib(sourceBytes);
   } catch (error) {
     // A PDF can carry an owner password that permits reading but forbids changes. It opens and
     // edits perfectly well on screen and then cannot be written, so the reason has to be named
@@ -1389,69 +1501,65 @@ export const savePDFWithAnnotations = async (
     );
   };
 
-  const form = pdfDoc.getForm();
-  const fieldsByName = new Map(form.getFields().map((field) => [field.getName(), field]));
-
-  for (const [fieldName, value] of Object.entries(formValues)) {
-    const field = fieldsByName.get(fieldName);
-    if (!field) continue;
-
-    try {
-      if (field instanceof PDFTextField) {
-        field.setText(typeof value === 'string' ? value : '');
-        continue;
-      }
-
-      if (field instanceof PDFCheckBox) {
-        value ? field.check() : field.uncheck();
-        continue;
-      }
-
-      if (field instanceof PDFRadioGroup) {
-        if (typeof value === 'string' && value) field.select(value);
-        else field.clear();
-        continue;
-      }
-
-      if (field instanceof PDFDropdown) {
-        if (Array.isArray(value)) {
-          if (value.length > 0) field.select(field.isMultiselect() ? value : value[0]);
+  if (Object.keys(formValues).length) {
+    const form = pdfDoc.getForm();
+    assertFormValuesDrawable(form, formValues, fonts.Helvetica);
+    for (const field of form.getFields()) {
+      const fieldName = field.getName();
+      if (!Object.hasOwn(formValues, fieldName)) continue;
+      const value = formValues[fieldName];
+      try {
+        if (field instanceof PDFTextField) {
+          const text = typeof value === 'string' ? value : '';
+          if (text === formFieldText(field)) continue;
+          field.setText(text);
+        } else if (field instanceof PDFCheckBox) {
+          if (field.isChecked() === Boolean(value)) continue;
+          value ? field.check() : field.uncheck();
+        } else if (field instanceof PDFRadioGroup) {
+          const selected = typeof value === 'string' ? value : '';
+          if ((field.getSelected() ?? '') === selected) continue;
+          if (selected) field.select(selected);
           else field.clear();
-        } else if (typeof value === 'string' && value) {
-          field.select(value);
-        } else {
-          field.clear();
-        }
-        continue;
-      }
-
-      if (field instanceof PDFOptionList) {
-        if (Array.isArray(value)) {
-          if (value.length > 0) field.select(value);
+        } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+          const choices = Array.isArray(value) ? value : typeof value === 'string' && value ? [value] : [];
+          const selected = field.isMultiselect() ? choices : choices.slice(0, 1);
+          const original = field.getSelected();
+          if (selected.length === original.length && selected.every((v, i) => original[i] === v)) continue;
+          if (selected.length) field.select(selected);
           else field.clear();
-        } else if (typeof value === 'string' && value) {
-          field.select(value);
-        } else {
-          field.clear();
-        }
+        } else continue;
+        // A global refresh also synthesises missing appearances on fields
+        // that nobody edited. Leave their original /AP and /V alone.
+        // A button selects an existing drawing by name. Keep the form's
+        // artwork unless the selected state has no drawing.
+        if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
+          // Acrobat often supplies no /Off stream. The empty state
+          // needs no paint, even on another widget of this radio group.
+          const missing = field.acroField.getWidgets().some(widget => {
+            const state = widget.getAppearanceState();
+            if (!state || state === PDFName.of('Off')) return false;
+            const normal = widget.getAppearances()?.normal;
+            return !(normal instanceof PDFDict && normal.lookup(state) instanceof PDFStream);
+          });
+          if (missing) field.defaultUpdateAppearances();
+        } else if (field.needsAppearancesUpdate()) field.defaultUpdateAppearances(fonts.Helvetica);
+      } catch (error) {
+        console.warn(`Failed to update form field "${fieldName}"`, error);
       }
-    } catch (error) {
-      console.warn(`Failed to set form field "${fieldName}"`, error);
     }
   }
 
-  try {
-    form.updateFieldAppearances(fonts.Helvetica);
-  } catch (error) {
-    // Some valid third-party forms omit /DA on one field. Preserve the document and the values we
-    // could set instead of refusing every edit because one pre-existing appearance is malformed.
-    console.warn('Some existing form appearances could not be refreshed.', error);
-  }
-
-  const visualTextRuns: Array<{ pageIndex: number; text: string; x: number; y: number }> = [];
+  const visualTextRuns: Array<{ pageIndex: number; text: string; x: number; y: number; width: number; size: number }> = [];
+  // Shaped glyphs have separate logical text. PDFium's one-object-per-run
+  // placement check does not apply to those, but the stream proof needs both.
+  const highlightRects: Array<{ pageIndex: number; x: number; y: number; width: number; height: number }> = [];
+  const streamRuns: Array<(typeof visualTextRuns)[number] & { shaped?: boolean }> = [];
   const embeddedParagraphFonts = new Map<EmbeddedPdfFontId, Awaited<ReturnType<typeof pdfDoc.embedFont>>>();
   if (reflowParagraphEdits.length > 0) {
+    const usedMarkedContent = new Map<number, Set<number>>();
     for (const edit of reflowParagraphEdits) {
+      if (retained.has(edit)) continue;
       if (edit.pageIndex < 0 || edit.pageIndex >= pages.length) continue;
       const page = pages[edit.pageIndex];
       const cropBox = page.getCropBox();
@@ -1490,50 +1598,119 @@ export const savePDFWithAnnotations = async (
 
       // Colours read off the screen are close to the document's but not exact; the text just
       // removed from this paragraph carries the exact ones.
-      const inkOf = (sampled: string) => hexToRgb(edit.colorsSampled ? exactInk(sampled, removedInks.get(edit)) : sampled);
-      const color = inkOf(edit.color);
-      const positioned = layoutParagraphLines(edit.lines, {
+      const fills = streamFills.get(edit);
+      const alphas = nativeAlphas.get(edit);
+      const inks = removedInks.get(edit);
+      const styleFor = (piece: { text: string; color?: string }, allowNamed = false) => {
+        const sampled = piece.color ?? edit.color;
+        const fill = edit.colorsSampled ? originalFill(fills, piece.text, sampled, edit.usedPixels) : undefined;
+        if (fill?.values.length) {
+          const [a, b, c, d] = fill.values;
+          const { opacity, boldStroke } = fill;
+          if (fill.operator && allowNamed) return { color: hexToRgb(sampled), opacity, fill, boldStroke };
+          if (fill.space === '/DeviceGray') return { color: grayscale(a), opacity, boldStroke };
+          if (fill.space === '/DeviceRGB') return { color: rgb(a, b, c), opacity, boldStroke };
+          if (fill.space === '/DeviceCMYK') return { color: cmyk(a, b, c, d), opacity, boldStroke };
+        }
+        // A screen sample already includes the original fading. Only a
+        // recovered source colour needs that opacity applied again.
+        // PDFium reports straight RGB and alpha separately. When only one
+        // ink was removed, match each piece to its own faded appearance.
+        if (edit.colorsSampled && inks?.length === 1 && alphas && alphas.size > 1) {
+          const alpha = nearestInk(sampled, [...alphas], value => inks[0].replace(/[a-f0-9]{2}/gi, channel =>
+            Math.round(255 * (1 - value) + parseInt(channel, 16) * value).toString(16).padStart(2, '0')));
+          if (alpha !== undefined) return { color: hexToRgb(inks[0]), opacity: alpha };
+          return { color: hexToRgb(sampled), opacity: 1 };
+        }
+        const ink = redrawInk(sampled, inks, edit.colorsSampled);
+        const opacity = edit.colorsSampled && inks?.includes(ink) && alphas?.size === 1 ? [...alphas][0] : 1;
+        return { color: hexToRgb(ink), opacity };
+      };
+      const lines = edit.verifiedRedraw && edit.colorsSampled ? withStrokeWidths(edit.lines, fills) : edit.lines;
+      const positioned = layoutParagraphLines(lines, {
         width,
         fontSize: edit.fontSize,
         lineHeight: edit.lineHeight,
         align: edit.align,
         lineOrigins: edit.lineOrigins,
         measure: edit.script === 'devanagari'
-          ? (text, face, size) => measureDevanagariText(text, face.family as DevanagariFontId, size)
+          ? (text, face, size) => measureDevanagariText(text, face.family as DevanagariFontId, size, face.legacy)
           : undefined,
         normalizeText: edit.script === 'devanagari' ? (text) => text.replace(/\t/g, '    ') : undefined,
       });
       if (edit.highlight) {
         for (const box of highlightPatches(edit.highlight, positioned)) {
-          page.drawRectangle({
-            ...visualRectangleToPdf(geometry, visualX + box.left, visualY + box.top, box.right - box.left, box.bottom - box.top),
-            color: hexToRgb(edit.highlight.color),
-          });
+          const rect = visualRectangleToPdf(geometry, visualX + box.left, visualY + box.top, box.right - box.left, box.bottom - box.top);
+          highlightRects.push({ pageIndex: edit.pageIndex, ...rect });
+          page.drawRectangle({ ...rect, color: hexToRgb(edit.highlight.color) });
         }
+      }
+      // A tagged PDF keeps the redrawn paragraph in its structure tree: the new text goes inside the
+      // removed text's tag and marked-content id. An id may be used once per page.
+      const tag = removedTags.get(edit);
+      const layer = fills?.[0]?.fill.layer;
+      if ((layer && edit.linked) || fills?.some(run => run.fill.layer !== layer)) {
+        throw new LocalizedError('pdf-native-text-editor.direct.text.edit.failed.a.serialized.pdf.f899d6');
+      }
+      if (layer) page.pushOperators(PDFOperator.of('BDC' as never, [PDFName.of('OC'), PDFName.of(layer.slice(1))]));
+      const usedIds = usedMarkedContent.get(edit.pageIndex) ?? new Set<number>();
+      usedMarkedContent.set(edit.pageIndex, usedIds);
+      const linked = edit.linked;
+      // Moving a marked span to another page would need a new structure-tree parent.
+      if (linked && (!pages[linked.pageIndex] || !edit.runDeletions.length ||
+          !positioned.some(piece => piece.lineIndex >= linked.firstLine && piece.text.trim()))) {
+        throw new LocalizedError('pdf-native-text-editor.direct.text.edit.failed.a.serialized.pdf.f899d6');
+      }
+      if (verifyStreams && tag && usedIds.has(tag.mcid)) throw new LocalizedError('pdf-native-text-editor.direct.text.edit.failed.a.serialized.pdf.f899d6');
+      let marked = tag && !usedIds.has(tag.mcid) ? tag : null;
+      if (marked) {
+        usedIds.add(marked.mcid);
+        page.pushOperators(PDFOperator.of('BDC' as never, [PDFName.of(marked.tag), `<< /MCID ${marked.mcid} >>`]));
       }
       if (edit.script === 'devanagari' && devanagariWriter) {
         for (let lineIndex = 0; lineIndex < edit.lines.length; lineIndex += 1) {
           const pieces = positioned.filter((piece) => piece.lineIndex === lineIndex).map((piece) => {
             const point = visualPointToPdf(geometry, visualX + piece.x, visualY + piece.y);
+            if (visualX + piece.x < -0.5 || visualX + piece.x + piece.width > visualSize.width + 0.5 ||
+              visualY + piece.y > visualSize.height || visualY + piece.y < 0) {
+              throw new LocalizedError('pdf-native-text-editor.direct.text.edit.failed.the.saved.text.e2f09e');
+            }
+            streamRuns.push({ shaped: true, pageIndex: edit.pageIndex, text: piece.text, x: point.x, y: point.y, width: piece.width, size: piece.fontSize });
             return {
-              text: piece.text, fontId: piece.face.family as DevanagariFontId,
+              text: piece.text, fontId: piece.face.family as DevanagariFontId, legacy: piece.face.legacy,
               italic: piece.face.italic,
               x: point.x, y: point.y, width: piece.width, fontSize: piece.fontSize,
-              color: piece.color ? inkOf(piece.color) : undefined,
+              ...styleFor(piece),
+              ...(piece.sourceStroke !== undefined && { boldStroke: piece.sourceStroke ?? undefined }),
             };
           });
-          await devanagariWriter.drawLine(page, pieces, edit.fontSize, color, geometry.rotation);
+          await devanagariWriter.drawLine(page, pieces, edit.fontSize, hexToRgb(edit.color), geometry.rotation);
         }
+        if (marked) page.pushOperators(PDFOperator.of('EMC' as never));
+        if (layer) page.pushOperators(PDFOperator.of('EMC' as never));
         continue;
       }
       for (const piece of positioned) {
         // Space advances are already in the layout; empty ink needs no PDF text object.
         if (!piece.text.trim()) continue;
-        const point = visualPointToPdf(geometry, visualX + piece.x, visualY + piece.y);
+        const overflow = linked && piece.lineIndex >= linked.firstLine ? linked : null;
+        // Keep the source rows in the structure tree. The continuation
+        // has no parent on the destination page and must not reuse its id.
+        if (overflow && marked) {
+          page.pushOperators(PDFOperator.of('EMC' as never));
+          marked = null;
+        }
+        const pageIndex = overflow?.pageIndex ?? edit.pageIndex;
+        const target = pages[pageIndex];
+        const point = overflow
+          ? visualPointToPdf(getPdfPageVisualGeometry(target), overflow.left + piece.x, overflow.top + piece.y + overflow.offsetY)
+          : visualPointToPdf(geometry, visualX + piece.x, visualY + piece.y);
         // Check the saved text only when the original objects were removed; overlapping old
         // objects can otherwise make PDF extraction report duplicates instead of the drawn text.
         if (edit.runDeletions.length > 0 && piece.text.trim()) {
-          visualTextRuns.push({ pageIndex: edit.pageIndex, text: piece.text, x: point.x, y: point.y });
+          const run = { pageIndex, text: piece.text, x: point.x, y: point.y, width: piece.width, size: piece.fontSize };
+          visualTextRuns.push(run);
+          streamRuns.push(run);
         }
         let font = fonts[paragraphStandardFontKey(piece.face)];
         if (piece.face.embeddedFontId) {
@@ -1544,24 +1721,77 @@ export const savePDFWithAnnotations = async (
             if (!original) throw new Error('The document font is not loaded');
             const module = await import('@pdf-lib/fontkit');
             pdfDoc.registerFontkit((module as any).default ?? module);
-            originalFont = await pdfDoc.embedFont(original.bytes, { subset: true });
+            // A rebuilt font is saved under the document font's own name, not a random variant of it.
+            const customName = original.rebuilt ? (original.face as { postscriptName?: string }).postscriptName : undefined;
+            originalFont = await pdfDoc.embedFont(original.bytes, { subset: true, customName });
             embeddedParagraphFonts.set(id, originalFont);
           }
           font = originalFont;
         }
-        page.drawText(piece.text, {
+        const characterSpacing = (piece.face.tracking ?? 0) * piece.fontSize;
+        // A slanted or condensed original stays slanted or condensed: the text matrix's shear and
+        // the horizontal scale (Tz) are written back as they were read.
+        const squeeze = piece.face.hScale && Math.abs(piece.face.hScale - 1) > 0.005 ? piece.face.hScale * 100 : 0;
+        const { color, opacity, fill, boldStroke: sampledStroke } = styleFor(piece, !overflow);
+        const boldStroke = piece.sourceStroke === undefined ? sampledStroke : piece.sourceStroke ?? undefined;
+        const pen = piece.strokeStyle;
+        const strokeAlpha = pen?.opacity ?? opacity;
+        const textState = characterSpacing || squeeze || opacity < 1 || strokeAlpha < 1;
+        if (textState) target.pushOperators(pushGraphicsState());
+        if (opacity < 1 || strokeAlpha < 1) {
+          target.pushOperators(setGraphicsState(textAlphaKey(target, opacity, strokeAlpha)));
+        }
+        if (characterSpacing) target.pushOperators(setCharacterSpacing(characterSpacing));
+        if (squeeze) target.pushOperators(setCharacterSqueeze(squeeze));
+        const options = {
           x: point.x,
           y: point.y,
           size: piece.fontSize,
           font,
-          color: piece.color ? inkOf(piece.color) : color,
-          rotate: degrees(geometry.rotation),
-        });
+          color,
+          rotate: degrees(overflow ? 0 : geometry.rotation),
+          ...(piece.face.skew ? { ySkew: degrees(Math.atan(piece.face.skew) * 180 / Math.PI) } : {}),
+        };
+        const named = fill?.operator;
+        const glyphs = originalGlyphs.get(edit);
+        const adjusted = glyphs && edit.keepSpacing && positioned.length === 1 && !geometry.rotation && !squeeze && !piece.face.skew
+          ? spacedText(glyphs, font, piece.text, piece.fontSize, characterSpacing) : null;
+        if (adjusted || named || boldStroke !== undefined) {
+          const ops = drawText(font.encodeText(piece.text), {
+            xSkew: degrees(0), ySkew: degrees(0), ...options, font: target.node.newFontDictionary(font.name, font.ref),
+          });
+          target.pushOperators(...ops.flatMap(op => {
+            if (boldStroke !== undefined && op.toString() === 'BT') {
+              const stroke = named ? [
+                PDFOperator.of('CS' as never, [PDFName.of(fill.space.slice(1))]),
+                PDFOperator.of(named.toUpperCase() as never, fill.values.map(v => PDFNumber.of(v))),
+              ] : [setStrokingColor(color)];
+              const shape = [];
+              if (pen?.dash.length) shape.push(setDashPattern(pen.dash, pen.phase));
+              if (pen?.join) shape.push(setLineJoin(pen.join));
+              if (pen?.cap) shape.push(setLineCap(pen.cap));
+              if (pen && pen.miter !== 10) shape.push(PDFOperator.of('M' as never, [PDFNumber.of(pen.miter)]));
+              return [setLineWidth(boldStroke), ...shape, ...stroke, op, setTextRenderingMode(2)];
+            }
+            if (adjusted && op.toString().endsWith(' Tj')) return [adjusted];
+            if (named && / (g|rg|k)$/.test(op.toString())) return [
+              PDFOperator.of('cs' as never, [PDFName.of(fill.space.slice(1))]),
+              PDFOperator.of(fill.operator as never, fill.values.map(v => PDFNumber.of(v))),
+            ];
+            return [op];
+          }));
+        } else target.drawText(piece.text, options);
+        if (textState) target.pushOperators(popGraphicsState());
       }
+      if (marked) page.pushOperators(PDFOperator.of('EMC' as never));
+      if (layer) page.pushOperators(PDFOperator.of('EMC' as never));
     }
   }
 
+  // Verify paragraphs before adding text boxes, images or shapes. pdf-lib caches
+  // compressed streams on save, so append those on a fresh load of the verified bytes.
   for (const element of elements) {
+    if (verifyStreams) break;
     if (element.pageIndex < 0 || element.pageIndex >= pages.length) continue;
     const page = pages[element.pageIndex];
     const geometry = getPdfPageVisualGeometry(page);
@@ -1726,10 +1956,44 @@ export const savePDFWithAnnotations = async (
   }
 
   devanagariWriter?.finish();
-  const output = await pdfDoc.save();
+  let output: Uint8Array;
+  try {
+    output = await pdfDoc.save({ updateFieldAppearances: false });
+  } catch (error) {
+    // pdf-lib embeds a document font only now, inside save(). A program it cannot describe throws
+    // a TypeError here; reported as a direct-edit failure, the editor finds the paragraph that used
+    // it and keeps that one unsaved instead of losing every edit in the file.
+    if (embeddedParagraphFonts.size > 0 && error instanceof TypeError) {
+      throw new LocalizedError("pdf-native-text-editor.direct.text.edit.failed.the.saved.text.e2f09e");
+    }
+    throw error;
+  }
+  try {
+    await verifyStreams?.(output, streamRuns, highlightRects);
+  } catch (error) {
+    // Retry at most once, with all optional pages on the native path.
+    // Print and linked pages still require the same proof.
+    const failed = error instanceof LocalizedError && 'pageIndex' in error ? error.pageIndex : undefined;
+    if (typeof failed !== 'number' || !optionalPages.has(failed)) throw error;
+    return saveAnnotations(file, elements, formValues, paragraphEdits, false);
+  }
+  if (verifyStreams && elements.length) {
+    output = await savePDFWithAnnotations(new File([output as BlobPart], file.name), elements);
+  }
   if (visualTextRuns.length > 0) {
     const { verifyPdfTextRunsFitWithinPage } = await import('./pdfNativeTextEditor');
-    await verifyPdfTextRunsFitWithinPage(output, visualTextRuns);
+    try {
+      await verifyPdfTextRunsFitWithinPage(output, visualTextRuns);
+    } catch (error) {
+      // A redrawn paragraph that runs off the page or does not read back is that paragraph's
+      // problem, not the whole file's. Reported as a direct-edit refusal, the editor finds which
+      // paragraph it was, keeps that one unsaved and saves the rest.
+      const message = error instanceof Error ? error.message : '';
+      if (message === english['error.pdfTextOverflow'] || message.startsWith('Visual fallback failed:')) {
+        throw new LocalizedError("pdf-native-text-editor.direct.text.edit.failed.the.saved.text.e2f09e");
+      }
+      throw error;
+    }
   }
   return output;
 };
@@ -1819,17 +2083,10 @@ export const addWatermarkToPDF = async (file: File, options: WatermarkOptions): 
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
   }
 
-  // Devanagari (Hindi, Marathi) cannot be written with a standard font: it is shaped with the same
-  // bundled bold face Edit PDF and Invoice use, and written as real text (research r2, mobile-01).
-  const devanagari = hasDevanagari(sanitizeWatermarkText(options.text));
-  if (devanagari) {
-    await loadDevanagariFonts();
-    if (!canShapeDevanagari(sanitizeWatermarkText(options.text), WATERMARK_DEVANAGARI_FONT)) {
-      throw new LocalizedError("watermark-pdf.failed.to.add.watermark.dade5d");
-    }
-  }
-  const writer = devanagari ? new DevanagariPdfWriter(pdfDoc) : null;
-  const font = devanagari ? null : await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  // Devanagari (Hindi, Marathi) is shaped with the same bundled bold face Edit PDF and Invoice use,
+  // and written as real text (research r2, mobile-01).
+  const textFont = await createLineTextFont(pdfDoc, [sanitizeWatermarkText(options.text)],
+    StandardFonts.HelveticaBold, WATERMARK_DEVANAGARI_FONT, "watermark-pdf.failed.to.add.watermark.dade5d");
   const opacity = Math.max(0.05, Math.min(1, Number.isFinite(options.opacity) ? options.opacity : 0.3));
   const rotation = Math.max(
     WATERMARK_MIN_ROTATION_DEGREES,
@@ -1839,9 +2096,7 @@ export const addWatermarkToPDF = async (file: File, options: WatermarkOptions): 
     ),
   );
   const color = parseHexColor(options.color || DEFAULT_WATERMARK_COLOR_HEX);
-  const measureTextWidth = (text: string, fontSize: number) => (font
-    ? font.widthOfTextAtSize(text, fontSize)
-    : measureDevanagariText(text, WATERMARK_DEVANAGARI_FONT, fontSize));
+  const measureTextWidth = textFont.measure;
 
   for (const page of pages) {
     const geometry = getPdfPageVisualGeometry(page);
@@ -1862,24 +2117,17 @@ export const addWatermarkToPDF = async (file: File, options: WatermarkOptions): 
 
     const visualOrigin = rotatedTextOrigin(layout);
     const origin = visualPointToPdf(geometry, visualOrigin.x, height - visualOrigin.y);
-    if (writer) {
-      await writer.drawLine(page, [{
-        text: layout.text, fontId: WATERMARK_DEVANAGARI_FONT, x: origin.x, y: origin.y, width: layout.textWidth,
-      }], layout.fontSize, color, geometry.rotation + layout.rotationDegrees, opacity);
-      continue;
-    }
-    page.drawText(layout.text, {
+    await textFont.draw(page, layout.text, {
       x: origin.x,
       y: origin.y,
       size: layout.fontSize,
-      font: font!,
       color,
       opacity,
-      rotate: degrees(geometry.rotation + layout.rotationDegrees),
+      rotation: geometry.rotation + layout.rotationDegrees,
     });
   }
 
-  writer?.finish();
+  textFont.finish();
   return pdfDoc.save();
 };
 
@@ -1895,7 +2143,7 @@ export interface PageNumberOptions {
 }
 
 /**
- * `PageNumbersToolProcessor` in the Android app: Helvetica at 30% grey, placed by the shared
+ * `PageNumbersToolProcessor` in the Android app: Helvetica (Devanagari in the bundled Mukta) at 30% grey, placed by the shared
  * `pageNumberLayout` so the label is centred on the anchor and clamped by its own measured box
  * rather than by a fixed 8pt margin.
  */
@@ -1908,8 +2156,10 @@ export const addPageNumbersToPDF = async (file: File, options: PageNumberOptions
     throw new LocalizedError("android-parity.selected.pdf.has.no.pages.3882f9");
   }
 
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const measureTextWidth = (text: string, size: number) => font.widthOfTextAtSize(text, size);
+  const textFont = await createLineTextFont(pdfDoc, [buildPageNumberText(options.format, 1, totalPages)],
+    StandardFonts.Helvetica, 'MuktaRegular', "page-numbers-pdf.failed.to.add.page.numbers.57d338");
+  const measureTextWidth = textFont.measure;
+  const color = rgb(0.3, 0.3, 0.3);
   const fontSize = sanitizePageNumberFontSize(
     Number.isFinite(options.fontSize) ? options.fontSize : DEFAULT_PAGE_NUMBER_FONT_SIZE,
   );
@@ -1923,9 +2173,9 @@ export const addPageNumbersToPDF = async (file: File, options: PageNumberOptions
     totalPages,
   );
 
-  pages.forEach((page, index) => {
+  for (const [index, page] of pages.entries()) {
     const pageNumber = index + 1;
-    if (pageNumber < startPage || pageNumber > endPage) return;
+    if (pageNumber < startPage || pageNumber > endPage) continue;
 
     const geometry = getPdfPageVisualGeometry(page);
     const { width, height } = getVisualPageSize(geometry);
@@ -1937,18 +2187,12 @@ export const addPageNumbersToPDF = async (file: File, options: PageNumberOptions
       fontSize,
       measureTextWidth,
     });
-    if (!layout) return;
+    if (!layout) continue;
 
     const origin = visualPointToPdf(geometry, layout.baselineX, height - layout.baselineY);
-    page.drawText(layout.text, {
-      x: origin.x,
-      y: origin.y,
-      rotate: degrees(geometry.rotation),
-      size: layout.fontSize,
-      font,
-      color: rgb(0.3, 0.3, 0.3),
-    });
-  });
+    await textFont.draw(page, layout.text, { x: origin.x, y: origin.y, size: layout.fontSize, color, rotation: geometry.rotation });
+  }
 
+  textFont.finish();
   return pdfDoc.save();
 };

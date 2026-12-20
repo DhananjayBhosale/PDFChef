@@ -54,3 +54,19 @@ test('unsupported text is refused rather than silently omitted, and empty boxes 
   assert.deepEqual(layoutTextBox({ content: '' }, 0, 0).lines, []);
   assert.equal(layoutTextBox({ content: '' }, 0, 0).overflow, false);
 });
+
+// Review C-23: Edit PDF could not save a form field with Russian, Hindi or emoji, and failed with
+// pdf-lib's raw WinAnsi error that named no field.
+test('a form value the form font cannot show is named before saving', async () => {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const { assertFormValuesDrawable, PdfFormFieldFontError } = await import('../../services/pdfTextBoxLayout.ts');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([300, 300]);
+  const form = doc.getForm();
+  form.createTextField('name').addToPage(page, { x: 10, y: 10, width: 100, height: 20 });
+  form.createTextField('city').addToPage(page, { x: 10, y: 50, width: 100, height: 20 });
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  assert.doesNotThrow(() => assertFormValuesDrawable(form, { name: 'Zoë Müller', city: '' }, font));
+  assert.throws(() => assertFormValuesDrawable(form, { name: 'Ann', city: 'Привет' }, font), (error: unknown) =>
+    error instanceof PdfFormFieldFontError && error.fieldName === 'city' && /П, р, и…/.test(error.message));
+});

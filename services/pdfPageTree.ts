@@ -139,7 +139,7 @@ const isWhitespace = (byte: number) => byte === 0x00 || byte === 0x09 || byte ==
  * loads the file without ignoreEncryption. An encryption dictionary and cross-reference streams are
  * never encrypted or in an object stream, so their /Encrypt is plain in the bytes.
  */
-const namesEncryption = (input: LoadInput): boolean => {
+export const namesEncryption = (input: LoadInput): boolean => {
   if (typeof input === 'string') return false;
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
   for (let at = bytes.indexOf(0x2f); at !== -1; at = bytes.indexOf(0x2f, at + 1)) {

@@ -8,6 +8,7 @@ enum PdfChefDocumentStoreError: LocalizedError {
     case invalidOffset
     case documentMissing
     case invalidPresentationName
+    case limitExceeded
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +18,7 @@ enum PdfChefDocumentStoreError: LocalizedError {
         case .invalidOffset: return "The read offset is invalid."
         case .documentMissing: return "The retained document is missing."
         case .invalidPresentationName: return "The presentation filename is invalid."
+        case .limitExceeded: return "The document limit was exceeded."
         }
     }
 }
@@ -57,6 +59,18 @@ struct PdfChefListedDocument: Equatable {
 /// Durable, offline-only storage. Callers receive opaque references, never URLs.
 final class PdfChefDocumentStore {
     static let maximumChunkBytes = 512 * 1024
+    /// Writes the web app starts share Android's limits: one file, the bytes held by all open
+    /// writes, and the number of open writes. Native copies (Open In, the scanner, smaller
+    /// parts) are not limited here, so the reader can still open and split a very large PDF.
+    static let maximumWriteBytes: Int64 = 256 * 1024 * 1024
+    static let maximumOpenWriteBytes: Int64 = 256 * 1024 * 1024
+    static let maximumOpenWrites = 4
+
+    struct WriteLimits {
+        var fileBytes = PdfChefDocumentStore.maximumWriteBytes
+        var openBytes = PdfChefDocumentStore.maximumOpenWriteBytes
+        var openWrites = PdfChefDocumentStore.maximumOpenWrites
+    }
     static let sharedResult: Result<PdfChefDocumentStore, Error> = Result { try PdfChefDocumentStore() }
 
     private struct WriteSession {
@@ -65,6 +79,7 @@ final class PdfChefDocumentStore {
         let name: String?
         let mimeType: String?
         let transient: Bool
+        let bounded: Bool
         var sizeBytes: Int64
         var hasher: SHA256
     }
@@ -94,9 +109,11 @@ final class PdfChefDocumentStore {
     private let mutationURL: URL
     private let queue = DispatchQueue(label: "com.dhananjaytech.pdfchef.document-store")
     private var sessions: [String: WriteSession] = [:]
+    private let limits: WriteLimits
 
-    init(rootURL: URL? = nil, fileManager: FileManager = .default) throws {
+    init(rootURL: URL? = nil, fileManager: FileManager = .default, limits: WriteLimits = WriteLimits()) throws {
         self.fileManager = fileManager
+        self.limits = limits
         if let rootURL {
             self.rootURL = rootURL
         } else {
@@ -145,8 +162,11 @@ final class PdfChefDocumentStore {
         }
     }
 
-    func beginWrite(name: String?, mimeType: String?, transient: Bool = false) throws -> String {
+    func beginWrite(name: String?, mimeType: String?, transient: Bool = false, bounded: Bool = true) throws -> String {
         try queue.sync {
+            if bounded, sessions.values.filter(\.bounded).count >= limits.openWrites {
+                throw PdfChefDocumentStoreError.limitExceeded
+            }
             let sessionID = UUID().uuidString
             let url = writesURL.appendingPathComponent(sessionID).appendingPathExtension("part")
             guard fileManager.createFile(atPath: url.path, contents: nil) else {
@@ -160,6 +180,7 @@ final class PdfChefDocumentStore {
                 name: clean(name),
                 mimeType: clean(mimeType),
                 transient: transient,
+                bounded: bounded,
                 sizeBytes: 0,
                 hasher: SHA256()
             )
@@ -174,6 +195,14 @@ final class PdfChefDocumentStore {
             }
             guard var session = sessions[sessionID] else {
                 throw PdfChefDocumentStoreError.invalidSession
+            }
+            if session.bounded {
+                let size = Int64(data.count)
+                let open = sessions.values.filter(\.bounded).reduce(Int64(0)) { $0 + $1.sizeBytes }
+                guard session.sizeBytes <= limits.fileBytes - size,
+                      open <= limits.openBytes - size else {
+                    throw PdfChefDocumentStoreError.limitExceeded
+                }
             }
             try session.handle.write(contentsOf: data)
             session.hasher.update(data: data)
@@ -216,10 +245,18 @@ final class PdfChefDocumentStore {
                         document: document,
                         sessionID: sessionID
                     ))
-                    try fileManager.moveItem(at: session.url, to: stagedURL)
-                    try protect(stagedURL)
-                    try commitIncomingUnlocked(document)
-                    try removeIfPresent(mutationURL)
+                    do {
+                        try fileManager.moveItem(at: session.url, to: stagedURL)
+                        try protect(stagedURL)
+                        try commitIncomingUnlocked(document)
+                        try removeIfPresent(mutationURL)
+                    } catch {
+                        // The caller is told the import failed, so the next launch must not
+                        // commit it from the journal. Bytes go first: a journal left without
+                        // them is rolled back on the next launch.
+                        rollBackIncomingUnlocked(document)
+                        throw error
+                    }
                 } else {
                     try fileManager.moveItem(at: session.url, to: finalURL)
                     try protect(finalURL)
@@ -250,7 +287,7 @@ final class PdfChefDocumentStore {
     }
 
     func copyIn(url: URL, name: String?, mimeType: String?, enqueuePending: Bool = false) throws -> PdfChefStoredDocument {
-        let sessionID = try beginWrite(name: name, mimeType: mimeType)
+        let sessionID = try beginWrite(name: name, mimeType: mimeType, bounded: false)
         do {
             let input = try FileHandle(forReadingFrom: url)
             defer { try? input.close() }
@@ -657,6 +694,16 @@ final class PdfChefDocumentStore {
         var pending = try readPendingUnlocked().filter { $0.document.ref != document.ref }
         pending.append(PdfChefPendingImport(document: document))
         try writePendingUnlocked(pending)
+    }
+
+    private func rollBackIncomingUnlocked(_ document: PdfChefStoredDocument) {
+        try? removeIfPresent(stagedIncomingURL(for: document.ref))
+        try? removeIfPresent(contentURL(for: document.ref))
+        try? removeIfPresent(metadataFileURL(for: document.ref))
+        if let pending = try? readPendingUnlocked(), pending.contains(where: { $0.document.ref == document.ref }) {
+            try? writePendingUnlocked(pending.filter { $0.document.ref != document.ref })
+        }
+        try? removeIfPresent(mutationURL)
     }
 
     private func recoverIncomingUnlocked(_ document: PdfChefStoredDocument, sessionID: String?) throws {

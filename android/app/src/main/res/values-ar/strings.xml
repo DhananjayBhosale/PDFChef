@@ -4,4 +4,5 @@
     <string name="update_ready_message">أعد تشغيل PDF Chef لإكمال التحديث.</string>
     <string name="update_later">لاحقاً</string>
     <string name="update_restart">إعادة التشغيل</string>
+    <string name="incoming_pdf_default_name">المستند.pdf</string>
 </resources>

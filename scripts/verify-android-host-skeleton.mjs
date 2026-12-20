@@ -107,6 +107,7 @@ const registrationEntries = [
   'registerPlugin(AndroidDocumentScannerPlugin.class)',
   'registerPlugin(AndroidSupportPlugin.class)',
   'registerPlugin(AndroidLanguagePlugin.class)',
+  'registerPlugin(AndroidImageDecoderPlugin.class)',
   'super.onCreate(savedInstanceState)',
 ];
 const pluginCount = registrationEntries.length - 1;

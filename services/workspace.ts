@@ -1,4 +1,5 @@
 import { LocalizedError } from './i18n/errors.ts';
+import { readStored, writeStored } from './safeStorage.ts';
 import { t } from './i18n/core.ts';
 import type { DurableDocumentRef, RecentRecord, StoredDocument } from './domain/workspaceModels.ts';
 import { calculateSpaceSaved, normalizeByteCount, toDurableDocumentRef } from './domain/workspacePolicy.ts';
@@ -85,9 +86,9 @@ export const isWorkspaceInterfaceFont = (value: unknown): value is WorkspaceInte
  */
 export const getExplicitWorkspaceInterfaceFont = (): WorkspaceInterfaceFont | null => {
   if (typeof window === 'undefined') return null;
-  if (window.localStorage.getItem(WORKSPACE_INTERFACE_FONT_AUTHORITY_KEY) !== 'shared') return null;
+  if (readStored(WORKSPACE_INTERFACE_FONT_AUTHORITY_KEY) !== 'shared') return null;
   const saved = safeParse<Record<string, unknown>>(
-    window.localStorage.getItem(WORKSPACE_SETTINGS_KEY),
+    readStored(WORKSPACE_SETTINGS_KEY),
     {},
   );
   return isWorkspaceInterfaceFont(saved.interfaceFont) ? saved.interfaceFont : null;
@@ -95,24 +96,24 @@ export const getExplicitWorkspaceInterfaceFont = (): WorkspaceInterfaceFont | nu
 
 export const hasCheckedAndroidLegacyInterfaceFont = (): boolean =>
   typeof window !== 'undefined'
-  && window.localStorage.getItem(ANDROID_LEGACY_INTERFACE_FONT_CHECK_KEY) === 'checked';
+  && readStored(ANDROID_LEGACY_INTERFACE_FONT_CHECK_KEY) === 'checked';
 
 export const markAndroidLegacyInterfaceFontChecked = (): void => {
-  window.localStorage.setItem(ANDROID_LEGACY_INTERFACE_FONT_CHECK_KEY, 'checked');
+  writeStored(ANDROID_LEGACY_INTERFACE_FONT_CHECK_KEY, 'checked');
 };
 
 export const getWorkspaceSettings = (): WorkspaceSettings => {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
-  const saved = safeParse<Partial<WorkspaceSettings>>(window.localStorage.getItem(WORKSPACE_SETTINGS_KEY), {});
+  const saved = safeParse<Partial<WorkspaceSettings>>(readStored(WORKSPACE_SETTINGS_KEY), {});
   return { ...DEFAULT_SETTINGS, ...saved };
 };
 
 export const updateWorkspaceSettings = (patch: Partial<WorkspaceSettings>): WorkspaceSettings => {
   const next = { ...getWorkspaceSettings(), ...patch };
-  window.localStorage.setItem(WORKSPACE_SETTINGS_KEY, JSON.stringify(next));
+  writeStored(WORKSPACE_SETTINGS_KEY, JSON.stringify(next));
   if (Object.prototype.hasOwnProperty.call(patch, 'interfaceFont')
       && isWorkspaceInterfaceFont(patch.interfaceFont)) {
-    window.localStorage.setItem(WORKSPACE_INTERFACE_FONT_AUTHORITY_KEY, 'shared');
+    writeStored(WORKSPACE_INTERFACE_FONT_AUTHORITY_KEY, 'shared');
   }
   window.dispatchEvent(new CustomEvent('pdfchef:settings-changed', { detail: next }));
   return next;
@@ -130,23 +131,23 @@ export const shouldWarnForFiles = (files: File[]): boolean =>
 
 export const rememberToolUse = (path: string) => {
   if (typeof window === 'undefined' || !path.startsWith('/') || path === '/') return;
-  const current = safeParse<RecentToolRecord[]>(window.localStorage.getItem(RECENT_TOOLS_KEY), []);
+  const current = safeParse<RecentToolRecord[]>(readStored(RECENT_TOOLS_KEY), []);
   const previous = current.find((item) => item.path === path);
   const next = [
     { path, lastUsedAt: Date.now(), uses: (previous?.uses || 0) + 1 },
     ...current.filter((item) => item.path !== path),
   ].slice(0, 12);
-  window.localStorage.setItem(RECENT_TOOLS_KEY, JSON.stringify(next));
+  writeStored(RECENT_TOOLS_KEY, JSON.stringify(next));
 };
 
 export const getRecentTools = (): RecentToolRecord[] => {
   if (typeof window === 'undefined') return [];
-  return safeParse<RecentToolRecord[]>(window.localStorage.getItem(RECENT_TOOLS_KEY), []);
+  return safeParse<RecentToolRecord[]>(readStored(RECENT_TOOLS_KEY), []);
 };
 
 export const getSavingsTally = (): SavingsTally => {
   if (typeof window === 'undefined') return { bytesSaved: 0, filesReduced: 0 };
-  const saved = safeParse<Partial<SavingsTally>>(window.localStorage.getItem(SAVINGS_TALLY_KEY), {});
+  const saved = safeParse<Partial<SavingsTally>>(readStored(SAVINGS_TALLY_KEY), {});
   return {
     bytesSaved: Math.max(0, Number(saved.bytesSaved) || 0),
     filesReduced: Math.max(0, Math.floor(Number(saved.filesReduced) || 0)),
@@ -158,7 +159,7 @@ export const recordSavings = (originalSize: number, resultSize: number): Savings
   const saved = originalSize - resultSize;
   if (!Number.isFinite(saved) || saved <= 0) return current;
   const next = { bytesSaved: current.bytesSaved + saved, filesReduced: current.filesReduced + 1 };
-  window.localStorage.setItem(SAVINGS_TALLY_KEY, JSON.stringify(next));
+  writeStored(SAVINGS_TALLY_KEY, JSON.stringify(next));
   window.dispatchEvent(new CustomEvent('pdfchef:savings-changed', { detail: next }));
   return next;
 };
@@ -329,15 +330,28 @@ export const recordOutput = async (
   const db = await openWorkspaceDb();
   try {
     const transaction = db.transaction(OUTPUT_STORE, 'readwrite');
-    transaction.objectStore(OUTPUT_STORE).put(record);
+    const store = transaction.objectStore(OUTPUT_STORE);
+    store.put(record);
+    // Past the limit, the oldest go, found by date with a key cursor: reading every stored result's
+    // bytes after each save only to count them was slow with large files (review F-26).
+    const count = store.count();
+    count.onsuccess = () => {
+      let extra = count.result - MAX_HISTORY_ITEMS;
+      if (extra <= 0) return;
+      const oldest = store.index('createdAt').openKeyCursor();
+      oldest.onsuccess = () => {
+        const cursor = oldest.result;
+        if (!cursor || extra <= 0) return;
+        store.delete(cursor.primaryKey);
+        extra -= 1;
+        cursor.continue();
+      };
+    };
     await transactionComplete(transaction);
     tellOtherTabs();
   } finally {
     db.close();
   }
-
-  const records = await listOutputs();
-  await Promise.all(records.slice(MAX_HISTORY_ITEMS).map((item) => deleteOutput(item.id)));
   return record;
 };
 

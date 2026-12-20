@@ -102,7 +102,7 @@ test('a grey border, as a soft drawing makes it, is still found', () => {
   assert.equal(findFormFieldShapes(pixels, WIDTH, HEIGHT).length, 1);
 });
 
-test('a shape just under or right of a label takes its name, and the label adds no box of its own', () => {
+test('a shape just under or right of a label takes its name, and no label adds a box of its own', () => {
   const signature = { name: 'signature', label: { x: 0.08, y: 0.26, width: 0.08, height: 0.014 }, box: { x: 0.18, y: 0.257, width: 0.42, height: 0.032 } };
   const nameLabel = { name: 'name', label: { x: 0.08, y: 0.19, width: 0.05, height: 0.014 }, box: { x: 0.15, y: 0.187, width: 0.42, height: 0.032 } };
   const city = { name: 'city', label: { x: 0.08, y: 0.6, width: 0.04, height: 0.014 }, box: { x: 0.14, y: 0.597, width: 0.42, height: 0.032 } };
@@ -116,7 +116,7 @@ test('a shape just under or right of a label takes its name, and the label adds 
     ['name', 0.167],
     ['signature', 0.293],
     ['checkbox', 0.369],
-    ['city', 0.597],
+    // "City:" has no shape near it: no guessed box beside it (Dec 2026 detection research).
   ]);
 });
 
@@ -180,4 +180,35 @@ test('two boxes that share a border are still found', () => {
   outline(pixels, 100, 300, 149, 349);
   outline(pixels, 149, 300, 198, 349);
   assert.ok(findFormFieldShapes(pixels, WIDTH, HEIGHT).length >= 1);
+});
+
+// Review C-13: every radio button went into one group, "choice", so a form could hold one radio question.
+test('Make fillable writes one radio group per group name', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const { createFillablePdf } = await import('../../services/fillableForms.ts');
+  const scope = globalThis as { FileReader?: unknown };
+  const previous = scope.FileReader;
+  scope.FileReader = class {
+    result: ArrayBuffer | null = null;
+    onload: (() => void) | null = null;
+    onerror: ((error: unknown) => void) | null = null;
+    readAsArrayBuffer(blob: Blob) { blob.arrayBuffer().then((buffer) => { this.result = buffer; this.onload?.(); }, (error) => this.onerror?.(error)); }
+  };
+  try {
+    const source = await PDFDocument.create();
+    source.addPage([600, 800]);
+    const file = new File([await source.save()], 'form.pdf', { type: 'application/pdf' });
+    const radio = (name: string, radioGroup: string, y: number) => ({ id: name, name, kind: 'radio' as const, pageIndex: 0, x: 0.1, y, width: 0.04, height: 0.03, required: false, radioGroup });
+    const bytes = await createFillablePdf(file, [radio('yes', 'smoker', 0.1), radio('no', 'smoker', 0.2), radio('male', 'sex', 0.4), radio('female', 'sex', 0.5)]);
+    const saved = await PDFDocument.load(bytes);
+    const groups = saved.getForm().getFields().filter((field) => field.constructor.name === 'PDFRadioGroup')
+      .map((field) => [field.getName(), (field as unknown as { getOptions(): string[] }).getOptions()]);
+    assert.deepEqual(groups.map(([name]) => name).sort(), ['sex', 'smoker']);
+    assert.deepEqual(Object.fromEntries(groups), { smoker: ['yes', 'no'], sex: ['male', 'female'] });
+  } finally {
+    scope.FileReader = previous;
+  }
+  const screen = (await import('node:fs')).readFileSync(new URL('../../components/Tools/MakeFillable.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /radioGroup: kind === 'radio' \? radioGroup\.trim\(\) \|\| DEFAULT_RADIO_GROUP : undefined/);
+  assert.match(screen, /if \(count < 2\) messages\.push\(t\('make-fillable\.radioGroupNeedsTwo'/);
 });

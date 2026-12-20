@@ -97,7 +97,7 @@ test('temporary legal language preserves System preference and restores its effe
 test('all direct-edit planning diagnostics have localized display reasons without changing processing text', () => {
   const source = readFileSync(new URL('../../services/pdfNativeTextPlanning.ts', import.meta.url), 'utf8');
   const reasons = [...source.matchAll(/reason: '([^']+)'/g)].map(match => match[1]);
-  assert.equal(reasons.length, 7);
+  assert.equal(reasons.length, 8);
   for (const reason of reasons) {
     const error = nativeTextPlanningError(reason);
     assert.ok(error.translatedValues.v0, reason);
@@ -106,11 +106,19 @@ test('all direct-edit planning diagnostics have localized display reasons withou
   }
 });
 
+// Owner, 17 Dec 2026 (review C-1): the Pro sheet keeps its explanation minimal; Help and the
+// first-run sheet keep the full allowance wording above.
+test('the Pro sheet states the allowance in one short line', () => {
+  const text = t('pro-paywall.shortIntro');
+  assert.match(text, /\b5\b/);
+  assert.match(text, /7 days/);
+  assert.ok(text.length <= 80, text);
+});
+
 test('allowance explanations retain successful jobs and save/share/export access', () => {
   for (const key of [
     'help-page.processing.is.unlimited.on.ios.the.first.90908e',
     'onboarding.on.ios.each.7.day.allowance.starts.c4855a',
-    'pro-paywall.processing.stays.unlimited.each.7.day.allowance.cbf20f',
   ] as const) {
     const text = t(key);
     assert.match(text, /five successful jobs/);

@@ -1,3 +1,7 @@
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -6,3 +10,9 @@
 
 /site.webmanifest
   Cache-Control: no-cache
+
+# Make Fillable's field detector (scripts/build-two-version-site.sh copies it in from output/models/).
+# The Android and iOS apps fetch it from this site, so any origin may read it. The names carry a hash.
+/models/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable

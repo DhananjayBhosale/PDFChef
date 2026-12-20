@@ -31,9 +31,16 @@ test('a single item known to fail needs no trial', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('a failure that only a combination causes reports the whole set', async () => {
+test('a failure no group reproduces still reports the whole set', async () => {
   const holds = async () => true;
   assert.deepEqual(await findRefusingItems([1, 2, 3], holds), [1, 2, 3]);
+});
+
+// Found in a contract: two paragraphs saved alone but not together, and every paragraph was refused.
+test('a clash between two items refuses only one of them', async () => {
+  const items = Array.from({ length: 8 }, (_, index) => index);
+  const holds = async (group: number[]) => !(group.includes(2) && group.includes(5));
+  assert.deepEqual(await findRefusingItems(items, holds), [5]);
 });
 
 test('groups left untried when the trials run out are reported whole', async () => {

@@ -200,6 +200,25 @@ public final class OwnedPendingImportStoreTest {
         assertEquals(ordered, restarted.takeCompleteBatch(100).refs());
     }
 
+    // An unknown leftover used to fail every later import (C-51).
+    @Test public void unknownBatchLeftoversAreMovedAsideInsteadOfBlockingImports()
+            throws Exception {
+        Path files = Files.createTempDirectory("pending-import-unknown-leftover");
+        OwnedPendingImportStore firstProcess = store(files);
+        firstProcess.stage(REF, item(PDF.length), new ByteArrayInputStream(PDF), () -> false);
+        Path stray = Files.write(root(files).resolve("batches").resolve("left-by-an-old-build.txt"),
+                new byte[] {1, 2, 3});
+        Path badName = Files.write(root(files).resolve("acknowledged").resolve("x.ack"), new byte[] {1});
+
+        PendingImportBatch batch = store(files).beginBatch(List.of(REF));
+        assertTrue(Files.isRegularFile(batchFile(files, batch.batchRef(), ".batch")));
+        assertFalse(Files.exists(stray));
+        assertFalse(Files.exists(badName));
+        try (var kept = Files.list(root(files).resolve(StorageQuarantine.DIRECTORY))) {
+            assertEquals(2, kept.count());
+        }
+    }
+
     @Test public void restartCleansOnlyCanonicalBatchTempBeforeFirstManifestPublish()
             throws Exception {
         Path files = Files.createTempDirectory("pending-import-batch-temp-publish");

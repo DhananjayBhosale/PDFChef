@@ -86,3 +86,19 @@ test('anything that is not a placeable JPEG is left to the general writer', asyn
   assert.equal(await createJpegPhotoPdf([photo('wide.jpg'), new File([fixture('wide.jpg')], 'x.png', { type: 'image/png' })]), null);
   assert.equal(await createJpegPhotoPdf([new File(['not a jpeg'], 'broken.jpg', { type: 'image/jpeg' })]), null);
 });
+
+// Review F-14: the precision byte was read and never checked, so a 12-bit JPEG was written as 8-bit.
+test('a 12-bit JPEG goes to the general writer instead of being labelled 8-bit', async () => {
+  const name = 'wide.jpg';
+  const bytes = fixture(name);
+  // The first start-of-frame marker (FFC0, FFC1 or FFC2): its precision byte follows the length.
+  let at = 2;
+  while (at < bytes.length && !(bytes[at] === 0xff && bytes[at + 1] >= 0xc0 && bytes[at + 1] <= 0xc2)) at += 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+  assert.ok(at < bytes.length, 'the fixture has a frame header');
+  assert.equal(bytes[at + 4], 8);
+  const twelveBit = bytes.slice();
+  twelveBit[at + 1] = 0xc1;
+  twelveBit[at + 4] = 12;
+  assert.equal(await createJpegPhotoPdf([new File([twelveBit], name, { type: 'image/jpeg' })]), null);
+  assert.ok(await createJpegPhotoPdf([photo(name)]));
+});

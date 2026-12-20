@@ -100,3 +100,31 @@ test('Devanagari glyph advances and mark offsets rotate with the page', async ()
     });
   }
 });
+
+// Review F-9: every glyph occurrence took a new character ID, so about 1,100 pages of a Devanagari
+// watermark used up all 65,535, and each line added another graphics state.
+test('a repeated Devanagari watermark reuses its character IDs and its graphics state', async () => {
+  await loadDevanagariFonts(async (id) => new Uint8Array(readFileSync(
+    new URL(`../../assets/fonts/pdf-edit/${fontNames[id]}`, import.meta.url),
+  )));
+  const document = await PDFDocument.create();
+  const writer = new DevanagariPdfWriter(document);
+  const text = 'गोपनीय दस्तावेज़';
+  const width = measureDevanagariText(text, 'MuktaBold', 40);
+  const pages = Array.from({ length: 1500 }, () => document.addPage([300, 300]));
+  for (const page of pages) {
+    await writer.drawLine(page, [{ text, fontId: 'MuktaBold', x: 20, y: 150, width }], 40, rgb(0, 0, 0), 45, 0.3);
+  }
+  writer.finish();
+  const states = document.context.enumerateIndirectObjects()
+    .filter(([, value]) => value instanceof PDFDict && value.get(PDFName.of('Type'))?.toString() === '/ExtGState');
+  assert.equal(states.length, 1);
+  const reopened = await pdfjs.getDocument({ data: new Uint8Array(await document.save()), useSystemFonts: false }).promise;
+  const sheet = await reopened.getPage(1500);
+  const list = await sheet.getOperatorList();
+  const alphas = list.fnArray.flatMap((op, i) => op === pdfjs.OPS.setGState
+    ? list.argsArray[i][0].filter(([key]: [string]) => key === 'ca').map(([, alpha]: [string, number]) => alpha) : []);
+  assert.deepEqual(alphas, [0.3]);
+  const last = await sheet.getTextContent();
+  assert.deepEqual(last.items.map((item: any) => item.str).filter(Boolean), [text]);
+});

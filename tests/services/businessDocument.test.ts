@@ -385,3 +385,19 @@ test('a new document starts with a date its fonts can draw, in every language', 
     await renderBusinessDocument(document({ issuedOn: date }));
   }
 });
+
+// Review F-15: "19,50" in German, or Indian grouping, counted as zero with no message.
+test('amounts follow the app language: decimal comma, dot grouping and Indian grouping', async () => {
+  const { decimalMarkOf } = await import('../../services/documents/businessDocument.ts');
+  assert.equal(decimalMarkOf('de-DE'), ',');
+  assert.equal(decimalMarkOf('en-US'), '.');
+  assert.equal(decimalMarkOf('hi-IN'), '.');
+  for (const [raw, value] of [['19,50', 19.5], ['1.234,50', 1234.5], ['1 234,5', 1234.5], ['1.234', 1234], ['19.50', 19.5], ['12,', 12], [',5', 0.5], ['-3,25', -3.25]] as const) {
+    assert.equal(parseDocumentNumber(raw, ','), value, raw);
+  }
+  for (const [raw, value] of [['1,23,456.50', 123456.5], ['12,34,567', 1234567], ['1,234.50', 1234.5]] as const) {
+    assert.equal(parseDocumentNumber(raw, '.'), value, raw);
+  }
+  for (const raw of ['19,5,0', '1.2.3', '$12', '12abc']) assert.ok(Number.isNaN(parseDocumentNumber(raw, ',')), raw);
+  assert.ok(Number.isNaN(parseDocumentNumber('19,50', '.')), 'a comma decimal is not guessed in a "." language');
+});

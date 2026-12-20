@@ -166,7 +166,7 @@ test('a rewrite that the document cannot express falls back to a clean redraw fi
   assert.match(editor, /unencodableCharacters\(segment\.text, FALLBACK_RESOLVED_FONT\)/);
   assert.match(editor, /unencodableCharacters\(introduced, font \?\? FALLBACK_RESOLVED_FONT, descriptor\)/);
   // The redraw is aimed at the paragraphs that actually refused, not at every edited one.
-  assert.match(editor, /buildParagraphSaveEdits\(\{ forceReflow: stubborn, plans: \[\.\.\.redrawable\] \}\)/);
+  assert.match(editor, /buildParagraphSaveEdits\(\{ forceReflow: stubborn, plans: \[\.\.\.redrawable\], links \}\)/);
   // Found on a phone: after a replace-all, the redraw could not remove the old words and drew the
   // new ones over them, so a search still found every old word. Those paragraphs now stay unsaved.
   assert.doesNotMatch(editor, /deleteOriginalRuns/);
@@ -387,7 +387,7 @@ test('an edit the document cannot draw is refused while it is being typed', () =
   assert.match(editor, /describeCharacters\(/);
   // Typography with a plain equivalent is written as that, rather than refused.
   assert.match(read('services/pdfFontResolution.ts'), /export const substituteForStandardFont/);
-  assert.match(read('services/pdfDocument.ts'), /layoutParagraphLines\(edit\.lines/);
+  assert.match(read('services/pdfDocument.ts'), /const lines = .*withStrokeWidths\(edit\.lines, fills\) : edit\.lines;\s*const positioned = layoutParagraphLines\(lines,/);
   assert.match(read('services/pdfParagraphLayout.ts'), /normalizeText\(piece\.text, piece\.face\)/);
   assert.match(read('services/pdfParagraphLayout.ts'), /piece\.face\.embeddedFontId \? normalizeParagraphLineBreaks\(piece\.text\)/);
   assert.match(read('services/pdfParagraphLayout.ts'), /: exportText\(piece\.text\)/);
@@ -529,7 +529,7 @@ test('save marks only its captured edits clean and prevents concurrent exports',
 
 test('clearance failure cannot claim the original wording was removed', () => {
   const service = read('services/pdfDocument.ts');
-  assert.match(service, /if \(cleared\.uncleared > 0\) \{[\s\S]*?throw new LocalizedError\("pdf-document\.direct\.text\.edit\.failed\.some\.original\.text\.0b7352"\)/);
+  assert.match(service, /if \(result\.uncleared > 0\)\s+throw new LocalizedError\('pdf-document\.direct\.text\.edit\.failed\.some\.original\.text\.0b7352'\)/);
   assert.match(english["pdf-document.direct.text.edit.failed.some.original.text.0b7352"], /^Direct text edit failed:/);
 });
 
@@ -570,8 +570,9 @@ test('typing on a phone leaves the screen to the page', () => {
   assert.match(editor, /\$\{activeBlock \? ' chef-paragraph-bar' : ''\}/);
   assert.doesNotMatch(blockLayer, /pdf-block-overflow|createPortal/);
   // Formatting buttons keep the caret, so the keyboard does not drop on every tap: typeface,
-  // colour swatches, B, I, −, + and details.
-  assert.equal((paragraphInspector.match(/onPointerDown=\{keepCaret\}/g) ?? []).length, 7);
+  // colour swatches, B, I, −, +, details and the two paragraph boundary controls.
+  assert.equal((paragraphInspector.match(/onPointerDown=\{keepCaret\}/g) ?? []).length, 9);
+  assert.match(paragraphInspector, /chef-hide-while-typing[^>]*>\s*\{typefaceGroup\}[^<]*<span[^>]*\/>\s*\{grouping\}/);
   // Found on a phone: with the keyboard closed, a swatch tap opened it again and hid the swatches.
   assert.match(paragraphInspector, /event\.pointerType === 'mouse' \|\| document\.documentElement\.hasAttribute\('data-chef-keyboard'\)/);
   // Found on a phone: after a save the exported-file strip covered Find's own row.

@@ -1263,8 +1263,9 @@ select.chef-field {
 }
 
 /* Android draws the page under a see-through status bar, so a scrolled list ran through the clock
-   and the icons. On the tab roots a strip of the page colour sits under the bar (ui14 PDF-F-350). */
-html[data-chef-android] .chef-viewport-floor[data-chef-route="root"]::before {
+   and the icons. On the tab roots a strip of the page colour sits under the bar (ui14 PDF-F-350).
+   The iOS app draws under its status bar the same way (review N-16). */
+html:is([data-chef-android], [data-chef-ios]) .chef-viewport-floor[data-chef-route="root"]::before {
   content: "";
   position: fixed;
   top: 0;

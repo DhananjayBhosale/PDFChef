@@ -4,4 +4,5 @@
     <string name="update_ready_message">Reinicia PDF Chef para terminar la actualización.</string>
     <string name="update_later">Más tarde</string>
     <string name="update_restart">Reiniciar</string>
+    <string name="incoming_pdf_default_name">Documento.pdf</string>
 </resources>

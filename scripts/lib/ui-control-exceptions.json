@@ -264,6 +264,27 @@
       "from": "Download",
       "to": "Download as one ZIP",
       "reason": "Owner approved (26 Nov 2026): a ZIP result's Download in the result sheet says it gives one ZIP. The same button; PDF results keep \"Download\"."
+    },
+    {
+      "type": "absent",
+      "screens": [
+        "page-numbers"
+      ],
+      "role": "button",
+      "names": [
+        "Resize page number"
+      ],
+      "reason": "Owner-approved review fix N-25 (17 Dec 2026): the preview's resize handle works by touch and mouse only, so it is out of the keyboard order and hidden from screen readers; the Position chip and the font size slot give the same control."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "pdf-to-jpg"
+      ],
+      "role": "link",
+      "from": "Back to tools",
+      "to": "PDF to Image, Back to tools",
+      "reason": "Owner-approved review fix F-21 (17 Dec 2026): the phone header link's name starts with the visible tool name (WCAG 2.5.3); the same link, same target."
     }
   ]
 }

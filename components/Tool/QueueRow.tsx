@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, FileText, GripVertical, X } from 'lucide-react';
 import { formatNumber, t } from '../../services/i18n/core.ts';
 import { useToolAnnounce } from './parts';
 import { useLongName } from '../../hooks/useLongName';
-import { loadPDFDocument, releasePDFDocument, renderPageAsImage } from '../../services/pdfLazy';
+import { loadDisposablePDFDocument, renderPageAsImage } from '../../services/pdfLazy';
 import { PeekButton, usePagePreview } from './PagePeek';
 
 // One file at a time, so a long queue does not open every document at once.
@@ -26,8 +26,11 @@ const FileThumb: React.FC<{ file: File; large?: boolean; onPages?: (count: numbe
     setUrl(null);
     inTurn(async () => {
       if (!active) return;
+      // Its own copy, closed when drawn: releasing the shared document here destroyed the one a
+      // Batch job was using if Run was pressed while a thumbnail was still drawing (review C-9).
+      let pdf: Awaited<ReturnType<typeof loadDisposablePDFDocument>> | null = null;
       try {
-        const pdf = await loadPDFDocument(file);
+        pdf = await loadDisposablePDFDocument(file);
         if (active) pagesRef.current?.(pdf.numPages);
         const scale = (large ? 0.3 : 0.16) * Math.min(3, Math.max(1, window.devicePixelRatio || 1));
         const { objectUrl } = await renderPageAsImage(pdf, 0, { scale, format: 'image/jpeg', quality: 0.8 });
@@ -37,7 +40,7 @@ const FileThumb: React.FC<{ file: File; large?: boolean; onPages?: (count: numbe
       } catch {
         // Locked or damaged: the glyph stays, and the tool's own messages cover real failures.
       } finally {
-        void releasePDFDocument(file).catch(() => undefined);
+        void pdf?.destroy?.()?.catch?.(() => undefined);
       }
     });
     return () => {

@@ -5,6 +5,7 @@ import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { loadPDFDocument } from './pdfBrowser';
 
 import { DOCX_MIME_TYPE } from './docxConstants';
+import { escapeXml } from './xmlText.ts';
 import { noWordsReason, type WordlessPage } from './docxNoWords';
 import { pageTextFromItems } from './pdfPageText.ts';
 
@@ -22,21 +23,6 @@ const PACKAGE_RELATIONSHIPS_XML = `<?xml version="1.0" encoding="UTF-8" standalo
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>`;
-
-const escapeXml = (value: string): string => {
-  let escaped = '';
-
-  for (const char of value) {
-    if (char === '&') escaped += '&amp;';
-    else if (char === '<') escaped += '&lt;';
-    else if (char === '>') escaped += '&gt;';
-    else if (char === '"') escaped += '&quot;';
-    else if (char === "'") escaped += '&apos;';
-    else if (char === '\t' || char === '\n' || char === '\r' || (char.codePointAt(0) ?? 0) >= 0x20) escaped += char;
-  }
-
-  return escaped;
-};
 
 const paragraphXml = (line: string): string => {
   if (line.trim().length === 0) return '<w:p/>';

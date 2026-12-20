@@ -1,11 +1,14 @@
 import { localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useCallback, useMemo, useState } from 'react';
-import { Check, ExternalLink, RotateCcw } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, RotateCcw } from 'lucide-react';
 import { useMonetization } from '../../hooks/useMonetization';
 import { Button, Sheet, StatusLine } from './Primitives';
+import { PrivacyPolicy } from '../Pages/PrivacyPolicy';
+import { TermsConditions } from '../Pages/TermsConditions';
+
+type PaywallView = 'offer' | 'terms' | 'privacy';
 
 /**
  * The only purchase surface in the web UI. It is mounted globally, but the
@@ -26,6 +29,19 @@ export const ProPaywall: React.FC = () => {
   const [busyProduct, setBusyProduct] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState<{ tone: 'info' | 'success' | 'caution' | 'danger'; text: string } | null>(null);
+  // Terms and Privacy open inside the sheet: a route change would replace the screen behind it,
+  // and the save waiting for Pro would be lost when the sheet then closes (review C-1).
+  const [view, setView] = useState<PaywallView>('offer');
+  const top = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!paywallOpen) setView('offer');
+  }, [paywallOpen]);
+
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' });
+    top.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [view]);
 
   const productByKind = useMemo(
     () => ({
@@ -72,20 +88,31 @@ export const ProPaywall: React.FC = () => {
 
   if (!available || !paywallOpen) return null;
 
+  if (view !== 'offer') {
+    return (
+      <Sheet
+        open={paywallOpen}
+        onClose={dismissPaywall}
+        title={view === 'terms' ? t("terms-conditions.terms.and.conditions.34e6fa") : t("privacy-policy.privacy.policy.506ff3")}
+      >
+        <div ref={top} className="space-y-3">
+          <Button tone="quiet" icon={<ChevronLeft aria-hidden size={17} className="rtl:rotate-180" />} onClick={() => setView('offer')}>{t("nav.back")}</Button>
+          {view === 'terms'
+            ? <TermsConditions onOpenOther={() => setView('privacy')} />
+            : <PrivacyPolicy onOpenOther={() => setView('terms')} />}
+        </div>
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet
       open={paywallOpen}
       onClose={dismissPaywall}
       title={t("pro-paywall.unlock.pdf.chef.pro.cf6c72")}
-      description={t("pro-paywall.processing.stays.unlimited.each.7.day.allowance.cbf20f")}
+      description={t("pro-paywall.shortIntro")}
     >
-      <div className="space-y-3">
-        <ul className="space-y-2 text-sm text-[var(--text-primary)]">
-          <li className="flex items-start gap-2"><Check aria-hidden size={17} className="mt-0.5 shrink-0 text-[var(--status-success-text)]" />{t("pro-paywall.save.share.and.use.every.result.77994c")}</li>
-          <li className="flex items-start gap-2"><Check aria-hidden size={17} className="mt-0.5 shrink-0 text-[var(--status-success-text)]" />{t("pro-paywall.keep.using.local.offline.document.processing.71ff1c")}</li>
-          <li className="flex items-start gap-2"><Check aria-hidden size={17} className="mt-0.5 shrink-0 text-[var(--status-success-text)]" />{t("pro-paywall.no.document.uploads.or.account.required.00da26")}</li>
-        </ul>
-
+      <div ref={top} className="space-y-3">
         {providerError && <StatusLine tone="danger">{localizeError(providerError)}</StatusLine>}
         {message && <StatusLine tone={message.tone}>{message.text}</StatusLine>}
 
@@ -117,11 +144,11 @@ export const ProPaywall: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
           <Button tone="quiet" busy={restoring} icon={<RotateCcw aria-hidden size={15} />} onClick={() => void doRestore()}>{t("pro-paywall.restore.purchases.c63999")}</Button>
           <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <Link className="inline-flex items-center gap-1 underline underline-offset-2" to="/terms">{t("pro-paywall.terms.aaaec5")}<ExternalLink aria-hidden size={12} /></Link>
-            <Link className="inline-flex items-center gap-1 underline underline-offset-2" to="/privacy">{t("pro-paywall.privacy.1a2fd3")}<ExternalLink aria-hidden size={12} /></Link>
+            <button type="button" className="chef-target underline underline-offset-2" onClick={() => setView('terms')}>{t("pro-paywall.terms.aaaec5")}</button>
+            <button type="button" className="chef-target underline underline-offset-2" onClick={() => setView('privacy')}>{t("pro-paywall.privacy.1a2fd3")}</button>
           </div>
         </div>
-        <p className="type-footnote text-[var(--text-tertiary)]">{t("pro-paywall.pro.monthly.is.a.one.month.subscription.9a52d5")}</p>
+        <p className="type-footnote text-[var(--text-tertiary)]">{t("pro-paywall.shortBilling")}</p>
       </div>
     </Sheet>
   );

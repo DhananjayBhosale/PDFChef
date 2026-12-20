@@ -49,6 +49,8 @@ import {
 } from './androidStorageStats.ts';
 import { syncAndroidLanguage } from './androidLanguage.ts';
 import { setDeviceMemorySource } from '../../imageNormalization.ts';
+import { setNativeImageDecoder } from '../../imageIntake.ts';
+import { createAndroidImageDecoder, isAndroidImageDecoderAvailable } from './androidImageDecoder.ts';
 import { assertOutputSize, installOutputDeliveryHandler } from '../../pdfShared.ts';
 import type {
   AndroidLegacyCollectionHistoryEntry,
@@ -354,6 +356,7 @@ export const createAndroidWorkspacePlatform = (
   const platformWithDeviceFacts = withDeviceFacts(base, deviceFacts);
   const storage = deviceFacts.storage;
   if (storage) setDeviceMemorySource(async () => (await storage.getStorageStats()).memoryBytes);
+  if (isAndroidImageDecoderAvailable()) setNativeImageDecoder(createAndroidImageDecoder());
   // The Android branch is selected by the native shell before this adapter is
   // created. Do not turn a transient Capacitor plugin-header discovery miss
   // into a whole-session empty Recent list: construct the fixed registered
@@ -740,9 +743,8 @@ export const createAndroidWorkspacePlatform = (
       transientRefs.delete(document.ref);
     }
   };
-  platform.keepFresh = async (result) => {
-    await retain(result);
-  };
+  // The kept copy goes back to the result sheet, so a later Rename renames it (review C-35).
+  platform.keepFresh = async (result) => ownedRecordOf(await retain(result));
   platform.shareFresh = async (result) => {
     const document = await retain(result, true);
     transientRefs.add(document.ref);

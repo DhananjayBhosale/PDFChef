@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+*.local.md
 
 # Generated offline/runtime assets (rebuilt by npm scripts)
 public/vendor/

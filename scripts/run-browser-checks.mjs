@@ -30,6 +30,10 @@ const ARGS = { 'test:browser:ui-controls': ['--touch'] };
 // files). trusted: false while the check has not passed on today's code; it runs and is reported,
 // but does not fail the command.
 const FILES = [
+  { file: 'scripts/verify-edit-pdf-ink-matrix.mjs', server: 'dev', trusted: true },
+  { file: 'scripts/verify-edit-pdf-streams.mjs', server: 'dev', trusted: true },
+  { file: 'scripts/verify-edit-pdf-rupee.mjs', server: 'preview', trusted: true },
+  { file: 'scripts/verify-edit-pdf-linked.mjs', server: 'preview', trusted: true },
   { file: 'tests/browser/workspaceResultLifecycle.mjs', server: 'dev', trusted: true },
   { file: 'tests/browser/pairedSlidersLargeText.mjs', server: 'preview', trusted: true },
   { file: 'tests/browser/longWordValue.mjs', server: 'preview', trusted: true },

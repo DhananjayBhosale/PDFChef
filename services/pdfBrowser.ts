@@ -523,6 +523,7 @@ export interface EmbeddedPdfImageAsset {
 }
 
 export { getPdfFormFields } from './pdfFormFields';
+import { viewportRectFromPdfRect } from './pdfFormFields';
 export type {
   PdfFormFieldDefinition, PdfFormFieldKind, PdfFormFieldOption, PdfFormFieldValue,
 } from './pdfFormFields';
@@ -653,23 +654,7 @@ export const pdfSpaceRectToViewportRect = async (
   pdfRect: [number, number, number, number],
 ) => {
   const page = await pdfDoc.getPage(pageIndex + 1);
-  const viewport = page.getViewport({ scale: 1 });
-  const corners = [
-    viewport.convertToViewportPoint(pdfRect[0], pdfRect[1]),
-    viewport.convertToViewportPoint(pdfRect[2], pdfRect[1]),
-    viewport.convertToViewportPoint(pdfRect[0], pdfRect[3]),
-    viewport.convertToViewportPoint(pdfRect[2], pdfRect[3]),
-  ];
-  const xValues = corners.map(([x]: [number, number]) => x);
-  const yValues = corners.map(([, y]: [number, number]) => y);
-  const left = Math.min(...xValues);
-  const top = Math.min(...yValues);
-  return {
-    left,
-    top,
-    width: Math.max(1, Math.max(...xValues) - left),
-    height: Math.max(1, Math.max(...yValues) - top),
-  };
+  return viewportRectFromPdfRect(page.getViewport({ scale: 1 }), pdfRect);
 };
 
 const textRenderingOperations = new Set<number>([
@@ -686,7 +671,7 @@ const textRenderingOperations = new Set<number>([
  * the graphics state on the context it drew into. Resizing the canvas in the same turn wipes that
  * state out from under it, which throws. Deferring the release lets the tidy-up run first.
  */
-const releaseCanvas = (canvas: HTMLCanvasElement) => {
+export const releaseCanvas = (canvas: HTMLCanvasElement) => {
   setTimeout(() => {
     canvas.width = 0;
     canvas.height = 0;
