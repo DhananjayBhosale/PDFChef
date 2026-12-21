@@ -162,23 +162,114 @@ const pressTab = (to: string, navigate: NavigateFunction) => (event: React.Mouse
   returnToTools(navigate);
 };
 
+/**
+ * The phone tab bar: a small Liquid Glass pill with one glass lens under the current tab (owner,
+ * 21 Dec 2026: "doesn't look modern enough… too big… liquid glass"). The lens slides between tabs,
+ * and it can be dragged: press anywhere on the bar and slide, and the tab under the finger is
+ * chosen when it lifts ("you cannot move from settings to tools just by sliding it"). A tap still
+ * goes through each tab's link, so keyboard, screen readers and Back behave as before.
+ */
 const TabBar: React.FC = () => {
   useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const haptic = useHaptics();
+  const dockRef = useRef<HTMLUListElement>(null);
+  const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const activeIndex = TABS.findIndex((tab) => tab.match(location.pathname));
+  const [rest, setRest] = useState<{ left: number; width: number } | null>(null);
+  const [dockWidth, setDockWidth] = useState(0);
+  // While a finger slides along the bar: where the lens is, and which tab is under it.
+  const [drag, setDrag] = useState<{ left: number; over: number } | null>(null);
+  const gesture = useRef<{ id: number; startX: number; moved: boolean } | null>(null);
+  const swallowClick = useRef(false);
+
+  const measure = useCallback(() => {
+    const item = activeIndex >= 0 ? itemRefs.current[activeIndex] : null;
+    setRest(item ? { left: item.offsetLeft, width: item.offsetWidth } : null);
+    setDockWidth(dockRef.current?.offsetWidth ?? 0);
+  }, [activeIndex]);
+  useLayoutEffect(measure, [measure]);
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const indexAt = (clientX: number) => {
+    let best = 0;
+    let bestDistance = Infinity;
+    itemRefs.current.forEach((item, index) => {
+      if (!item) return;
+      const box = item.getBoundingClientRect();
+      const distance = Math.abs(clientX - (box.left + box.width / 2));
+      if (distance < bestDistance) { best = index; bestDistance = distance; }
+    });
+    return best;
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLUListElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    gesture.current = { id: event.pointerId, startX: event.clientX, moved: false };
+  };
+  const onPointerMove = (event: React.PointerEvent<HTMLUListElement>) => {
+    const current = gesture.current;
+    const dock = dockRef.current;
+    if (!current || current.id !== event.pointerId || !dock) return;
+    if (!current.moved) {
+      if (Math.abs(event.clientX - current.startX) < 8) return;
+      current.moved = true;
+      dock.setPointerCapture?.(event.pointerId);
+    }
+    const box = dock.getBoundingClientRect();
+    const width = rest?.width ?? (itemRefs.current[0]?.offsetWidth ?? 0);
+    const inset = itemRefs.current[0]?.offsetLeft ?? 0;
+    const left = Math.min(Math.max(event.clientX - box.left - width / 2, inset), box.width - inset - width);
+    const over = indexAt(event.clientX);
+    if (drag && over !== drag.over) haptic('selection');
+    setDrag({ left, over });
+  };
+  const finish = (event: React.PointerEvent<HTMLUListElement>, cancelled: boolean) => {
+    const current = gesture.current;
+    if (!current || current.id !== event.pointerId) return;
+    gesture.current = null;
+    if (!current.moved) return;
+    swallowClick.current = true;
+    window.setTimeout(() => { swallowClick.current = false; }, 0);
+    const over = indexAt(event.clientX);
+    setDrag(null);
+    if (cancelled || over === activeIndex) return;
+    const target = TABS[over];
+    if (target.to === '/') returnToTools(navigate);
+    else navigate(target.to, { replace: true, state: TAB_ENTRY });
+  };
+
+  const lensIndex = drag ? drag.over : activeIndex;
+  const lens = drag && rest ? { left: drag.left, width: rest.width } : rest;
 
   return (
     <nav
       aria-label={t("app-shell.primary.efe10c")}
       className="chef-chrome chef-tab-bar chef-safe-bottom chef-safe-x fixed inset-x-0 bottom-0 z-40 md:hidden"
     >
-      {/* A glass island inset from the edges; see tabBarGlass.css. */}
-      <ul className="chef-tab-dock mx-auto flex max-w-xl">
-        {TABS.map(({ to, label, icon: Icon, match }) => {
+      {/* A Liquid Glass island inset from the edges; see tabBarGlass.css. */}
+      <ul
+        ref={dockRef}
+        className="chef-tab-dock mx-auto flex"
+        data-dragging={drag ? '' : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(event) => finish(event, false)}
+        onPointerCancel={(event) => finish(event, true)}
+        onClickCapture={(event) => { if (swallowClick.current) { event.preventDefault(); event.stopPropagation(); } }}
+      >
+        {TABS.map(({ to, label, icon: Icon, match }, index) => {
           const active = match(location.pathname);
+          const lit = !lens && index === lensIndex;
           return (
-            <li key={to} className="flex-1">
+            <li key={to} ref={(node) => { itemRefs.current[index] = node; }} className="relative z-[1] flex-1">
               <Link
                 to={to}
                 replace
@@ -186,19 +277,43 @@ const TabBar: React.FC = () => {
                 onClick={pressTab(to, navigate)}
                 aria-current={active ? 'page' : undefined}
                 onPointerDown={() => haptic('selection')}
+                draggable={false}
                 className={cx(
-                  'chef-tab chef-pressable flex min-h-[calc(var(--size-tab-bar)-8px)] flex-col items-center justify-center gap-1 rounded-full py-1',
-                  active ? 'font-bold text-[var(--accent-on-quiet)]' : 'text-[var(--chef-tab-rest)]',
+                  'chef-tab flex min-h-[var(--size-tab-item)] flex-col items-center justify-center gap-0.5 rounded-full',
+                  lit ? 'text-[var(--chef-tab-lit)]' : 'text-[var(--chef-tab-rest)]',
                 )}
               >
-                <span className="grid px-3">
-                  <Icon aria-hidden size={24} strokeWidth={active ? 2.5 : 1.9} />
-                </span>
-                <span className="chef-tab-label text-[0.8125rem] font-semibold leading-none tracking-[0.005em]">{label}</span>
+                <Icon aria-hidden size={22} strokeWidth={lit ? 2.4 : 1.9} />
+                <span className={cx('chef-tab-label leading-none', lit ? 'font-bold' : 'font-semibold')}>{label}</span>
               </Link>
             </li>
           );
         })}
+        {lens && dockWidth > 0 && (
+          // The glass lens: one piece that slides, so its tint, rim and contents never part.
+          // Inside it the tabs are drawn again, lit, at the dock's own positions (the inner row
+          // moves the other way on the same curve), so whatever the lens passes over takes the
+          // accent; picked up, the lens swells and magnifies it, the way Liquid Glass bends
+          // what is beneath it.
+          <li
+            aria-hidden
+            role="presentation"
+            className="chef-tab-lens"
+            style={{ width: lens.width, translate: `${lens.left}px 0` }}
+          >
+            <span
+              className="chef-tab-lens-row"
+              style={{ width: dockWidth, translate: `${-lens.left}px 0` }}
+            >
+              {TABS.map(({ to, label, icon: Icon }) => (
+                <span key={to} className="chef-tab chef-tab-lit-item flex min-h-[var(--size-tab-item)] flex-1 flex-col items-center gap-0.5">
+                  <Icon aria-hidden size={22} strokeWidth={2.4} />
+                  <span className="chef-tab-label font-bold leading-none">{label}</span>
+                </span>
+              ))}
+            </span>
+          </li>
+        )}
       </ul>
     </nav>
   );

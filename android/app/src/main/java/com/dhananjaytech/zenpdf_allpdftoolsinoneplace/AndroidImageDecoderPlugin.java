@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Base64;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentIngressPolicy;
 import com.getcapacitor.JSObject;
@@ -18,8 +19,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
@@ -28,12 +30,13 @@ import java.util.concurrent.RejectedExecutionException;
  *
  * The photo arrives in chunks, is decoded straight to the app's photo size and comes back in
  * chunks. It stays in memory: nothing is written to disk. One photo at a time; the web client
- * queues the rest.
+ * queues the rest. The JPEG is freed as soon as its last chunk is read, and a session the page
+ * stops using is dropped after a minute (20 Dec 2026 review).
  */
 @CapacitorPlugin(name = "AndroidImageDecoder")
 public final class AndroidImageDecoderPlugin extends Plugin {
     private static final int JPEG_QUALITY = 95;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
     private Session session;
 
     private static final class Session {
@@ -42,9 +45,29 @@ public final class AndroidImageDecoderPlugin extends Plugin {
         int received;
         byte[] output;
         boolean converting;
+        long touchedAt = SystemClock.elapsedRealtime();
 
         Session(int length) {
             input = new byte[length];
+        }
+    }
+
+    /** Drops the session once it has gone unused for IDLE_SESSION_MILLIS; checks again until then. */
+    private void scheduleExpiry(Session watched) {
+        try {
+            worker.schedule(() -> {
+                synchronized (this) {
+                    if (session != watched) return;
+                    if (!watched.converting && ImageConversionPolicy.isIdle(
+                            watched.touchedAt, SystemClock.elapsedRealtime())) {
+                        session = null;
+                        return;
+                    }
+                }
+                scheduleExpiry(watched);
+            }, ImageConversionPolicy.IDLE_SESSION_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException destroyed) {
+            // The plugin is being torn down, which drops the session anyway.
         }
     }
 
@@ -66,6 +89,7 @@ public final class AndroidImageDecoderPlugin extends Plugin {
         synchronized (this) {
             session = next;
         }
+        scheduleExpiry(next);
         JSObject output = new JSObject();
         output.put("sessionRef", next.ref);
         call.resolve(output);
@@ -118,7 +142,7 @@ public final class AndroidImageDecoderPlugin extends Plugin {
                 boolean tooLarge = false;
                 try {
                     converted = encodeJpeg(input, maxPixels);
-                } catch (OutOfMemoryError failure) {
+                } catch (OutOfMemoryError | TooLarge failure) {
                     tooLarge = true;
                 } catch (IOException | RuntimeException failure) {
                     // A broken or unsupported photo: reported as unreadable below.
@@ -162,6 +186,8 @@ public final class AndroidImageDecoderPlugin extends Plugin {
                 return;
             }
             chunk = Arrays.copyOfRange(current.output, offset.intValue(), (int) (offset + length));
+            // The page reads in order and ends the session next: the JPEG is not kept for it.
+            if (offset + length == current.output.length) session = null;
         }
         JSObject output = new JSObject();
         output.put("data", Base64.encodeToString(chunk, Base64.NO_WRAP));
@@ -184,9 +210,19 @@ public final class AndroidImageDecoderPlugin extends Plugin {
         }
     }
 
+    /** The open session this call names, marked as just used; null when it names none. */
     private Session current(PluginCall call) {
         String ref = call.getString("sessionRef");
-        return session != null && session.ref.equals(ref) ? session : null;
+        if (session == null || !session.ref.equals(ref)) return null;
+        session.touchedAt = SystemClock.elapsedRealtime();
+        return session;
+    }
+
+    /** A header that declares more pixels than any phone decodes. */
+    private static final class TooLarge extends RuntimeException {
+        TooLarge() {
+            super(null, null, false, false);
+        }
     }
 
     private static final class Converted {
@@ -209,6 +245,10 @@ public final class AndroidImageDecoderPlugin extends Plugin {
         Bitmap decoded = ImageDecoder.decodeBitmap(
                 ImageDecoder.createSource(ByteBuffer.wrap(input)),
                 (decoder, info, source) -> {
+                    if (ImageConversionPolicy.isTooLargeToDecode(
+                            info.getSize().getWidth(), info.getSize().getHeight())) {
+                        throw new TooLarge();
+                    }
                     int[] target = ImageConversionPolicy.targetSize(
                             info.getSize().getWidth(), info.getSize().getHeight(), maxPixels);
                     decoder.setTargetSize(target[0], target[1]);

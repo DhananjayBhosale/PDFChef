@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF tidak dapat disimpan. Periksa ruang penyimpanan perangkat, lalu coba lagi.</string>
     <string name="pdf_reader_saved">Disimpan ke Unduhan Anda.</string>
     <string name="pdf_reader_search_unavailable">Pencarian tidak dapat diselesaikan. PDF masih terbuka.</string>
-    <string name="pdf_reader_search_title">Cari di PDF ini</string>
     <string name="pdf_reader_search_hint">Teks yang dicari</string>
-    <string name="pdf_reader_search_action">Cari</string>
     <string name="pdf_reader_search_previous">Sebelumnya</string>
     <string name="pdf_reader_search_next">Berikutnya</string>
     <string name="pdf_reader_searching">Mencari…</string>
     <string name="pdf_reader_search_invalid">Masukkan hingga 160 karakter.</string>
     <string name="pdf_reader_search_none">Tidak ada hasil yang cocok.</string>
-    <string name="pdf_reader_search_result">Halaman yang cocok %1$d dari %2$d · Halaman %3$d</string>
-    <string name="pdf_reader_search_result_limited">Halaman yang cocok %1$d dari %2$d halaman pertama · Halaman %3$d</string>
     <string name="pdf_reader_tools_title">Gunakan alat PDF</string>
     <string name="pdf_reader_tools_body">PDF ini dipilih secara otomatis.</string>
     <string name="pdf_reader_tools_close">Tutup daftar alat</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Hapus info tersembunyi</string>
     <string name="pdf_reader_tool_remove_annotations">Hapus komentar</string>
     <string name="pdf_reader_tool_sanitize">Bersihkan</string>
+    <string name="pdf_reader_full_screen">Layar penuh</string>
+    <string name="pdf_reader_search_match">Hasil %1$d dari %2$d · Halaman %3$d</string>
+    <string name="pdf_reader_search_match_limited">Hasil %1$d dari %2$d pertama · Halaman %3$d</string>
 </resources>

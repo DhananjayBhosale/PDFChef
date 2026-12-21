@@ -153,6 +153,12 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         } catch (IOException | RuntimeException failure) {
             cleanupFailure(part, complete, registered);
             throw unsafe();
+        } catch (Error error) {
+            // An out-of-memory during the copy must not leave this snapshot registered: a
+            // registered one is kept for as long as the process lives and counts against
+            // MAXIMUM_SESSIONS, so four of them would refuse every PDF (20 Dec 2026 review).
+            cleanupFailure(part, complete, registered);
+            throw error;
         }
     }
 

@@ -38,6 +38,8 @@ export const preparePdfjsAssets = async (targetRoot = resolve(root, 'public/vend
   return copied;
 };
 
+export const OCR_LANGUAGES = ['eng', 'hin', 'mar'];
+
 export const prepareLocalAssets = async (targetRoot = resolve(root, 'public/vendor/tesseract')) => {
   for (const [source, destination] of assets) {
     const target = resolve(targetRoot, destination);
@@ -47,10 +49,13 @@ export const prepareLocalAssets = async (targetRoot = resolve(root, 'public/vend
 
   // AAPT decompresses .gz assets and removes their suffix. Prepare that format
   // before Vite/native copying so every platform serves the URL OCR requests.
-  const model = gunzipSync(await readFile(resolve(root, 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz')));
+  // English, and Hindi and Marathi for Devanagari scans (16 Dec 2026 review, in Marathi).
   await mkdir(resolve(targetRoot, 'lang'), { recursive: true });
-  await writeFile(resolve(targetRoot, 'lang/eng.traineddata'), model);
-  await rm(resolve(targetRoot, 'lang/eng.traineddata.gz'), { force: true });
+  for (const language of OCR_LANGUAGES) {
+    const model = gunzipSync(await readFile(resolve(root, `node_modules/@tesseract.js-data/${language}/4.0.0_best_int/${language}.traineddata.gz`)));
+    await writeFile(resolve(targetRoot, `lang/${language}.traineddata`), model);
+    await rm(resolve(targetRoot, `lang/${language}.traineddata.gz`), { force: true });
+  }
 };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -7,6 +7,8 @@ import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { convertDocxToPdf } from '../../services/pdfLazy';
 import { downloadBytes } from '../../services/pdfShared';
+import { OfficeReadButton } from '../Tool/OfficeReadButton';
+import { officeFileToPdf } from '../../services/officeToPdf';
 import type { ProcessingStatus } from '../../types';
 
 const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
@@ -119,6 +121,14 @@ export const WordToPDF: React.FC = () => {
       onConvert={() => void convert()}
       onCancel={cancel}
       onChooseAnother={chooseAnother}
+      secondary={file ? (
+        <OfficeReadButton
+          file={file}
+          disabled={status.isProcessing}
+          convert={(chosen) => officeFileToPdf(chosen)}
+          onError={(message) => setStatus({ ...idleStatus(), error: message })}
+        />
+      ) : undefined}
     />
   );
 };

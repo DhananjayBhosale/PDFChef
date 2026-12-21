@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">无法保存此 PDF。请检查设备存储空间，然后重试。</string>
     <string name="pdf_reader_saved">已保存至“下载”。</string>
     <string name="pdf_reader_search_unavailable">搜索未能完成。该 PDF 仍处于打开状态。</string>
-    <string name="pdf_reader_search_title">搜索此 PDF</string>
     <string name="pdf_reader_search_hint">要查找的文本</string>
-    <string name="pdf_reader_search_action">搜索</string>
     <string name="pdf_reader_search_previous">上一个</string>
     <string name="pdf_reader_search_next">下一个</string>
     <string name="pdf_reader_searching">正在搜索…</string>
     <string name="pdf_reader_search_invalid">最多输入 160 个字符。</string>
     <string name="pdf_reader_search_none">未找到匹配项。</string>
-    <string name="pdf_reader_search_result">匹配页面：第 %1$d 个，共 %2$d 个 · 第 %3$d 页</string>
-    <string name="pdf_reader_search_result_limited">匹配页面：前 %2$d 个中的第 %1$d 个 · 第 %3$d 页</string>
     <string name="pdf_reader_tools_title">使用 PDF 工具</string>
     <string name="pdf_reader_tools_body">已自动选择此 PDF。</string>
     <string name="pdf_reader_tools_close">关闭工具列表</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">移除隐藏信息</string>
     <string name="pdf_reader_tool_remove_annotations">移除批注</string>
     <string name="pdf_reader_tool_sanitize">清理</string>
+    <string name="pdf_reader_full_screen">全屏</string>
+    <string name="pdf_reader_search_match">第 %1$d 个结果，共 %2$d 个 · 第 %3$d 页</string>
+    <string name="pdf_reader_search_match_limited">第 %1$d 个结果，前 %2$d 个 · 第 %3$d 页</string>
 </resources>

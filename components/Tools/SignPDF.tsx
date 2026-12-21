@@ -35,7 +35,18 @@ import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { normalizeImageFile } from '../../services/imageBrowser';
 import { imageProblemOf } from '../../services/imageIntake';
-import { planImageNormalization } from '../../services/imageNormalization';
+import { signaturePhotoStamp, trimCanvasToInk, trimStampToInk, type SignatureStamp } from '../../services/signatureStamp';
+import {
+  MAX_SAVED_SIGNATURES,
+  SIGNATURES_CHANGED_EVENT,
+  SignatureLibraryFullError,
+  deleteSavedSignature,
+  listSavedSignatures,
+  saveSignature,
+  type SavedSignature,
+  type SavedSignatureSource,
+} from '../../services/signatureLibrary';
+import { readStored, writeStored } from '../../services/safeStorage';
 import { SegmentedControl } from '../UI/Primitives';
 import { StatusToast } from '../UI/StatusToast';
 import { toolOutputName } from '../UI/format';
@@ -72,62 +83,16 @@ const signaturePictureError = (error: unknown) => imageProblemOf(error) === 'too
   ? t("image-intake.this.picture.is.too.large.to.open.c199e6")
   : t("sign-pdf.this.signature.picture.could.not.be.read.43b251");
 
-const readDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error(t("sign-pdf.unable.to.read.image.146e6e")));
-  reader.onerror = () => reject(new Error(t("sign-pdf.unable.to.read.image.146e6e")));
-  reader.readAsDataURL(blob);
-});
+/** "Save this signature on this device" is remembered, so someone who said no is not asked each time. */
+const SAVE_FOR_LATER_KEY = 'pdfchef.sign.save-for-later.v1';
 
-const makeWhiteClear = (context: CanvasRenderingContext2D, canvas: HTMLCanvasElement, threshold: number) => {
-  const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-  const pixels = imageData.data;
-  const softness = 18;
-
-  for (let index = 0; index < pixels.length; index += 4) {
-    const brightness = (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
-    if (brightness >= threshold) {
-      pixels[index + 3] = 0;
-      continue;
-    }
-
-    if (brightness > threshold - softness) {
-      const distance = threshold - brightness;
-      pixels[index + 3] = Math.round((distance / softness) * pixels[index + 3]);
-    }
-  }
-
-  context.putImageData(imageData, 0, 0);
-  return canvas.toDataURL('image/png');
-};
-
-/** The shrunk picture as a stamp, with its white paper made clear or kept as it is. */
-const createSignatureStamp = async (source: File, transparent: boolean, threshold = 242) => {
-  if (!transparent) return readDataUrl(source);
-  const url = URL.createObjectURL(source);
-  const image = new Image();
-  image.decoding = 'async';
-
-  const canvas = document.createElement('canvas');
-  try {
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error(t("sign-pdf.this.signature.picture.could.not.be.read.43b251")));
-      image.src = url;
-    });
-    // Already shrunk; the cap here only guards a caller that forgot.
-    const plan = planImageNormalization(image.naturalWidth, image.naturalHeight, 'image/png', MAX_SIGNATURE_PIXELS);
-    canvas.width = plan.width;
-    canvas.height = plan.height;
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error(t("sign-pdf.this.signature.picture.could.not.be.read.43b251"));
-    context.drawImage(image, 0, 0, plan.width, plan.height);
-    return makeWhiteClear(context, canvas, threshold);
-  } finally {
-    URL.revokeObjectURL(url);
-    canvas.width = 0;
-    canvas.height = 0;
-  }
+/** The checkerboard behind a clear stamp, so its transparency shows. */
+const CHECKERBOARD: React.CSSProperties = {
+  backgroundColor: '#f8fafc',
+  backgroundImage:
+    'linear-gradient(45deg, rgba(148,163,184,0.14) 25%, transparent 25%), linear-gradient(-45deg, rgba(148,163,184,0.14) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.14) 75%), linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.14) 75%)',
+  backgroundSize: '18px 18px',
+  backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px',
 };
 
 const rotateSignatureImage = async (dataUrl: string) => {
@@ -483,7 +448,16 @@ export const SignPDF: React.FC = () => {
   const addSignatureRef = useRef<HTMLButtonElement>(null);
 
   const signatureDialogRef = useRef<HTMLDivElement>(null);
-  const [signatureMode, setSignatureMode] = useState<'draw' | 'type' | 'upload'>('draw');
+  const [signatureMode, setSignatureMode] = useState<'saved' | 'draw' | 'type' | 'upload'>('draw');
+  // Signatures kept on this device (Play review, 10 Dec 2026), newest first; null until read.
+  const [savedList, setSavedList] = useState<SavedSignature[] | null>(null);
+  const [saveForLater, setSaveForLater] = useState(() => readStored(SAVE_FOR_LATER_KEY) !== 'no');
+  const [darkenUpload, setDarkenUpload] = useState(false);
+  const [uploadedStamp, setUploadedStamp] = useState<SignatureStamp | null>(null);
+  const [libraryNotice, setLibraryNotice] = useState('');
+  // A saved signature's Delete asks once, on the same button, before it removes it.
+  const [deletePending, setDeletePending] = useState<string | null>(null);
+  const savedCount = savedList?.length ?? 0;
   const [inkColor, setInkColor] = useState('#111827');
   const [typedSignature, setTypedSignature] = useState('');
   const [uploadedSignatureSource, setUploadedSignatureSource] = useState<File | null>(null);
@@ -583,14 +557,18 @@ export const SignPDF: React.FC = () => {
     setIsPreparingUpload(true);
 
     // Always the shrunk, re-encoded copy: never the picked file, whichever way the toggle is set.
-    void createSignatureStamp(uploadedSignatureSource, transparentUpload)
-      .then((nextSignature) => {
+    // With a clear background the paper is taken out however grey or shaded it was, and the stamp
+    // is cut to the ink (Play review, 10 Dec 2026).
+    void signaturePhotoStamp(uploadedSignatureSource, { transparent: transparentUpload, darken: darkenUpload })
+      .then((stamp) => {
         if (!cancelled) {
-          setUploadedSignature(nextSignature);
+          setUploadedStamp(stamp);
+          setUploadedSignature(stamp.dataUrl);
         }
       })
       .catch(() => {
         if (!cancelled) {
+          setUploadedStamp(null);
           setUploadedSignature('');
           setUploadError(t("sign-pdf.this.signature.picture.could.not.be.read.43b251"));
         }
@@ -604,7 +582,19 @@ export const SignPDF: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [transparentUpload, uploadedSignatureSource]);
+  }, [darkenUpload, transparentUpload, uploadedSignatureSource]);
+
+  // The saved list is read once and again whenever it changes (another tab, or a save here).
+  useEffect(() => {
+    let current = true;
+    const read = () => { void listSavedSignatures().then((items) => { if (current) setSavedList(items); }).catch(() => { if (current) setSavedList([]); }); };
+    read();
+    window.addEventListener(SIGNATURES_CHANGED_EVENT, read);
+    return () => {
+      current = false;
+      window.removeEventListener(SIGNATURES_CHANGED_EVENT, read);
+    };
+  }, []);
 
   const selectSignature = (id: string | null) => {
     setSelectedSignatureId(id);
@@ -802,8 +792,8 @@ export const SignPDF: React.FC = () => {
         if (pdf) setSavedSignatures(null);
         for (const image of files.filter((item) => !isPdfFile(item))) {
           // The same shrunk, upright, re-encoded copy the picker makes, for preview and export alike.
-          const stamp = await createSignatureStamp(await shrinkSignatureImage(image), transparentUpload);
-          await addSignature(stamp, pdf ? 0 : currentPageIndex);
+          const stamp = await signaturePhotoStamp(await shrinkSignatureImage(image), { transparent: transparentUpload, darken: darkenUpload });
+          await addSignature(stamp.dataUrl, pdf ? 0 : currentPageIndex);
         }
         setShowModal(false);
       } catch (error) {
@@ -863,15 +853,22 @@ export const SignPDF: React.FC = () => {
 
   // Every opening starts on an empty Draw canvas (B-031): the resets run on their own, so a
   // dialog left in Type or Upload mode (no canvas mounted) still goes back to Draw.
+  // With signatures saved on this device, the dialog opens on them: one tap places one.
   useEffect(() => {
     if (!showModal) return;
-    setSignatureMode('draw');
+    setSignatureMode(savedCount > 0 ? 'saved' : 'draw');
     setTransparentUpload(true);
+    setDarkenUpload(false);
     setUploadedSignatureSource(null);
     setUploadedSignature('');
+    setUploadedStamp(null);
     setUploadError('');
     setTypedSignature('');
+    setLibraryNotice('');
+    setDeletePending(null);
     drawnSnapshotRef.current = '';
+    // Read when the dialog opens only; the list changing while it is open keeps the tab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showModal]);
 
   useEffect(() => {
@@ -977,21 +974,78 @@ export const SignPDF: React.FC = () => {
     } catch (error) {
       setUploadedSignatureSource(null);
       setUploadedSignature('');
+      setUploadedStamp(null);
       setIsPreparingUpload(false);
       setUploadError(signaturePictureError(error));
     }
   };
 
-  const applySignatureFromModal = () => {
-    const drawn = signatureCanvasRef.current?.toDataURL('image/png') || '';
-    const selected = signatureMode === 'upload'
-      ? uploadedSignature
-      : signatureMode === 'type'
-        ? typedSignatureImage(typedSignature, inkColor)
-        : hasDrawnSignature ? drawn : '';
-    if (!selected) return;
-    addSignature(selected);
+  // Every new stamp is cut to its ink first: no white box, no empty border around it on the page.
+  const finishedStamp = async (): Promise<{ stamp: SignatureStamp; source: SavedSignatureSource } | null> => {
+    if (signatureMode === 'upload') return uploadedStamp ? { stamp: uploadedStamp, source: 'image' } : null;
+    if (signatureMode === 'type') {
+      const typed = typedSignature.trim() ? await trimStampToInk(typedSignatureImage(typedSignature, inkColor)) : null;
+      return typed ? { stamp: typed, source: 'type' } : null;
+    }
+    if (signatureMode === 'draw' && hasDrawnSignature && signatureCanvasRef.current) {
+      const drawn = trimCanvasToInk(signatureCanvasRef.current);
+      return drawn ? { stamp: drawn, source: 'draw' } : null;
+    }
+    return null;
+  };
+
+  const applySignatureFromModal = async () => {
+    const finished = await finishedStamp().catch(() => null);
+    if (!finished) return;
+    if (saveForLater) {
+      try {
+        const kept = await saveSignature({ ...finished.stamp, source: finished.source });
+        // Shown at once, so the next Add signature opens on it without waiting for the re-read.
+        setSavedList((current) => [kept, ...(current ?? []).filter((item) => item.id !== kept.id)]);
+      } catch (error) {
+        // The stamp is still placed; only keeping it failed, and the status line says why.
+        setStatus({
+          isProcessing: false,
+          progress: 0,
+          message: '',
+          error: error instanceof SignatureLibraryFullError
+            ? t('sign-pdf.library.full', { v0: MAX_SAVED_SIGNATURES })
+            : t('sign-pdf.library.saveFailed'),
+        });
+      }
+    }
+    void addSignature(finished.stamp.dataUrl);
     setShowModal(false);
+  };
+
+  const placeSaved = (saved: SavedSignature) => {
+    setDeletePending(null);
+    void addSignature(saved.dataUrl);
+    setShowModal(false);
+  };
+
+  const removeSaved = async (saved: SavedSignature, index: number) => {
+    if (deletePending !== saved.id) {
+      setDeletePending(saved.id);
+      return;
+    }
+    setDeletePending(null);
+    try {
+      await deleteSavedSignature(saved.id);
+      setLibraryNotice('');
+      announce(t('sign-pdf.library.deleted', { v0: index + 1 }));
+    } catch {
+      setLibraryNotice(t('sign-pdf.library.deleteFailed'));
+    }
+  };
+
+  useEffect(() => {
+    if (signatureMode === 'saved' && savedList !== null && savedList.length === 0) setSignatureMode('draw');
+  }, [savedList, signatureMode]);
+
+  const chooseSaveForLater = (next: boolean) => {
+    setSaveForLater(next);
+    writeStored(SAVE_FOR_LATER_KEY, next ? 'yes' : 'no');
   };
 
   const rotateSelectedSignature = async () => {
@@ -1028,7 +1082,8 @@ export const SignPDF: React.FC = () => {
       <button
         ref={addSignatureRef}
         type="button"
-        onClick={() => setShowModal(true)}
+        // The tab is chosen with the opening, so the dialog's first frame is already the right one.
+        onClick={() => { setSignatureMode(savedCount > 0 ? 'saved' : 'draw'); setShowModal(true); }}
         // With no signature placed yet, adding one is the step to take: it is the filled button and
         // Export waits off screen; after the first stamp Export takes over (ui14 PDF-F-147).
         className={signatures.length === 0 ? 'tk-primary tk-primary-inline chef-pressable' : 'tk-btn chef-pressable'}
@@ -1295,17 +1350,51 @@ export const SignPDF: React.FC = () => {
               <SegmentedControl
                 label={t("sign-pdf.signature.source.c6f4f2")}
                 value={signatureMode}
-                columns={3}
+                columns={savedCount > 0 ? 4 : 3}
                 options={[
+                  ...(savedCount > 0 ? [{ value: 'saved' as const, label: t('sign-pdf.library.tab') }] : []),
                   { value: 'draw', label: t("sign-pdf.draw.61517c") },
                   { value: 'upload', label: t("sign-pdf.upload.865e89") },
                   { value: 'type', label: t("sign-pdf.type.baaddf") },
                 ]}
-                onChange={setSignatureMode}
+                onChange={(next) => { setDeletePending(null); setSignatureMode(next); }}
               />
             </div>
 
-            {signatureMode === 'draw' ? (
+            {signatureMode === 'saved' ? (
+              <div className="mb-3">
+                <ul className="tk-sign-saved" aria-label={t('sign-pdf.library.tab')}>
+                  {(savedList ?? []).map((saved, index) => (
+                    <li key={saved.id} className="tk-sign-saved-item">
+                      <button
+                        type="button"
+                        onClick={() => placeSaved(saved)}
+                        aria-label={t('sign-pdf.library.place', { v0: index + 1 })}
+                        className="tk-sign-saved-pick chef-pressable"
+                        style={CHECKERBOARD}
+                        data-saved-signature={index}
+                      >
+                        <img src={saved.dataUrl} alt="" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void removeSaved(saved, index)}
+                        aria-label={deletePending === saved.id
+                          ? t('sign-pdf.library.confirmDelete', { v0: index + 1 })
+                          : t('sign-pdf.library.delete', { v0: index + 1 })}
+                        className="tk-sign-saved-delete chef-pressable"
+                        data-pending={deletePending === saved.id ? '' : undefined}
+                        data-saved-delete={index}
+                      >
+                        <Trash2 aria-hidden size={16} />
+                        {deletePending === saved.id && <span>{t('sign-pdf.library.deleteShort')}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {libraryNotice && <p role="alert" className="mt-2 text-sm font-medium text-[var(--status-danger-text)]">{libraryNotice}</p>}
+              </div>
+            ) : signatureMode === 'draw' ? (
               <div className="mb-3">
                 <canvas
                   ref={signatureCanvasRef}
@@ -1343,16 +1432,21 @@ export const SignPDF: React.FC = () => {
                     className="h-5 w-5 rounded border-[var(--border-strong)]"
                   />
                 </label>
+                {transparentUpload && (
+                  <label className="flex items-center justify-between gap-3 rounded-[var(--radius-field)] border border-[var(--border-hairline)] bg-[var(--surface-sunken)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
+                    <span className="font-medium">{t('sign-pdf.darkenInk')}</span>
+                    <input
+                      type="checkbox"
+                      checked={darkenUpload}
+                      onChange={(event) => setDarkenUpload(event.target.checked)}
+                      className="h-5 w-5 rounded border-[var(--border-strong)]"
+                    />
+                  </label>
+                )}
                 {uploadedSignature && (
                   <div
                     className="flex items-center justify-center rounded-[var(--radius-field)] border border-[var(--border-hairline)] p-3"
-                    style={{
-                      backgroundColor: '#f8fafc',
-                      backgroundImage:
-                        'linear-gradient(45deg, rgba(148,163,184,0.14) 25%, transparent 25%), linear-gradient(-45deg, rgba(148,163,184,0.14) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.14) 75%), linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.14) 75%)',
-                      backgroundSize: '18px 18px',
-                      backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px',
-                    }}
+                    style={CHECKERBOARD}
                   >
                     <img src={uploadedSignature} alt={t("sign-pdf.uploaded.signature.6fe731")} className="max-h-28 object-contain" />
                   </div>
@@ -1367,13 +1461,25 @@ export const SignPDF: React.FC = () => {
               </div>
             )}
 
+            {signatureMode !== 'saved' && (
+              <label className="mb-3 flex items-center gap-3 text-sm font-medium text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={saveForLater}
+                  onChange={(event) => chooseSaveForLater(event.target.checked)}
+                  className="h-5 w-5 rounded border-[var(--border-strong)]"
+                />
+                <span>{t('sign-pdf.library.saveForLater')}</span>
+              </label>
+            )}
+
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowModal(false)} className="chef-target chef-pressable rounded-[var(--radius-control)] px-4 font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)]">{t("sign-pdf.cancel.19766e")}</button>
-              <button
-                onClick={applySignatureFromModal}
+              {signatureMode !== 'saved' && <button
+                onClick={() => void applySignatureFromModal()}
                 disabled={signatureMode === 'upload' ? !uploadedSignature || isPreparingUpload : signatureMode === 'type' ? !typedSignature.trim() : !hasDrawnSignature}
                 className="chef-target chef-pressable rounded-[var(--radius-control)] bg-[var(--accent-rest)] px-4 font-semibold text-[var(--text-on-accent)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-55"
-              >{t("sign-pdf.add.stamp.3f11eb")}</button>
+              >{t("sign-pdf.add.stamp.3f11eb")}</button>}
             </div>
           </div>
         </div>

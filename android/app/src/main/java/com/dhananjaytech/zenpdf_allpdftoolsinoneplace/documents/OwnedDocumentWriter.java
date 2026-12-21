@@ -1007,14 +1007,21 @@ final class OwnedDocumentWriter {
             String filename = marker.getFileName().toString();
             String sessionId = filename.substring(0, filename.length() - ".transient".length());
             requireRegular(marker, -1);
-            String ref;
-            try {
-                ref = new String(readRecord(marker), java.nio.charset.StandardCharsets.US_ASCII);
-            } catch (IOException | RuntimeException unreadable) {
-                ref = null;
+            String ref = null;
+            if (isSessionRef(sessionId) && marker.equals(layout.transientMarker(sessionId))) {
+                byte[] record;
+                try {
+                    long size = Files.size(marker);
+                    record = size > 0 && size <= MAXIMUM_RECORD_BYTES ? Files.readAllBytes(marker) : null;
+                } catch (IOException readFailure) {
+                    // A read that fails now is retried by the next recovery: a passing error must
+                    // not move a valid instruction aside (20 Dec 2026 review).
+                    continue;
+                }
+                ref = record == null ? null
+                        : new String(record, java.nio.charset.StandardCharsets.US_ASCII);
             }
-            if (ref == null || !isSessionRef(sessionId) || !PendingImportRecord.isValidRef(ref)
-                    || !marker.equals(layout.transientMarker(sessionId))) {
+            if (ref == null || !PendingImportRecord.isValidRef(ref)) {
                 // It cannot name a document, so it is moved aside rather than blocking every operation.
                 StorageQuarantine.moveAside(layout.root, marker);
                 continue;

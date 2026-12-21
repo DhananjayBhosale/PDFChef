@@ -4,7 +4,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Clock, Download, ExternalLink, MoreHorizontal, Pencil, Share2, Wrench, X } from 'lucide-react';
+import { CheckCircle2, Clock, Download, ExternalLink, Layers, MoreHorizontal, Pencil, ScanText, Share2, Wrench, X } from 'lucide-react';
 import { outputScreen, type OutputReadyRecord } from '../../services/pdfShared';
 import { OUTPUT_DISMISS_EVENT, OUTPUT_EVENT, OUTPUT_RENAMED_EVENT, announceOutputRenamed, announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
 import { Button, Sheet, StatusLine, cx } from './Primitives';
@@ -60,6 +60,12 @@ export const OutputCenter: React.FC = () => {
   const [shared, setShared] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
+  /**
+   * The name typed in the sheet before the first save (review, Nov 2026: "I have to save and then
+   * rename since the update"). Download saves under it; empty keeps the result's own name.
+   */
+  const [nameDraft, setNameDraft] = useState('');
+  useEffect(() => { setNameDraft(''); }, [record?.id]);
   const [error, setError] = useState('');
   // Said in the sheet when "Use in another tool" has nothing to hand on: a ZIP holds several
   // files and no tool opens it (round 6, desktop-08). Cleared when the sheet closes.
@@ -412,10 +418,13 @@ export const OutputCenter: React.FC = () => {
   const downloadName = !requested ? safeName
     : originalExtension && !requested.toLowerCase().endsWith(originalExtension.toLowerCase()) ? `${requested}${originalExtension}` : requested;
 
+  const draftName = nameDraft.trim() && !saved && !exported ? renameKeepingExtension(nameDraft, originalExtension, safeName) : null;
   const downloadResult = async () => {
     let copy: SavedCopy | void = undefined;
+    const saveAs = draftName ?? downloadName;
     const download = async () => {
-      copy = await (recent ? platform.save(recent, downloadName) : platform.saveFresh({ ...result!, name: downloadName }));
+      copy = await (recent ? platform.save(recent, saveAs) : platform.saveFresh({ ...result!, name: saveAs }));
+      if (draftName && recent && platform.rename) await platform.rename(recent, draftName).catch(() => undefined);
     };
     if (accessLocked) {
       // The preview's operation ID is its metering key: saving it records that job against
@@ -427,6 +436,11 @@ export const OutputCenter: React.FC = () => {
     }
     if (recordRef.current?.id !== record.id) return true;
     const kept = copy as SavedCopy | void;
+    if (draftName) {
+      setRecord((current) => current?.id === record.id ? { ...current, filename: draftName } : current);
+      setName(draftName);
+      setNameDraft('');
+    }
     setExported(true);
     if (kept) {
       setSaved(kept);
@@ -479,6 +493,25 @@ export const OutputCenter: React.FC = () => {
     // "Use in another tool" never asks: the person chose to carry the result on, so nothing is lost.
     navigate('/view', { state: { openTools: openTools && !accessLocked, openedPdfId: opened.id, leavesWork: !openTools } });
   };
+
+  /**
+   * Carry the result straight into another tool, which takes it as its file: Compress (review, Aug
+   * 2026: "no option to compress the file ... export it, then go to the compress section and select
+   * the exported file again") and Extract text for a scan (16 Dec 2026: "scanning and OCR"). Like
+   * Use in another tool it never asks: the person chose to carry the result on.
+   */
+  const carryOn = async (path: string, extra?: Record<string, unknown>) => {
+    const file = recent
+      ? await platform.reopen(recent)
+      : new File([record.blob!], safeName, { type: 'application/pdf' });
+    const opened = setOpenedPdfFile(file, { provenance: 'retained' });
+    if (unsaved) setMoreOpen(false);
+    else dismiss();
+    navigate(path, { state: { useOpenedPdf: true, openedPdfId: opened.id, ...extra } });
+  };
+  // Compress is offered on any PDF but its own result; Extract text on a PDF made from a scan or photos.
+  const offerCompress = isPdf && !accessLocked && record.toolPath !== '/compress';
+  const offerExtractText = isPdf && !accessLocked && (record.toolPath === '/make-pdf' || record.toolPath === '/image-to-pdf');
 
   // One filled button. Save until a copy is on the device, then Share (Open PDF if the
   // platform cannot share). Once a PDF is saved, Download would only make a second copy; an
@@ -576,7 +609,19 @@ export const OutputCenter: React.FC = () => {
           // place was tried on line 2; in German at 360 px it was cut away, so it stays in the sheet.)
           <>
             <p className="chef-result-name min-w-0 text-sm font-medium text-[var(--text-primary)]">
-              <MiddleName name={safeName} result />
+              {/* The name is the way to rename: one tap from the strip, before or after saving. */}
+              <button
+                type="button"
+                className="block w-full min-w-0 text-start"
+                aria-label={t('output-center.renameNamed', { v0: safeName })}
+                onClick={() => {
+                  setRenameValue(originalExtension ? safeName.slice(0, -originalExtension.length) : safeName);
+                  setError('');
+                  setRenameOpen(true);
+                }}
+              >
+                <MiddleName name={safeName} result />
+              </button>
             </p>
             <p className="chef-result-detail type-footnote tabular min-w-0 text-[var(--text-secondary)]">
               {stale ? `${t('output-center.earlier')} · ${sizeLine}` : sizeLine}
@@ -695,6 +740,26 @@ export const OutputCenter: React.FC = () => {
               (the share sheet needs one), so it comes first and takes the focus (the sheet focuses
               the first marked button). */}
           {(separate.offered || partsFirst) && <div data-sheet-primary-focus=""><SeparateAction sep={separate} variant="sheet" statusFirst={partsFirst} /></div>}
+          {primary === 'save' && !stale && !partsFirst && (
+            <div>
+              <label htmlFor="output-name-before-save" className="type-footnote block font-semibold text-[var(--text-secondary)]">{t("output-center.file.name.3efed3")}</label>
+              <input
+                id="output-name-before-save"
+                className="chef-field mt-1"
+                value={nameDraft}
+                placeholder={originalExtension ? safeName.slice(0, -originalExtension.length) : safeName}
+                maxLength={filenameStemLimit(originalExtension)}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setNameDraft(sanitizeFilenameStem(event.target.value))}
+                onKeyDown={(event) => {
+                  if (!isConfirmEnter(event)) return;
+                  event.preventDefault();
+                  if (!busy) void act(downloadResult, t("output-center.that.file.could.not.be.saved.4d740f"));
+                }}
+              />
+            </div>
+          )}
           <div data-sheet-primary-focus="">{primaryAction}</div>
           {!(separate.offered || partsFirst) && <SeparateAction sep={separate} variant="sheet" />}
           {/* Rows that fill: each button takes its own width, a row wraps when the next does not
@@ -731,6 +796,20 @@ export const OutputCenter: React.FC = () => {
                   setHandOffNote(t("android-workspace-platform.error.6e5880db7e"));
                 }}
               >{t("output-center.use.in.another.tool.a1c3e7")}</Button>
+            )}
+            {offerCompress && (
+              <Button
+                block
+                icon={<Layers aria-hidden size={16} />}
+                onClick={() => void act(() => carryOn('/compress'), t("output-center.that.file.could.not.be.saved.4d740f"))}
+              >{t('output-center.compress')}</Button>
+            )}
+            {offerExtractText && (
+              <Button
+                block
+                icon={<ScanText aria-hidden size={16} />}
+                onClick={() => void act(() => carryOn('/ocr', { ocrMode: 'ocr' }), t("output-center.that.file.could.not.be.saved.4d740f"))}
+              >{t('output-center.extractText')}</Button>
             )}
             {/* Keeping is offered only while the result is not in Recent. A greyed "Saved" here
                 read as "saved to the phone" when the file was only inside the app. */}

@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">Impossibile salvare il PDF. Verifica di avere spazio sul dispositivo e riprova.</string>
     <string name="pdf_reader_saved">Salvato nella cartella Download.</string>
     <string name="pdf_reader_search_unavailable">Impossibile completare la ricerca. Il PDF è ancora aperto.</string>
-    <string name="pdf_reader_search_title">Cerca in questo PDF</string>
     <string name="pdf_reader_search_hint">Testo da cercare</string>
-    <string name="pdf_reader_search_action">Cerca</string>
     <string name="pdf_reader_search_previous">Precedente</string>
     <string name="pdf_reader_search_next">Successivo</string>
     <string name="pdf_reader_searching">Ricerca in corso…</string>
     <string name="pdf_reader_search_invalid">Inserisci al massimo 160 caratteri.</string>
     <string name="pdf_reader_search_none">Nessuna corrispondenza trovata.</string>
-    <string name="pdf_reader_search_result">Pagina corrispondente %1$d di %2$d · Pagina %3$d</string>
-    <string name="pdf_reader_search_result_limited">Pagina corrispondente %1$d delle prime %2$d · Pagina %3$d</string>
     <string name="pdf_reader_tools_title">Usa uno strumento PDF</string>
     <string name="pdf_reader_tools_body">Questo PDF viene selezionato automaticamente.</string>
     <string name="pdf_reader_tools_close">Chiudi l\'elenco degli strumenti</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Rimuovi informazioni nascoste</string>
     <string name="pdf_reader_tool_remove_annotations">Rimuovi commenti</string>
     <string name="pdf_reader_tool_sanitize">Pulisci</string>
+    <string name="pdf_reader_full_screen">Schermo intero</string>
+    <string name="pdf_reader_search_match">Risultato %1$d di %2$d · Pagina %3$d</string>
+    <string name="pdf_reader_search_match_limited">Risultato %1$d dei primi %2$d · Pagina %3$d</string>
 </resources>

@@ -89,10 +89,22 @@ private final class PdfChefPillLabel: UIView {
     }
 }
 
+/// The reader's navigation controller: the status bar and home indicator follow the reader,
+/// so full-screen reading can hide them.
+final class PdfChefReaderNavigationController: UINavigationController {
+    override var childForStatusBarHidden: UIViewController? { topViewController }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
+}
+
 /// Native, file-backed PDF reader. PDFKit tiles visible pages instead of copying
 /// the complete retained file through the Capacitor bridge.
-final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdating, PDFDocumentDelegate {
-    private static let maximumHighlightedSearchMatches = 100
+final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdating, PDFDocumentDelegate, UIGestureRecognizerDelegate {
+    /// Matches kept, highlighted and stepped through; the count still covers every match.
+    private static let maximumHighlightedSearchMatches = 1000
+    /// Every match is yellow and the current one orange (Play reviews, Dec 2026: "highlight
+    /// search results"), so the current match stands out among the others.
+    private static let matchColor = UIColor.systemYellow.withAlphaComponent(0.45)
+    private static let currentMatchColor = UIColor.systemOrange.withAlphaComponent(0.6)
     private static let maximumToolHandoffBytes: Int64 = 200 * 1024 * 1024
     /// Mirrors VIEWER_TOOL_PATHS in components/Tools/ViewPDF.tsx.
     nonisolated static let tools: [(title: String, path: String)] = [
@@ -150,6 +162,17 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let statusActivity = UIActivityIndicatorView(style: .medium)
     private let retryButton = UIButton(type: .system)
     private let cancelBatchButton = UIButton(type: .system)
+    private let previousMatchButton = UIButton(type: .system)
+    private let nextMatchButton = UIButton(type: .system)
+    private let matchPill = PdfChefPillLabel()
+    private var pageToolbarItems: [UIBarButtonItem] = []
+    private var searchToolbarItems: [UIBarButtonItem] = []
+    /// The match shown now, an index into searchMatches on the main thread.
+    private var searchIndex = 0
+    private var shownMatches: [PDFSelection] = []
+    private var shownMatchCount = 0
+    private var isFullScreen = false
+    private let pageTap = UITapGestureRecognizer()
     private let searchController = UISearchController(searchResultsController: nil)
     private var document: PDFDocument?
     private var searchGeneration = 0
@@ -259,7 +282,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        navigationController?.setToolbarHidden(false, animated: false)
+        navigationController?.setToolbarHidden(isFullScreen, animated: false)
+        waitForDoubleTaps(in: pdfView)
         hasAppeared = true
         settleFirstPage()
         fitTitleToBar()
@@ -420,6 +444,94 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             name: .PDFViewPageChanged,
             object: pdfView
         )
+        // A tap on the page shows or hides the bars (Play review, Nov 2026: "full screen view").
+        // PDFKit's own taps (links, double-tap zoom) keep working beside it.
+        pageTap.addTarget(self, action: #selector(pageTapped(_:)))
+        pageTap.delegate = self
+        pageTap.cancelsTouchesInView = false
+        pdfView.addGestureRecognizer(pageTap)
+    }
+
+    /// Lets a double tap zoom without also counting as a single tap first.
+    private func waitForDoubleTaps(in view: UIView) {
+        for recognizer in view.gestureRecognizers ?? [] {
+            if let tap = recognizer as? UITapGestureRecognizer, tap !== pageTap, tap.numberOfTapsRequired == 2 {
+                pageTap.require(toFail: tap)
+            }
+        }
+        view.subviews.forEach(waitForDoubleTaps(in:))
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        gestureRecognizer === pageTap
+    }
+
+    @objc private func pageTapped(_ tap: UITapGestureRecognizer) {
+        guard tap.state == .ended, pdfView.document != nil, !pdfView.isHidden, batchCancellation == nil else { return }
+        if searchController.isActive {
+            searchController.searchBar.searchTextField.resignFirstResponder()
+            return
+        }
+        let location = tap.location(in: pdfView)
+        // A tap on a link or a form field belongs to it; PDFKit follows the link.
+        if let page = pdfView.page(for: location, nearest: false),
+           let annotation = page.annotation(at: pdfView.convert(location, to: page)) {
+            let kind = (annotation.type ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if kind == "Link" || kind == "Widget" || annotation.url != nil || annotation.action != nil { return }
+        }
+        setFullScreen(!isFullScreen)
+    }
+
+    /// Full-screen reading: the bars, the status bar and the home indicator go away and the
+    /// page takes the screen. A tap on the page brings them back.
+    private func setFullScreen(_ enabled: Bool) {
+        guard enabled != isFullScreen, let navigation = navigationController else { return }
+        if enabled, searchController.isActive { searchController.isActive = false }
+        isFullScreen = enabled
+        let animated = !UIAccessibility.isReduceMotionEnabled
+        navigation.setNavigationBarHidden(enabled, animated: animated)
+        navigation.setToolbarHidden(enabled, animated: animated)
+        UIView.animate(withDuration: animated ? 0.2 : 0) {
+            self.setNeedsStatusBarAppearanceUpdate()
+            self.setNeedsUpdateOfHomeIndicatorAutoHidden()
+        }
+        UIAccessibility.post(notification: .layoutChanged, argument: pdfView)
+    }
+
+    override var prefersStatusBarHidden: Bool { isFullScreen }
+    override var prefersHomeIndicatorAutoHidden: Bool { isFullScreen }
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .fade }
+
+    /// VoiceOver's escape gesture leaves full screen first, then closes nothing else.
+    override func accessibilityPerformEscape() -> Bool {
+        guard isFullScreen else { return false }
+        setFullScreen(false)
+        return true
+    }
+
+    /// Rotation keeps the page and the zoom: the place on the page is restored after the new
+    /// size is laid out, and a zoomed-in page stays as zoomed relative to its new width
+    /// (Play review, Aug 2026: "when I rotate my phone ... the PDF goes back to page 1").
+    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        let destination = pdfView.document == nil ? nil : pdfView.currentDestination
+        let fit = pdfView.scaleFactorForSizeToFit
+        let zoomRatio = fit > 0 ? pdfView.scaleFactor / fit : 1
+        super.viewWillTransition(to: size, with: coordinator)
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            guard let self, self.pdfView.document != nil else { return }
+            self.view.layoutIfNeeded()
+            self.updateZoomBounds()
+            let newFit = self.pdfView.scaleFactorForSizeToFit
+            if zoomRatio > 1.01, newFit > 0 {
+                self.pdfView.scaleFactor = min(newFit * zoomRatio, self.pdfView.maxScaleFactor)
+            } else {
+                self.pdfView.autoScales = true
+            }
+            if let destination { self.pdfView.go(to: destination) }
+        }
     }
 
     private func configurePageBar() {
@@ -470,13 +582,104 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             // The capsules draw their own background; no glass behind them.
             pageItems.forEach { $0.hidesSharedBackground = true }
         }
-        toolbarItems = [
+        pageToolbarItems = [
             pageItems[0],
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             pageItems[1],
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             pageItems[2]
         ]
+        toolbarItems = pageToolbarItems
+        configureMatchBar()
+    }
+
+    /// While a search has matches the bottom bar steps through them instead of the pages:
+    /// Previous, "3 of 12", Next.
+    private func configureMatchBar() {
+        previousMatchButton.configuration = Self.pageButtonConfiguration(
+            title: localized("Previous"),
+            systemImage: "chevron.up",
+            trailing: false
+        )
+        Self.keepPageButtonColours(previousMatchButton)
+        previousMatchButton.addTarget(self, action: #selector(previousMatch), for: .touchUpInside)
+        nextMatchButton.configuration = Self.pageButtonConfiguration(
+            title: localized("Next"),
+            systemImage: "chevron.down",
+            trailing: true
+        )
+        Self.keepPageButtonColours(nextMatchButton)
+        nextMatchButton.addTarget(self, action: #selector(nextMatch), for: .touchUpInside)
+        for button in [previousMatchButton, nextMatchButton] {
+            button.translatesAutoresizingMaskIntoConstraints = false
+            button.setContentCompressionResistancePriority(.required, for: .horizontal)
+            button.setContentHuggingPriority(.required, for: .horizontal)
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        }
+        matchPill.label.font = .preferredFont(forTextStyle: .subheadline)
+        matchPill.label.adjustsFontForContentSizeCategory = true
+        matchPill.label.textAlignment = .center
+        matchPill.label.adjustsFontSizeToFitWidth = true
+        matchPill.label.minimumScaleFactor = 0.75
+        matchPill.label.accessibilityTraits.insert(.updatesFrequently)
+        matchPill.translatesAutoresizingMaskIntoConstraints = false
+        matchPill.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let items = [
+            UIBarButtonItem(customView: previousMatchButton),
+            UIBarButtonItem(customView: matchPill),
+            UIBarButtonItem(customView: nextMatchButton)
+        ]
+        if #available(iOS 26.0, *) {
+            items.forEach { $0.hidesSharedBackground = true }
+        }
+        searchToolbarItems = [
+            items[0],
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            items[1],
+            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
+            items[2]
+        ]
+    }
+
+    /// Brings the match into the middle of the screen rather than against the top bar.
+    private func scrollToMatch(_ match: PDFSelection) {
+        guard let page = match.pages.first else {
+            pdfView.go(to: match)
+            return
+        }
+        let bounds = match.bounds(for: page)
+        let scale = max(pdfView.scaleFactor, 0.01)
+        let margin = pdfView.bounds.height / scale / 3
+        pdfView.go(to: bounds.insetBy(dx: 0, dy: -margin), on: page)
+    }
+
+    @objc private func previousMatch() { showMatch(at: searchIndex - 1) }
+    @objc private func nextMatch() { showMatch(at: searchIndex + 1) }
+
+    /// Colours every match, the current one apart, and moves the page to it.
+    private func showMatch(at requested: Int) {
+        guard !shownMatches.isEmpty else { return }
+        let count = shownMatches.count
+        searchIndex = ((requested % count) + count) % count
+        // PDFKit keeps drawing a selection in the colour it had when it was handed over, so each
+        // step hands over fresh copies with the new colours.
+        let coloured = shownMatches.enumerated().map { index, match -> PDFSelection in
+            let copy = (match.copy() as? PDFSelection) ?? match
+            copy.color = index == searchIndex ? Self.currentMatchColor : Self.matchColor
+            return copy
+        }
+        pdfView.highlightedSelections = nil
+        pdfView.highlightedSelections = coloured
+        scrollToMatch(shownMatches[searchIndex])
+        let position = searchIndex + 1
+        matchPill.label.text = localized("%lld of %lld", position, count)
+        matchPill.label.accessibilityLabel = localized("%lld of %lld", position, shownMatchCount)
+        previousMatchButton.isEnabled = count > 1
+        nextMatchButton.isEnabled = count > 1
+        if toolbarItems?.first !== searchToolbarItems.first {
+            setToolbarItems(searchToolbarItems, animated: false)
+        }
     }
 
     private func configureStatus() {
@@ -708,14 +911,26 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         searchStateLock.unlock()
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.finished, generation == self.searchGeneration else { return }
-            self.pdfView.highlightedSelections = matches
-            if let first = matches.first {
-                self.pdfView.currentSelection = first
-                self.pdfView.go(to: first)
-            }
+            self.shownMatches = matches
+            self.shownMatchCount = matchCount
             self.searchController.searchBar.accessibilityValue = matchCount == 0
                 ? localized("No matches")
                 : localized("%lld matches", matchCount)
+            guard !matches.isEmpty else {
+                self.pdfView.highlightedSelections = nil
+                self.setToolbarItems(self.pageToolbarItems, animated: false)
+                return
+            }
+            // Start at the first match on or after the page being read.
+            var start = 0
+            if let document = self.document, let current = self.pdfView.currentPage {
+                let currentIndex = document.index(for: current)
+                start = matches.firstIndex { match in
+                    guard let page = match.pages.first else { return false }
+                    return document.index(for: page) >= currentIndex
+                } ?? 0
+            }
+            self.showMatch(at: start)
         }
     }
 
@@ -754,6 +969,12 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         searchStateLock.unlock()
         pdfView.highlightedSelections = nil
         pdfView.currentSelection = nil
+        shownMatches = []
+        shownMatchCount = 0
+        searchIndex = 0
+        if !pageToolbarItems.isEmpty, toolbarItems?.first !== pageToolbarItems.first {
+            setToolbarItems(pageToolbarItems, animated: false)
+        }
         if resetQueryValue {
             searchController.searchBar.accessibilityValue = nil
         }
@@ -794,6 +1015,12 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     @objc private func showTools() {
         guard isIdleForBarAction else { return }
         let sheet = UIAlertController(title: localized("PDF Tools"), message: nil, preferredStyle: .actionSheet)
+        // The same as a tap on the page, for people who can't find or make that tap.
+        if pdfView.document != nil, !pdfView.isHidden {
+            sheet.addAction(UIAlertAction(title: localized("Full Screen"), style: .default) { [weak self] _ in
+                self?.setFullScreen(true)
+            })
+        }
         if canVerifySignatures {
             sheet.addAction(UIAlertAction(title: localized("Verify PDF Signatures"), style: .default) { [weak self] _ in
                 guard let self else { return }

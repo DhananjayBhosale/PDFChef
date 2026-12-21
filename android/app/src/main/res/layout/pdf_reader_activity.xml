@@ -108,7 +108,83 @@
                 app:tint="@color/pdf_reader_accent" />
         </LinearLayout>
 
+        <!-- Search takes the bar's place while it is open, so the page stays in view and every
+             match on it is highlighted (Play review, Dec 2026: "highlight search results"). -->
+        <LinearLayout
+            android:id="@+id/pdf_reader_search_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/pdf_reader_chrome"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/pdf_reader_search_close"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/pdf_reader_close"
+                android:scaleType="centerInside"
+                android:src="@drawable/pdf_reader_ic_back"
+                app:tint="@color/pdf_reader_text_primary" />
+
+            <EditText
+                android:id="@+id/pdf_reader_search_input"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/pdf_reader_search_hint"
+                android:imeOptions="actionSearch|flagNoExtractUi"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLength="160"
+                android:singleLine="true"
+                android:textColor="@color/pdf_reader_text_primary"
+                android:textColorHint="@color/pdf_reader_text_secondary"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/pdf_reader_search_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="2dp"
+                android:accessibilityLiveRegion="polite"
+                android:maxLines="1"
+                android:textColor="@color/pdf_reader_text_secondary"
+                android:textSize="14sp" />
+
+            <ImageButton
+                android:id="@+id/pdf_reader_search_previous"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/pdf_reader_search_previous"
+                android:enabled="false"
+                android:scaleType="centerInside"
+                android:src="@drawable/pdf_reader_ic_up"
+                app:tint="@color/pdf_reader_text_primary" />
+
+            <ImageButton
+                android:id="@+id/pdf_reader_search_next"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/pdf_reader_search_next"
+                android:enabled="false"
+                android:scaleType="centerInside"
+                android:src="@drawable/pdf_reader_ic_down"
+                app:tint="@color/pdf_reader_text_primary" />
+        </LinearLayout>
+
         <View
+            android:id="@+id/pdf_reader_bar_rule"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="@color/pdf_reader_hairline" />

@@ -3,13 +3,14 @@ import { t } from './i18n/core.ts';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pictureShareOfPage, PAGE_SIZED_PICTURE } from './ocrStartMode.ts';
 import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
 import { loadPdfLib } from './pdfPageTree';
 import { createOriginalJpegReader } from './embeddedJpeg';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
 import { pdfColourChannels } from './iccProfile';
 import { jpegExifOrientation } from './jpegOrientation';
+import { imageSamples, runLosslessPasses, withoutExif } from './pdfCompressionPasses';
 import {
   getAdaptiveConfig,
   projectCompressedSize,
@@ -1175,7 +1176,9 @@ const recompressSelectableImages = async (
       return longest;
     }
   }, 0);
-  const longestUsefulPixels = (longestPagePoints / 72) * Math.max(config.projectedDPI, 144);
+  // Low keeps no picture above 96 DPI for its page, Medium none above 144 and High none above its
+  // own DPI, so the three levels give three clearly different sizes.
+  const longestUsefulPixels = (longestPagePoints / 72) * Math.max(96, config.projectedDPI);
   // Soft and stencil masks are images too, but must stay gray; leave them as they are.
   const masks = new Set<PDFRef>();
   for (const [, object] of pdfDoc.context.enumerateIndirectObjects()) {
@@ -1190,12 +1193,17 @@ const recompressSelectableImages = async (
     const dictionary = object.dict;
     const width = dictionary.lookupMaybe(name('Width'), PDFNumber)?.asNumber() ?? 0;
     const height = dictionary.lookupMaybe(name('Height'), PDFNumber)?.asNumber() ?? 0;
-    const filter = dictionary.get(name('Filter'))?.toString();
+    const filter = dictionary.lookup(name('Filter'));
+    const filterName = filter instanceof PDFArray && filter.size() === 1 ? filter.lookup(0)?.toString() : filter?.toString();
+    // A soft mask (a PNG's transparency) stays as it is and still lines up with a smaller picture;
+    // a colour-key or stencil Mask names exact colours that JPEG would not keep.
+    // Flate pictures with PNG or TIFF predictors (Word, LibreOffice, most scanners) are decoded too:
+    // without them a 14 MB scan PDF came back 0% smaller.
     return dictionary.get(name('Subtype'))?.toString() === '/Image'
-      && (filter === '/DCTDecode' || filter === '/FlateDecode')
+      && (filterName === '/DCTDecode' || filterName === '/FlateDecode' || filterName === undefined)
       && dictionary.lookupMaybe(name('BitsPerComponent'), PDFNumber)?.asNumber() === 8
-      && !dictionary.has(name('SMask')) && !dictionary.has(name('Mask'))
-      && !dictionary.has(name('Decode')) && !dictionary.has(name('DecodeParms'))
+      && !dictionary.has(name('Mask')) && !dictionary.has(name('Decode'))
+      && !(filterName === '/DCTDecode' && dictionary.has(name('DecodeParms')))
       && width >= 128 && height >= 128 && width * height <= 24_000_000
       && imageChannels(dictionary) !== null;
   }) as Array<[PDFRef, PDFRawStream]>;
@@ -1210,9 +1218,13 @@ const recompressSelectableImages = async (
       const height = original.dict.lookup(name('Height'), PDFNumber).asNumber();
       const channels = imageChannels(original.dict) ?? 3;
       let drawable: CanvasImageSource;
-      if (original.dict.get(name('Filter'))?.toString() === '/DCTDecode') {
-        const contents = original.getContents();
-        // The browser would turn it upright; the PDF shows the stored pixels, so keep those.
+      const filter = original.dict.lookup(name('Filter'));
+      const isJpeg = (filter instanceof PDFArray ? filter.lookup(0) : filter)?.toString() === '/DCTDecode';
+      if (isJpeg) {
+        let contents = original.getContents();
+        // The browser would turn a JPEG with an EXIF orientation upright; the PDF shows the stored
+        // pixels. Without its EXIF block the browser decodes those pixels too (phone-camera PDFs).
+        if (jpegExifOrientation(contents) !== 1) contents = withoutExif(contents);
         if (jpegExifOrientation(contents) !== 1) continue;
         objectUrl = URL.createObjectURL(new Blob([contents], { type: 'image/jpeg' }));
         const image = new Image();
@@ -1221,8 +1233,8 @@ const recompressSelectableImages = async (
         if (image.naturalWidth !== width || image.naturalHeight !== height) continue;
         drawable = image;
       } else {
-        const pixels = decodePDFRawStream(original).decode();
-        if (pixels.length !== width * height * channels) continue;
+        const pixels = imageSamples(original, width, height, channels);
+        if (!pixels) continue;
         sourceCanvas = document.createElement('canvas');
         sourceCanvas.width = width;
         sourceCanvas.height = height;
@@ -1253,7 +1265,7 @@ const recompressSelectableImages = async (
       context.imageSmoothingQuality = 'high';
       context.drawImage(drawable, 0, 0, nextWidth, nextHeight);
       const encoded = await canvasToBlob(canvas, 'image/jpeg', config.quality);
-      if (encoded.size >= original.getContentsSize()) continue;
+      if (encoded.size >= original.getContentsSize() * 0.95) continue;
 
       const bytes = new Uint8Array(await encoded.arrayBuffer());
       const dictionary = original.dict.clone();
@@ -1262,6 +1274,7 @@ const recompressSelectableImages = async (
       // A gray picture comes back as an RGB JPEG; an sRGB profile still describes the new pixels.
       if (channels === 1) dictionary.set(name('ColorSpace'), name('DeviceRGB'));
       dictionary.set(name('Filter'), name('DCTDecode'));
+      dictionary.delete(name('DecodeParms'));
       dictionary.set(name('Length'), PDFNumber.of(bytes.length));
       pdfDoc.context.assign(ref, PDFRawStream.of(dictionary, bytes));
     } catch {
@@ -1304,6 +1317,9 @@ export const compressPDFAdaptive = async (
     const pdfDoc = await loadPdfLib(arrayBuffer);
     await recompressSelectableImages(pdfDoc, config, onProgress);
     onProgress(90);
+    // Lossless clean-up: duplicate pictures and fonts kept once, unfiltered streams compressed, and
+    // objects nothing shows (deleted pages' photos, page thumbnails) left out.
+    runLosslessPasses(pdfDoc);
     const saved = await pdfDoc.save({ useObjectStreams: true });
     onProgress(100);
     return {

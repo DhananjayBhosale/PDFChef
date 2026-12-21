@@ -98,6 +98,8 @@
     "@fontsource/noto-sans": "^5.3.0",
     "@pdf-lib/fontkit": "^1.1.1",
     "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "@tesseract.js-data/mar": "^1.0.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "jszip": "3.10.1",

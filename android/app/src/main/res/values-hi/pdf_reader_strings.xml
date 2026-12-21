@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF सेव नहीं की जा सकी। जांचें कि डिवाइस पर जगह है, फिर दोबारा कोशिश करें।</string>
     <string name="pdf_reader_saved">आपके डाउनलोड में सेव किया गया।</string>
     <string name="pdf_reader_search_unavailable">खोज पूरी नहीं हो सकी। PDF अभी भी खुली है।</string>
-    <string name="pdf_reader_search_title">इस PDF में खोजें</string>
     <string name="pdf_reader_search_hint">खोजने के लिए टेक्स्ट</string>
-    <string name="pdf_reader_search_action">खोजें</string>
     <string name="pdf_reader_search_previous">पिछला</string>
     <string name="pdf_reader_search_next">अगला</string>
     <string name="pdf_reader_searching">खोजा जा रहा है…</string>
     <string name="pdf_reader_search_invalid">अधिकतम 160 अक्षर दर्ज करें।</string>
     <string name="pdf_reader_search_none">कोई मिलान नहीं मिला।</string>
-    <string name="pdf_reader_search_result">मिलान वाला पेज %2$d में से %1$d · पेज %3$d</string>
-    <string name="pdf_reader_search_result_limited">मिलान वाला पेज पहले %2$d में से %1$d · पेज %3$d</string>
     <string name="pdf_reader_tools_title">PDF टूल का उपयोग करें</string>
     <string name="pdf_reader_tools_body">यह PDF स्वतः चुनी गई है।</string>
     <string name="pdf_reader_tools_close">टूल सूची बंद करें</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">छिपी हुई जानकारी हटाएं</string>
     <string name="pdf_reader_tool_remove_annotations">टिप्पणियां हटाएं</string>
     <string name="pdf_reader_tool_sanitize">क्लीन अप करें</string>
+    <string name="pdf_reader_full_screen">फ़ुल स्क्रीन</string>
+    <string name="pdf_reader_search_match">परिणाम %1$d / %2$d · पेज %3$d</string>
+    <string name="pdf_reader_search_match_limited">पहले %2$d में से परिणाम %1$d · पेज %3$d</string>
 </resources>

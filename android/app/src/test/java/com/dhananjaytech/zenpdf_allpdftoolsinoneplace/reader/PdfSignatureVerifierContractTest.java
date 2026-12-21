@@ -37,6 +37,24 @@ public final class PdfSignatureVerifierContractTest {
         assertEquals(Instant.parse("2042-02-02T12:04:37Z"), root.getNotAfter().toInstant());
     }
 
+    @Test public void md2Md4Md5AndSha1SignaturesAreWeakAndSha256IsNot() {
+        String detached = "adbe.pkcs7.detached";
+        String rsa = "1.2.840.113549.1.1.1";
+        for (String digest : new String[] {"1.2.840.113549.2.2", "1.2.840.113549.2.4",
+                "1.2.840.113549.2.5", "1.3.14.3.2.26"}) {
+            assertTrue(digest, PdfSignatureVerifier.usesWeakAlgorithm(detached, digest, rsa));
+        }
+        String sha256 = "2.16.840.1.101.3.4.2.1";
+        for (String signature : new String[] {"1.2.840.113549.1.1.4", "1.2.840.113549.1.1.5",
+                "1.2.840.10040.4.3", "1.2.840.10045.4.1"}) {
+            assertTrue(signature, PdfSignatureVerifier.usesWeakAlgorithm(detached, sha256, signature));
+        }
+        assertTrue(PdfSignatureVerifier.usesWeakAlgorithm("adbe.pkcs7.sha1", sha256, rsa));
+        assertFalse(PdfSignatureVerifier.usesWeakAlgorithm(detached, sha256, rsa));
+        assertFalse(PdfSignatureVerifier.usesWeakAlgorithm(detached, sha256, "1.2.840.113549.1.1.11"));
+        assertFalse(PdfSignatureVerifier.usesWeakAlgorithm(detached, null, null));
+    }
+
     @Test public void coverageRequiresCanonicalNonOverlappingRanges() {
         assertEquals(PdfSignatureReport.Coverage.WHOLE_DOCUMENT,
                 PdfSignatureVerifier.coverage(new int[] {0, 80, 100, 20}, 120));

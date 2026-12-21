@@ -87,7 +87,8 @@ try {
     const unsupported = await savePDFWithAnnotations(f, [{ ...elements[2], content: '📄' }]).then(() => null, error => ({ name: error.name, key: error.translationKey }));
     return { annotations, crop, unsupported };
   }, fixtureBytes);
-  assert.deepEqual(generated.unsupported, { name: 'PdfTextBoxError', key: 'error.pdfTextBoxUnsupported' });
+  // An emoji, Tamil or Chinese text box is drawn by the device's fonts and saves (16 Dec 2026 review).
+  assert.equal(generated.unsupported, null);
   await writeFile(`${output}/rotated-overlays.pdf`, Uint8Array.from(generated.annotations));
   await writeFile(`${output}/cropped-visible-pages.pdf`, Uint8Array.from(generated.crop));
   const overlays = await parse(generated.annotations);
@@ -170,14 +171,16 @@ try {
   await fallbackPage.getByTestId('inline-text-editor').fill(unsupportedText);
   await fallbackPage.locator('[data-pdf-page="0"]').click({ position: { x: 220, y: 240 } });
   const fallbackPreview = fallbackPage.getByTestId('text-box-preview');
-  assert.equal(await fallbackPreview.innerText(), unsupportedText);
   assert.equal(await fallbackPreview.getAttribute('aria-label'), unsupportedText);
   await fallbackPage.screenshot({ path: `${output}/unsupported-visible-preview.png`, fullPage: true });
+  // 16 Dec 2026 review ("if you use any language other than English, the file is not saved"): a text
+  // box the PDF fonts cannot encode (emoji, Tamil, Chinese) is drawn by the device's fonts and saves.
   await fallbackPage.getByRole('button', { name: /^Save/ }).first().click();
-  await fallbackPage.getByText('This text box contains characters its font cannot save. Remove those characters before saving.', { exact: true }).waitFor();
-  assert.equal(fallbackOutputs, 0);
-  assert.equal(await fallbackPage.getByTestId('inline-text-editor').inputValue(), unsupportedText);
-  results.push({ case: 'unsupported added text stays visible when deselected; Save refuses without export or losing editable text', text: unsupportedText });
+  await fallbackPage.waitForTimeout(500);
+  for (let tries = 0; tries < 40 && fallbackOutputs === 0; tries += 1) await fallbackPage.waitForTimeout(250);
+  assert.equal(fallbackOutputs, 1, 'the text box saved');
+  assert.equal(await fallbackPage.getByText('This text box contains characters its font cannot save. Remove those characters before saving.', { exact: true }).count(), 0);
+  results.push({ case: 'text the PDF fonts cannot encode stays visible when deselected and saves', text: unsupportedText });
   await fallbackContext.close();
 } finally { await browser.close(); }
 await writeFile(`${output}/results.json`, JSON.stringify(results, null, 2));

@@ -69,13 +69,16 @@ import { highlightPatches, type TextHighlight } from './pdfTextHighlight';
 import { embeddedPdfFont, type EmbeddedPdfFontId } from './pdfEmbeddedFonts';
 import { createLineTextFont } from './pdfLineText';
 import { nearestInk, redrawInk } from './pdfRedrawInk.ts';
+import { fitInside } from './imagePixels.ts';
 import {
   DevanagariPdfWriter,
+  loadDevanagariFonts,
   textAlphaKey,
   measureDevanagariText,
   WATERMARK_DEVANAGARI_FONT,
   type DevanagariFontId,
 } from './pdfDevanagari';
+import { canDrawText, drawTextAsImage, drawnTextAppearance, fontCanEncode, measureDrawnText } from './pdfDrawnText';
 import {
   DELETE_ALL_PAGES_MESSAGE,
   DELETE_PAGES_TOO_LARGE_MESSAGE,
@@ -235,16 +238,21 @@ export const createPDFFromLayout = async (pages: PDFPageLayout[]): Promise<Uint8
 
     for (const element of layout.elements) {
       const image = await loadEmbeddedImage(element.file);
-      const pdfX = element.x * pageWidth;
-      const pdfY = pageHeight - element.y * pageHeight;
-      const pdfW = element.width * pageWidth;
-      const pdfH = element.height * pageHeight;
+      const boxX = element.x * pageWidth;
+      const boxTop = pageHeight - element.y * pageHeight;
+      const boxW = element.width * pageWidth;
+      const boxH = element.height * pageHeight;
+      // The picture is fitted whole inside its box and never stretched to it: a box whose shape
+      // drifted from the picture's (a resize clamp, a rounding) made a distorted page (Play
+      // review, Aug 2026: "when we create a new pdf with a local image, it gets distorted").
+      const own = image.scale(1);
+      const fit = fitInside(own.width, own.height, boxW, boxH, 'contain');
 
       page.drawImage(image, {
-        x: pdfX,
-        y: pdfY - pdfH,
-        width: pdfW,
-        height: pdfH,
+        x: boxX + fit.x,
+        y: boxTop - boxH + fit.y,
+        width: fit.width,
+        height: fit.height,
       });
     }
   }
@@ -1265,6 +1273,43 @@ export async function preparePdfEdit(file: File) {
   };
 }
 
+/**
+ * The appearance of a text field whose value its font cannot show: each widget gets the value drawn
+ * by the device's fonts, in the field's own size, colour and alignment, wrapped when the field is
+ * multi-line.
+ */
+const drawFormFieldText = async (pdfDoc: PDFDocument, field: PDFTextField, text: string) => {
+  const appearance = field.acroField.getDefaultAppearance() ?? '';
+  const size = Number(/(\d+(?:\.\d+)?)\s+Tf/.exec(appearance)?.[1] ?? 0);
+  const rgbMatch = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg/.exec(appearance);
+  const grayMatch = /([\d.]+)\s+g(?:\s|$)/.exec(appearance);
+  const color = rgbMatch ? rgb(Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3]))
+    : grayMatch ? rgb(Number(grayMatch[1]), Number(grayMatch[1]), Number(grayMatch[1])) : rgb(0, 0, 0);
+  const multiline = field.isMultiline();
+  const align = (field.getAlignment() as number) as 0 | 1 | 2;
+  for (const widget of field.acroField.getWidgets()) {
+    const { width, height } = widget.getRectangle();
+    if (!(width > 0 && height > 0)) continue;
+    const fontSize = size > 0 ? size : Math.max(4, Math.min(multiline ? 10 : 12, height * 0.7));
+    const lines: string[] = [];
+    for (const paragraph of text.split(/\r\n|\r|\n/)) {
+      if (!multiline) { lines.push(paragraph); continue; }
+      let current = '';
+      for (const word of paragraph.split(/(\s+)/)) {
+        if (current && measureDrawnText(current + word, fontSize) > width - 4) {
+          lines.push(current.trimEnd());
+          current = word.trimStart();
+        } else current += word;
+      }
+      lines.push(current);
+    }
+    const ref = await drawnTextAppearance(pdfDoc, multiline ? lines : [lines.join(' ')], {
+      width, height, size: fontSize, color, align, multiline,
+    });
+    widget.setNormalAppearance(ref);
+  }
+};
+
 export const savePDFWithAnnotations = async (
   file: File,
   elements: EditorElement[],
@@ -1503,7 +1548,10 @@ const saveAnnotations = async (
 
   if (Object.keys(formValues).length) {
     const form = pdfDoc.getForm();
-    assertFormValuesDrawable(form, formValues, fonts.Helvetica);
+    // A value the form's Helvetica cannot show (Marathi, Tamil, Arabic, Chinese, ₹) is drawn by the
+    // device's fonts into the field's appearance; the field keeps the typed text as its value. Only
+    // where nothing can draw it is the field named and the save refused, as before.
+    if (!canDrawText()) assertFormValuesDrawable(form, formValues, fonts.Helvetica);
     for (const field of form.getFields()) {
       const fieldName = field.getName();
       if (!Object.hasOwn(formValues, fieldName)) continue;
@@ -1513,6 +1561,10 @@ const saveAnnotations = async (
           const text = typeof value === 'string' ? value : '';
           if (text === formFieldText(field)) continue;
           field.setText(text);
+          if (!fontCanEncode(fonts.Helvetica, text)) {
+            await drawFormFieldText(pdfDoc, field, text);
+            continue;
+          }
         } else if (field instanceof PDFCheckBox) {
           if (field.isChecked() === Boolean(value)) continue;
           value ? field.check() : field.uncheck();
@@ -1790,6 +1842,8 @@ const saveAnnotations = async (
 
   // Verify paragraphs before adding text boxes, images or shapes. pdf-lib caches
   // compressed streams on save, so append those on a fresh load of the verified bytes.
+  /** Hindi or Marathi in an added text box, written as real text in the bundled face. */
+  let boxDevanagariWriter: DevanagariPdfWriter | null = null;
   for (const element of elements) {
     if (verifyStreams) break;
     if (element.pageIndex < 0 || element.pageIndex >= pages.length) continue;
@@ -1919,6 +1973,8 @@ const saveAnnotations = async (
 
     const width = (element.width || 0.24) * visualSize.width;
     const height = (element.height || 0.07) * visualSize.height;
+    // Hindi or Marathi is written in the bundled face: loaded first, as the editor's preview did.
+    if (/[ऀ-ॿ₹]/u.test(element.content)) await loadDevanagariFonts().catch(() => undefined);
     let layout: ReturnType<typeof layoutTextBox>;
     try { layout = layoutTextBox(element, width, height); }
     catch { throw new PdfTextBoxError(element.id, 'error.pdfTextBoxUnsupported'); }
@@ -1930,6 +1986,26 @@ const saveAnnotations = async (
       visualY + height / 2,
     );
     const rotation = -(element.rotation || 0);
+    const writing = layout.writing;
+    if (writing.mode !== 'standard') {
+      const color = element.color ? hexToRgb(element.color) : rgb(0, 0, 0);
+      for (const line of layout.lines) {
+        if (!line.text.trim()) continue;
+        const baseline = visualPointToPdf(geometry, visualX + line.x, visualY + line.baseline);
+        const origin = rotatePointAroundCenter(baseline.x, baseline.y, center.x, center.y, rotation);
+        if (writing.mode === 'shaped') {
+          boxDevanagariWriter ??= new DevanagariPdfWriter(pdfDoc);
+          await boxDevanagariWriter.drawLine(page, [{
+            text: line.text, fontId: writing.fontId, x: origin.x, y: origin.y, width: line.width,
+          }], layout.fontSize, color, geometry.rotation + rotation);
+        } else {
+          await drawTextAsImage(page, line.text, {
+            x: origin.x, y: origin.y, size: layout.fontSize, color, rotation: geometry.rotation + rotation,
+          }, writing.style);
+        }
+      }
+      continue;
+    }
     layout.lines.forEach((line) => {
       if (!line.text) return;
       const baseline = visualPointToPdf(
@@ -1956,6 +2032,7 @@ const saveAnnotations = async (
   }
 
   devanagariWriter?.finish();
+  boxDevanagariWriter?.finish();
   let output: Uint8Array;
   try {
     output = await pdfDoc.save({ updateFieldAppearances: false });

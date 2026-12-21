@@ -81,7 +81,9 @@ test('the result sheet has one primary action and states the location once', () 
 test('a repeat download asks for the result\'s own name, not the suffixed copy\'s', () => {
   const output = source('components/UI/OutputCenter.tsx');
   assert.match(output, /const requested = record\.filename\?\.trim\(\);/);
-  assert.match(output, /platform\.save\(recent, downloadName\) : platform\.saveFresh\(\{ \.\.\.result!, name: downloadName \}\)/);
+  // A name typed in the sheet before the first save wins (review, Nov 2026: "save and then rename").
+  assert.match(output, /const saveAs = draftName \?\? downloadName;/);
+  assert.match(output, /platform\.save\(recent, saveAs\) : platform\.saveFresh\(\{ \.\.\.result!, name: saveAs \}\)/);
 });
 
 // iOS review I12-08 (3 Dec 2026): on the website a result renamed after Recent kept it, by the

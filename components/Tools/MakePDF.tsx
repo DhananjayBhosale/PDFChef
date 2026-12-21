@@ -18,6 +18,7 @@ import {
   Pencil,
   RefreshCw,
   ScanLine,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { ProcessingStatus } from '../../types';
@@ -50,12 +51,17 @@ import { useConfirmDiscard } from '../../hooks/useConfirmDiscard';
 import { historyIndex } from '../Layout/navigationHistory';
 import { keepsMakePdfDraftOnLeave, makePdfDraft, releaseMakePdfDraft } from './makePdfDraft';
 import type { StoredDocument } from '../../services/domain/workspaceModels';
+import { PhotoEditor, type PhotoEditorResult } from '../Tool/PhotoEditor';
+import type { PhotoEdit } from '../../services/photoEditMath';
 import { datedFileStem, filenameStemLimit, formatBytes, photoStem, renameKeepingExtension, sanitizeFilenameStem, splitFilename } from '../UI/format';
 
 interface CapturedImage {
   id: string;
   file: File;
   previewUrl: string;
+  /** The photo as picked, before any crop, turn or filter (the editor always starts from it). */
+  source?: File;
+  edit?: PhotoEdit;
 }
 
 const GALLERY_IMAGE_MIME: Readonly<Record<string, string>> = {
@@ -422,6 +428,27 @@ export const MakePDF: React.FC = () => {
     setImages([]);
     setSelectionNotice(null);
     setTypedPdfName(null);
+  };
+
+  // One photo at a time in the editor: crop, quarter turns and a filter (Play review, 8 Dec 2026).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = images.find((image) => image.id === editingId) ?? null;
+  const applyPhotoEdit = (result: PhotoEditorResult) => {
+    const id = editingId;
+    setEditingId(null);
+    if (!id) return;
+    const previewUrl = URL.createObjectURL(result.preview);
+    previewUrlsRef.current.add(previewUrl);
+    setImages((prev) => prev.map((item) => {
+      if (item.id !== id) return item;
+      if (item.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(item.previewUrl);
+        previewUrlsRef.current.delete(item.previewUrl);
+      }
+      return { ...item, source: item.source ?? item.file, edit: result.edit, file: result.file, previewUrl };
+    }));
+    const index = images.findIndex((item) => item.id === id);
+    if (index >= 0) announce(t('photo-editor.applied', { v0: index + 1 }));
   };
 
   const moveImage = (fromIndex: number, toIndex: number) => {
@@ -812,6 +839,16 @@ export const MakePDF: React.FC = () => {
               </>}
               <button
                 type="button"
+                onClick={() => setEditingId(image.id)}
+                disabled={busy}
+                aria-label={t('photo-editor.editPage', { v0: index + 1 })}
+                data-photo-edit={index}
+                className="tk-move chef-pressable"
+              >
+                <SlidersHorizontal aria-hidden size={18} />
+              </button>
+              <button
+                type="button"
                 onClick={() => removeImage(image.id)}
                 disabled={busy}
                 aria-label={t("make-pdf.remove.page.0a72af", { v0: index + 1 })}
@@ -826,6 +863,12 @@ export const MakePDF: React.FC = () => {
       {largePhoto && (
         <PDFPreviewModal file={largePhoto.file} image={largePhoto.url} pageIndex={0} pageLabel={largePhoto.file.name} onClose={() => setLargePhoto(null)} />
       )}
+      <PhotoEditor
+        source={editing ? editing.source ?? editing.file : null}
+        edit={editing?.edit}
+        onApply={applyPhotoEdit}
+        onClose={() => setEditingId(null)}
+      />
     </>
   );
 

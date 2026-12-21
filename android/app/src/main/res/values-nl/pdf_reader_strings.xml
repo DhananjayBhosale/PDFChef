@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">De PDF kon niet worden opgeslagen. Controleer of je ruimte op het apparaat hebt en probeer het opnieuw.</string>
     <string name="pdf_reader_saved">Opgeslagen in je Downloads.</string>
     <string name="pdf_reader_search_unavailable">Zoeken kon niet worden voltooid. De PDF is nog geopend.</string>
-    <string name="pdf_reader_search_title">In deze PDF zoeken</string>
     <string name="pdf_reader_search_hint">Te zoeken tekst</string>
-    <string name="pdf_reader_search_action">Zoeken</string>
     <string name="pdf_reader_search_previous">Vorige</string>
     <string name="pdf_reader_search_next">Volgende</string>
     <string name="pdf_reader_searching">Zoeken…</string>
     <string name="pdf_reader_search_invalid">Voer maximaal 160 tekens in.</string>
     <string name="pdf_reader_search_none">Geen resultaten gevonden.</string>
-    <string name="pdf_reader_search_result">Overeenkomende pagina %1$d van %2$d · Pagina %3$d</string>
-    <string name="pdf_reader_search_result_limited">Overeenkomende pagina %1$d van de eerste %2$d · Pagina %3$d</string>
     <string name="pdf_reader_tools_title">Een PDF-tool gebruiken</string>
     <string name="pdf_reader_tools_body">Deze PDF wordt automatisch geselecteerd.</string>
     <string name="pdf_reader_tools_close">Lijst met tools sluiten</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Verborgen gegevens verwijderen</string>
     <string name="pdf_reader_tool_remove_annotations">Opmerkingen verwijderen</string>
     <string name="pdf_reader_tool_sanitize">Opschonen</string>
+    <string name="pdf_reader_full_screen">Volledig scherm</string>
+    <string name="pdf_reader_search_match">Resultaat %1$d van %2$d · Pagina %3$d</string>
+    <string name="pdf_reader_search_match_limited">Resultaat %1$d van de eerste %2$d · Pagina %3$d</string>
 </resources>

@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">Nie udało się zapisać pliku PDF. Sprawdź, czy masz miejsce na urządzeniu, i spróbuj ponownie.</string>
     <string name="pdf_reader_saved">Zapisano w folderze Pobrane.</string>
     <string name="pdf_reader_search_unavailable">Nie udało się zakończyć wyszukiwania. Plik PDF jest nadal otwarty.</string>
-    <string name="pdf_reader_search_title">Szukaj w tym pliku PDF</string>
     <string name="pdf_reader_search_hint">Tekst do znalezienia</string>
-    <string name="pdf_reader_search_action">Szukaj</string>
     <string name="pdf_reader_search_previous">Poprzednie</string>
     <string name="pdf_reader_search_next">Następne</string>
     <string name="pdf_reader_searching">Wyszukiwanie…</string>
     <string name="pdf_reader_search_invalid">Wpisz maksymalnie 160 znaków.</string>
     <string name="pdf_reader_search_none">Nie znaleziono wyników.</string>
-    <string name="pdf_reader_search_result">Pasująca strona %1$d z %2$d · Strona %3$d</string>
-    <string name="pdf_reader_search_result_limited">Pasująca strona %1$d z pierwszych %2$d · Strona %3$d</string>
     <string name="pdf_reader_tools_title">Użyj narzędzia PDF</string>
     <string name="pdf_reader_tools_body">Ten plik PDF został wybrany automatycznie.</string>
     <string name="pdf_reader_tools_close">Zamknij listę narzędzi</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Usuń ukryte informacje</string>
     <string name="pdf_reader_tool_remove_annotations">Usuń komentarze</string>
     <string name="pdf_reader_tool_sanitize">Uporządkuj</string>
+    <string name="pdf_reader_full_screen">Pełny ekran</string>
+    <string name="pdf_reader_search_match">Wynik %1$d z %2$d · Strona %3$d</string>
+    <string name="pdf_reader_search_match_limited">Wynik %1$d z pierwszych %2$d · Strona %3$d</string>
 </resources>

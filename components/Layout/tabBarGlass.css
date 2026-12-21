@@ -17,31 +17,45 @@
    beside TOOL_TINT in Dashboard.tsx. Each states the accent mix it stands for. */
 
 :root {
-  --chef-glass-tint: rgba(255, 255, 255, 0.74);
-  --chef-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 62%);
-  --chef-glass-filter: saturate(180%) blur(24px);
+  --chef-glass-tint: rgba(255, 255, 255, 0.66);
+  --chef-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 55%);
+  --chef-glass-filter: saturate(180%) blur(26px) brightness(1.04);
   --chef-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --chef-glass-rim: rgba(29, 26, 22, 0.12);
   --chef-glass-float-shadow: 0 12px 32px -14px rgba(60, 40, 20, 0.22), 0 2px 8px rgba(60, 40, 20, 0.05);
   /* Behind the floating bar: content fades into the canvas below and beside it. */
   /* Solid for the lower 55%, so no line of the next row shows under the bar (ui14 PDF-F-005). */
-  --chef-float-fade: linear-gradient(to top, rgb(250, 247, 242) 0, rgb(250, 247, 242) 55%, rgba(250, 247, 242, 0));
+  /* Only a short fade at the screen's foot: content stays visible through the glass (owner,
+     21 Dec 2026, Liquid Glass), where it was hidden under a solid band before (ui14 PDF-F-005). */
+  --chef-float-fade: linear-gradient(to top, rgba(250, 247, 242, 0.9) 0, rgba(250, 247, 242, 0) 45%);
   /* Accent 8% over white 78%. */
   --chef-tab-chip: rgba(251, 233, 227, 0.8);
   --chef-tab-rest: var(--text-body);
+  --chef-tab-lit: var(--accent-text);
+  /* The lens: what is under it is drawn on a near-opaque tint (the lit layer), and the glass
+     itself is only a rim, a sheen and a shadow above it. */
+  --chef-lens-under: linear-gradient(180deg, #ffffff, #f6f3ee);
+  --chef-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0) 45%);
+  --chef-lens-edge: inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 -1px 0 rgba(29, 26, 22, 0.06), inset 0 0 0 0.5px rgba(29, 26, 22, 0.1);
+  --size-tab-item: 46px;
 }
 
 html.dark {
-  --chef-glass-tint: rgba(28, 25, 21, 0.84);
-  --chef-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 62%);
+  --chef-glass-tint: rgba(30, 27, 23, 0.7);
+  --chef-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 55%);
+  --chef-glass-filter: saturate(160%) blur(26px) brightness(0.9);
   --chef-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --chef-glass-rim: rgba(255, 255, 255, 0.1);
   --chef-glass-float-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
-  --chef-float-fade: linear-gradient(to top, rgb(20, 18, 15) 0, rgb(20, 18, 15) 55%, rgba(20, 18, 15, 0));
+  --chef-float-fade: linear-gradient(to top, rgba(20, 18, 15, 0.9) 0, rgba(20, 18, 15, 0) 45%);
   /* Accent 14% over the glass. */
   --chef-tab-chip: rgba(201, 64, 42, 0.22);
   /* Dark keeps the secondary step so the current tab stays the brightest. */
   --chef-tab-rest: var(--text-secondary);
+  --chef-tab-lit: var(--accent-on-quiet);
+  --chef-lens-under: linear-gradient(180deg, #403a33, #332e28);
+  --chef-lens-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%);
+  --chef-lens-edge: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
 }
 
 /* The bar lifts off the edge: 10px above it where the platform has no inset, and
@@ -62,15 +76,20 @@ html[data-chef-android] .chef-tab-bar.chef-chrome {
   padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
 }
 
-/* 60px outside, as before: 4px of glass around 52px tabs. A full pill, with the current tab
-   on a pill of its own, as SpendSense's bar is on both platforms. */
+/* A compact pill, 54px outside: 4px of glass around 46px tabs, and no wider than three tabs need
+   (owner, 21 Dec 2026: "too big"). One lens sits under the current tab and slides to the next
+   one; AppShell's TabBar moves it, and drags it while a finger slides along the bar. */
 .chef-tab-dock {
   position: relative;
-  width: calc(100% - 24px);
+  width: min(calc(100% - 56px), 18.5rem);
   padding: 4px;
   border-radius: 9999px;
   background: var(--surface-raised);
   box-shadow: 0 0 0 1px var(--chef-glass-rim), var(--chef-glass-edge), var(--chef-glass-float-shadow);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -79,31 +98,94 @@ html[data-chef-android] .chef-tab-bar.chef-chrome {
     -webkit-backdrop-filter: var(--chef-glass-filter);
     backdrop-filter: var(--chef-glass-filter);
   }
+  /* The rim catches light: brighter at the top-left, faint at the bottom, like a glass edge. */
+  .chef-tab-dock::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.3));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  html.dark .chef-tab-dock::before {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.12));
+  }
 }
 
-/* A label too long for its tab ("Zuletzt verwendet") wraps onto a second line that is
-   centred, and it grows downwards: every icon and every first line stays on the same
-   line as its neighbours (r4 mobile-12b). The top padding is what centring gives a
-   one-line tab: (tab - icon - gap - one line) / 2. */
+.chef-tab-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--chef-lens-under);
+  box-shadow: 0 0 0 0.5px var(--chef-glass-rim), 0 4px 14px -6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  /* `translate`, not `transform`: the swell's `scale` would otherwise scale the offset too. */
+  transition: translate 420ms cubic-bezier(0.3, 1.25, 0.5, 1), width 300ms ease, scale 240ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+/* The glass rim and sheen sit above what the lens shows. */
+.chef-tab-lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--chef-lens-fill);
+  box-shadow: var(--chef-lens-edge);
+}
+/* The dock's tabs again, lit, laid out across the whole dock and moved against the lens so each
+   one stays exactly over its own tab. Same curve as the lens, so the two cancel at every frame. */
+.chef-tab-lens-row {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: 0;
+  display: flex;
+  padding: 4px;
+  color: var(--chef-tab-lit);
+  transition: translate 420ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+/* Picked up: the lens swells and follows the finger with no lag, magnifying what is under it. */
+.chef-tab-dock[data-dragging] .chef-tab-lens {
+  transition: scale 240ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  scale: 1.12;
+}
+.chef-tab-dock[data-dragging] .chef-tab-lens-row { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chef-tab-lens,
+  .chef-tab-lens-row,
+  .chef-tab-dock[data-dragging] .chef-tab-lens { transition: none; scale: none; }
+}
+
+.chef-tab {
+  transition: color 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.chef-tab:active { opacity: 0.85; }
+.chef-tab:focus-visible {
+  outline: 2px solid var(--accent-rest);
+  outline-offset: -2px;
+}
+/* A label too long for its tab ("Zuletzt verwendet") wraps downwards: every icon stays on one
+   line with its neighbours (r4 mobile-12b). The top padding centres a one-line tab. */
 .chef-tab-dock .chef-tab {
   justify-content: flex-start;
-  padding-top: max(0.25rem, calc((var(--size-tab-bar) - 8px - 24px - 0.25rem - 0.8125rem) / 2));
+  padding-top: max(0.25rem, calc((var(--size-tab-item) - 22px - 0.125rem - min(0.6875rem, 15px)) / 2));
+  padding-bottom: 0.25rem;
 }
 .chef-tab-label {
   text-align: center;
   text-wrap: balance;
+  letter-spacing: 0.01em;
 }
-/* Three one-word labels with icons stay readable at 18 px; past that they crowd the bar (ui14 PDF-F-011). */
-.chef-tab-bar .chef-tab-label { font-size: min(0.8125rem, 18px); }
-
-.chef-tab[aria-current] {
-  background: var(--chef-tab-chip);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 0.5px rgba(29, 26, 22, 0.1), 0 2px 8px -2px rgba(60, 40, 20, 0.16);
-}
-
-html.dark .chef-tab[aria-current] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 0.5px rgba(255, 255, 255, 0.06), 0 2px 8px -2px rgba(0, 0, 0, 0.4);
-}
+/* 11px labels as on the system bars, never past 15px at the largest text (ui14 PDF-F-011). */
+.chef-tab-bar .chef-tab-label { font-size: min(0.6875rem, 15px); }
 
 /* --- Solid fallbacks ------------------------------------------------------- */
 
@@ -113,6 +195,7 @@ html.dark .chef-tab[aria-current] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .chef-tab-lens { background: var(--accent-quiet); }
 }
 
 html[data-text-scale='large'] .chef-tab-dock,
@@ -138,6 +221,7 @@ html[data-system-text-scale='large'] .chef-tab-dock {
   /* `html:root`: the tokens' own `:root` block may load after this file. */
   html:root {
     --size-tab-bar: 48px;
+    --size-tab-item: 40px;
     --size-tab-bar-readable: calc(44px + max(4px - env(safe-area-inset-bottom, 0px), 0px));
   }
   .chef-tab-bar.chef-chrome {
@@ -150,9 +234,5 @@ html[data-system-text-scale='large'] .chef-tab-dock {
     flex-direction: row;
     justify-content: center;
     gap: 0.25rem;
-    padding-top: 0;
-  }
-  .chef-tab-dock .chef-tab > .grid {
-    padding-inline: 0;
   }
 }

@@ -995,11 +995,13 @@ const ResizableElement: React.FC<any> = ({ element, isSelected, onSelect, onUpda
   const width = element.width || (element.type === 'text' ? 0.24 : 0.22);
   const height = element.height || (element.type === 'text' ? 0.07 : 0.14);
   const cssFontFamily = editorCssFontFamily(element.fontFamily);
+  // Hindi and Marathi are measured in the bundled face once it has loaded, as Save writes them.
+  const devanagariReady = devanagariFontsReady();
   const textLayout = useMemo(() => {
     if (element.type !== 'text') return null;
     try { return layoutTextBox(element, width * pageSize.width, height * pageSize.height); }
     catch { return null; } // Unsupported text remains editable; Save reports the corrective action.
-  }, [element.content, element.type, element.fontFamily, element.fontSize, element.fontWeight, element.fontStyle, width, height, pageSize.width, pageSize.height]);
+  }, [element.content, element.type, element.fontFamily, element.fontSize, element.fontWeight, element.fontStyle, width, height, pageSize.width, pageSize.height, devanagariReady]);
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
   useEffect(() => {
@@ -2750,7 +2752,9 @@ export const EditPDF: React.FC = () => {
   useEffect(() => {
     const encountered = [...pageTextRef.current.values()].some((page) =>
       page.blocks.some((block) => hasDevanagari(block.text)))
-      || (Object.values(blockEdits) as BlockEditState[]).some((edit) => hasDevanagari(edit.text));
+      || (Object.values(blockEdits) as BlockEditState[]).some((edit) => hasDevanagari(edit.text))
+      // An added text box in Hindi or Marathi, or with ₹, is written in the bundled face.
+      || elements.some((element) => element.type === 'text' && /[\u0900-\u097f\u20b9]/u.test(element.content));
     if (!encountered || !file?.file || (devanagariFontsReady() && documentDevanagariFontsReady(file.file))) return;
     let active = true;
     void Promise.all([loadDevanagariFonts(), loadDocumentDevanagariFonts(file.file)]).then(() => {
@@ -2759,7 +2763,7 @@ export const EditPDF: React.FC = () => {
       if (active) setDevanagariFontError(true);
     });
     return () => { active = false; };
-  }, [blocksVersion, blockEdits, file?.file]);
+  }, [blocksVersion, blockEdits, elements, file?.file]);
 
   const buildParagraphPlans = useCallback((edits: Record<string, BlockEditState>) => {
     return (Object.values(edits) as BlockEditState[]).map((edit) => {

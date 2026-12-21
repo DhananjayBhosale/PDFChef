@@ -11,7 +11,7 @@ import { downloadBlob } from '../../services/pdfShared';
 import { loadJSZip, pdfFileProblem } from '../../services/pdfLazy';
 import { reserveArchiveName } from '../../services/pdfToolResults';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
-import { Layers, Loader2, AlertTriangle, Eye, Trash2, X } from 'lucide-react';
+import { Layers, Loader2, AlertTriangle, Download, Eye, Trash2, X } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { StatusToast } from '../UI/StatusToast';
 import { ChefSlider } from '../UI/ChefSlider';
@@ -43,6 +43,9 @@ type PresetName = keyof typeof PRESET_DPI;
 const qualityBand = (dpi: number): PresetName => (dpi < 110 ? 'Low' : dpi < 175 ? 'Medium' : 'High');
 const qualityLabel = (dpi: number): string => ({ Low: t("compress-pdf.low.f793de"), Medium: t("compress-pdf.medium.8e588c"), High: t("compress-pdf.high.c4ebc6") })[qualityBand(dpi)];
 
+/** A result must be at least 5% smaller to be worth handing back as a compressed copy. */
+const MIN_USEFUL_RATIO = 0.95;
+
 /** A cancelled run: thrown from the progress callback, so the compressor stops at its next page. */
 const cancelledRun = () => new DOMException('cancelled', 'AbortError');
 
@@ -63,6 +66,12 @@ export const CompressPDF: React.FC = () => {
    * straight to the standard strip and sheet, like every other tool: Download is one press away.
    */
   const [skipped, setSkipped] = useState(false);
+  /**
+   * Results less than 5% smaller (review, Jul 2026: "10.6 MB to 10.03 MB ... not more than 2%"):
+   * not handed back as if they were a compressed file. The notice says how little was gained, and
+   * Save anyway keeps them for someone who still wants them.
+   */
+  const [smallGain, setSmallGain] = useState<{ name: string; originalSize: number; blob: Blob }[]>([]);
   /** Cancel pressed: the running compressor stops at its next page (T-05). */
   const cancelRef = useRef(false);
   // Leaving the tool discards its files, as its question says: a running job stops with it.
@@ -135,6 +144,7 @@ export const CompressPDF: React.FC = () => {
 
     if (files.length > 0) {
       setSkipped(false);
+      setSmallGain([]);
       setCancelled(false);
       setShowPreview(false);
       setAnalysis({ byId: {}, pageCountById: {}, isTextHeavy: false, done: false });
@@ -279,6 +289,19 @@ export const CompressPDF: React.FC = () => {
     return { name, stop, size: presetSizes[name], selected: qualityBand(config.projectedDPI) === name };
   });
 
+  const deliver = (results: { name: string; originalSize: number; blob: Blob }[]) => {
+    for (const result of results) {
+      recordSavings(result.originalSize, result.blob.size);
+      const change = Math.round(((result.originalSize - result.blob.size) / result.originalSize) * 100);
+      setNextOutputDetail(result.name, t('compress-pdf.size.change', {
+        before: formatSize(result.originalSize),
+        after: formatSize(result.blob.size),
+        change: formatPercent(change),
+      }));
+      downloadBlob(result.blob, result.name);
+    }
+  };
+
   const executeCompression = async (overrideSafety = false, customConfig?: AdaptiveConfig) => {
     if (files.length === 0) return;
 
@@ -286,6 +309,7 @@ export const CompressPDF: React.FC = () => {
     cancelRef.current = false;
     setCancelling(false);
     setSkipped(false);
+    setSmallGain([]);
     setCancelled(false);
     setStatus({ isProcessing: true, progress: 5, message: t("compress-pdf.compressing.b5a754") });
 
@@ -294,6 +318,7 @@ export const CompressPDF: React.FC = () => {
     try {
       const { compressPDFAdaptive } = await import('../../services/pdfBrowser');
       const made: { name: string; originalSize: number; blob: Blob }[] = [];
+      const small: { name: string; originalSize: number; blob: Blob }[] = [];
 
       for (let index = 0; index < files.length; index += 1) {
         if (cancelRef.current) throw cancelledRun();
@@ -322,11 +347,14 @@ export const CompressPDF: React.FC = () => {
 
         // A copy that is not smaller is not written: the original is what would be kept.
         if (resultObj.meta.compressedSize >= selectedFile.size || resultObj.data.length === 0) continue;
-        made.push({
+        const result = {
           name: `${sanitizeFilenameStem(`compress-${splitFilename(selectedFile.name).stem}`)}.pdf`,
           originalSize: selectedFile.size,
           blob: new Blob([resultObj.data], { type: 'application/pdf' }),
-        });
+        };
+        // Less than 5% smaller is all but the same file: said plainly instead of saved as a result.
+        if (resultObj.meta.compressedSize > selectedFile.size * MIN_USEFUL_RATIO) small.push(result);
+        else made.push(result);
       }
       if (cancelRef.current) throw cancelledRun();
 
@@ -352,17 +380,9 @@ export const CompressPDF: React.FC = () => {
 
       // One step to the file, as every other tool (T-01): the result strip and sheet, Download
       // first, with the before and after sizes as the strip's line.
-      for (const result of made) {
-        recordSavings(result.originalSize, result.blob.size);
-        const change = Math.round(((result.originalSize - result.blob.size) / result.originalSize) * 100);
-        setNextOutputDetail(result.name, t('compress-pdf.size.change', {
-          before: formatSize(result.originalSize),
-          after: formatSize(result.blob.size),
-          change: formatPercent(change),
-        }));
-        downloadBlob(result.blob, result.name);
-      }
+      deliver(made);
       setSkipped(made.length === 0);
+      setSmallGain(made.length === 0 ? small : []);
       setStatus({ isProcessing: false, progress: 100, message: '' });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -392,6 +412,9 @@ export const CompressPDF: React.FC = () => {
     setCancelling(true);
   };
 
+  const smallGainPercent = smallGain.length > 0
+    ? Math.max(0, Math.round((1 - smallGain.reduce((sum, item) => sum + item.blob.size, 0) / smallGain.reduce((sum, item) => sum + item.originalSize, 0)) * 100))
+    : 0;
   const fileCountLabel = t('format.pdfCount', { count: files.length });
   const processingProgress = Number.isFinite(status.progress)
     ? Math.max(0, Math.min(100, status.progress))
@@ -401,6 +424,7 @@ export const CompressPDF: React.FC = () => {
     setFiles([]);
     setRefused(null);
     setSkipped(false);
+    setSmallGain([]);
     setCancelled(false);
     setUploadWarning(null);
     setAnalysis({ byId: {}, pageCountById: {}, isTextHeavy: false, done: false });
@@ -629,8 +653,19 @@ export const CompressPDF: React.FC = () => {
       <Notice tone="caution" role="status">
         {/* Discard sits on the heading's line, not on a row of its own (owner 2026-11-15). */}
         <span className="flex items-center justify-between gap-3">
-          <span className="font-semibold">{t("compress-pdf.already.as.small.as.it.gets.c4d3a1")}</span>
-          {!status.isProcessing && (
+          <span className="font-semibold">{smallGain.length > 0
+            ? t('compress-pdf.smallGain', { change: formatPercent(smallGainPercent) })
+            : t("compress-pdf.already.as.small.as.it.gets.c4d3a1")}</span>
+          {!status.isProcessing && (smallGain.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => { deliver(smallGain); setSmallGain([]); setSkipped(false); }}
+              className="tk-notice-action chef-pressable"
+            >
+              <Download aria-hidden size={14} />
+              {t('compress-pdf.saveAnyway')}
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => setSkipped(false)}
@@ -639,7 +674,7 @@ export const CompressPDF: React.FC = () => {
               <Trash2 aria-hidden size={14} />
               {t("compress-pdf.discard.cdbc8d")}
             </button>
-          )}
+          ))}
         </span>
         <span className="block">{t("compress-pdf.compressing.this.file.would.have.made.it.346a00")}</span>
         {/* With text kept, only photos are re-encoded, so a text-only PDF

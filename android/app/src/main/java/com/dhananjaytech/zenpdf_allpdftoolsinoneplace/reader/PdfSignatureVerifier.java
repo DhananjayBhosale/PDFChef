@@ -475,9 +475,25 @@ final class PdfSignatureVerifier {
         return result;
     }
 
+    /**
+     * Digest and signature algorithms a signature can no longer be trusted on: MD2, MD4, MD5 and
+     * SHA-1, alone or paired with RSA, DSA or ECDSA. Only SHA-1 was listed before (20 Dec 2026
+     * review), so an MD5 signature the crypto library still verified could count as verified.
+     */
+    private static final Set<String> WEAK_ALGORITHM_OIDS = Set.of(
+            "1.2.840.113549.2.2", "1.2.840.113549.2.4", "1.2.840.113549.2.5", "1.3.14.3.2.26",
+            "1.2.840.113549.1.1.2", "1.2.840.113549.1.1.3", "1.2.840.113549.1.1.4",
+            "1.2.840.113549.1.1.5", "1.3.14.3.2.29", "1.2.840.10040.4.3", "1.2.840.10045.4.1");
+
     private static boolean usesWeakAlgorithm(SignerInformation signer, String subFilter) {
-        String digestOid = signer.getDigestAlgOID();
-        return PKCS7_SHA1.equals(subFilter) || "1.3.14.3.2.26".equals(digestOid);
+        return usesWeakAlgorithm(subFilter, signer.getDigestAlgOID(), signer.getEncryptionAlgOID());
+    }
+
+    static boolean usesWeakAlgorithm(String subFilter, String digestOid, String signatureOid) {
+        // Set.of rejects a null lookup; a missing OID is simply not a weak one.
+        return PKCS7_SHA1.equals(subFilter)
+                || (digestOid != null && WEAK_ALGORITHM_OIDS.contains(digestOid))
+                || (signatureOid != null && WEAK_ALGORITHM_OIDS.contains(signatureOid));
     }
 
     private static TrustEvaluator androidTrustEvaluator(Context context, Purpose purpose) {

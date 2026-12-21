@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF-filen kunne ikke gemmes. Kontroller, at du har plads på enheden, og prøv igen.</string>
     <string name="pdf_reader_saved">Gemt i dine overførsler.</string>
     <string name="pdf_reader_search_unavailable">Søgningen kunne ikke gennemføres. PDF-filen er stadig åben.</string>
-    <string name="pdf_reader_search_title">Søg i denne PDF</string>
     <string name="pdf_reader_search_hint">Tekst, der skal søges efter</string>
-    <string name="pdf_reader_search_action">Søg</string>
     <string name="pdf_reader_search_previous">Forrige</string>
     <string name="pdf_reader_search_next">Næste</string>
     <string name="pdf_reader_searching">Søger…</string>
     <string name="pdf_reader_search_invalid">Indtast op til 160 tegn.</string>
     <string name="pdf_reader_search_none">Ingen resultater fundet.</string>
-    <string name="pdf_reader_search_result">Matchende side %1$d af %2$d · Side %3$d</string>
-    <string name="pdf_reader_search_result_limited">Matchende side %1$d af de første %2$d · Side %3$d</string>
     <string name="pdf_reader_tools_title">Brug et PDF-værktøj</string>
     <string name="pdf_reader_tools_body">Denne PDF er valgt automatisk.</string>
     <string name="pdf_reader_tools_close">Luk værktøjslisten</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Fjern skjulte oplysninger</string>
     <string name="pdf_reader_tool_remove_annotations">Fjern kommentarer</string>
     <string name="pdf_reader_tool_sanitize">Ryd op</string>
+    <string name="pdf_reader_full_screen">Fuld skærm</string>
+    <string name="pdf_reader_search_match">Resultat %1$d af %2$d · Side %3$d</string>
+    <string name="pdf_reader_search_match_limited">Resultat %1$d af de første %2$d · Side %3$d</string>
 </resources>

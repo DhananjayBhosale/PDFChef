@@ -206,6 +206,24 @@
   "note": "Package wrapper. The trained data it carries is listed separately."
  },
  {
+  "name": "@tesseract.js-data/hin",
+  "version": "1.0.0",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright (c) Balearica and @tesseract.js-data contributors",
+  "url": "https://github.com/naptha/tessdata",
+  "note": "Package wrapper. The trained data it carries is listed separately."
+ },
+ {
+  "name": "@tesseract.js-data/mar",
+  "version": "1.0.0",
+  "kind": "js",
+  "license": "MIT",
+  "copyright": "Copyright (c) Balearica and @tesseract.js-data contributors",
+  "url": "https://github.com/naptha/tessdata",
+  "note": "Package wrapper. The trained data it carries is listed separately."
+ },
+ {
   "name": "Adobe CMap resources",
   "version": "6.3.289 (via pdfjs-dist); also in pdfbox-android",
   "kind": "asset",
@@ -1814,6 +1832,24 @@
   "copyright": "Copyright Google Inc. and tessdata_best contributors",
   "url": "https://github.com/tesseract-ocr/tessdata_best",
   "note": "Shipped as public/vendor/tesseract/lang/eng.traineddata."
+ },
+ {
+  "name": "Tesseract Hindi trained data (tessdata_best)",
+  "version": "4.0.0_best_int",
+  "kind": "asset",
+  "license": "Apache-2.0",
+  "copyright": "Copyright Google Inc. and tessdata_best contributors",
+  "url": "https://github.com/tesseract-ocr/tessdata_best",
+  "note": "Shipped as public/vendor/tesseract/lang/hin.traineddata."
+ },
+ {
+  "name": "Tesseract Marathi trained data (tessdata_best)",
+  "version": "4.0.0_best_int",
+  "kind": "asset",
+  "license": "Apache-2.0",
+  "copyright": "Copyright Google Inc. and tessdata_best contributors",
+  "url": "https://github.com/tesseract-ocr/tessdata_best",
+  "note": "Shipped as public/vendor/tesseract/lang/mar.traineddata."
  },
  {
   "name": "Tesseract OCR engine",

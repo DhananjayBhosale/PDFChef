@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">No se pudo guardar el PDF. Verifica que tengas espacio en el dispositivo y vuelve a intentarlo.</string>
     <string name="pdf_reader_saved">Guardado en tus Descargas.</string>
     <string name="pdf_reader_search_unavailable">No se pudo completar la búsqueda. El PDF sigue abierto.</string>
-    <string name="pdf_reader_search_title">Buscar en este PDF</string>
     <string name="pdf_reader_search_hint">Texto que buscar</string>
-    <string name="pdf_reader_search_action">Buscar</string>
     <string name="pdf_reader_search_previous">Anterior</string>
     <string name="pdf_reader_search_next">Siguiente</string>
     <string name="pdf_reader_searching">Buscando…</string>
     <string name="pdf_reader_search_invalid">Ingresa un máximo de 160 caracteres.</string>
     <string name="pdf_reader_search_none">No se encontraron coincidencias.</string>
-    <string name="pdf_reader_search_result">Página con coincidencia %1$d de %2$d · Página %3$d</string>
-    <string name="pdf_reader_search_result_limited">Página con coincidencia %1$d de las primeras %2$d · Página %3$d</string>
     <string name="pdf_reader_tools_title">Usar una herramienta de PDF</string>
     <string name="pdf_reader_tools_body">Este PDF se selecciona automáticamente.</string>
     <string name="pdf_reader_tools_close">Cerrar la lista de herramientas</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Quitar información oculta</string>
     <string name="pdf_reader_tool_remove_annotations">Quitar comentarios</string>
     <string name="pdf_reader_tool_sanitize">Limpiar</string>
+    <string name="pdf_reader_full_screen">Pantalla completa</string>
+    <string name="pdf_reader_search_match">Coincidencia %1$d de %2$d · Página %3$d</string>
+    <string name="pdf_reader_search_match_limited">Coincidencia %1$d de las primeras %2$d · Página %3$d</string>
 </resources>

@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">Não foi possível guardar o PDF. Verifique se tem espaço no dispositivo e tente novamente.</string>
     <string name="pdf_reader_saved">Guardado nas suas Transferências.</string>
     <string name="pdf_reader_search_unavailable">Não foi possível concluir a pesquisa. O PDF continua aberto.</string>
-    <string name="pdf_reader_search_title">Pesquisar neste PDF</string>
     <string name="pdf_reader_search_hint">Texto a procurar</string>
-    <string name="pdf_reader_search_action">Pesquisar</string>
     <string name="pdf_reader_search_previous">Anterior</string>
     <string name="pdf_reader_search_next">Seguinte</string>
     <string name="pdf_reader_searching">A pesquisar…</string>
     <string name="pdf_reader_search_invalid">Introduza até 160 carateres.</string>
     <string name="pdf_reader_search_none">Não foram encontradas correspondências.</string>
-    <string name="pdf_reader_search_result">Página correspondente %1$d de %2$d · Página %3$d</string>
-    <string name="pdf_reader_search_result_limited">Página correspondente %1$d das primeiras %2$d · Página %3$d</string>
     <string name="pdf_reader_tools_title">Utilizar uma ferramenta de PDF</string>
     <string name="pdf_reader_tools_body">Este PDF é selecionado automaticamente.</string>
     <string name="pdf_reader_tools_close">Fechar a lista de ferramentas</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Remover informações ocultas</string>
     <string name="pdf_reader_tool_remove_annotations">Remover comentários</string>
     <string name="pdf_reader_tool_sanitize">Limpeza</string>
+    <string name="pdf_reader_full_screen">Ecrã inteiro</string>
+    <string name="pdf_reader_search_match">Resultado %1$d de %2$d · Página %3$d</string>
+    <string name="pdf_reader_search_match_limited">Resultado %1$d dos primeiros %2$d · Página %3$d</string>
 </resources>

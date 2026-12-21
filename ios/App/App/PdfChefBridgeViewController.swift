@@ -69,6 +69,8 @@ private final class PdfChefNavigationDelegateProxy: NSObject, WKNavigationDelega
             for: webView.url, serverURL: serverURL, previousReload: lastReload, now: now
         )
         lastReload = now
+        // The dead page can never finish or abort its writes; free them before the new page starts.
+        (try? PdfChefDocumentStore.sharedResult.get())?.abortWebWrites()
         // Capacitor resets the bridge and reloads; the same screen (or Home) then loads with the fragment.
         original.webViewWebContentProcessDidTerminate?(webView)
         if let recoveryURL { webView.load(URLRequest(url: recoveryURL)) }

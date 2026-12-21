@@ -3,10 +3,15 @@
  * on top, so Back from Open PDF or Show in Recent finds the screen as it was
  * left. Memory only, for this session; any other way of leaving lets it go.
  */
+import type { PhotoEdit } from '../../services/photoEditMath';
+
 export interface DraftPage {
   id: string;
   file: File;
   previewUrl: string;
+  /** The photo as picked (upright, within the cap), kept so a second edit starts from it. */
+  source?: File;
+  edit?: PhotoEdit;
 }
 
 export const makePdfDraft: { pages: DraftPage[]; typedName: string | null; exported: DraftPage[] | null } = {

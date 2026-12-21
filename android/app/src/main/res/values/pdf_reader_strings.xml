@@ -17,16 +17,12 @@
     <string name="pdf_reader_save_failed">The PDF could not be saved. Check you have space on the device, then try again.</string>
     <string name="pdf_reader_saved">Saved to your Downloads.</string>
     <string name="pdf_reader_search_unavailable">Search could not finish. The PDF is still open.</string>
-    <string name="pdf_reader_search_title">Search this PDF</string>
     <string name="pdf_reader_search_hint">Text to find</string>
-    <string name="pdf_reader_search_action">Search</string>
     <string name="pdf_reader_search_previous">Previous</string>
     <string name="pdf_reader_search_next">Next</string>
     <string name="pdf_reader_searching">Searching…</string>
     <string name="pdf_reader_search_invalid">Enter up to 160 characters.</string>
     <string name="pdf_reader_search_none">No matches found.</string>
-    <string name="pdf_reader_search_result">Matching page %1$d of %2$d · Page %3$d</string>
-    <string name="pdf_reader_search_result_limited">Matching page %1$d of the first %2$d · Page %3$d</string>
     <string name="pdf_reader_tools_title">Use a PDF tool</string>
     <string name="pdf_reader_tools_body">This PDF is selected automatically.</string>
     <string name="pdf_reader_tools_close">Close the tool list</string>
@@ -110,4 +106,9 @@
     <string name="pdf_reader_tool_remove_metadata">Remove Hidden Info</string>
     <string name="pdf_reader_tool_remove_annotations">Remove Comments</string>
     <string name="pdf_reader_tool_sanitize">Clean Up</string>
+    <string name="pdf_reader_full_screen">Full screen</string>
+    <string name="pdf_reader_search_count" translatable="false">%1$d/%2$d</string>
+    <string name="pdf_reader_search_count_limited" translatable="false">%1$d/%2$d+</string>
+    <string name="pdf_reader_search_match">Match %1$d of %2$d · Page %3$d</string>
+    <string name="pdf_reader_search_match_limited">Match %1$d of the first %2$d · Page %3$d</string>
 </resources>

@@ -56,3 +56,13 @@ test('the sentence form follows the four numbers', () => {
   assert.equal(cropForm(five), 'same');
   assert.equal(cropForm({ ...five, top: 10 }), 'each');
 });
+
+test('the photo editor lets an edge come in further than Crop does, and no further than its own limit', () => {
+  assert.equal(clampMargin(44, 45), 44);
+  assert.equal(clampMargin(60, 45), 45);
+  assert.equal(clampMargin(44), 40);
+  assert.equal(keyMargin(45, 'ArrowUp', false, 45), 45);
+  assert.equal(keyMargin(10, 'End', false, 45), 45);
+  const start: CropMargins = { top: 0, right: 0, bottom: 0, left: 0 };
+  assert.equal(dragMargins(start, 'left', 300, 0, 400, 400, 45).left, 45);
+});

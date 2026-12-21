@@ -79,7 +79,7 @@ const distFiles = await walk(dist);
 const assetFiles = await walk(assetsDirectory);
 const assetNames = assetFiles.map(path => relative(assetsDirectory, path).split(sep).join('/'));
 
-// OCR: exact eight-file set, package bytes (decompressed model), and local wiring.
+// OCR: exact ten-file set, package bytes (decompressed model), and local wiring.
 const ocrAssets = [
   ['node_modules/tesseract.js/dist/worker.min.js', 'worker.min.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'core/tesseract-core-lstm.wasm.js'],
@@ -89,6 +89,8 @@ const ocrAssets = [
   ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js', 'core/tesseract-core-relaxedsimd-lstm.wasm.js'],
   ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm', 'core/tesseract-core-relaxedsimd-lstm.wasm'],
   ['node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'lang/eng.traineddata'],
+  ['node_modules/@tesseract.js-data/hin/4.0.0_best_int/hin.traineddata.gz', 'lang/hin.traineddata'],
+  ['node_modules/@tesseract.js-data/mar/4.0.0_best_int/mar.traineddata.gz', 'lang/mar.traineddata'],
 ];
 const builtOcrRoot = resolve(dist, 'vendor/tesseract');
 const builtOcrFiles = (await walk(builtOcrRoot)).map(path => relative(builtOcrRoot, path).split(sep).join('/'));

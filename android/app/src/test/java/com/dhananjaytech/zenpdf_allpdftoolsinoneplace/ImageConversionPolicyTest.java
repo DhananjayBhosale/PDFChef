@@ -2,6 +2,7 @@ package com.dhananjaytech.zenpdf_allpdftoolsinoneplace;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -25,6 +26,19 @@ public final class ImageConversionPolicyTest {
         assertEquals(12_000d / 9_000d, (double) low[0] / low[1], 0.01);
         // Like the web plan, a side never drops below 1 px.
         assertArrayEquals(new int[] {316, 1}, ImageConversionPolicy.targetSize(100_000, 1, 1));
+    }
+
+    @Test public void headersClaimingMoreThan268MegapixelsAreRefusedBeforeDecoding() {
+        assertFalse(ImageConversionPolicy.isTooLargeToDecode(16_320, 12_240)); // a 200 MP camera photo
+        assertFalse(ImageConversionPolicy.isTooLargeToDecode(16_384, 16_384));
+        assertTrue(ImageConversionPolicy.isTooLargeToDecode(16_385, 16_384));
+        assertTrue(ImageConversionPolicy.isTooLargeToDecode(Integer.MAX_VALUE, 2));
+        assertTrue(ImageConversionPolicy.isTooLargeToDecode(0, 10));
+    }
+
+    @Test public void aSessionIsDroppedOnlyAfterAMinuteUnused() {
+        assertFalse(ImageConversionPolicy.isIdle(1_000, 1_000 + ImageConversionPolicy.IDLE_SESSION_MILLIS - 1));
+        assertTrue(ImageConversionPolicy.isIdle(1_000, 1_000 + ImageConversionPolicy.IDLE_SESSION_MILLIS));
     }
 
     @Test public void chunksMustBeCanonicalBase64OfAtMost512Kilobytes() {

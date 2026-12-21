@@ -547,6 +547,19 @@ const chooseFonts = async (pdf: PDFDocument, document: BusinessDocument, source:
     finish = () => writer.finish();
   }
 
+  // Tamil, Bengali, Arabic, Chinese and every other script no bundled face covers: drawn by the
+  // device's own fonts (pdfDrawnText.ts) instead of refusing the document (16 Dec 2026 review).
+  const drawn = await import('../pdfDrawnText.ts');
+  if (drawn.canDrawText()) {
+    const drawnFace = (bold: boolean): Face => ({
+      has: (codePoint) => !/\p{Cc}/u.test(String.fromCodePoint(codePoint)),
+      width: (value, size) => drawn.measureDrawnText(value, size, { bold }),
+      draw: (page, value, x, y, size, color) => drawn.drawTextAsImage(page, value, { x, y, size, color }, { bold }),
+    });
+    fonts.regular.push(drawnFace(false));
+    fonts.bold.push(drawnFace(true));
+  }
+
   for (const field of fields) {
     const missing: string[] = [];
     for (const font of [fonts.regular, fonts.bold]) {

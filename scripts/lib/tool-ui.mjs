@@ -199,6 +199,11 @@ export const tools = [
   { id: 'invoice', route: '/invoice', files: () => [] },
   { id: 'receipt', route: '/receipt', files: () => [] },
   { id: 'quote', route: '/quote', files: () => [] },
+  // Play review fixes, 20 Dec 2026 (lane B).
+  { id: 'id-card', route: '/id-card', files: () => [] },
+  { id: 'convert-image', route: '/convert-image', files: () => [photo('tall.jpg'), photo('wide.jpg')] },
+  // Play review fixes, 20 Dec 2026 (lane C): Excel to PDF, empty state (no spreadsheet fixture here).
+  { id: 'excel-to-pdf', route: '/excel-to-pdf', files: () => [] },
 ];
 
 export const rootScreens = [

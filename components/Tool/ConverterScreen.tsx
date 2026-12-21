@@ -47,11 +47,13 @@ export const ConverterScreen: React.FC<{
   onChooseAnother: () => void;
   /** Plain slots-free extra (a modal). */
   extra?: React.ReactNode;
+  /** An outlined action beside the main one (Read, for the Office converters). */
+  secondary?: React.ReactNode;
   /** The "Warn before a heavy job" question for this kind of file (asked before converting). */
   heavyTitle: string;
 }> = ({
   title, accept, uploadLabel, onSelect, file, drawable, renderPreview, icon, status, sentence, caution, chips, errorTitle, refused,
-  actionLabel, tryAgainLabel, cancelLabel, chooseAnotherLabel, actionIcon, onConvert, onCancel, onChooseAnother, extra, heavyTitle,
+  actionLabel, tryAgainLabel, cancelLabel, chooseAnotherLabel, actionIcon, onConvert, onCancel, onChooseAnother, extra, heavyTitle, secondary,
 }) => {
   useI18n();
 
@@ -104,6 +106,7 @@ export const ConverterScreen: React.FC<{
       sentence={sentence}
       chips={chips}
       notice={notice}
+      secondary={refused ? undefined : secondary}
       onRun={refused ? onChooseAnother : onConvert}
       runDisabled={!refused && status.isProcessing}
       runLabel={refused ? <span>{chooseAnotherLabel}</span> : (

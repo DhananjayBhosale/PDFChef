@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF-filen kunde inte sparas. Kontrollera att du har ledigt utrymme på enheten och försök sedan igen.</string>
     <string name="pdf_reader_saved">Sparades i Hämtade filer.</string>
     <string name="pdf_reader_search_unavailable">Sökningen kunde inte slutföras. PDF-filen är fortfarande öppen.</string>
-    <string name="pdf_reader_search_title">Sök i denna PDF</string>
     <string name="pdf_reader_search_hint">Text att söka efter</string>
-    <string name="pdf_reader_search_action">Sök</string>
     <string name="pdf_reader_search_previous">Föregående</string>
     <string name="pdf_reader_search_next">Nästa</string>
     <string name="pdf_reader_searching">Söker…</string>
     <string name="pdf_reader_search_invalid">Ange högst 160 tecken.</string>
     <string name="pdf_reader_search_none">Inga träffar hittades.</string>
-    <string name="pdf_reader_search_result">Matchande sida %1$d av %2$d · Sida %3$d</string>
-    <string name="pdf_reader_search_result_limited">Matchande sida %1$d av de första %2$d · Sida %3$d</string>
     <string name="pdf_reader_tools_title">Använd ett PDF-verktyg</string>
     <string name="pdf_reader_tools_body">Den här PDF-filen väljs automatiskt.</string>
     <string name="pdf_reader_tools_close">Stäng verktygslistan</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Ta bort dold information</string>
     <string name="pdf_reader_tool_remove_annotations">Ta bort kommentarer</string>
     <string name="pdf_reader_tool_sanitize">Rensa upp</string>
+    <string name="pdf_reader_full_screen">Helskärm</string>
+    <string name="pdf_reader_search_match">Träff %1$d av %2$d · Sida %3$d</string>
+    <string name="pdf_reader_search_match_limited">Träff %1$d av de första %2$d · Sida %3$d</string>
 </resources>

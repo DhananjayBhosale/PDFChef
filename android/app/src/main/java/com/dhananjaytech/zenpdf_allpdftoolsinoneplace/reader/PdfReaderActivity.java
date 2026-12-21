@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.util.SparseArray;
+import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -23,7 +24,6 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.ImageButton;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -45,7 +45,10 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.Lifecycle;
 import androidx.pdf.ExperimentalPdfApi;
+import androidx.pdf.Highlight;
 import androidx.pdf.PdfDocument;
+import androidx.pdf.PdfPoint;
+import androidx.pdf.PdfRect;
 import androidx.pdf.view.PdfView;
 import androidx.pdf.viewer.fragment.PdfViewerFragment;
 
@@ -56,8 +59,10 @@ import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.R;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.DocumentLifecycleCoordinator;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -84,7 +89,18 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private static final String STATE_SEARCH = "pdfchef.reader.search";
     private static final String STATE_FAILED = "pdfchef.reader.failed";
     private static final String STATE_SIGNATURE_PRESENTED = "pdfchef.reader.signaturePresented";
+    private static final String STATE_FULL_SCREEN = "pdfchef.reader.fullScreen";
     private static final long MESSAGE_VISIBLE_MS = 6000L;
+    /** A pause in typing this long searches what has been typed so far. */
+    private static final long SEARCH_TYPING_DELAY_MS = 450L;
+    /** The Search action and the Enter key of one press arrive this close together. */
+    private static final long SEARCH_KEY_REPEAT_MS = 300L;
+    /**
+     * Highlight colours, the stock viewer's own: PdfView multiplies them onto the page, so the
+     * text under them stays black. Every match is yellow; the current one is orange.
+     */
+    private static final int MATCH_COLOR = Color.rgb(0xFF, 0xFF, 0x00);
+    private static final int CURRENT_MATCH_COLOR = Color.rgb(0xFF, 0x96, 0x32);
 
     /** A tool route and its name, translated with the same text as the web tool catalogue. */
     private static final class ReaderTool {
@@ -149,6 +165,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     // A method reference, because a lambda body reading messageView here would be
     // an illegal forward reference to a field declared further down.
     private final Runnable hideMessage = this::hideMessageBanner;
+    private final Runnable searchAsTyped = this::runSearch;
 
     private ExecutorService executor;
     private DocumentLifecycleCoordinator coordinator;
@@ -160,6 +177,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private String displayName;
 
     private View topBar;
+    private View barRule;
+    private View searchBar;
     private View contentContainer;
     private View loadingView;
     private View errorView;
@@ -172,19 +191,30 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private ImageButton toolsButton;
 
     private Dialog toolsDialog;
-    private AlertDialog searchDialog;
     private AlertDialog signatureDialog;
     private AlertDialog passwordDialog;
     private boolean passwordPromptPending;
     private boolean viewerNeedsAttach;
     private EditText searchInput;
-    private TextView searchStatus;
-    private Button searchPreviousButton;
-    private Button searchNextButton;
+    private TextView searchCount;
+    private ImageButton searchPreviousButton;
+    private ImageButton searchNextButton;
     private Future<?> searchTask;
     private int searchGeneration;
-    private int[] searchPages = new int[0];
+    private List<PdfReaderSearchEngine.Match> searchMatches = java.util.Collections.emptyList();
     private int searchResultIndex;
+    private boolean searchTruncated;
+    /** The query the shown matches belong to, or null while none are shown. */
+    @Nullable private String searchedQuery;
+    private boolean fullScreen;
+    private int tapGeneration;
+    private long lastSearchKeyAt;
+    /** Internal links the viewer leaves out, read on demand; closed with the session. */
+    @Nullable private PdfReaderLinkIndex linkIndex;
+    /** When this document started opening and when its copy was staged (debug timing only). */
+    private long openStartedAt;
+    private long stagedAt;
+    private GestureDetector tapDetector;
     private boolean sharePending;
     private boolean savePending;
     private boolean signaturePending;
@@ -267,6 +297,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
             failed = savedInstanceState.getBoolean(STATE_FAILED, false);
             signatureVerificationPresented = savedInstanceState.getBoolean(
                     STATE_SIGNATURE_PRESENTED, false);
+            fullScreen = savedInstanceState.getBoolean(STATE_FULL_SCREEN, false);
         }
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -282,9 +313,13 @@ public final class PdfReaderActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                // Back belongs to search first. Leaving the reader is the second press.
+                // Back belongs to search first, then to full screen. Leaving the reader is last.
                 if (isSearchActive()) {
                     setSearchActive(false);
+                    return;
+                }
+                if (fullScreen) {
+                    setFullScreen(false);
                     return;
                 }
                 finishClosed();
@@ -320,6 +355,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
 
     private void bindViews() {
         topBar = findViewById(R.id.pdf_reader_top_bar);
+        barRule = findViewById(R.id.pdf_reader_bar_rule);
         contentContainer = findViewById(R.id.pdf_reader_container);
         loadingView = findViewById(R.id.pdf_reader_loading);
         errorView = findViewById(R.id.pdf_reader_error);
@@ -345,6 +381,13 @@ public final class PdfReaderActivity extends AppCompatActivity {
         toolsButton.setOnClickListener(view -> showTools());
         findViewById(R.id.pdf_reader_retry).setOnClickListener(view -> retry());
         findViewById(R.id.pdf_reader_close).setOnClickListener(view -> finishClosed());
+        bindSearchBar();
+        tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
+                return onPageTapped(event);
+            }
+        });
         setActionsEnabled(false);
         updatePageLabel();
     }
@@ -376,6 +419,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
 
             topBar.setPadding(barLeft + bars.left, barTop + bars.top, barRight + bars.right,
                     topBar.getPaddingBottom());
+            searchBar.setPadding(barLeft + bars.left, barTop + bars.top, barRight + bars.right,
+                    searchBar.getPaddingBottom());
             contentContainer.setPadding(bars.left, 0, bars.right, contentBottom + bars.bottom);
             errorView.setPadding(errorLeft + bars.left, 0, errorRight + bars.right, errorBottom + bars.bottom);
             messageView.setPadding(messageView.getPaddingLeft(), messageView.getPaddingTop(),
@@ -405,6 +450,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         if (preparing) return;
         preparing = true;
         failed = false;
+        openStartedAt = android.os.SystemClock.elapsedRealtime();
         showLoading();
         final String requestedRef = ref;
         final String requestedName = displayName;
@@ -426,13 +472,17 @@ public final class PdfReaderActivity extends AppCompatActivity {
                     showError();
                     return;
                 }
+                stagedAt = android.os.SystemClock.elapsedRealtime();
                 attachViewer(result);
             });
         });
     }
 
     private void attachViewer(@NonNull PdfReaderDocumentSession staged) {
-        if (session != null && session != staged) session.close();
+        if (session != null && session != staged) {
+            closeLinkIndex();
+            session.close();
+        }
         session = staged;
         if (!canShowReaderUi()) {
             viewerNeedsAttach = true;
@@ -466,6 +516,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     }
 
     private void closeSession() {
+        closeLinkIndex();
         if (session != null) {
             session.close();
             session = null;
@@ -489,12 +540,24 @@ public final class PdfReaderActivity extends AppCompatActivity {
         }
         pageCount = Math.max(pages, 0);
         if (currentPage < 1) currentPage = 1;
+        if (BuildConfig.DEBUG && openStartedAt > 0) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            android.util.Log.d("PdfChefReader", "opened " + pageCount + " pages in "
+                    + (now - openStartedAt) + " ms (copy " + (stagedAt - openStartedAt) + " ms, load "
+                    + (now - stagedAt) + " ms)");
+            openStartedAt = 0;
+        }
         showViewer();
         updatePageLabel();
         // The page the person was on, and the search they had open, survive the
         // rotation that rebuilt this fragment.
         schedulePendingPageRestore();
-        if (searchActive) setSearchActive(true);
+        if (searchActive) {
+            setSearchActive(true);
+            applySearchHighlights();
+        } else if (fullScreen) {
+            setFullScreen(true);
+        }
         hideToolbox();
         if (verifySignaturesOnLoad && !signatureVerificationPresented) {
             main.post(this::verifyDigitalSignatures);
@@ -730,14 +793,19 @@ public final class PdfReaderActivity extends AppCompatActivity {
     }
 
     private boolean isSearchActive() {
-        return searchActive && (searchDialog == null || searchDialog.isShowing());
+        return searchActive;
     }
 
     /**
      * Search deliberately does not use PdfViewerFragment's highlight pipeline. That pipeline
      * materializes all highlight rectangles on the main thread and has produced user-perceived
-     * ANRs for match-heavy documents. Our page-only search runs on the existing background
-     * executor, remains cancellable, and moves the same native PdfView to each result.
+     * ANRs for match-heavy documents. Our search runs on the existing background executor,
+     * remains cancellable, keeps at most {@link PdfReaderSearchEngine#MAX_MATCHES} matches with
+     * their rectangles, and hands them to the PdfView once as highlights: every match on the
+     * page is marked and the current one is drawn in a stronger colour.
+     *
+     * The search field takes the top bar's place, so the page and its highlights stay in view
+     * while the person moves between matches.
      */
     private void setSearchActive(boolean active) {
         if (!active) {
@@ -750,91 +818,85 @@ public final class PdfReaderActivity extends AppCompatActivity {
     }
 
     private void showSearch() {
-        if (searchDialog != null && searchDialog.isShowing()) return;
+        if (fullScreen) setFullScreen(false);
+        topBar.setVisibility(View.GONE);
+        searchBar.setVisibility(View.VISIBLE);
+        searchInput.requestFocus();
+        android.view.inputmethod.InputMethodManager keyboard =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.showSoftInput(searchInput, 0);
+        updateSearchCount();
+    }
 
-        float density = getResources().getDisplayMetrics().density;
-        int side = Math.round(24f * density);
-        int gap = Math.round(12f * density);
-
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(side, 0, side, 0);
-
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint(R.string.pdf_reader_search_hint);
-        input.setContentDescription(getString(R.string.pdf_reader_search_hint));
-        body.addView(input, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        TextView status = new TextView(this);
-        LinearLayout.LayoutParams statusLayout = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        statusLayout.topMargin = gap;
-        body.addView(status, statusLayout);
-
-        LinearLayout navigation = new LinearLayout(this);
-        navigation.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams navigationLayout = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        navigationLayout.topMargin = gap;
-        body.addView(navigation, navigationLayout);
-
-        Button previous = new Button(this);
-        previous.setText(R.string.pdf_reader_search_previous);
-        previous.setEnabled(false);
-        navigation.addView(previous, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        Button next = new Button(this);
-        next.setText(R.string.pdf_reader_search_next);
-        next.setEnabled(false);
-        LinearLayout.LayoutParams nextLayout = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        nextLayout.setMarginStart(gap);
-        navigation.addView(next, nextLayout);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.pdf_reader_search_title)
-                .setView(body)
-                .setPositiveButton(R.string.pdf_reader_search_action, null)
-                .setNegativeButton(android.R.string.cancel, null)
-                .create();
-        dialog.setOnDismissListener(ignored -> {
-            if (searchDialog == dialog) clearSearchState();
+    private void bindSearchBar() {
+        searchBar = findViewById(R.id.pdf_reader_search_bar);
+        searchInput = findViewById(R.id.pdf_reader_search_input);
+        searchCount = findViewById(R.id.pdf_reader_search_count);
+        searchPreviousButton = findViewById(R.id.pdf_reader_search_previous);
+        searchNextButton = findViewById(R.id.pdf_reader_search_next);
+        findViewById(R.id.pdf_reader_search_close).setOnClickListener(view -> setSearchActive(false));
+        searchPreviousButton.setOnClickListener(view -> moveToSearchResult(-1));
+        searchNextButton.setOnClickListener(view -> moveToSearchResult(1));
+        searchInput.setOnEditorActionListener((view, actionId, event) -> {
+            // The keyboard's Search key arrives as the IME action, and some keyboards also pass the
+            // Enter key itself on (down and up). One press acts once.
+            if (actionId != android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                if (event == null || event.getKeyCode() != android.view.KeyEvent.KEYCODE_ENTER) return false;
+                if (event.getAction() != android.view.KeyEvent.ACTION_UP) return true;
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - lastSearchKeyAt < SEARCH_KEY_REPEAT_MS) return true;
+            lastSearchKeyAt = now;
+            main.removeCallbacks(searchAsTyped);
+            String query = searchInput.getText().toString();
+            // Search again only for a new query; Enter on the same one moves to the next match.
+            if (query.equals(searchedQuery) && searchMatches.size() > 0) moveToSearchResult(1);
+            else runSearch();
+            return true;
         });
-        dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> runSearch());
-            input.requestFocus();
+        searchInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                main.removeCallbacks(searchAsTyped);
+                if (!searchActive) return;
+                if (s.toString().strip().isEmpty()) {
+                    cancelSearchTask();
+                    searchGeneration++;
+                    clearSearchResults();
+                    return;
+                }
+                main.postDelayed(searchAsTyped, SEARCH_TYPING_DELAY_MS);
+            }
         });
-
-        searchInput = input;
-        searchStatus = status;
-        searchPreviousButton = previous;
-        searchNextButton = next;
-        previous.setOnClickListener(view -> moveToSearchResult(-1));
-        next.setOnClickListener(view -> moveToSearchResult(1));
-        searchDialog = dialog;
-        dialog.show();
+        setSearchNavigationEnabled(false);
     }
 
     private void runSearch() {
-        if (searchInput == null || searchStatus == null || session == null || executor == null) {
+        if (searchInput == null || session == null || executor == null) {
             showMessage(R.string.pdf_reader_search_unavailable);
             return;
         }
         String query = searchInput.getText().toString();
-        if (query.strip().isEmpty() || query.length() > PdfReaderSearchEngine.MAX_QUERY_CHARACTERS) {
-            searchStatus.setText(R.string.pdf_reader_search_invalid);
+        if (query.strip().isEmpty()) {
+            clearSearchResults();
             return;
         }
+        if (query.length() > PdfReaderSearchEngine.MAX_QUERY_CHARACTERS) {
+            showMessage(R.string.pdf_reader_search_invalid);
+            return;
+        }
+        if (query.equals(searchedQuery) && searchTask == null) return;
 
         cancelSearchTask();
         int generation = ++searchGeneration;
-        searchPages = new int[0];
+        searchMatches = java.util.Collections.emptyList();
         searchResultIndex = 0;
+        searchTruncated = false;
+        searchedQuery = null;
+        applySearchHighlights();
         setSearchNavigationEnabled(false);
-        searchStatus.setText(R.string.pdf_reader_searching);
+        searchCount.setText(R.string.pdf_reader_searching);
 
         final PdfReaderDocumentSession activeSession = session;
         final char[] password = documentPassword == null ? null : documentPassword.clone();
@@ -850,95 +912,255 @@ public final class PdfReaderActivity extends AppCompatActivity {
                             PdfReaderSearchEngine.Status.UNAVAILABLE, new int[0], false);
                 }
                 final PdfReaderSearchEngine.Result completed = result;
-                main.post(() -> showSearchResults(generation, completed));
+                main.post(() -> showSearchResults(generation, query, completed));
             });
         } catch (RejectedExecutionException rejected) {
             clearPassword(password);
-            searchStatus.setText(R.string.pdf_reader_search_unavailable);
+            searchCount.setText("");
+            showMessage(R.string.pdf_reader_search_unavailable);
         }
     }
 
-    private void showSearchResults(int generation, @NonNull PdfReaderSearchEngine.Result result) {
-        if (generation != searchGeneration || searchDialog == null || !searchDialog.isShowing()) return;
+    private void showSearchResults(int generation, @NonNull String query,
+            @NonNull PdfReaderSearchEngine.Result result) {
+        if (generation != searchGeneration || !searchActive || isFinishing() || isDestroyed()) return;
         searchTask = null;
         if (result.status == PdfReaderSearchEngine.Status.CANCELLED) return;
         if (result.status == PdfReaderSearchEngine.Status.INVALID_QUERY) {
-            searchStatus.setText(R.string.pdf_reader_search_invalid);
+            searchCount.setText("");
+            showMessage(R.string.pdf_reader_search_invalid);
             return;
         }
         if (result.status != PdfReaderSearchEngine.Status.COMPLETE) {
-            searchStatus.setText(R.string.pdf_reader_search_unavailable);
+            searchCount.setText("");
+            showMessage(R.string.pdf_reader_search_unavailable);
             return;
         }
-        searchPages = result.matchingPages;
-        if (searchPages.length == 0) {
-            searchStatus.setText(R.string.pdf_reader_search_none);
+        searchedQuery = query;
+        searchMatches = result.matches;
+        searchTruncated = result.truncated;
+        if (searchMatches.isEmpty()) {
+            applySearchHighlights();
+            updateSearchCount();
+            showMessage(R.string.pdf_reader_search_none);
             return;
         }
 
+        // Start from the first match on or after the page the person is reading.
         searchResultIndex = 0;
-        for (int index = 0; index < searchPages.length; index++) {
-            if (searchPages[index] + 1 >= currentPage) {
+        for (int index = 0; index < searchMatches.size(); index++) {
+            if (searchMatches.get(index).page + 1 >= currentPage) {
                 searchResultIndex = index;
                 break;
             }
         }
         setSearchNavigationEnabled(true);
-        showCurrentSearchResult(result.truncated);
+        showCurrentSearchResult();
     }
 
     private void moveToSearchResult(int delta) {
-        if (searchPages.length == 0) return;
-        searchResultIndex = (searchResultIndex + delta + searchPages.length) % searchPages.length;
-        showCurrentSearchResult(false);
+        if (searchMatches.isEmpty()) return;
+        int count = searchMatches.size();
+        searchResultIndex = ((searchResultIndex + delta) % count + count) % count;
+        showCurrentSearchResult();
     }
 
-    private void showCurrentSearchResult(boolean truncated) {
-        if (pdfView == null || searchStatus == null || searchPages.length == 0) return;
-        int page = searchPages[searchResultIndex];
-        try { pdfView.scrollToPage(page); }
-        catch (IllegalStateException unavailable) {
-            searchStatus.setText(R.string.pdf_reader_search_unavailable);
+    private void showCurrentSearchResult() {
+        if (pdfView == null || searchMatches.isEmpty()) return;
+        PdfReaderSearchEngine.Match match = searchMatches.get(searchResultIndex);
+        applySearchHighlights();
+        updateSearchCount();
+        try {
+            if (match.rectCount() > 0) {
+                // Centre the match itself, so it is in view even when the page is zoomed in.
+                float x = (match.rects[0] + match.rects[2]) / 2f;
+                float y = (match.rects[1] + match.rects[3]) / 2f;
+                pdfView.scrollToPosition(new PdfPoint(match.page, new android.graphics.PointF(x, y)));
+            } else {
+                pdfView.scrollToPage(match.page);
+            }
+        } catch (IllegalStateException unavailable) {
+            showMessage(R.string.pdf_reader_search_unavailable);
             setSearchNavigationEnabled(false);
+        }
+    }
+
+    /** Every match in the highlight colour, the current one in a stronger one; none when closed. */
+    private void applySearchHighlights() {
+        if (pdfView == null) return;
+        ArrayList<Highlight> highlights = new ArrayList<>();
+        if (searchActive) {
+            for (int index = 0; index < searchMatches.size(); index++) {
+                PdfReaderSearchEngine.Match match = searchMatches.get(index);
+                int color = index == searchResultIndex ? CURRENT_MATCH_COLOR : MATCH_COLOR;
+                for (int rect = 0; rect < match.rectCount(); rect++) {
+                    highlights.add(new Highlight(new PdfRect(match.page,
+                            match.rects[rect * 4], match.rects[rect * 4 + 1],
+                            match.rects[rect * 4 + 2], match.rects[rect * 4 + 3]), color));
+                }
+            }
+        }
+        try {
+            pdfView.setHighlights(highlights);
+        } catch (RuntimeException ignored) {
+            // A viewer between documents has nowhere to draw them; the next result tries again.
+        }
+    }
+
+    private void updateSearchCount() {
+        if (searchCount == null) return;
+        if (searchedQuery == null) {
+            if (searchTask == null) searchCount.setText("");
             return;
         }
-        searchStatus.setText(getString(truncated
-                        ? R.string.pdf_reader_search_result_limited
-                        : R.string.pdf_reader_search_result,
-                searchResultIndex + 1, searchPages.length, page + 1));
+        int total = searchMatches.size();
+        int position = total == 0 ? 0 : searchResultIndex + 1;
+        searchCount.setText(getString(searchTruncated
+                ? R.string.pdf_reader_search_count_limited
+                : R.string.pdf_reader_search_count, position, total));
+        if (total > 0) {
+            int page = searchMatches.get(searchResultIndex).page + 1;
+            searchCount.setContentDescription(getString(searchTruncated
+                    ? R.string.pdf_reader_search_match_limited
+                    : R.string.pdf_reader_search_match, position, total, page));
+        } else {
+            searchCount.setContentDescription(getString(R.string.pdf_reader_search_none));
+        }
+    }
+
+    private void clearSearchResults() {
+        searchMatches = java.util.Collections.emptyList();
+        searchResultIndex = 0;
+        searchTruncated = false;
+        searchedQuery = null;
+        setSearchNavigationEnabled(false);
+        if (searchCount != null) {
+            searchCount.setText("");
+            searchCount.setContentDescription(null);
+        }
+        applySearchHighlights();
     }
 
     private void setSearchNavigationEnabled(boolean enabled) {
-        if (searchPreviousButton != null) searchPreviousButton.setEnabled(enabled);
-        if (searchNextButton != null) searchNextButton.setEnabled(enabled);
+        for (ImageButton button : new ImageButton[] {searchPreviousButton, searchNextButton}) {
+            if (button == null) continue;
+            button.setEnabled(enabled);
+            button.setAlpha(enabled ? 1f : 0.4f);
+        }
     }
 
     private void dismissSearch() {
-        AlertDialog dialog = searchDialog;
-        if (dialog == null) {
-            clearSearchState();
-            return;
-        }
-        dialog.dismiss();
-    }
-
-    private void clearSearchState() {
+        main.removeCallbacks(searchAsTyped);
         cancelSearchTask();
         searchGeneration++;
         searchActive = false;
-        searchPages = new int[0];
-        searchResultIndex = 0;
-        searchDialog = null;
-        searchInput = null;
-        searchStatus = null;
-        searchPreviousButton = null;
-        searchNextButton = null;
+        clearSearchResults();
+        if (searchInput != null) {
+            android.view.inputmethod.InputMethodManager keyboard =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+            searchInput.getText().clear();
+            searchInput.clearFocus();
+        }
+        if (searchBar != null) searchBar.setVisibility(View.GONE);
+        if (topBar != null && !fullScreen) topBar.setVisibility(View.VISIBLE);
     }
 
     private void cancelSearchTask() {
         Future<?> task = searchTask;
         searchTask = null;
         if (task != null) task.cancel(true);
+    }
+
+    /* ---------------------------------------------------------- full screen -- */
+
+    /**
+     * Full-screen reading (Play review, Nov 2026: "provide full screen view option"): the bar
+     * and the system bars go away and the page takes the whole screen. A tap on the page, Back,
+     * or a swipe from the edge (which shows the system bars for a moment) brings them back.
+     */
+    private void setFullScreen(boolean enabled) {
+        if (enabled && (searchActive || pageCount <= 0)) return;
+        fullScreen = enabled;
+        topBar.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        barRule.setVisibility(enabled ? View.GONE : View.VISIBLE);
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (enabled) {
+            controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            controller.hide(WindowInsetsCompat.Type.systemBars());
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars());
+        }
+    }
+
+    /**
+     * A single tap on the page, as the stock viewer would report it. A tap on a link is the
+     * link's; any other tap shows or hides the bars. Internal links are also scrolled so their
+     * target starts at the top of the screen: the stock viewer centres it, which put a
+     * section's heading half way down, and it ignored destinations without a position ("Fit").
+     */
+    private boolean onPageTapped(@NonNull MotionEvent tap) {
+        PdfView view = pdfView;
+        if (view == null || pageCount <= 0 || searchActive) return false;
+        int[] origin = new int[2];
+        view.getLocationOnScreen(origin);
+        float x = tap.getRawX() - origin[0];
+        float y = tap.getRawY() - origin[1];
+        if (x < 0 || y < 0 || x > view.getWidth() || y > view.getHeight()) return false;
+        PdfPoint point = view.viewToPdfPoint(x, y);
+        PdfDocument document = view.getPdfDocument();
+        if (point == null || document == null) {
+            setFullScreen(!fullScreen);
+            return true;
+        }
+        final int generation = ++tapGeneration;
+        PdfReaderLinks.find(document, point, linkIndex(), hit -> main.post(() -> {
+            if (generation != tapGeneration || view != pdfView || isFinishing() || isDestroyed()) return;
+            if (hit == null) {
+                setFullScreen(!fullScreen);
+            } else if (hit.internal) {
+                scrollToLinkTarget(view, hit);
+            }
+            // An external link was opened by the viewer itself.
+        }));
+        return true;
+    }
+
+    @Nullable
+    private PdfReaderLinkIndex linkIndex() {
+        if (linkIndex == null && session != null) {
+            try {
+                linkIndex = new PdfReaderLinkIndex(this, session.snapshotForVerification(), documentPassword);
+            } catch (IllegalStateException closed) {
+                return null;
+            }
+        }
+        return linkIndex;
+    }
+
+    private void closeLinkIndex() {
+        PdfReaderLinkIndex index = linkIndex;
+        linkIndex = null;
+        if (index != null) {
+            // It may be reading a page for a tap; close it on the thread that reads.
+            PdfReaderLinks.closeLater(index);
+        }
+    }
+
+    private void scrollToLinkTarget(@NonNull PdfView view, @NonNull PdfReaderLinks.Hit hit) {
+        if (hit.page < 0 || (pageCount > 0 && hit.page >= pageCount)) return;
+        try {
+            if (Float.isNaN(hit.y)) {
+                view.scrollToPage(hit.page);
+            } else {
+                PdfReaderLinks.scrollToTop(view, new PdfPoint(hit.page,
+                        new android.graphics.PointF(Float.isNaN(hit.x) ? 0f : hit.x, hit.y)));
+            }
+        } catch (IllegalStateException notReady) {
+            // The viewer already moved towards the link; leave it there.
+        }
     }
 
     private void share() {
@@ -982,6 +1204,13 @@ public final class PdfReaderActivity extends AppCompatActivity {
         View sheet = LayoutInflater.from(this).inflate(R.layout.pdf_reader_tools_sheet, null, false);
         LinearLayout list = sheet.findViewById(R.id.pdf_reader_tool_list);
         LayoutInflater inflater = LayoutInflater.from(this);
+        TextView fullScreenRow = (TextView) inflater.inflate(R.layout.pdf_reader_tool_row, list, false);
+        fullScreenRow.setText(R.string.pdf_reader_full_screen);
+        fullScreenRow.setOnClickListener(view -> {
+            dismissTools();
+            setFullScreen(true);
+        });
+        list.addView(fullScreenRow);
         TextView verifyRow = (TextView) inflater.inflate(R.layout.pdf_reader_tool_row, list, false);
         verifyRow.setText(R.string.pdf_reader_verify_signatures);
         verifyRow.setContentDescription(getString(R.string.pdf_reader_verify_signatures_description));
@@ -1393,6 +1622,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         outState.putBoolean(STATE_SEARCH, isSearchActive());
         outState.putBoolean(STATE_FAILED, failed);
         outState.putBoolean(STATE_SIGNATURE_PRESENTED, signatureVerificationPresented);
+        outState.putBoolean(STATE_FULL_SCREEN, fullScreen);
     }
 
     @Override
@@ -1408,6 +1638,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         main.removeCallbacks(hideMessage);
+        main.removeCallbacks(searchAsTyped);
         dismissSearch();
         dismissTools();
         dismissSignatureDialog();
@@ -1415,6 +1646,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         // Framework fragment state is deliberately omitted, so explicitly clear its non-config
         // ViewModels on recreation instead of leaving an unused old document behind.
         if (isChangingConfigurations()) removeViewer();
+        closeLinkIndex();
         if (actions != null) actions.close();
         if (executor != null) executor.shutdownNow();
         // A retained session belongs to the next instance. Only a real teardown
@@ -1437,6 +1669,11 @@ public final class PdfReaderActivity extends AppCompatActivity {
     public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
         for (int i = 0; i < event.getPointerCount(); i++) {
             if (!Float.isFinite(event.getX(i)) || !Float.isFinite(event.getY(i))) return true;
+        }
+        // Watch for a single tap on the page without taking the gesture from the viewer.
+        if (tapDetector != null && contentContainer != null
+                && contentContainer.getVisibility() == View.VISIBLE) {
+            tapDetector.onTouchEvent(event);
         }
         return super.dispatchTouchEvent(event);
     }

@@ -10,6 +10,14 @@ final class ImageConversionPolicy {
     /** The web asks for 12.6 MP at most; this leaves room without allowing a gigabyte bitmap. */
     static final long MAXIMUM_OUTPUT_PIXELS = 40_000_000L;
     private static final int MAXIMUM_ENCODED_CHUNK = (MAXIMUM_CHUNK_BYTES + 2) / 3 * 4;
+    /**
+     * The largest photo decoded at all: 16,384 x 16,384, the same line the web draws before it
+     * decodes (MAX_OPENABLE_IMAGE_PIXELS). A 200 MP camera photo is under it; a header that claims
+     * more is refused as too large before any pixel is allocated (20 Dec 2026 review).
+     */
+    static final long MAXIMUM_SOURCE_PIXELS = 16_384L * 16_384L;
+    /** A session the page stopped using (its renderer died, say) is dropped after this long. */
+    static final long IDLE_SESSION_MILLIS = 60_000L;
 
     private ImageConversionPolicy() { }
 
@@ -25,6 +33,16 @@ final class ImageConversionPolicy {
                 Math.max(1, (int) Math.floor(width * ratio)),
                 Math.max(1, (int) Math.floor(height * ratio)),
         };
+    }
+
+    /** Whether a photo of this declared size is refused before decoding. */
+    static boolean isTooLargeToDecode(int width, int height) {
+        return width < 1 || height < 1 || (long) width * height > MAXIMUM_SOURCE_PIXELS;
+    }
+
+    /** Whether a session last used at {@code touchedAt} has been idle long enough to drop. */
+    static boolean isIdle(long touchedAt, long now) {
+        return now - touchedAt >= IDLE_SESSION_MILLIS;
     }
 
     /** One canonical base64 chunk of 1 byte to 512 KB, or null. */

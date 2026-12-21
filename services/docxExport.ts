@@ -85,7 +85,7 @@ export const extractPageTextForExport = async (
 const PICTURE_OPS = new Set([OPS.paintImageXObject, OPS.paintImageXObjectRepeat, OPS.paintInlineImageXObject, OPS.paintInlineImageXObjectGroup]);
 
 /** A scan, a damaged file or a file with no words: each page's drawing, up to the first picture. */
-const noWordsError = async (file: File) => {
+export const noWordsError = async (file: File) => {
   const pdf = await loadPDFDocument(file);
   const drawn: WordlessPage[] = [];
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {

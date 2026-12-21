@@ -238,11 +238,11 @@ final class PdfChefSignatureReportViewController: UIViewController {
     }
 
     /// The copy's check mark is only offered when every signature passed every offline check
-    /// and none relies on SHA-1, which can be forged.
+    /// and none relies on SHA-1, MD5 or an older algorithm, which can be forged.
     nonisolated static func isFullyVerified(_ reports: [PdfChefSignatureReport]) -> Bool {
         !reports.isEmpty && reports.allSatisfy {
             $0.integrity.status == .valid && $0.trust.status == .trusted && $0.certificateValidity.status == .valid
-                && !$0.usesSHA1
+                && !$0.usesWeakAlgorithm
         }
     }
 

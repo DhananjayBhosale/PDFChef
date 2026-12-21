@@ -65,6 +65,10 @@ final class PdfChefDocumentStore {
     static let maximumWriteBytes: Int64 = 256 * 1024 * 1024
     static let maximumOpenWriteBytes: Int64 = 256 * 1024 * 1024
     static let maximumOpenWrites = 4
+    /// A write the web app left open (its page crashed or reloaded) stops counting against the
+    /// limits after Android's times (OwnedDocumentWriter): 30 minutes without a chunk, or 2 hours.
+    static let writeInactivityExpiry: TimeInterval = 30 * 60
+    static let writeAbsoluteExpiry: TimeInterval = 2 * 60 * 60
 
     struct WriteLimits {
         var fileBytes = PdfChefDocumentStore.maximumWriteBytes
@@ -80,6 +84,8 @@ final class PdfChefDocumentStore {
         let mimeType: String?
         let transient: Bool
         let bounded: Bool
+        let startedAt: TimeInterval
+        var lastActivity: TimeInterval
         var sizeBytes: Int64
         var hasher: SHA256
     }
@@ -110,10 +116,19 @@ final class PdfChefDocumentStore {
     private let queue = DispatchQueue(label: "com.dhananjaytech.pdfchef.document-store")
     private var sessions: [String: WriteSession] = [:]
     private let limits: WriteLimits
+    /// Seconds from a monotonic clock that stops while the phone sleeps, so a sleeping phone
+    /// does not expire a write the page is still making.
+    private let clock: () -> TimeInterval
 
-    init(rootURL: URL? = nil, fileManager: FileManager = .default, limits: WriteLimits = WriteLimits()) throws {
+    init(
+        rootURL: URL? = nil,
+        fileManager: FileManager = .default,
+        limits: WriteLimits = WriteLimits(),
+        clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) throws {
         self.fileManager = fileManager
         self.limits = limits
+        self.clock = clock
         if let rootURL {
             self.rootURL = rootURL
         } else {
@@ -164,9 +179,11 @@ final class PdfChefDocumentStore {
 
     func beginWrite(name: String?, mimeType: String?, transient: Bool = false, bounded: Bool = true) throws -> String {
         try queue.sync {
+            expireAbandonedWebWritesUnlocked()
             if bounded, sessions.values.filter(\.bounded).count >= limits.openWrites {
                 throw PdfChefDocumentStoreError.limitExceeded
             }
+            let now = clock()
             let sessionID = UUID().uuidString
             let url = writesURL.appendingPathComponent(sessionID).appendingPathExtension("part")
             guard fileManager.createFile(atPath: url.path, contents: nil) else {
@@ -181,10 +198,23 @@ final class PdfChefDocumentStore {
                 mimeType: clean(mimeType),
                 transient: transient,
                 bounded: bounded,
+                startedAt: now,
+                lastActivity: now,
                 sizeBytes: 0,
                 hasher: SHA256()
             )
             return sessionID
+        }
+    }
+
+    /// Ends every write the web app has open. Called when the web content process dies: the
+    /// page that held these sessions is gone, so their bytes would otherwise count against the
+    /// limits until the app restarts. Native writes (Open In, the scanner, the batcher) go on.
+    func abortWebWrites() {
+        queue.sync {
+            for (sessionID, session) in sessions where session.bounded {
+                removeSessionUnlocked(sessionID)
+            }
         }
     }
 
@@ -193,6 +223,7 @@ final class PdfChefDocumentStore {
             guard data.count <= Self.maximumChunkBytes else {
                 throw PdfChefDocumentStoreError.chunkTooLarge(maximum: Self.maximumChunkBytes)
             }
+            expireAbandonedWebWritesUnlocked()
             guard var session = sessions[sessionID] else {
                 throw PdfChefDocumentStoreError.invalidSession
             }
@@ -207,6 +238,7 @@ final class PdfChefDocumentStore {
             try session.handle.write(contentsOf: data)
             session.hasher.update(data: data)
             session.sizeBytes += Int64(data.count)
+            session.lastActivity = clock()
             sessions[sessionID] = session
         }
     }
@@ -278,11 +310,26 @@ final class PdfChefDocumentStore {
 
     func abortWrite(sessionID: String) throws {
         try queue.sync {
-            guard let session = sessions.removeValue(forKey: sessionID) else {
+            guard sessions[sessionID] != nil else {
                 throw PdfChefDocumentStoreError.invalidSession
             }
-            try? session.handle.close()
-            try? fileManager.removeItem(at: session.url)
+            removeSessionUnlocked(sessionID)
+        }
+    }
+
+    private func removeSessionUnlocked(_ sessionID: String) {
+        guard let session = sessions.removeValue(forKey: sessionID) else { return }
+        try? session.handle.close()
+        try? fileManager.removeItem(at: session.url)
+    }
+
+    /// Native writes finish inside one call, so only the web app's writes can be left open.
+    private func expireAbandonedWebWritesUnlocked() {
+        let now = clock()
+        for (sessionID, session) in sessions where session.bounded
+            && (now - session.lastActivity >= Self.writeInactivityExpiry
+                || now - session.startedAt >= Self.writeAbsoluteExpiry) {
+            removeSessionUnlocked(sessionID)
         }
     }
 

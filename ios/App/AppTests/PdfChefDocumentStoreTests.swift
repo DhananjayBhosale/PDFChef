@@ -333,6 +333,64 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertEqual(PdfChefDocumentStore.maximumWriteBytes, 256 * 1024 * 1024)
     }
 
+    func testAWebWriteLeftOpenExpiresAfterAndroidsTimes() throws {
+        final class Clock { var now: TimeInterval = 1_000 }
+        let clock = Clock()
+        store = try PdfChefDocumentStore(
+            rootURL: rootURL,
+            limits: .init(fileBytes: 10, openBytes: 15, openWrites: 2),
+            clock: { clock.now }
+        )
+        let idle = try store.beginWrite(name: "idle.pdf", mimeType: "application/pdf")
+        try store.append(sessionID: idle, data: Data(count: 10))
+        let busy = try store.beginWrite(name: "busy.pdf", mimeType: "application/pdf")
+        let native = try store.beginWrite(name: "native.pdf", mimeType: "application/pdf", bounded: false)
+        XCTAssertThrowsError(try store.beginWrite(name: "c.pdf", mimeType: "application/pdf"), "two open writes")
+
+        // The busy write sends a chunk every 20 minutes; the idle one sends nothing.
+        clock.now += 20 * 60
+        try store.append(sessionID: busy, data: Data(count: 1))
+        XCTAssertThrowsError(try store.append(sessionID: busy, data: Data(count: 5)), "the idle write's bytes still count")
+        clock.now += 10 * 60
+        try store.append(sessionID: busy, data: Data(count: 5))
+        XCTAssertThrowsError(try store.append(sessionID: idle, data: Data(count: 1))) { error in
+            guard case .invalidSession? = error as? PdfChefDocumentStoreError else { return XCTFail("\(error)") }
+        }
+        let third = try store.beginWrite(name: "c.pdf", mimeType: "application/pdf")
+        try store.abortWrite(sessionID: third)
+
+        // A write that keeps going still ends 2 hours after it started.
+        for _ in 0..<4 {
+            clock.now += 20 * 60
+            try store.append(sessionID: busy, data: Data(count: 0))
+        }
+        clock.now += 10 * 60
+        XCTAssertThrowsError(try store.append(sessionID: busy, data: Data(count: 0)), "2 hours")
+
+        // Native writes are never expired, and only expired writes leave no part file behind.
+        try store.append(sessionID: native, data: Data(count: 3))
+        XCTAssertEqual(try store.finishWrite(sessionID: native).sizeBytes, 3)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: rootURL.appendingPathComponent("Writes").path), [])
+    }
+
+    func testWebWritesEndWhenTheWebPageDiesAndNativeWritesGoOn() throws {
+        store = try PdfChefDocumentStore(
+            rootURL: rootURL,
+            limits: .init(fileBytes: 10, openBytes: 15, openWrites: 1)
+        )
+        let web = try store.beginWrite(name: "web.pdf", mimeType: "application/pdf")
+        try store.append(sessionID: web, data: Data(count: 4))
+        let native = try store.beginWrite(name: "scan.pdf", mimeType: "application/pdf", bounded: false)
+        try store.append(sessionID: native, data: Data(count: 2))
+
+        store.abortWebWrites()
+
+        XCTAssertThrowsError(try store.finishWrite(sessionID: web))
+        XCTAssertNoThrow(try store.beginWrite(name: "again.pdf", mimeType: "application/pdf"), "the limit is free again")
+        try store.append(sessionID: native, data: Data(count: 2))
+        XCTAssertEqual(try store.finishWrite(sessionID: native).sizeBytes, 4)
+    }
+
     func testBridgeOffsetsRejectNonFiniteFractionalAndOutOfRangeValuesBeforeConversion() throws {
         XCTAssertEqual(try PdfChefDocumentsPlugin.validatedOffset(nil), 0)
         XCTAssertEqual(try PdfChefDocumentsPlugin.validatedOffset(512), 512)

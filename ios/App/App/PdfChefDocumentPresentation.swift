@@ -155,7 +155,7 @@ final class PdfChefDocumentPresentation: NSObject, UIDocumentPickerDelegate, UIA
                 completion(.success(result))
             }
         )
-        let navigation = UINavigationController(rootViewController: reader)
+        let navigation = PdfChefReaderNavigationController(rootViewController: reader)
         followAppLayoutDirection(navigation)
         // Light or Dark chosen in the app's Settings wins over the iPhone's setting.
         navigation.overrideUserInterfaceStyle = appearance

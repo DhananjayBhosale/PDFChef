@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">تعذر حفظ ملف PDF. تحقق من توفر مساحة على الجهاز، ثم أعد المحاولة.</string>
     <string name="pdf_reader_saved">تم الحفظ في التنزيلات.</string>
     <string name="pdf_reader_search_unavailable">تعذر إكمال البحث. لا يزال ملف PDF مفتوحاً.</string>
-    <string name="pdf_reader_search_title">البحث في ملف PDF هذا</string>
     <string name="pdf_reader_search_hint">النص المراد البحث عنه</string>
-    <string name="pdf_reader_search_action">بحث</string>
     <string name="pdf_reader_search_previous">السابق</string>
     <string name="pdf_reader_search_next">التالي</string>
     <string name="pdf_reader_searching">جارٍ البحث…</string>
     <string name="pdf_reader_search_invalid">أدخل ما يصل إلى 160 حرفاً.</string>
     <string name="pdf_reader_search_none">لم يتم العثور على نتائج مطابقة.</string>
-    <string name="pdf_reader_search_result">الصفحة المطابقة %1$d من %2$d · الصفحة %3$d</string>
-    <string name="pdf_reader_search_result_limited">الصفحة المطابقة %1$d من أول %2$d · الصفحة %3$d</string>
     <string name="pdf_reader_tools_title">استخدام أداة PDF</string>
     <string name="pdf_reader_tools_body">تم تحديد ملف PDF هذا تلقائياً.</string>
     <string name="pdf_reader_tools_close">إغلاق قائمة الأدوات</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">إزالة المعلومات المخفية</string>
     <string name="pdf_reader_tool_remove_annotations">إزالة التعليقات</string>
     <string name="pdf_reader_tool_sanitize">تنظيف</string>
+    <string name="pdf_reader_full_screen">ملء الشاشة</string>
+    <string name="pdf_reader_search_match">النتيجة %1$d من %2$d · الصفحة %3$d</string>
+    <string name="pdf_reader_search_match_limited">النتيجة %1$d من أول %2$d · الصفحة %3$d</string>
 </resources>

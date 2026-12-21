@@ -42,7 +42,9 @@ export const CropFrame: React.FC<{
   disabled?: boolean;
   /** Drawn directly above the page picture, under the shade and the frame (the sharp zoom layer). */
   underlay?: React.ReactNode;
-}> = ({ src, pageWidth, pageHeight, margins, onChange, labels, valueText, alt, disabled = false, underlay }) => {
+  /** The furthest an edge can come in, in percent; the Crop tool's 40 unless set. */
+  max?: number;
+}> = ({ src, pageWidth, pageHeight, margins, onChange, labels, valueText, alt, disabled = false, underlay, max = CROP_MAX }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -81,7 +83,7 @@ export const CropFrame: React.FC<{
     const page = pageRef.current;
     if (!drag || drag.pointerId !== event.pointerId || !page) return;
     const rect = page.getBoundingClientRect();
-    const next = dragMargins(drag.start, drag.handle, event.clientX - drag.startX, event.clientY - drag.startY, rect.width, rect.height);
+    const next = dragMargins(drag.start, drag.handle, event.clientX - drag.startX, event.clientY - drag.startY, rect.width, rect.height, max);
     if (CROP_EDGES.some((edge) => next[edge] !== margins[edge])) onChange(next);
   };
 
@@ -113,7 +115,7 @@ export const CropFrame: React.FC<{
 
   const onKey = (edge: CropEdge) => (event: React.KeyboardEvent<HTMLElement>) => {
     if (disabled) return;
-    const value = keyMargin(margins[edge], event.key, event.shiftKey);
+    const value = keyMargin(margins[edge], event.key, event.shiftKey, max);
     if (value === null) return;
     event.preventDefault();
     if (value !== margins[edge]) onChange({ ...margins, [edge]: value });
@@ -155,7 +157,7 @@ export const CropFrame: React.FC<{
               aria-label={labels[edge]}
               aria-orientation={edge === 'top' || edge === 'bottom' ? 'vertical' : 'horizontal'}
               aria-valuemin={CROP_MIN}
-              aria-valuemax={CROP_MAX}
+              aria-valuemax={max}
               aria-valuenow={margins[edge]}
               aria-valuetext={valueText(margins[edge])}
               aria-disabled={disabled || undefined}

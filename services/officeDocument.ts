@@ -21,6 +21,7 @@ import {
   measureDevanagariText,
 } from './pdfDevanagari.ts';
 import { measureWordRuns, splitWordRuns, uncoveredCharacters, type WordFace } from './wordTextFaces.ts';
+import { canDrawText, drawTextAsImage, measureDrawnText } from './pdfDrawnText.ts';
 import type {
   PresentationData,
   PptxFiles,
@@ -314,15 +315,19 @@ export const convertDocxToPdf = async (
   pdf.registerFontkit(fontkit);
 
   const allLines = blocks.flatMap((block) => block.text.split('\n'));
+  // A line no bundled face can write (Tamil, Bengali, Arabic, Chinese, or Devanagari mixed with
+  // those) is drawn by the device's fonts instead of refusing the document (16 Dec 2026 review).
+  const drawn = new Set<string>();
   const devanagariLines = allLines.filter(hasDevanagari);
   if (devanagariLines.length) {
     await loadDevanagariFonts();
-    const unshaped = devanagariLines.map((line) => firstUnshapedDevanagariCharacter(line, DOCX_DEVANAGARI_FONT)).filter(Boolean);
-    if (unshaped.length) {
-      throw new LocalizedError("office-document.pdf.text.cannot.be.exported.exactly.unsupported.624412", { v0: [...new Set(unshaped)].slice(0, 6).join(' ') });
+    const unshaped = devanagariLines.filter((line) => firstUnshapedDevanagariCharacter(line, DOCX_DEVANAGARI_FONT));
+    if (unshaped.length && !canDrawText()) {
+      throw new LocalizedError("office-document.pdf.text.cannot.be.exported.exactly.unsupported.624412", { v0: [...new Set(unshaped.map((line) => firstUnshapedDevanagariCharacter(line, DOCX_DEVANAGARI_FONT)))].slice(0, 6).join(' ') });
     }
+    unshaped.forEach((line) => drawn.add(line));
   }
-  const devanagariWriter = devanagariLines.length ? new DevanagariPdfWriter(pdf) : null;
+  const devanagariWriter = devanagariLines.length > drawn.size ? new DevanagariPdfWriter(pdf) : null;
 
   // Every other line: each character in the first Noto subset that has it. A subset is embedded
   // only when it draws a character the ones before it could not.
@@ -340,10 +345,12 @@ export const convertDocxToPdf = async (
     }
     remaining = remaining.map((line) => Array.from(line).filter((character) => !covers(character)).join(''));
   }
-  const unsupported = uncoveredCharacters(otherLines, (codePoint) => faces.some((face) => face.has(codePoint)));
-  if (unsupported.length) {
+  const covered = (codePoint: number) => faces.some((face) => face.has(codePoint));
+  const unsupported = uncoveredCharacters(otherLines, covered);
+  if (unsupported.length && !canDrawText()) {
     throw new LocalizedError("office-document.pdf.text.cannot.be.exported.exactly.unsupported.624412", { v0: unsupported.join(' ') });
   }
+  otherLines.filter((line) => uncoveredCharacters([line], covered).length > 0).forEach((line) => drawn.add(line));
 
   const pageWidth = 612;
   const pageHeight = 792;
@@ -361,7 +368,9 @@ export const convertDocxToPdf = async (
 
   const textColor = rgb(0.08, 0.1, 0.14);
   // A source line with Devanagari wraps with the shaped face's widths; any other line with Noto's.
-  const measureFor = (source: string): MeasureText => (hasDevanagari(source)
+  const measureFor = (source: string): MeasureText => (drawn.has(source)
+    ? (text) => measureDrawnText(text, fontSize)
+    : hasDevanagari(source)
     ? (text) => measureDevanagariText(text, DOCX_DEVANAGARI_FONT, fontSize)
     : (text) => measureWordRuns(text, faces, fontSize));
 
@@ -371,10 +380,13 @@ export const convertDocxToPdf = async (
       pageBreakPending = false;
     }
 
-    const lines = block.text.split('\n').flatMap((line) => wrapLine(line, measureFor(line), pageWidth - margin * 2));
-    for (const line of lines) {
+    const lines = block.text.split('\n').flatMap((source) => wrapLine(source, measureFor(source), pageWidth - margin * 2)
+      .map((text) => ({ text, isDrawn: drawn.has(source) })));
+    for (const { text: line, isDrawn } of lines) {
       if (y < margin) newPage();
-      if (line && hasDevanagari(line)) {
+      if (line && isDrawn) {
+        await drawTextAsImage(page, line, { x: margin, y, size: fontSize, color: textColor });
+      } else if (line && hasDevanagari(line)) {
         const width = measureDevanagariText(line, DOCX_DEVANAGARI_FONT, fontSize);
         await devanagariWriter!.drawLine(page, [{ text: line, fontId: DOCX_DEVANAGARI_FONT, x: margin, y, width }], fontSize, textColor, 0);
       } else if (line) {

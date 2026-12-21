@@ -325,6 +325,36 @@ public final class PdfReaderDocumentSessionTest {
         }
     }
 
+    // An Error used to skip the cleanup and keep the snapshot registered (20 Dec 2026 review).
+    @Test public void anErrorDuringTheCopyRemovesTheStagedCopyAndFreesItsSlot() throws Exception {
+        Path files = Files.createTempDirectory("reader-copy-error");
+        byte[] bytes = pdf();
+        PdfReaderDocumentSession.Source failing = new PdfReaderDocumentSession.Source() {
+            @Override public String mimeType() { return "application/pdf"; }
+            @Override public long sizeBytes() { return bytes.length; }
+            @Override public int read(long offset, byte[] target) { throw new OutOfMemoryError("test"); }
+        };
+        for (int attempt = 0; attempt <= PdfReaderDocumentSession.MAXIMUM_SESSIONS; attempt++) {
+            String token = String.format("abcdefghijklmnopqrst%02d", attempt);
+            try {
+                PdfReaderDocumentSession.prepare(files, "d1_abcdefghijklmnopqrstuv", "Scan.pdf",
+                        failing, () -> token, required -> required + 1_000_000, ignored -> {});
+                fail("expected the Error");
+            } catch (OutOfMemoryError expected) {
+                // The test's own Error, passed on unchanged.
+            }
+            try (var children = Files.list(files.resolve("pdfchef_documents/reader"))) {
+                assertEquals(0, children.count());
+            }
+        }
+        // More failed opens than MAXIMUM_SESSIONS, and a real one still opens.
+        try (PdfReaderDocumentSession session = PdfReaderDocumentSession.prepare(files,
+                "d1_abcdefghijklmnopqrstuv", "Scan.pdf", source(bytes, new AtomicInteger()),
+                () -> "zyxwvutsrqponmlkjihgfe", required -> required + 1_000_000)) {
+            assertTrue(Files.exists(session.snapshotForTest()));
+        }
+    }
+
     @Test public void interruptionImmediatelyBeforeAndAfterAtomicPublishRemovesEveryStage()
             throws Exception {
         for (PdfReaderDocumentSession.Checkpoint checkpoint : new PdfReaderDocumentSession.Checkpoint[] {

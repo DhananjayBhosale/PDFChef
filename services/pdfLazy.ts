@@ -104,5 +104,6 @@ export const pdfFileProblem = async (file: File, error?: unknown, name?: string)
 export const loadJSZip = () => import('jszip').then((module) => module.default);
 
 export const convertPDFToDocx = lazy(() => import('./docxExport'), 'convertPDFToDocx');
+export const convertPDFToLayoutDocx = lazy(() => import('./docxLayoutExport'), 'convertPDFToLayoutDocx');
 export const convertDocxToPdf = lazy(() => import('./officeDocument'), 'convertDocxToPdf');
 export const createFillablePdf = lazy(() => import('./fillableForms'), 'createFillablePdf');

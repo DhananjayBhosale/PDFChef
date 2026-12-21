@@ -51,6 +51,11 @@
     <changefreq>monthly</changefreq>
   </url>
   <url>
+    <loc>https://pdfchef.dhananjaytech.app/excel-to-pdf</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
     <loc>https://pdfchef.dhananjaytech.app/word-to-pdf</loc>
     <priority>0.8</priority>
     <changefreq>monthly</changefreq>
@@ -147,6 +152,16 @@
   </url>
   <url>
     <loc>https://pdfchef.dhananjaytech.app/crop</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://pdfchef.dhananjaytech.app/id-card</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://pdfchef.dhananjaytech.app/convert-image</loc>
     <priority>0.8</priority>
     <changefreq>monthly</changefreq>
   </url>

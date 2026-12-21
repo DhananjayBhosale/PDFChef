@@ -20,8 +20,9 @@ export const CROP_MIN = 0;
 export const CROP_MAX = 40;
 export const CROP_EDGES: readonly CropEdge[] = ['top', 'right', 'bottom', 'left'];
 
-export const clampMargin = (value: number) =>
-  Math.max(CROP_MIN, Math.min(CROP_MAX, Math.round(Number.isFinite(value) ? value : 0)));
+/** `max` defaults to the Crop tool's 40; the photo editor lets an edge come in further (45). */
+export const clampMargin = (value: number, max: number = CROP_MAX) =>
+  Math.max(CROP_MIN, Math.min(max, Math.round(Number.isFinite(value) ? value : 0)));
 
 /** The edges a handle moves: an edge moves itself, a corner its two edges. */
 export const handleEdges = (handle: CropHandle): CropEdge[] => {
@@ -46,31 +47,32 @@ export const dragMargins = (
   dy: number,
   width: number,
   height: number,
+  max: number = CROP_MAX,
 ): CropMargins => {
   const next = { ...start };
   const dxPercent = width > 0 ? (dx / width) * 100 : 0;
   const dyPercent = height > 0 ? (dy / height) * 100 : 0;
   for (const edge of handleEdges(handle)) {
-    if (edge === 'top') next.top = clampMargin(start.top + dyPercent);
-    if (edge === 'bottom') next.bottom = clampMargin(start.bottom - dyPercent);
-    if (edge === 'left') next.left = clampMargin(start.left + dxPercent);
-    if (edge === 'right') next.right = clampMargin(start.right - dxPercent);
+    if (edge === 'top') next.top = clampMargin(start.top + dyPercent, max);
+    if (edge === 'bottom') next.bottom = clampMargin(start.bottom - dyPercent, max);
+    if (edge === 'left') next.left = clampMargin(start.left + dxPercent, max);
+    if (edge === 'right') next.right = clampMargin(start.right - dxPercent, max);
   }
   return next;
 };
 
 /** A slider key on an edge handle: arrows by 1, Shift + arrow by 5, Home and End to the limits. */
-export const keyMargin = (value: number, key: string, shift = false): number | null => {
+export const keyMargin = (value: number, key: string, shift = false, max: number = CROP_MAX): number | null => {
   const step = shift ? 5 : 1;
   switch (key) {
     case 'ArrowUp':
-    case 'ArrowRight': return clampMargin(value + step);
+    case 'ArrowRight': return clampMargin(value + step, max);
     case 'ArrowDown':
-    case 'ArrowLeft': return clampMargin(value - step);
-    case 'PageUp': return clampMargin(value + 5);
-    case 'PageDown': return clampMargin(value - 5);
+    case 'ArrowLeft': return clampMargin(value - step, max);
+    case 'PageUp': return clampMargin(value + 5, max);
+    case 'PageDown': return clampMargin(value - 5, max);
     case 'Home': return CROP_MIN;
-    case 'End': return CROP_MAX;
+    case 'End': return max;
     default: return null;
   }
 };

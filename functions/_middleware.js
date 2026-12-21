@@ -50,6 +50,10 @@ const routeMeta = {
     title: "Word to PDF - Convert DOCX Locally | PDF Chef",
     description: "Convert text from .docx Word files into PDF pages entirely in your browser. No upload or account.",
   },
+  "/excel-to-pdf": {
+    title: "Excel to PDF - Convert XLSX, XLS and CSV on your device | PDF Chef",
+    description: "Turn Excel and CSV spreadsheets into PDF pages in your browser. Every sheet is fitted to the page width, and your file never leaves your device.",
+  },
   "/powerpoint-to-pdf": {
     title: "PowerPoint to PDF - Convert PPTX Locally | PDF Chef",
     description: "Render .pptx slides to PDF at their native aspect ratio with local browser processing.",
@@ -130,6 +134,14 @@ const routeMeta = {
   "/crop": {
     title: "Crop PDF - Trim Page Margins | PDF Chef",
     description: "Crop PDF page margins privately in your browser by applying a new crop box.",
+  },
+  "/id-card": {
+    title: "ID Card Front and Back on One Page | PDF Chef",
+    description: "Put the front and back of an ID card on one A4 or Letter page at real card size, in your browser. Nothing is uploaded.",
+  },
+  "/convert-image": {
+    title: "Convert and Compress Images - JPG, PNG, WebP | PDF Chef",
+    description: "Convert pictures between JPG, PNG and WebP, compress JPG photos and resize them in your browser. Nothing is uploaded.",
   },
   "/header-footer": {
     title: "Add Header and Footer to PDF | PDF Chef",

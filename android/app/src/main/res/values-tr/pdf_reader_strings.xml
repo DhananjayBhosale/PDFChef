@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF kaydedilemedi. Cihazda boş alan olduğunu kontrol edin ve tekrar deneyin.</string>
     <string name="pdf_reader_saved">İndirilenler klasörünüze kaydedildi.</string>
     <string name="pdf_reader_search_unavailable">Arama tamamlanamadı. PDF hâlâ açık.</string>
-    <string name="pdf_reader_search_title">Bu PDF\'de ara</string>
     <string name="pdf_reader_search_hint">Aranacak metin</string>
-    <string name="pdf_reader_search_action">Ara</string>
     <string name="pdf_reader_search_previous">Önceki</string>
     <string name="pdf_reader_search_next">Sonraki</string>
     <string name="pdf_reader_searching">Aranıyor…</string>
     <string name="pdf_reader_search_invalid">En fazla 160 karakter girin.</string>
     <string name="pdf_reader_search_none">Eşleşme bulunamadı.</string>
-    <string name="pdf_reader_search_result">Eşleşen sayfa %1$d / %2$d · Sayfa %3$d</string>
-    <string name="pdf_reader_search_result_limited">Eşleşen sayfa %1$d / ilk %2$d · Sayfa %3$d</string>
     <string name="pdf_reader_tools_title">Bir PDF aracı kullan</string>
     <string name="pdf_reader_tools_body">Bu PDF otomatik olarak seçilir.</string>
     <string name="pdf_reader_tools_close">Araç listesini kapat</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Gizli bilgileri kaldır</string>
     <string name="pdf_reader_tool_remove_annotations">Yorumları kaldır</string>
     <string name="pdf_reader_tool_sanitize">Temizle</string>
+    <string name="pdf_reader_full_screen">Tam ekran</string>
+    <string name="pdf_reader_search_match">Eşleşme %1$d / %2$d · Sayfa %3$d</string>
+    <string name="pdf_reader_search_match_limited">İlk %2$d eşleşmeden %1$d. · Sayfa %3$d</string>
 </resources>

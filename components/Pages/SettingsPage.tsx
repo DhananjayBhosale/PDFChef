@@ -12,7 +12,7 @@ import { formatBytes } from '../UI/format';
 import { ClampedNumberInput } from '../UI/ClampedNumberInput';
 import { useMonetization } from '../../hooks/useMonetization';
 import { useSupport } from '../../hooks/useSupport';
-import { SupportChoices, SupporterBadge } from '../UI/SupportPDFChef';
+import { SupportChoices, SupporterCard } from '../UI/SupportPDFChef';
 import { isSupportOffered } from '../../services/supportPrompt';
 import {
   TEXT_SCALE_LABELS,
@@ -31,6 +31,7 @@ import {
 import { forgetToolSettings } from '../../services/toolSettings';
 import { siteVersionSwitchAvailable, siteVersionUrl, type SiteVersion } from '../../services/siteVersion';
 import { isDetectorStored, removeDetector, STORED_DETECTOR_BYTES } from '../../services/formFieldModelStore';
+import { SIGNATURES_CHANGED_EVENT, clearSavedSignatures, listSavedSignatures } from '../../services/signatureLibrary';
 
 /* -------------------------------------------------------------- Group --- */
 
@@ -123,7 +124,15 @@ export const SettingsPage: React.FC = () => {
   const metadata = useApplicationMetadata();
 
   const [settings, setSettings] = useState<WorkspaceSettings>(() => getWorkspaceSettings());
-  const [confirm, setConfirm] = useState<'history' | 'reset' | 'detector' | null>(null);
+  const [confirm, setConfirm] = useState<'history' | 'reset' | 'detector' | 'signatures' | null>(null);
+  // Signatures kept for Sign PDF on this device (services/signatureLibrary.ts): shown and deletable here too.
+  const [savedSignatures, setSavedSignatures] = useState(0);
+  useEffect(() => {
+    const read = () => { void listSavedSignatures().then((items) => setSavedSignatures(items.length), () => setSavedSignatures(0)); };
+    read();
+    window.addEventListener(SIGNATURES_CHANGED_EVENT, read);
+    return () => window.removeEventListener(SIGNATURES_CHANGED_EVENT, read);
+  }, []);
   // Make Fillable's field detector, when it is on the device (services/formFieldModelStore.ts).
   const [detectorStored, setDetectorStored] = useState(false);
   useEffect(() => { void isDetectorStored().then(setDetectorStored, () => setDetectorStored(false)); }, []);
@@ -155,11 +164,25 @@ export const SettingsPage: React.FC = () => {
       <TabHeader title={t("settings-page.settings.74a883")} />
 
       <div className="mx-auto max-w-4xl px-4 pb-6 md:px-8">
-        {support.state && <div className="mb-3"><SupporterBadge /></div>}
         {(notice || problem) && (
           <div role="status" aria-live="polite" className="mb-2">
             <StatusLine tone={problem ? 'danger' : 'success'}>{problem || notice}</StatusLine>
           </div>
+        )}
+
+        {/* Support comes first: it was below Large documents, where few people scrolled to it
+            (owner, 21 Dec 2026). A supporter sees only a small thank-you strip, no heading and no
+            buttons; Monthly and Yearly are managed in Google Play's own subscriptions. */}
+        {support.state && support.state.supporter !== 'none' && (
+          <div className="mt-1"><SupporterCard supporter={support.state.supporter} /></div>
+        )}
+        {support.state && support.state.supporter === 'none' && isSupportOffered(support.state) && (
+          <Group title={t("support.support.pdf.chef.3b92ab")}>
+            {/* Only the plans and one short line (owner, 21 Dec 2026: "too much text"). */}
+            <Row stacked>
+              <SupportChoices />
+            </Row>
+          </Group>
         )}
 
         {siteVersionSwitchAvailable() && (
@@ -367,13 +390,17 @@ export const SettingsPage: React.FC = () => {
           <Row
             label={t("settings-page.clear.recent.36f2b8")}
             detail={t("settings-page..24a420", { count: records.length })}
-            stacked
           >
             <Button tone="destructive" disabled={records.length === 0} onClick={() => setConfirm('history')}>{t("settings-page.clear.83b12c")}</Button>
           </Row>
           {detectorStored && (
-            <Row label={t('settings-page.fieldDetector')} detail={t('settings-page.fieldDetector.stored', { size: formatBytes(STORED_DETECTOR_BYTES) })} stacked>
+            <Row label={t('settings-page.fieldDetector')} detail={t('settings-page.fieldDetector.stored', { size: formatBytes(STORED_DETECTOR_BYTES) })}>
               <Button tone="destructive" onClick={() => setConfirm('detector')}>{t('settings-page.fieldDetector.remove')}</Button>
+            </Row>
+          )}
+          {savedSignatures > 0 && (
+            <Row label={t('settings-page.savedSignatures')} detail={t('settings-page.savedSignatures.count', { count: savedSignatures })}>
+              <Button tone="destructive" onClick={() => setConfirm('signatures')}>{t('settings-page.savedSignatures.delete')}</Button>
             </Row>
           )}
         </Group>
@@ -405,28 +432,6 @@ export const SettingsPage: React.FC = () => {
           </Row>
         </Group>
 
-        {support.state && (support.state.supporter !== 'none' || isSupportOffered(support.state)) && (
-          <Group title={t("support.support.pdf.chef.3b92ab")}>
-            {support.state.supporter === 'none' ? (
-              <Row detail={t("support.pdf.chef.is.free.for.everyone.with.dba2fa")} stacked>
-                <SupportChoices />
-              </Row>
-            ) : (
-              <Row label={t("support.thank.you.for.supporting.pdf.chef.c645eb")} stacked={support.state.supporter === 'subscriber'}>
-                {support.state.supporter === 'subscriber' && (
-                  <Button
-                    icon={<ExternalLink aria-hidden size={14} />}
-                    onClick={() => {
-                      setProblem('');
-                      void support.manage().catch(() => setProblem(t("support.google.play.could.not.be.opened.14c8dd")));
-                    }}
-                  >{t("support.manage.in.google.play.fc229c")}</Button>
-                )}
-              </Row>
-            )}
-          </Group>
-        )}
-
         <Group title={t("settings-page.about.4efca0")}>
           <Row label="PDF Chef">
             <span className="chef-settings-value type-footnote tabular text-end text-[var(--text-secondary)]">
@@ -441,7 +446,7 @@ export const SettingsPage: React.FC = () => {
           </Row>
           {/* One pattern for every page to open, the Home rows' one: chevron rows in this card, and the
               external-link icon for the one that leaves the app (ui14 PDF-F-037). */}
-          <Row stacked>
+          <div className="py-0.5">
             <Link
               to="/help" state={BACK_TO_SETTINGS}
               className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
@@ -449,8 +454,8 @@ export const SettingsPage: React.FC = () => {
               {t("settings-page.help.b79cac")}
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
-          </Row>
-          <Row stacked>
+          </div>
+          <div className="py-0.5">
             <Link
               to="/privacy" state={BACK_TO_SETTINGS}
               className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
@@ -458,8 +463,8 @@ export const SettingsPage: React.FC = () => {
               {t("settings-page.privacy.54a57c")}
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
-          </Row>
-          <Row stacked>
+          </div>
+          <div className="py-0.5">
             <Link
               to="/terms" state={BACK_TO_SETTINGS}
               className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
@@ -467,8 +472,8 @@ export const SettingsPage: React.FC = () => {
               {t("settings-page.terms.ede548")}
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
-          </Row>
-          <Row stacked>
+          </div>
+          <div className="py-0.5">
             <Link
               to="/licenses" state={BACK_TO_SETTINGS}
               className="chef-pressable chef-target flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] font-semibold text-[var(--text-primary)]"
@@ -476,8 +481,8 @@ export const SettingsPage: React.FC = () => {
               {t("settings-page.open.source.licenses.c9f6d0")}
               <ChevronRight aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)] rtl:rotate-180" />
             </Link>
-          </Row>
-          <Row stacked>
+          </div>
+          <div className="py-0.5">
             <a
               href="https://github.com/DhananjayBhosale/PDFChef"
               target="_blank"
@@ -487,7 +492,7 @@ export const SettingsPage: React.FC = () => {
               {t("settings-page.source.code.bf046c")}
               <ExternalLink aria-hidden size={18} className="shrink-0 text-[var(--text-secondary)]" />
             </a>
-          </Row>
+          </div>
         </Group>
 
         <Group title={t("settings-page.reset.daee76")}>
@@ -521,6 +526,26 @@ export const SettingsPage: React.FC = () => {
                 ? caught.message
                 : t("settings-page.recent.could.not.be.cleared.nothing.was.30ad92"),
             );
+          } finally {
+            setConfirm(null);
+          }
+        }}
+      />
+
+      <ConfirmSheet
+        open={confirm === 'signatures'}
+        title={t('settings-page.savedSignatures.confirmTitle')}
+        description={t('settings-page.savedSignatures.confirmDescription')}
+        confirmLabel={t('settings-page.savedSignatures.delete')}
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          setNotice('');
+          setProblem('');
+          try {
+            await clearSavedSignatures();
+            setNotice(t('settings-page.savedSignatures.deleted'));
+          } catch {
+            setProblem(t('settings-page.savedSignatures.deleteFailed'));
           } finally {
             setConfirm(null);
           }

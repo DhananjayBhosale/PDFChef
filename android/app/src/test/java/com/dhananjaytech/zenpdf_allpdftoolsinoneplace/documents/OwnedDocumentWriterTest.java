@@ -630,6 +630,29 @@ public final class OwnedDocumentWriterTest {
         }
     }
 
+    // A read error on a valid transient marker used to move it aside (20 Dec 2026 review).
+    @Test public void aTransientMarkerThatCannotBeReadNowIsRetriedNotMovedAside() throws Exception {
+        Path files = Files.createTempDirectory("owned-unreadable-transient");
+        OwnedDocumentWriter writer = writer(files, tokens("abcdefghijklmnopqrstuv",
+                "zyxwvutsrqponmlkjihgfe"), ignored -> {});
+        String session = writer.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        Path marker = Files.write(files.resolve("pdfchef_documents/operations/" + session + ".transient"),
+                "d1_abcdefghijklmnopqrstuv".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        java.nio.file.attribute.PosixFileAttributeView view = Files.getFileAttributeView(marker,
+                java.nio.file.attribute.PosixFileAttributeView.class);
+        org.junit.Assume.assumeNotNull(view);
+        view.setPermissions(java.util.Set.of());
+        try {
+            org.junit.Assume.assumeFalse("running as root reads anything", Files.isReadable(marker));
+            OwnedDocumentWriter restarted = writer(files, tokens("mnopqrstuvabcdefghijkl"), ignored -> {});
+            assertTrue(restarted.listOwned().isEmpty());
+            assertTrue("kept for the next recovery", Files.exists(marker));
+            assertFalse(Files.exists(files.resolve("pdfchef_documents/" + StorageQuarantine.DIRECTORY)));
+        } finally {
+            view.setPermissions(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        }
+    }
+
     @Test public void trashAndRestorePreserveExactPayloadAndAreResponseLossIdempotent()
             throws Exception {
         Path files = Files.createTempDirectory("owned-undo-happy");

@@ -55,12 +55,15 @@ const MakePDF = React.lazy(() => import('./components/Tools/MakePDF').then((modu
 const PDFToWord = React.lazy(() => import('./components/Tools/PDFToWord').then((module) => ({ default: module.PDFToWord })));
 const MakeFillable = React.lazy(() => import('./components/Tools/MakeFillable').then((module) => ({ default: module.MakeFillable })));
 const WordToPDF = React.lazy(() => import('./components/Tools/WordToPDF').then((module) => ({ default: module.WordToPDF })));
+const ExcelToPDF = React.lazy(() => import('./components/Tools/ExcelToPDF').then((module) => ({ default: module.ExcelToPDF })));
 const PowerPointToPDF = React.lazy(() => import('./components/Tools/PowerPointToPDF').then((module) => ({ default: module.PowerPointToPDF })));
 const BatchPDF = React.lazy(() => import('./components/Tools/BatchPDF').then((module) => ({ default: module.BatchPDF })));
 const CreateInvoice = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateInvoice })));
 const CreateReceipt = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateReceipt })));
 const CreateQuote = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateQuote })));
 const CropPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.CropPDF })));
+const IdCardPDF = React.lazy(() => import('./components/Tools/IdCardPDF').then((module) => ({ default: module.IdCardPDF })));
+const ConvertImage = React.lazy(() => import('./components/Tools/ConvertImage').then((module) => ({ default: module.ConvertImage })));
 const HeaderFooterPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.HeaderFooterPDF })));
 const RemoveMetadataPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveMetadataPDF })));
 const RemoveAnnotationsPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveAnnotationsPDF })));
@@ -114,6 +117,7 @@ const AppRoutes = () => {
             <Route path="/pdf-to-jpg" element={<PDFToImage />} />
             <Route path="/pdf-to-word" element={<PDFToWord />} />
             <Route path="/word-to-pdf" element={<WordToPDF />} />
+            <Route path="/excel-to-pdf" element={<ExcelToPDF />} />
             <Route path="/powerpoint-to-pdf" element={<PowerPointToPDF />} />
             <Route path="/image-to-pdf" element={<ImageToPDF />} />
             <Route path="/make-pdf" element={<MakePDF />} />
@@ -134,6 +138,8 @@ const AppRoutes = () => {
             <Route path="/page-numbers" element={<PageNumbersPDF />} />
             <Route path="/repair" element={<RepairPDF />} />
             <Route path="/crop" element={<CropPDF />} />
+            <Route path="/id-card" element={<IdCardPDF />} />
+            <Route path="/convert-image" element={<ConvertImage />} />
             <Route path="/header-footer" element={<HeaderFooterPDF />} />
             <Route path="/remove-metadata" element={<RemoveMetadataPDF />} />
             <Route path="/remove-annotations" element={<RemoveAnnotationsPDF />} />

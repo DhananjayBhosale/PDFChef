@@ -10,7 +10,9 @@ import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../services/imageIntake';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { AlertTriangle, X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn } from 'lucide-react';
+import { AlertTriangle, X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn, SlidersHorizontal } from 'lucide-react';
+import { PhotoEditor, type PhotoEditorResult } from '../Tool/PhotoEditor';
+import type { PhotoEdit } from '../../services/photoEditMath';
 import { v4 as uuidv4 } from 'uuid';
 import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
@@ -43,6 +45,9 @@ interface ImageElement {
   width: number; // 0-1
   height: number; // 0-1 aspect ratio preserved by default
   aspectRatio: number;
+  /** The picture as picked, before any crop, turn or filter (the editor always starts from it). */
+  source?: File;
+  edit?: PhotoEdit;
 }
 
 interface PageData {
@@ -98,10 +103,11 @@ const DraggableResizableImage: React.FC<{
    onUpdate: (u: Partial<ImageElement>) => void,
    onRemove: () => void,
    onRotate: () => void,
+   onEdit: () => void,
    onDragStart: (e: React.PointerEvent, pageId: string, element: ImageElement, containerRef: React.RefObject<HTMLDivElement>) => void,
    zoom: number,
    isDraggingGlobally: boolean
-}> = ({ element, pageId, containerRef, onUpdate, onRemove, onRotate, onDragStart, zoom, isDraggingGlobally }) => {
+}> = ({ element, pageId, containerRef, onUpdate, onRemove, onRotate, onEdit, onDragStart, zoom, isDraggingGlobally }) => {
   useI18n();
   const [resizingHandle, setResizingHandle] = useState<string | null>(null);
   const startRef = useRef({ pointerId: -1, x: 0, y: 0, ex: 0, ey: 0, w: 0, h: 0, element: { x: 0, y: 0, width: 0, height: 0 } });
@@ -138,11 +144,14 @@ const DraggableResizableImage: React.FC<{
         ? initialY - (newH - initialH) 
         : initialY;
 
-      onUpdate({ 
-         x: Math.max(0, newX), 
+      // The two sizes are clamped together, so a small or long picture keeps its shape (Play
+      // review, Aug 2026: "when we create a new pdf with a local image, it gets distorted").
+      const grow = Math.max(1, 0.05 / Math.max(newW, 1e-6), 0.05 / Math.max(newH, 1e-6));
+      onUpdate({
+         x: Math.max(0, newX),
          y: Math.max(0, newY),
-         width: Math.max(0.05, newW), 
-         height: Math.max(0.05, newH) 
+         width: newW * grow,
+         height: newH * grow,
       });
     };
 
@@ -207,6 +216,9 @@ const DraggableResizableImage: React.FC<{
         
         {/* Controls */}
         <div className="tk-i2p-imgtools absolute z-20 flex">
+           <button onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onEdit(); }} aria-label={t('photo-editor.title')} data-photo-edit="" className="tk-i2p-imgbtn chef-pressable">
+              <SlidersHorizontal size={14}/>
+           </button>
            <button onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onRotate(); }} aria-label={t("image-to-pdf.rotate.image.clockwise.f4d156")} className="tk-i2p-imgbtn chef-pressable">
               <RotateCw size={14}/>
            </button>
@@ -249,9 +261,10 @@ const CanvasPage: React.FC<{
   updateElement: (pageId: string, elementId: string, updates: Partial<ImageElement>) => void,
   removeElement: (pageId: string, elementId: string) => void,
   rotateElement: (pageId: string, element: ImageElement) => void,
+  editElement: (pageId: string, element: ImageElement) => void,
   onImageDragStart: (e: React.PointerEvent, pageId: string, element: ImageElement, containerRef: React.RefObject<HTMLDivElement>) => void,
   activeImageDragId: string | null
-}> = ({ page, zoom, updateElement, removeElement, rotateElement, onImageDragStart, activeImageDragId }) => {
+}> = ({ page, zoom, updateElement, removeElement, rotateElement, editElement, onImageDragStart, activeImageDragId }) => {
   useI18n();
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -271,6 +284,7 @@ const CanvasPage: React.FC<{
             onUpdate={(u) => updateElement(page.id, el.id, u)}
             onRemove={() => removeElement(page.id, el.id)}
             onRotate={() => rotateElement(page.id, el)}
+            onEdit={() => editElement(page.id, el)}
             onDragStart={onImageDragStart}
             zoom={zoom}
             isDraggingGlobally={activeImageDragId === el.id}
@@ -545,6 +559,9 @@ export const ImageToPDF: React.FC = () => {
         file: asset.file,
         previewUrl: asset.previewUrl,
         aspectRatio: asset.aspectRatio,
+        // The turned picture is the new starting point for the editor.
+        source: undefined,
+        edit: undefined,
         width: size.width,
         height: size.height,
         x: Math.max(0, Math.min(1 - size.width, centerX - size.width / 2)),
@@ -555,6 +572,34 @@ export const ImageToPDF: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("image-to-pdf.this.picture.could.not.be.turned.try.2c4843") });
     }
   }, [updateElement]);
+
+  // One picture at a time in the photo editor: crop, quarter turns and a filter (Play review, 8 Dec 2026).
+  const [editing, setEditing] = useState<{ pageId: string; elementId: string } | null>(null);
+  const editingElement = editing
+    ? pages.find((page) => page.id === editing.pageId)?.elements.find((element) => element.id === editing.elementId) ?? null
+    : null;
+  const applyEdit = (result: PhotoEditorResult) => {
+    const target = editing;
+    const element = editingElement;
+    setEditing(null);
+    if (!target || !element) return;
+    const aspectRatio = result.width / result.height;
+    const maxFraction = Math.max(element.width, element.height);
+    const size = getContainedImageSize(aspectRatio, maxFraction);
+    const centerX = element.x + element.width / 2;
+    const centerY = element.y + element.height / 2;
+    updateElement(target.pageId, element.id, {
+      source: element.source ?? element.file,
+      edit: result.edit,
+      file: result.file,
+      previewUrl: URL.createObjectURL(result.file),
+      aspectRatio,
+      width: size.width,
+      height: size.height,
+      x: Math.max(0, Math.min(1 - size.width, centerX - size.width / 2)),
+      y: Math.max(0, Math.min(1 - size.height, centerY - size.height / 2)),
+    });
+  };
 
   const handleConvert = async () => {
     if (pages.length === 0) return;
@@ -809,6 +854,7 @@ export const ImageToPDF: React.FC = () => {
                             updateElement={updateElement}
                             removeElement={removeElement}
                             rotateElement={rotateElement}
+                            editElement={(pageId, element) => setEditing({ pageId, elementId: element.id })}
                             onImageDragStart={handleImageDragStart}
                             activeImageDragId={activeImageDrag?.element.id || null}
                          />
@@ -868,6 +914,12 @@ export const ImageToPDF: React.FC = () => {
       extra={(
         <>
           {discardSheet}
+          <PhotoEditor
+            source={editingElement ? editingElement.source ?? editingElement.file : null}
+            edit={editingElement?.edit}
+            onApply={applyEdit}
+            onClose={() => setEditing(null)}
+          />
           <ConfirmSheet
             open={confirmClear}
             title={t("make-pdf.remove.every.page.6c477e")}

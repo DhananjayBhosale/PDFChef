@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">Не удалось сохранить PDF. Проверьте, что на устройстве достаточно места, и попробуйте ещё раз.</string>
     <string name="pdf_reader_saved">Сохранено в «Загрузки».</string>
     <string name="pdf_reader_search_unavailable">Не удалось завершить поиск. PDF остаётся открытым.</string>
-    <string name="pdf_reader_search_title">Поиск в этом PDF</string>
     <string name="pdf_reader_search_hint">Текст для поиска</string>
-    <string name="pdf_reader_search_action">Найти</string>
     <string name="pdf_reader_search_previous">Предыдущее</string>
     <string name="pdf_reader_search_next">Следующее</string>
     <string name="pdf_reader_searching">Поиск…</string>
     <string name="pdf_reader_search_invalid">Введите не более 160 символов.</string>
     <string name="pdf_reader_search_none">Совпадений не найдено.</string>
-    <string name="pdf_reader_search_result">Страница с совпадением %1$d из %2$d · страница %3$d</string>
-    <string name="pdf_reader_search_result_limited">Страница с совпадением %1$d из первых %2$d · страница %3$d</string>
     <string name="pdf_reader_tools_title">Использовать инструмент PDF</string>
     <string name="pdf_reader_tools_body">Этот PDF выбирается автоматически.</string>
     <string name="pdf_reader_tools_close">Закрыть список инструментов</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">Удалить скрытые данные</string>
     <string name="pdf_reader_tool_remove_annotations">Удалить комментарии</string>
     <string name="pdf_reader_tool_sanitize">Очистка</string>
+    <string name="pdf_reader_full_screen">Полноэкранный режим</string>
+    <string name="pdf_reader_search_match">Совпадение %1$d из %2$d · Страница %3$d</string>
+    <string name="pdf_reader_search_match_limited">Совпадение %1$d из первых %2$d · Страница %3$d</string>
 </resources>

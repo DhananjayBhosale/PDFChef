@@ -45,7 +45,7 @@ test('item 8: a very short screen (400% zoom) gets a compact tab bar; normal siz
   const block = css.slice(css.indexOf('@media (max-height: 320px)'));
   assert.match(block, /--size-tab-bar: 48px;/);
   assert.match(block, /flex-direction: row;/);
-  assert.match(read('assets/design-tokens.css'), /--size-tab-bar: 60px;/);
+  assert.match(read('assets/design-tokens.css'), /--size-tab-bar: 54px;/);
 });
 
 test('another tab follows Recent and Settings without a reload (desktop-11)', () => {

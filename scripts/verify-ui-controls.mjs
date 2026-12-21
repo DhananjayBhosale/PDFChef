@@ -50,7 +50,7 @@ const catalogRoutes = [...catalog.matchAll(/path:\s*'([^']+)'/g)].map(m => m[1])
 if (!only) {
   const covered = new Set(tools.map(tool => tool.route));
   assert.deepEqual(catalogRoutes.filter(route => !covered.has(route)), [], 'toolCatalog routes missing from scripts/lib/tool-ui.mjs');
-  assert.equal(tools.length, 38, 'expected 38 tools');
+  assert.equal(tools.length, 41, 'expected 41 tools');
 }
 
 await ensureFixtures(chromium);

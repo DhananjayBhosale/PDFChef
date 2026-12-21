@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Download,
   LayoutGrid,
+  FolderOpen,
   LockKeyhole,
   Loader2,
   Search,
@@ -36,12 +37,19 @@ import { useHeaderLinks, useWide } from '../../hooks/useMediaQuery';
 import { useLongName } from '../../hooks/useLongName';
 import { MiddleName, middleFit } from '../UI/MiddleName';
 import { useHideOnScroll } from '../../hooks/useHideOnScroll';
-import { Badge, Portal } from '../UI/Primitives';
+import { Badge, Button, Portal } from '../UI/Primitives';
+import { Notice } from '../Tool/parts';
+import { pathBehind, returnToTools } from '../Layout/navigationHistory';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { useMonetization } from '../../hooks/useMonetization';
 import { isConfirmEnter } from '../UI/keys';
 import { pageCanvasContext } from '../../services/pageCanvas';
 import { READER_TOOL_PATHS } from '../../services/readerToolPaths';
+import { OFFICE_READ_ACCEPT, officeFileToPdf, officeKindOf } from '../../services/officeToPdf';
+
+// Word, Excel and PowerPoint files are read too (Play reviews, Nov–Dec 2026): each becomes a PDF
+// in memory on this device before the reader opens it.
+const READ_ACCEPT = `.pdf,application/pdf,${OFFICE_READ_ACCEPT}`;
 
 const VIEWER_TOOL_PATHS = READER_TOOL_PATHS;
 
@@ -219,6 +227,57 @@ export const ViewPDF: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const wide = useWide();
+  // In the apps a chosen PDF opens in the device's own reader, as one from Recent or another
+  // app does: it has search with highlights, links, full screen and keeps its place on rotation.
+  // Closing it returns to the screen the person came from (Play reviews, Oct-Dec 2026).
+  const nativeReader = platform.pdfReader;
+  const nativeImport = platform.documentImport;
+  const readsNatively = Boolean(nativeReader && nativeImport);
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeFailed, setNativeFailed] = useState(false);
+  // Leaving the reader goes back where the person came from (Recent, a tool), not always to
+  // Tools; with nothing known behind, to Tools without stacking a second copy of it.
+  const behind = pathBehind();
+  const leaveReader = useCallback(() => {
+    const previous = pathBehind();
+    if (previous !== null && previous !== location.pathname) navigate(-1);
+    else returnToTools(navigate);
+  }, [location.pathname, navigate]);
+  const chooseAndReadNatively = async () => {
+    if (!nativeReader || !nativeImport || nativeBusy) return;
+    setNativeBusy(true);
+    setNativeFailed(false);
+    try {
+      const imports = await nativeImport.importDocuments({ acceptedMimeTypes: ['application/pdf'], maximumItems: 1 });
+      const document = imports[0]?.document;
+      if (!document) return;
+      const keptRecord = async () => {
+        const record = (await platform.records.list()).find(
+          (item) => item.available && item.document?.ref === document.ref,
+        );
+        if (!record) throw new Error('The chosen PDF is unavailable.');
+        return record;
+      };
+      if (nativeReader.isEligible(document)) {
+        const result = await nativeReader.open(document).catch(() => null);
+        if (result?.action === 'closed') {
+          leaveReader();
+          return;
+        }
+        if (result?.action === 'tool') {
+          const opened = setOpenedPdfFile(await platform.reopen(await keptRecord()));
+          navigate(result.toolPath, { state: { useOpenedPdf: true, openedPdfId: opened.id } });
+          return;
+        }
+      }
+      // Too large for the device reader, or it refused to start: this reader takes it.
+      setOpenedPdfFile(await platform.reopen(await keptRecord()));
+    } catch {
+      setNativeFailed(true);
+    } finally {
+      setNativeBusy(false);
+    }
+  };
   // Recent and Settings from 768 px, as on every tool header (research r2, mobile-05).
   const links = useHeaderLinks();
   const navFit = useNavFit(links);
@@ -351,10 +410,21 @@ export const ViewPDF: React.FC = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [toolsOpen]);
 
+  const [officeBusy, setOfficeBusy] = useState(false);
+  const [officeFailed, setOfficeFailed] = useState(false);
   const handleFilesSelected = (files: File[]) => {
     const file = files[0];
     if (!file) return;
-    setOpenedPdfFile(file);
+    if (!officeKindOf(file)) {
+      setOpenedPdfFile(file);
+      return;
+    }
+    setOfficeBusy(true);
+    setOfficeFailed(false);
+    officeFileToPdf(file)
+      .then((pdf) => { setOpenedPdfFile(pdf); })
+      .catch(() => { setOfficeFailed(true); })
+      .finally(() => { setOfficeBusy(false); });
   };
 
   const openToolWithAccess = (path: string) => {
@@ -502,9 +572,37 @@ export const ViewPDF: React.FC = () => {
       <ToolScreen
         title={t("view-pdf.read.pdf.b00d88")}
         kind="file"
+        // Nothing is open yet, so leaving loses nothing (the native picker has no drop zone).
+        holdsWork={false}
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={handleFilesSelected} accept=".pdf,application/pdf" label={t("view-pdf.choose.a.pdf.to.read.33816d")} />
+            {readsNatively ? (
+              <>
+                <Button
+                  tone="primary"
+                  busy={nativeBusy}
+                  icon={<FolderOpen aria-hidden size={18} />}
+                  onClick={() => void chooseAndReadNatively()}
+                >
+                  {t("view-pdf.choose.a.pdf.to.read.33816d")}
+                </Button>
+                {nativeFailed && (
+                  <Notice tone="error" role="alert">{t("view-pdf.couldn.t.open.pdf.9b9355")}</Notice>
+                )}
+              </>
+            ) : (
+              officeBusy ? (
+                <div className="flex items-center justify-center text-[var(--text-secondary)]" role="status">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("view-pdf.opening.pdf.9ad4dc")}</div>
+              ) : (
+                <>
+                  <FileUpload onFilesSelected={handleFilesSelected} accept={READ_ACCEPT} label={t("view-pdf.choose.a.pdf.to.read.33816d")} />
+                  {officeFailed && (
+                    <Notice tone="error" role="alert">{t("view-pdf.couldn.t.open.pdf.9b9355")}</Notice>
+                  )}
+                </>
+              )
+            )}
           </div>
         )}
       />
@@ -531,9 +629,15 @@ export const ViewPDF: React.FC = () => {
         <div ref={topRowRef} className="tk-rtop-row">
           <Link
             to="/"
-            aria-label={t("view-pdf.back.to.tools.e42d59")}
+            aria-label={behind !== null && behind !== '/' ? t('nav.back') : t("view-pdf.back.to.tools.e42d59")}
             title="PDF Chef"
             className="tk-rbrand chef-pressable"
+            onClick={(event) => {
+              // Back to the screen the PDF was opened from, as the system Back does.
+              if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              leaveReader();
+            }}
           >
             <img src="/pdf-chef-logo-exact.webp" alt="" width={26} height={26} />
           </Link>
@@ -745,7 +849,7 @@ export const ViewPDF: React.FC = () => {
               <input
                 ref={anotherFileRef}
                 type="file"
-                accept=".pdf,application/pdf"
+                accept={READ_ACCEPT}
                 hidden
                 tabIndex={-1}
                 onChange={(event) => { const picked: File[] = event.target.files ? Array.from(event.target.files) : []; event.target.value = ''; handleFilesSelected(picked); }}

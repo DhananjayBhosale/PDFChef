@@ -9,6 +9,8 @@ import { ToggleValue } from '../Tool/ToggleValue';
 import { Sentence } from '../Tool/Sentence';
 import type { PptxPageRotation } from '../../services/officeDocument';
 import { downloadBytes } from '../../services/pdfShared';
+import { OfficeReadButton } from '../Tool/OfficeReadButton';
+import { pdfNameFor } from '../../services/officeToPdf';
 import type { ProcessingStatus } from '../../types';
 import { useRemembered } from '../Tool/useRemembered';
 
@@ -183,6 +185,17 @@ export const PowerPointToPDF: React.FC = () => {
       onConvert={() => void convert()}
       onCancel={cancel}
       onChooseAnother={chooseAnother}
+      secondary={file ? (
+        <OfficeReadButton
+          file={file}
+          disabled={status.isProcessing}
+          convert={async (chosen) => {
+            const { convertPptxToPdf } = await import('../../services/officeDocument');
+            return new File([await convertPptxToPdf(chosen, rotation)], pdfNameFor(chosen.name), { type: 'application/pdf' });
+          }}
+          onError={(message) => setStatus({ ...idleStatus(), error: message })}
+        />
+      ) : undefined}
     />
   );
 };

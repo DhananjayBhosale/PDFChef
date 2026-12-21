@@ -2,7 +2,8 @@
 // Prints the base64 CMS fixtures used by PdfChefSignatureVerifierTests (key usage, extended key
 // usage and RFC 3161 timestamp checks). Throwaway keys; nothing personal. The timestamp's time
 // is the time this runs, so the document signer is valid for 2026 only and the tests check at
-// 2028: valid at the timestamp, expired now.
+// 2028: valid at the timestamp, expired now. A second TSA certificate also ends on 1 Jan 2027, so
+// at 2028 its timestamp is checked at the time it stamped. An RSA signer signs with MD5.
 // Usage: node ios/App/AppTests/generate-signature-cms-fixtures.mjs
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -43,19 +44,23 @@ for (const [name, cn, until] of [
   ['tls', 'tls.example.test', '20460101000000Z'],
   ['encipher', 'PDF Chef Encipher Only', '20460101000000Z'],
   ['tsa', 'PDF Chef Test TSA', '20460101000000Z'],
+  ['tsa-expired', 'PDF Chef Expired Test TSA', '20270101000000Z'],
+  ['md5', 'PDF Chef MD5 Signer', '20460101000000Z'],
 ]) {
-  key(name);
+  if (name === 'md5') openssl('genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', 'md5.key');
+  else key(name);
   openssl('req', '-new', '-key', `${name}.key`, '-subj', `/CN=${cn}`, '-out', `${name}.csr`);
   openssl('x509', '-req', '-in', `${name}.csr`, '-CA', 'root.pem', '-CAkey', 'root.key', '-set_serial', String(serial++),
-    '-sha256', '-not_before', '20260101000000Z', '-not_after', until, '-extfile', 'ext.cnf', '-extensions', name,
+    '-sha256', '-not_before', '20260101000000Z', '-not_after', until, '-extfile', 'ext.cnf',
+    '-extensions', { 'tsa-expired': 'tsa', md5: 'document' }[name] ?? name,
     '-out', `${name}.pem`);
 }
 
 // adbe.pkcs7.sha1 style: the CMS embeds the 20-byte SHA-1 digest of the signed ranges.
 const digest = createHash('sha1').update('PDF Chef CMS fixture').digest();
 writeFileSync(join(work, 'content.bin'), digest);
-const sign = (signer) => {
-  openssl('cms', '-sign', '-binary', '-nodetach', '-md', 'sha256', '-in', 'content.bin', '-signer', `${signer}.pem`,
+const sign = (signer, md = 'sha256') => {
+  openssl('cms', '-sign', '-binary', '-nodetach', '-md', md, '-in', 'content.bin', '-signer', `${signer}.pem`,
     '-inkey', `${signer}.key`, '-outform', 'DER', '-out', `${signer}.cms`);
   return file(`${signer}.cms`);
 };
@@ -87,7 +92,7 @@ function encode(tag, body) {
 const slice = (buffer, node) => buffer.subarray(node.start, node.end);
 const bodyOf = (buffer, node) => buffer.subarray(node.body, node.end);
 
-function withTimestamp(cms, imprintSource) {
+function withTimestamp(cms, imprintSource, tsa = 'tsa') {
   const contentInfo = parse(cms);
   const [contentType, explicit] = children(cms, contentInfo);
   const signedData = children(cms, explicit)[0];
@@ -98,7 +103,7 @@ function withTimestamp(cms, imprintSource) {
   const signature = fields.find((field) => field.tag === 0x04);
   writeFileSync(join(work, 'imprint.bin'), imprintSource ?? bodyOf(cms, signature));
   openssl('ts', '-query', '-data', 'imprint.bin', '-sha256', '-cert', '-no_nonce', '-out', 'request.tsq');
-  openssl('ts', '-reply', '-config', 'ts.cnf', '-queryfile', 'request.tsq', '-signer', 'tsa.pem', '-inkey', 'tsa.key',
+  openssl('ts', '-reply', '-config', 'ts.cnf', '-queryfile', 'request.tsq', '-signer', `${tsa}.pem`, '-inkey', `${tsa}.key`,
     '-token_out', '-out', 'token.der');
   const token = file('token.der');
   const timestampOID = Buffer.from('060b2a864886f70d010910020e', 'hex');
@@ -115,6 +120,8 @@ const output = {
   root: openssl('x509', '-in', 'root.pem', '-outform', 'DER').toString('base64'),
   timestamped: withTimestamp(documentCMS).toString('base64'),
   wrongImprint: withTimestamp(documentCMS, Buffer.from('not the signature value')).toString('base64'),
+  timestampedByExpiredTSA: withTimestamp(documentCMS, undefined, 'tsa-expired').toString('base64'),
+  md5: sign('md5', 'md5').toString('base64'),
   tlsOnly: sign('tls').toString('base64'),
   encipherOnly: sign('encipher').toString('base64'),
 };

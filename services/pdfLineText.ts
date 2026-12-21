@@ -4,11 +4,12 @@ import type { TranslationKey } from './i18n/core.ts';
 import {
   DevanagariPdfWriter,
   canShapeDevanagari,
-  hasDevanagari,
+  devanagariFontsReady,
   loadDevanagariFonts,
   measureDevanagariText,
   type DevanagariFontId,
 } from './pdfDevanagari.ts';
+import { canDrawText, drawTextAsImage, fontCanEncode, measureDrawnText } from './pdfDrawnText.ts';
 
 export interface LineTextPlacement {
   x: number;
@@ -31,11 +32,13 @@ export interface LineTextFont {
 /**
  * The font a tool writes its own lines in: a watermark, a header and footer, page numbers.
  *
- * The PDF standard fonts have no codes for Devanagari, so Hindi or Marathi text there could not be
- * saved at all (16 Dec 2026 review: "if you use any language other than English, the file is not
- * saved"). A line with Devanagari is shaped with a bundled face and written as real text, as Edit
- * PDF does; every other line keeps the standard font. `unshapable` is the tool's own message for a
- * line the bundled face cannot draw, such as one that mixes in emoji.
+ * The PDF standard fonts have no codes outside Western European letters, so Hindi, Marathi, Tamil,
+ * Arabic, Chinese or a ₹ sign there could not be saved at all (16 Dec 2026 review: "if you use any
+ * language other than English, the file is not saved"). A line the standard font can encode keeps
+ * it. A line the bundled Devanagari face can shape (Hindi, Marathi, ₹, with Latin) is shaped and
+ * written as real text, as Edit PDF does. Any other line is drawn by the phone's own fonts and placed
+ * as a picture (pdfDrawnText.ts). `unshapable` is the tool's own message for a line nothing here can
+ * draw, which happens only where there is no canvas.
  */
 export const createLineTextFont = async (
   pdfDoc: PDFDocument,
@@ -44,27 +47,52 @@ export const createLineTextFont = async (
   devanagariFont: DevanagariFontId,
   unshapable: TranslationKey,
 ): Promise<LineTextFont> => {
-  const devanagari = texts.filter(hasDevanagari);
-  if (devanagari.length > 0) {
-    await loadDevanagariFonts();
-    if (devanagari.some((text) => !canShapeDevanagari(text, devanagariFont))) throw new LocalizedError(unshapable);
-  }
-  const writer = devanagari.length > 0 ? new DevanagariPdfWriter(pdfDoc) : null;
-  const font: PDFFont | null = writer && devanagari.length === texts.length ? null : await pdfDoc.embedFont(standard);
-  // With no standard font embedded, every line goes to the bundled face, which also has Latin.
-  const shaped = (text: string) => writer !== null && (font === null || hasDevanagari(text));
-  const measure = (text: string, size: number) => (shaped(text)
-    ? measureDevanagariText(text, devanagariFont, size)
-    : font!.widthOfTextAtSize(text, size));
+  // Codes and widths come from a scratch copy, so a document whose lines all need another face
+  // carries no unused standard font; the real one is embedded on the first line drawn in it.
+  const metrics = await (await PDFDocument.create()).embedFont(standard);
+  let font: PDFFont | null = null;
+  const unencodable = texts.filter((text) => !fontCanEncode(metrics, text));
+  if (unencodable.length > 0) await loadDevanagariFonts().catch(() => undefined);
+  const kindOf = new Map<string, 'standard' | 'shaped' | 'drawn'>();
+  const kind = (text: string) => {
+    let value = kindOf.get(text);
+    if (!value) {
+      value = fontCanEncode(metrics, text) ? 'standard'
+        : devanagariFontsReady() && canShapeDevanagari(text, devanagariFont) ? 'shaped' : 'drawn';
+      if (value === 'drawn' && !canDrawText()) throw new LocalizedError(unshapable);
+      kindOf.set(text, value);
+    }
+    return value;
+  };
+  unencodable.forEach(kind);
+  const style = { bold: /Bold/.test(standard), family: /Times/.test(standard) ? 'serif' : /Courier/.test(standard) ? 'monospace' : 'sans-serif' };
+  let writer: DevanagariPdfWriter | null = null;
+  const measure = (text: string, size: number) => {
+    const how = kind(text);
+    return how === 'standard' ? metrics.widthOfTextAtSize(text, size)
+      : how === 'shaped' ? measureDevanagariText(text, devanagariFont, size)
+        : measureDrawnText(text, size, style);
+  };
 
   return {
     measure,
     async draw(page, text, { x, y, size, color, rotation, opacity }) {
-      if (shaped(text)) {
+      const how = kind(text);
+      if (how === 'shaped') {
+        writer ??= new DevanagariPdfWriter(pdfDoc);
         await writer!.drawLine(page, [{ text, fontId: devanagariFont, x, y, width: measure(text, size) }], size, color, rotation, opacity);
         return;
       }
-      page.drawText(text, { x, y, size, font: font!, color, opacity, rotate: degrees(rotation) });
+      if (how === 'drawn') {
+        try {
+          await drawTextAsImage(page, text, { x, y, size, color, rotation, opacity }, style);
+        } catch {
+          throw new LocalizedError(unshapable);
+        }
+        return;
+      }
+      font ??= await pdfDoc.embedFont(standard);
+      page.drawText(text, { x, y, size, font, color, opacity, rotate: degrees(rotation) });
     },
     finish: () => writer?.finish(),
   };

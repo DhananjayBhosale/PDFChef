@@ -51,6 +51,10 @@ const routeMeta: Record<string, RouteMeta> = {
     get title() { return t("route-seo.word.to.pdf.convert.docx.locally.pdf.5834d7"); },
     get description() { return t("route-seo.convert.text.from.docx.word.files.into.fbf55b"); },
   },
+  '/excel-to-pdf': {
+    get title() { return t("route-seo.excelToPdf.title"); },
+    get description() { return t("route-seo.excelToPdf.description"); },
+  },
   '/powerpoint-to-pdf': {
     get title() { return t("route-seo.powerpoint.to.pdf.convert.pptx.locally.pdf.38f12d"); },
     get description() { return t("route-seo.render.pptx.slides.to.pdf.at.their.13b0cf"); },
@@ -131,6 +135,14 @@ const routeMeta: Record<string, RouteMeta> = {
   '/crop': {
     get title() { return t("route-seo.crop.pdf.trim.page.margins.pdf.chef.dc79f2"); },
     get description() { return t("route-seo.crop.pdf.page.margins.privately.in.your.a9a309"); },
+  },
+  '/id-card': {
+    get title() { return t("route-seo.idCard.title"); },
+    get description() { return t("route-seo.idCard.description"); },
+  },
+  '/convert-image': {
+    get title() { return t("route-seo.convertImage.title"); },
+    get description() { return t("route-seo.convertImage.description"); },
   },
   '/header-footer': {
     get title() { return t("route-seo.add.header.and.footer.to.pdf.pdf.447991"); },

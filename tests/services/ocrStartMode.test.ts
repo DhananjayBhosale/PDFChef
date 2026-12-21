@@ -181,9 +181,10 @@ test('a PDF whose first pages cannot be read for words keeps the kept mode', asy
 
 test('Extract Text follows the file unless the mode or page count was chosen for it', () => {
   const source = read('components/Tools/OCRPDF.tsx');
-  // Choosing a file passes whether the person chose the mode on this picker.
+  // Choosing a file passes whether the person chose the mode on this picker. A scan handed on from
+  // its result ("Extract text", 20 Dec 2026 review fixes) is read as a scan.
   assert.match(between(source, 'const handleFilesSelected', 'const cancelExtraction'),
-    /runExtraction\(nextFile, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)/);
+    /runExtraction\(nextFile, handed, protectedPasswordRef\.current, !handed && !modeChosenRef\.current\)/);
   // So does "Try again" after a failed or cancelled first read.
   assert.match(source, /onClick=\{\(\) => void runExtraction\(file, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)\}/);
   // The kept OCR mode gives way to the file's stored words before any OCR starts, and is updated.

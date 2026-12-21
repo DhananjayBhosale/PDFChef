@@ -26,7 +26,7 @@ test('OCR preparation packages the uncompressed model and removes the obsolete g
     await prepareLocalAssets(temporary);
     const source = await readFile(resolve(root, 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'));
     assert.deepEqual(await readFile(resolve(temporary, 'lang/eng.traineddata')), gunzipSync(source));
-    assert.deepEqual(await readdir(resolve(temporary, 'lang')), ['eng.traineddata']);
+    assert.deepEqual((await readdir(resolve(temporary, 'lang'))).sort(), ['eng.traineddata', 'hin.traineddata', 'mar.traineddata']);
     assert.match(await readFile(resolve(root, 'components/Tools/OCRPDF.tsx'), 'utf8'), /gzip: false/);
   } finally {
     await rm(temporary, { recursive: true, force: true });

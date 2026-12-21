@@ -44,8 +44,8 @@ struct PdfChefSignatureReport: Equatable {
     let revocation: PdfChefSignatureCheck
     let timestampAndLTV: PdfChefSignatureCheck
     let warnings: [String]
-    /// SHA-1 can be forged, so such a signature never earns the verified copy.
-    var usesSHA1 = false
+    /// SHA-1, MD5 and older algorithms can be forged, so such a signature never earns the verified copy.
+    var usesWeakAlgorithm = false
 }
 
 final class PdfChefSignatureVerifier: @unchecked Sendable {
@@ -56,6 +56,17 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
     private static let maximumCertificateCount = 32
     private static let maximumCMSBytes = 2 * 1024 * 1024
     private static let legacySubfilter = "adbe.pkcs7.sha1"
+    /// Digest and signature algorithms a signature can no longer be trusted on: MD2, MD4, MD5 and
+    /// SHA-1, alone or paired with RSA, DSA or ECDSA. The same list as Android's
+    /// PdfSignatureVerifier.WEAK_ALGORITHM_OIDS.
+    static let weakAlgorithmOIDs: Set<String> = [
+        "1.2.840.113549.2.2", "1.2.840.113549.2.4", "1.2.840.113549.2.5", "1.3.14.3.2.26",
+        "1.2.840.113549.1.1.2", "1.2.840.113549.1.1.3", "1.2.840.113549.1.1.4",
+        "1.2.840.113549.1.1.5", "1.3.14.3.2.29", "1.2.840.10040.4.3", "1.2.840.10045.4.1",
+    ]
+    private static let sha1OIDs: Set<String> = [
+        "1.3.14.3.2.26", "1.2.840.113549.1.1.5", "1.3.14.3.2.29", "1.2.840.10040.4.3", "1.2.840.10045.4.1",
+    ]
     /// Extended key usages that permit signing documents. A certificate with no extended key
     /// usage is not limited; one limited to other purposes (such as TLS servers) is not accepted.
     static let documentSigningUsages: Set<String> = [
@@ -254,9 +265,13 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
             ? "The signed byte range matches the complete document."
             : "The signed byte range is intact, but later unsigned document data is present."
         var warnings: [String] = []
-        let usesSHA1 = candidate.subfilter.lowercased() == Self.legacySubfilter || Self.usesSHA1Digest(decoded)
-        if usesSHA1 {
+        let algorithms = Self.signerAlgorithmOIDs(decoded)
+        let isLegacy = candidate.subfilter.lowercased() == Self.legacySubfilter
+        let usesWeakAlgorithm = isLegacy || !algorithms.isDisjoint(with: Self.weakAlgorithmOIDs)
+        if isLegacy || !algorithms.isDisjoint(with: Self.sha1OIDs) {
             warnings.append("This signature uses legacy SHA-1 digesting.")
+        } else if usesWeakAlgorithm {
+            warnings.append("This signature uses an outdated algorithm that can be forged.")
         }
         if !candidate.coversWholeDocument {
             warnings.append("Unsigned changes follow the signed document revision.")
@@ -273,7 +288,7 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
             revocation: PdfChefSignatureCheck(status: .offline, detail: "PDF Chef checks signatures on this device without contacting certificate revocation services."),
             timestampAndLTV: timestampCheck,
             warnings: warnings,
-            usesSHA1: usesSHA1
+            usesWeakAlgorithm: usesWeakAlgorithm
         )
     }
 
@@ -618,17 +633,23 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
         }
     }
 
-    private static func usesSHA1Digest(_ cms: OpaquePointer) -> Bool {
-        guard let signerInfos = CMS_get0_SignerInfos(cms) else { return false }
+    /// The dotted digest and signature algorithm OIDs of every signer.
+    private static func signerAlgorithmOIDs(_ cms: OpaquePointer) -> Set<String> {
+        guard let signerInfos = CMS_get0_SignerInfos(cms) else { return [] }
+        var result: Set<String> = []
         for index in 0..<OPENSSL_sk_num(signerInfos) {
             guard let signerInfo = OPENSSL_sk_value(signerInfos, index) else { continue }
             var digestAlgorithm: UnsafeMutablePointer<X509_ALGOR>?
-            CMS_SignerInfo_get0_algs(OpaquePointer(signerInfo), nil, nil, &digestAlgorithm, nil)
-            if let algorithm = digestAlgorithm?.pointee.algorithm, OBJ_obj2nid(algorithm) == NID_sha1 {
-                return true
+            var signatureAlgorithm: UnsafeMutablePointer<X509_ALGOR>?
+            CMS_SignerInfo_get0_algs(OpaquePointer(signerInfo), nil, nil, &digestAlgorithm, &signatureAlgorithm)
+            for algorithm in [digestAlgorithm, signatureAlgorithm] {
+                guard let object = algorithm?.pointee.algorithm else { continue }
+                var buffer = [CChar](repeating: 0, count: 128)
+                let length = OBJ_obj2txt(&buffer, Int32(buffer.count), object, 1)
+                if length > 0, Int(length) < buffer.count { result.insert(String(cString: buffer)) }
             }
         }
-        return false
+        return result
     }
 
     private static func certificates(from cms: OpaquePointer) -> [SecCertificate]? {
@@ -708,9 +729,12 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
     }
 
     /// The SHA-256 of the root that anchors this chain at `date`, or nil when it is not trusted.
-    /// Embedded certificates are chain material only; anchors come from the device and this app.
+    /// Embedded certificates are chain material only; anchors come from Apple's root store and
+    /// this app. A root the person installed and trusted in Settings (often a work proxy's)
+    /// does not count, as on Android, where only system roots count.
     private func trustedRoot(of certificates: [SecCertificate], at date: Date) -> String? {
         var trust: SecTrust?
+        var result = SecTrustResultType.invalid
         guard !certificates.isEmpty,
               SecTrustCreateWithCertificates(certificates as CFArray, SecPolicyCreateBasicX509(), &trust) == errSecSuccess,
               let trust,
@@ -720,8 +744,16 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
               SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
               SecTrustSetVerifyDate(trust, date as CFDate) == errSecSuccess,
               SecTrustEvaluateWithError(trust, nil),
+              SecTrustGetTrustResult(trust, &result) == errSecSuccess,
+              Self.isAnchoredBySystemOrApp(result),
               let root = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.last else { return nil }
         return Self.sha256Hex(SecCertificateCopyData(root) as Data)
+    }
+
+    /// Apple's roots and this app's anchors give `.unspecified`; a root the person trusted in
+    /// Settings gives `.proceed` (checked on the iOS 27 simulator, 20 Dec 2026).
+    static func isAnchoredBySystemOrApp(_ result: SecTrustResultType) -> Bool {
+        result == .unspecified
     }
 
     /// Key usage, when present, must allow signatures (digitalSignature or nonRepudiation), and
@@ -782,7 +814,9 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
 
     /// Validates an RFC 3161 timestamp token in the signer's unsigned attributes: its own
     /// signature, a message imprint equal to the hash of this signature's value, and a TSA
-    /// certificate for time stamping that chains to a trusted root now. Its time is genTime.
+    /// certificate for time stamping that chains to a trusted root at the timestamp's time, as on
+    /// Android: a TSA certificate that expired after it stamped still vouches for that time.
+    /// Its time is genTime.
     private func validatedTimestamp(of cms: OpaquePointer, now: Date) -> TimestampOutcome {
         guard let signerInfos = CMS_get0_SignerInfos(cms), OPENSSL_sk_num(signerInfos) == 1,
               let rawSignerInfo = OPENSSL_sk_value(signerInfos, 0) else { return .absent }
@@ -804,8 +838,8 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
               Self.verifyCryptographicSignature(token, detachedContent: nil),
               let tsaCertificates = Self.certificates(from: token),
               let tsa = tsaCertificates.first,
-              Self.withX509(tsa, { Self.extendedKeyUsages($0)?.contains(Self.timeStampingUsage) }) == true,
-              trustedRoot(of: tsaCertificates, at: now) != nil else { return .invalid }
+              Self.withX509(tsa, { Self.extendedKeyUsages($0)?.contains(Self.timeStampingUsage) }) == true
+        else { return .invalid }
 
         let tstInfo = tstInfoBytes.withUnsafeBytes { raw -> OpaquePointer? in
             guard let base = raw.bindMemory(to: UInt8.self).baseAddress else { return nil }
@@ -820,7 +854,8 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
               let actual = Self.digest(signatureValue, nid: OBJ_obj2nid(algorithm)),
               actual == expected,
               let time = Self.date(from: TS_TST_INFO_get_time(tstInfo)),
-              time <= now.addingTimeInterval(Self.timestampClockSkew) else { return .invalid }
+              time <= now.addingTimeInterval(Self.timestampClockSkew),
+              trustedRoot(of: tsaCertificates, at: time) != nil else { return .invalid }
         return .valid(time)
     }
 

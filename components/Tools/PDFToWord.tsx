@@ -7,7 +7,9 @@ import { FileType2, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { Sentence } from '../Tool/Sentence';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { convertPDFToDocx } from '../../services/pdfLazy';
+import { convertPDFToDocx, convertPDFToLayoutDocx } from '../../services/pdfLazy';
+import { ToggleValue } from '../Tool/ToggleValue';
+import { useRemembered } from '../Tool/useRemembered';
 import { DOCX_MIME_TYPE, isNoWordsRefusal } from '../../services/docxConstants';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
@@ -23,6 +25,11 @@ export const PDFToWord: React.FC = () => {
   const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
   // The PDF has no words to convert: a refusal with its own title, told apart by its message key.
   const [refusal, setRefusal] = useState(false);
+  /**
+   * Keep the page's look (its picture behind editable text, colours kept) or the text alone. The look
+   * is the default (review, 10 Nov 2026: a coloured IRCTC ticket came back as black text only).
+   */
+  const [mode, setMode] = useRemembered<'layout' | 'text'>('mode', 'layout', (value) => value === 'layout' || value === 'text');
   const activeRun = useRef(0);
   // A file with no PDF header is refused when chosen: one line, and Choose another file in place of
   // Convert, rather than "That did not work" and Try again after a run.
@@ -63,7 +70,7 @@ export const PDFToWord: React.FC = () => {
     setStatus({ isProcessing: true, progress: 5, message: t("pdfto-word.opening.pdf.070f6c") });
 
     try {
-      const blob = await convertPDFToDocx(file.file, (current, total) => {
+      const blob = await (mode === 'layout' ? convertPDFToLayoutDocx : convertPDFToDocx)(file.file, (current, total) => {
         if (activeRun.current !== runId) throw new DOMException(t("pdfto-word.operation.cancelled.386cf3"), 'AbortError');
         const progress = total > 0 ? Math.round((current / total) * 90) + 5 : 5;
         setStatus({ isProcessing: true, progress, message: t("pdfto-word.reading.page.of.71ef9b", { v0: current, v1: total }) });
@@ -114,11 +121,32 @@ export const PDFToWord: React.FC = () => {
       // The fidelity limits are stated once, at the button: a beta text export.
       sentence={(
         <Sentence
-          template="pdfto-word.text.is.exported.fonts.images.tables.and.6094ba"
+          template="sentence.pdfToWord"
           groupLabel={t('sentence.groupLabel', { tool: title })}
           disabled={status.isProcessing}
+          slots={{
+            // A two-way choice: the words switch it with one tap, as PowerPoint's orientation does.
+            mode: {
+              label: t('pdfto-word.modeLabel'),
+              text: mode === 'layout' ? t('sentence.pdfToWord.layout') : t('sentence.pdfToWord.text'),
+              inline: (
+                <ToggleValue
+                  label={t('pdfto-word.modeLabel')}
+                  value={mode}
+                  onChange={setMode}
+                  disabled={status.isProcessing}
+                  options={[
+                    { value: 'layout', label: t('pdfto-word.mode.layout'), text: t('sentence.pdfToWord.layout') },
+                    { value: 'text', label: t('pdfto-word.mode.text'), text: t('sentence.pdfToWord.text') },
+                  ]}
+                />
+              ),
+            },
+          }}
         />
       )}
+      // Text only drops the look: said where the choice is made.
+      caution={mode === 'text' ? t("pdfto-word.text.is.exported.fonts.images.tables.and.6094ba") : undefined}
       errorTitle={notPdf ? '' : refusal ? t("pdfto-word.there.are.no.words.to.convert.689a27") : t("pdfto-word.that.did.not.work.93a203")}
       refused={notPdf}
       actionLabel={t("pdfto-word.save.word.file.document.c3f319")}

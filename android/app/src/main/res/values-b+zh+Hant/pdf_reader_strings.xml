@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">無法儲存此 PDF。請確認裝置上有足夠空間，然後再試一次。</string>
     <string name="pdf_reader_saved">已儲存至「下載」資料夾。</string>
     <string name="pdf_reader_search_unavailable">搜尋未完成。PDF 仍處於開啟狀態。</string>
-    <string name="pdf_reader_search_title">搜尋此 PDF</string>
     <string name="pdf_reader_search_hint">要尋找的文字</string>
-    <string name="pdf_reader_search_action">搜尋</string>
     <string name="pdf_reader_search_previous">上一個</string>
     <string name="pdf_reader_search_next">下一個</string>
     <string name="pdf_reader_searching">正在搜尋…</string>
     <string name="pdf_reader_search_invalid">最多輸入 160 個字元。</string>
     <string name="pdf_reader_search_none">找不到相符項目。</string>
-    <string name="pdf_reader_search_result">相符頁面：第 %1$d 個，共 %2$d 個 · 第 %3$d 頁</string>
-    <string name="pdf_reader_search_result_limited">相符頁面：前 %2$d 個中的第 %1$d 個 · 第 %3$d 頁</string>
     <string name="pdf_reader_tools_title">使用 PDF 工具</string>
     <string name="pdf_reader_tools_body">已自動選取此 PDF。</string>
     <string name="pdf_reader_tools_close">關閉工具清單</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">移除隱藏資訊</string>
     <string name="pdf_reader_tool_remove_annotations">移除註解</string>
     <string name="pdf_reader_tool_sanitize">清理</string>
+    <string name="pdf_reader_full_screen">全螢幕</string>
+    <string name="pdf_reader_search_match">第 %1$d 個結果，共 %2$d 個 · 第 %3$d 頁</string>
+    <string name="pdf_reader_search_match_limited">第 %1$d 個結果，前 %2$d 個 · 第 %3$d 頁</string>
 </resources>

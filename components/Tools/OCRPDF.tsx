@@ -8,7 +8,7 @@ import { ErrorText } from '../UI/ErrorText';
 import { Link, useLocation } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { motion } from 'framer-motion';
-import { Copy, Download } from 'lucide-react';
+import { Copy, Download, FileText } from 'lucide-react';
 import type { createWorker } from 'tesseract.js';
 import { FileUpload } from '../UI/FileUpload';
 import { SegmentedControl } from '../UI/Primitives';
@@ -16,6 +16,7 @@ import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
 import { ToggleValue } from '../Tool/ToggleValue';
 import { Sentence, type SlotDef } from '../Tool/Sentence';
+import { ocrPagesToMarkdown } from '../../services/ocrMarkdown';
 import { Notice, ProgressLine, Stepper } from '../Tool/parts';
 import { EnterCloses } from '../Tool/Popover';
 import { SelectablePagePreview, type SelectableTextLine } from '../UI/SelectablePagePreview';
@@ -184,6 +185,18 @@ const buildOcrSelectionLines = (
     );
 };
 
+type OcrLanguage = 'eng' | 'hin' | 'mar';
+const OCR_LANGUAGES: OcrLanguage[] = ['eng', 'hin', 'mar'];
+/** Hindi and Marathi pages often carry English words too (names, numbers, headings). */
+const OCR_WORKER_LANGUAGES: Record<OcrLanguage, string> = { eng: 'eng', hin: 'hin+eng', mar: 'mar+eng' };
+const OCR_LANGUAGE_NAMES = { eng: 'ocrpdf.language.eng', hin: 'ocrpdf.language.hin', mar: 'ocrpdf.language.mar' } as const;
+const OCR_LANGUAGE_WORDS = { eng: 'sentence.ocr.language.eng', hin: 'sentence.ocr.language.hin', mar: 'sentence.ocr.language.mar' } as const;
+/** The phone's own language when it is Hindi or Marathi; English otherwise. */
+const defaultOcrLanguage = (): OcrLanguage => {
+  const language = typeof navigator === 'undefined' ? '' : navigator.language.toLowerCase();
+  return language.startsWith('mr') ? 'mar' : language.startsWith('hi') ? 'hin' : 'eng';
+};
+
 export const OCRPDF: React.FC = () => {
   useI18n();
   const screen = useToolScreen();
@@ -204,6 +217,10 @@ export const OCRPDF: React.FC = () => {
   const [pageFilter, setPageFilter] = useState('all');
   const [mode, setMode] = useRemembered<ExtractionMode>('mode', 'text-layer', (value) => value === 'text-layer' || value === 'ocr');
   const [ocrMaxPages, setOcrMaxPages] = useRemembered<string>('pagesToRead', '5');
+  /** The language a scan is read in; Hindi and Marathi also read English words (16 Dec 2026 review, in Marathi). */
+  const [ocrLanguage, setOcrLanguage] = useRemembered<OcrLanguage>('language', defaultOcrLanguage(), (value) => OCR_LANGUAGES.includes(value as OcrLanguage));
+  /** A scan handed on from its result ("Extract text"): read as a scan, whatever was chosen before. */
+  const handedMode = useRef<ExtractionMode | undefined>((location.state as { ocrMode?: string } | null)?.ocrMode === 'ocr' ? 'ocr' : undefined);
   // Whether the person set the mode (or the OCR page count) for the file they choose next. Until
   // they do, the mode kept from an earlier file follows the new file (see modeForNewFile).
   const modeChosenRef = useRef(false);
@@ -383,7 +400,7 @@ export const OCRPDF: React.FC = () => {
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
     const limit = Math.max(1, Math.min(totalPages, Number(ocrMaxPages) || 1));
     const { createWorker, OEM } = await import('tesseract.js');
-    const worker = await createWorker('eng', OEM.LSTM_ONLY, {
+    const worker = await createWorker(OCR_WORKER_LANGUAGES[ocrLanguage], OEM.LSTM_ONLY, {
       workerPath: `${LOCAL_OCR_ROOT}/worker.min.js`,
       corePath: `${LOCAL_OCR_ROOT}/core`,
       langPath: `${LOCAL_OCR_ROOT}/lang`,
@@ -560,7 +577,10 @@ export const OCRPDF: React.FC = () => {
 
     const nextFile = { id: uuidv4(), file: selected, name: selected.name, size: selected.size };
     setFile(nextFile);
-    void runExtraction(nextFile, undefined, protectedPasswordRef.current, !modeChosenRef.current);
+    const handed = handedMode.current;
+    handedMode.current = undefined;
+    if (handed) { modeChosenRef.current = true; setMode(handed); }
+    void runExtraction(nextFile, handed, protectedPasswordRef.current, !handed && !modeChosenRef.current);
   };
 
   const cancelExtraction = () => {
@@ -687,13 +707,18 @@ export const OCRPDF: React.FC = () => {
       picture: Boolean(page.stampedScan),
     })));
 
-  const downloadExtractedText = async () => {
+  const downloadExtractedText = async (format: 'txt' | 'md' = 'txt') => {
     if (!file || !hasExtractedText) return;
-    const outputName = toolOutputName(mode === 'ocr' ? 'ocr' : 'text', file.name, 'txt');
+    const outputName = toolOutputName(mode === 'ocr' ? 'ocr' : 'text', file.name, format);
     const operationId = extractionOperationIdRef.current;
     if (!operationId) return;
+    // Markdown (review, Jul 2026: "converts Scanned Image PDF into .Md file directly"): a heading per
+    // page, paragraphs joined, lists kept. The same words as the .txt.
+    const content = format === 'md'
+      ? ocrPagesToMarkdown(pageResults.map((page) => ({ pageNumber: page.pageNumber, text: pageHasExtractedText(page) ? page.text : '' })))
+      : exportText;
     const download = async () => {
-      downloadBlob(new Blob([exportText], { type: 'text/plain;charset=utf-8' }), outputName, 'text/plain', { operationId, screen });
+      downloadBlob(new Blob([content], { type: format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' }), outputName, 'text/plain', { operationId, screen });
       setStatus({ isProcessing: false, progress: 100, message: t("ocrpdf.text.file.ready.8917e3") });
     };
     if (extractionGrantRef.current !== 'preview-only') {
@@ -791,6 +816,21 @@ export const OCRPDF: React.FC = () => {
     );
     // The page count's − / + are in the slot's card at every width (owner decision 2026-11-15,
     // item 1: on a phone a setting shows once).
+    const languageLabel = t('ocrpdf.languageLabel');
+    const languageSlot: SlotDef = {
+      label: languageLabel,
+      text: t(OCR_LANGUAGE_WORDS[ocrLanguage]),
+      editor: (
+        <SegmentedControl
+          fit
+          className="tk-seg"
+          label={languageLabel}
+          value={ocrLanguage}
+          options={OCR_LANGUAGES.map((value) => ({ value, label: t(OCR_LANGUAGE_NAMES[value]) }))}
+          onChange={(next) => { modeChosenRef.current = true; setOcrLanguage(next as OcrLanguage); }}
+        />
+      ),
+    };
     const limitSlot: SlotDef = {
       label: limitLabel,
       text: limitValid ? t('sentence.ocr.limit', { count: limitCount }) : t('sentence.ocr.limit.unset'),
@@ -815,9 +855,9 @@ export const OCRPDF: React.FC = () => {
         )}
         sentence={(
           <Sentence
-            template={mode === 'ocr' ? 'sentence.ocr.scan' : 'sentence.ocr.textLayer'}
+            template={mode === 'ocr' ? 'sentence.ocr.scanLanguage' : 'sentence.ocr.textLayer'}
             groupLabel={t('sentence.groupLabel', { tool: title })}
-            slots={mode === 'ocr' ? { limit: limitSlot, mode: modeSlot } : { mode: modeSlot }}
+            slots={mode === 'ocr' ? { language: languageSlot, limit: limitSlot, mode: modeSlot } : { mode: modeSlot }}
           />
         )}
         chips={wide ? modeChoice : undefined}
@@ -826,7 +866,8 @@ export const OCRPDF: React.FC = () => {
         // How each choice reads, not a problem: the default grey line (ui14 PDF-F-258).
         notice={<Notice>{mode === 'text-layer'
             ? t("ocrpdf.fast.works.when.the.pdf.already.carries.030add")
-            : t("ocrpdf.slower.reads.the.words.off.a.picture.9cb859")}</Notice>}
+            // English, Hindi and Marathi now (the old line said "English only").
+            : t('ocrpdf.scanNotice')}</Notice>}
       />
     );
   }
@@ -954,10 +995,10 @@ export const OCRPDF: React.FC = () => {
   const modeText = mode === 'ocr' ? t('sentence.ocr.mode.scanned') : t('sentence.ocr.mode.normal');
   const resultSentence = (
     <Sentence
-      template={mode === 'ocr' ? 'sentence.ocr.scan' : 'sentence.ocr.textLayer'}
+      template={mode === 'ocr' ? 'sentence.ocr.scanLanguage' : 'sentence.ocr.textLayer'}
       groupLabel={t('sentence.groupLabel', { tool: title })}
       slots={mode === 'ocr'
-        ? { limit: { label: t("ocrpdf.how.many.pages.to.read.36331f"), text: t('sentence.ocr.limit', { count: resultMeta?.processedPages ?? (Number(ocrMaxPages) || 1) }), static: true }, mode: { label: t("ocrpdf.how.should.we.read.this.pdf.593a93"), text: modeText, static: true } }
+        ? { language: { label: t('ocrpdf.languageLabel'), text: t(OCR_LANGUAGE_WORDS[ocrLanguage]), static: true }, limit: { label: t("ocrpdf.how.many.pages.to.read.36331f"), text: t('sentence.ocr.limit', { count: resultMeta?.processedPages ?? (Number(ocrMaxPages) || 1) }), static: true }, mode: { label: t("ocrpdf.how.should.we.read.this.pdf.593a93"), text: modeText, static: true } }
         : { mode: { label: t("ocrpdf.how.should.we.read.this.pdf.593a93"), text: modeText, static: true } }}
     />
   );
@@ -969,8 +1010,12 @@ export const OCRPDF: React.FC = () => {
       <Copy aria-hidden size={18} />{t("ocrpdf.copy.all.64f07c")}</button>
   ) : undefined;
   const downloadText = hasExtractedText && !status.isProcessing ? (
-    <button type="button" onClick={downloadExtractedText} className="tk-btn chef-pressable">
+    <button type="button" onClick={() => void downloadExtractedText('txt')} className="tk-btn chef-pressable">
       <Download aria-hidden size={18} />{t("ocrpdf.download.txt.c300e5")}</button>
+  ) : undefined;
+  const downloadMarkdown = hasExtractedText && !status.isProcessing ? (
+    <button type="button" onClick={() => void downloadExtractedText('md')} className="tk-chip chef-pressable">
+      <FileText aria-hidden size={16} />{t('ocrpdf.saveMarkdown')}</button>
   ) : undefined;
   const progress = status.isProcessing ? (
     <ProgressLine
@@ -997,6 +1042,7 @@ export const OCRPDF: React.FC = () => {
       body={body}
       sentence={pageResults.length > 0 || status.isProcessing ? resultSentence : undefined}
       notice={status.isProcessing ? undefined : resultNotice}
+      chips={downloadMarkdown}
       action={copyAll}
       secondary={downloadText}
       progress={progress}

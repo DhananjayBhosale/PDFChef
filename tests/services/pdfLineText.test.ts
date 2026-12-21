@@ -87,3 +87,17 @@ test('a line the bundled face cannot draw gives the tool its own message instead
     (error) => error instanceof LocalizedError && error.translationKey === 'page-numbers-pdf.failed.to.add.page.numbers.57d338',
   );
 });
+
+// 16 Dec 2026 review: "if you use any language other than English, the file is not saved". A ₹
+// sign has no code in the standard fonts; the bundled face has it, so the line stays real text.
+test('a rupee sign is written as text in the bundled face, not refused', async () => {
+  await fonts;
+  const document = await PDFDocument.create();
+  const page = document.addPage([595, 842]);
+  const textFont = await createLineTextFont(document, ['Total ₹ 1,250'], StandardFonts.Helvetica, 'MuktaRegular',
+    'page-numbers-pdf.failed.to.add.page.numbers.57d338');
+  await textFont.draw(page, 'Total ₹ 1,250', at(40));
+  textFont.finish();
+  const bytes = await document.save();
+  assert.deepEqual(await pageText(bytes), ['Total ₹ 1,250']);
+});

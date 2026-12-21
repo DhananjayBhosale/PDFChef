@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDF를 저장할 수 없습니다. 기기의 저장 공간을 확인한 후 다시 시도하세요.</string>
     <string name="pdf_reader_saved">다운로드 폴더에 저장되었습니다.</string>
     <string name="pdf_reader_search_unavailable">검색을 완료하지 못했습니다. PDF가 열려 있는 상태입니다.</string>
-    <string name="pdf_reader_search_title">이 PDF 검색</string>
     <string name="pdf_reader_search_hint">찾을 텍스트</string>
-    <string name="pdf_reader_search_action">검색</string>
     <string name="pdf_reader_search_previous">이전</string>
     <string name="pdf_reader_search_next">다음</string>
     <string name="pdf_reader_searching">검색 중…</string>
     <string name="pdf_reader_search_invalid">160자 이내로 입력하세요.</string>
     <string name="pdf_reader_search_none">일치하는 항목이 없습니다.</string>
-    <string name="pdf_reader_search_result">일치하는 페이지 %1$d / %2$d · %3$d페이지</string>
-    <string name="pdf_reader_search_result_limited">일치하는 페이지 %1$d / 처음 %2$d개 · %3$d페이지</string>
     <string name="pdf_reader_tools_title">PDF 도구 사용</string>
     <string name="pdf_reader_tools_body">이 PDF가 자동으로 선택됩니다.</string>
     <string name="pdf_reader_tools_close">도구 목록 닫기</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">숨겨진 정보 제거</string>
     <string name="pdf_reader_tool_remove_annotations">주석 제거</string>
     <string name="pdf_reader_tool_sanitize">정리</string>
+    <string name="pdf_reader_full_screen">전체 화면</string>
+    <string name="pdf_reader_search_match">%2$d개 중 %1$d번째 결과 · %3$d페이지</string>
+    <string name="pdf_reader_search_match_limited">처음 %2$d개 중 %1$d번째 결과 · %3$d페이지</string>
 </resources>

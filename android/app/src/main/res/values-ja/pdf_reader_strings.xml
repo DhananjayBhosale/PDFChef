@@ -16,16 +16,12 @@
     <string name="pdf_reader_save_failed">PDFを保存できませんでした。端末の空き容量を確認してから、もう一度お試しください。</string>
     <string name="pdf_reader_saved">ダウンロードに保存しました。</string>
     <string name="pdf_reader_search_unavailable">検索を完了できませんでした。PDFは開いたままです。</string>
-    <string name="pdf_reader_search_title">このPDF内を検索</string>
     <string name="pdf_reader_search_hint">検索するテキスト</string>
-    <string name="pdf_reader_search_action">検索</string>
     <string name="pdf_reader_search_previous">前へ</string>
     <string name="pdf_reader_search_next">次へ</string>
     <string name="pdf_reader_searching">検索中…</string>
     <string name="pdf_reader_search_invalid">160文字以内で入力してください。</string>
     <string name="pdf_reader_search_none">一致する項目は見つかりませんでした。</string>
-    <string name="pdf_reader_search_result">一致するページ %1$d / %2$d · %3$dページ</string>
-    <string name="pdf_reader_search_result_limited">一致するページ %1$d / 先頭の%2$d件 · %3$dページ</string>
     <string name="pdf_reader_tools_title">PDFツールを使用</string>
     <string name="pdf_reader_tools_body">このPDFが自動的に選択されます。</string>
     <string name="pdf_reader_tools_close">ツール一覧を閉じる</string>
@@ -109,4 +105,7 @@
     <string name="pdf_reader_tool_remove_metadata">非表示情報を削除</string>
     <string name="pdf_reader_tool_remove_annotations">コメントを削除</string>
     <string name="pdf_reader_tool_sanitize">クリーンアップ</string>
+    <string name="pdf_reader_full_screen">全画面表示</string>
+    <string name="pdf_reader_search_match">%2$d 件中 %1$d 件目 · %3$d ページ</string>
+    <string name="pdf_reader_search_match_limited">最初の %2$d 件中 %1$d 件目 · %3$d ページ</string>
 </resources>
