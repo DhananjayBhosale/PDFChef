@@ -72,6 +72,5 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
   Uploaded 14 Dec: Store listings › Edit default listing › Phone screenshots › remove the old ones › Open asset library ›
   upload › tick the tiles in order › "Attach to listing" › Next › "Don't label assets" › Save. Uploads attach in finish order, so re-attach in order.
 - File uploads from a script: `output/android/release-2.6.0-2026-12-14/upload_file.py` sets a page's `<input type=file>` in Chrome.
-- Publishing overview: the pre-review check blocks on the owner's trader status declaration until it is done
-  (due February 2027). Only with the owner's yes for the send: View issue › Proceed anyway › tick a reason › Ignore issue.
+- Publishing overview notes: `android/AGENTS.local.md` (local, not in Git).
   Sending a second change while one is in review restarts that review.
