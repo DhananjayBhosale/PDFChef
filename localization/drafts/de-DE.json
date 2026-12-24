@@ -2734,13 +2734,13 @@
   "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
   "ocrpdf.saveMarkdown": "Save as Markdown",
   "support.renewsShort": "Every tool stays free. Monthly and yearly renew until you cancel in Google Play.",
-  "reader.goTo": "Go to",
-  "reader.goTo.open": "{v0}. Go to a page",
-  "reader.goTo.of": "of {v0}",
-  "reader.goTo.go": "Go",
-  "reader.goTo.range": "Enter a page from 1 to {v0}.",
-  "reader.goTo.back": "Back to page {v0}",
-  "reader.goTo.bookmarks": "Bookmarks",
-  "reader.goTo.bookmark": "{v0}, page {v1}",
-  "merge-pdf.sortByName": "Sort by name"
+  "reader.goTo": "Gehe zu",
+  "reader.goTo.open": "{v0}. Zu einer Seite springen",
+  "reader.goTo.of": "von {v0}",
+  "reader.goTo.go": "Los",
+  "reader.goTo.range": "Geben Sie eine Seite von 1 bis {v0} ein.",
+  "reader.goTo.back": "Zurück zu Seite {v0}",
+  "reader.goTo.bookmarks": "Lesezeichen",
+  "reader.goTo.bookmark": "{v0}, Seite {v1}",
+  "merge-pdf.sortByName": "Nach Namen sortieren"
 }

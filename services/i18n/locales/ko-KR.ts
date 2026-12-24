@@ -2634,13 +2634,13 @@ export default {
   "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
   "ocrpdf.saveMarkdown": "Save as Markdown",
   "support.renewsShort": "Every tool stays free. Monthly and yearly renew until you cancel in Google Play.",
-  "reader.goTo": "Go to",
-  "reader.goTo.open": "{v0}. Go to a page",
-  "reader.goTo.of": "of {v0}",
-  "reader.goTo.go": "Go",
-  "reader.goTo.range": "Enter a page from 1 to {v0}.",
-  "reader.goTo.back": "Back to page {v0}",
-  "reader.goTo.bookmarks": "Bookmarks",
-  "reader.goTo.bookmark": "{v0}, page {v1}",
-  "merge-pdf.sortByName": "Sort by name"
+  "reader.goTo": "이동",
+  "reader.goTo.open": "{v0}. 페이지로 이동",
+  "reader.goTo.of": "/ {v0}",
+  "reader.goTo.go": "이동",
+  "reader.goTo.range": "1부터 {v0}까지의 페이지를 입력하세요.",
+  "reader.goTo.back": "{v0}페이지로 돌아가기",
+  "reader.goTo.bookmarks": "책갈피",
+  "reader.goTo.bookmark": "{v0}, {v1}페이지",
+  "merge-pdf.sortByName": "이름순 정렬"
 } satisfies Catalog;

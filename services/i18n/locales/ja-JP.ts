@@ -2634,13 +2634,13 @@ export default {
   "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
   "ocrpdf.saveMarkdown": "Save as Markdown",
   "support.renewsShort": "Every tool stays free. Monthly and yearly renew until you cancel in Google Play.",
-  "reader.goTo": "Go to",
-  "reader.goTo.open": "{v0}. Go to a page",
-  "reader.goTo.of": "of {v0}",
-  "reader.goTo.go": "Go",
-  "reader.goTo.range": "Enter a page from 1 to {v0}.",
-  "reader.goTo.back": "Back to page {v0}",
-  "reader.goTo.bookmarks": "Bookmarks",
-  "reader.goTo.bookmark": "{v0}, page {v1}",
-  "merge-pdf.sortByName": "Sort by name"
+  "reader.goTo": "ジャンプ",
+  "reader.goTo.open": "{v0}。ページにジャンプ",
+  "reader.goTo.of": "/ {v0}",
+  "reader.goTo.go": "移動",
+  "reader.goTo.range": "1〜{v0}のページ番号を入力してください。",
+  "reader.goTo.back": "ページ {v0} に戻る",
+  "reader.goTo.bookmarks": "しおり",
+  "reader.goTo.bookmark": "{v0}、ページ {v1}",
+  "merge-pdf.sortByName": "名前順に並べ替え"
 } satisfies Catalog;

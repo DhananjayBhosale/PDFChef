@@ -2628,13 +2628,13 @@
   "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
   "ocrpdf.saveMarkdown": "Save as Markdown",
   "support.renewsShort": "Every tool stays free. Monthly and yearly renew until you cancel in Google Play.",
-  "reader.goTo": "Go to",
-  "reader.goTo.open": "{v0}. Go to a page",
-  "reader.goTo.of": "of {v0}",
-  "reader.goTo.go": "Go",
-  "reader.goTo.range": "Enter a page from 1 to {v0}.",
-  "reader.goTo.back": "Back to page {v0}",
-  "reader.goTo.bookmarks": "Bookmarks",
-  "reader.goTo.bookmark": "{v0}, page {v1}",
-  "merge-pdf.sortByName": "Sort by name"
+  "reader.goTo": "跳至",
+  "reader.goTo.open": "{v0}。跳至頁面",
+  "reader.goTo.of": "/ {v0}",
+  "reader.goTo.go": "前往",
+  "reader.goTo.range": "請輸入 1 到 {v0} 的頁碼。",
+  "reader.goTo.back": "返回第 {v0} 頁",
+  "reader.goTo.bookmarks": "書籤",
+  "reader.goTo.bookmark": "{v0}，第 {v1} 頁",
+  "merge-pdf.sortByName": "依名稱排序"
 }

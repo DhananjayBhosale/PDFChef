@@ -212,13 +212,4 @@ export const pendingTranslation: ReadonlySet<TranslationKey> = new Set<Translati
   'output-center.extractText',
   'output-center.renameNamed',
   'ocrpdf.scanNotice',
-  'reader.goTo',
-  'reader.goTo.open',
-  'reader.goTo.of',
-  'reader.goTo.go',
-  'reader.goTo.range',
-  'reader.goTo.back',
-  'reader.goTo.bookmarks',
-  'reader.goTo.bookmark',
-  'merge-pdf.sortByName',
 ]);

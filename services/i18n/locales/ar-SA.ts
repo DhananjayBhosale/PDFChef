@@ -3164,13 +3164,13 @@ export default {
   "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
   "ocrpdf.saveMarkdown": "Save as Markdown",
   "support.renewsShort": "Every tool stays free. Monthly and yearly renew until you cancel in Google Play.",
-  "reader.goTo": "Go to",
-  "reader.goTo.open": "{v0}. Go to a page",
-  "reader.goTo.of": "of {v0}",
-  "reader.goTo.go": "Go",
-  "reader.goTo.range": "Enter a page from 1 to {v0}.",
-  "reader.goTo.back": "Back to page {v0}",
-  "reader.goTo.bookmarks": "Bookmarks",
-  "reader.goTo.bookmark": "{v0}, page {v1}",
-  "merge-pdf.sortByName": "Sort by name"
+  "reader.goTo": "الانتقال إلى",
+  "reader.goTo.open": "{v0}. الانتقال إلى صفحة",
+  "reader.goTo.of": "من {v0}",
+  "reader.goTo.go": "انتقال",
+  "reader.goTo.range": "أدخل صفحة من 1 إلى {v0}.",
+  "reader.goTo.back": "العودة إلى الصفحة {v0}",
+  "reader.goTo.bookmarks": "الإشارات المرجعية",
+  "reader.goTo.bookmark": "{v0}، الصفحة {v1}",
+  "merge-pdf.sortByName": "فرز حسب الاسم"
 } satisfies Catalog;
