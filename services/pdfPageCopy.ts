@@ -32,6 +32,46 @@ const isDynamicXfa = (source: PDFDocument, form: PDFDict): boolean => {
   }));
 };
 
+/** A damaged name tree can loop or run very deep. Reading stops at this many nodes. */
+const MAX_NAME_TREE_NODES = 20_000;
+
+/**
+ * Every named destination of a PDF: the old /Dests dictionary and the /Names /Dests name tree.
+ * Never throws: a damaged dictionary or tree gives the destinations that could be read, so the
+ * pages are still copied (a link to a destination that could not be read is removed, as a link to a
+ * page that was left out is).
+ */
+export const readNamedDestinations = (source: PDFDocument): Map<string, PDFObject> => {
+  const namedDestinations = new Map<string, PDFObject>();
+  try {
+    const legacyDestinations = source.catalog.lookup(name('Dests'));
+    if (legacyDestinations instanceof PDFDict) {
+      for (const [key, value] of legacyDestinations.entries()) namedDestinations.set(key.decodeText(), value);
+    }
+    const names = source.catalog.lookup(name('Names'));
+    // The tree is walked with a list, not by recursion: a chain of 100,000 /Kids must not overflow.
+    const pending: Array<PDFObject | undefined> = names instanceof PDFDict ? [names.lookup(name('Dests'))] : [];
+    const visited = new Set<PDFDict>();
+    while (pending.length && visited.size < MAX_NAME_TREE_NODES) {
+      const tree = pending.pop();
+      if (!(tree instanceof PDFDict) || visited.has(tree)) continue;
+      visited.add(tree);
+      const entries = tree.lookup(name('Names'));
+      for (let index = 0; entries instanceof PDFArray && index + 1 < entries.size(); index += 2) {
+        namedDestinations.set(textOf(entries.lookup(index)), entries.get(index + 1));
+      }
+      const kids = tree.lookup(name('Kids'));
+      // Pushed last to first, so the kids are read first to last, as before.
+      for (let index = kids instanceof PDFArray ? kids.size() - 1 : -1; index >= 0; index -= 1) {
+        pending.push((kids as PDFArray).lookup(index));
+      }
+    }
+  } catch {
+    // What was read so far is still right.
+  }
+  return namedDestinations;
+};
+
 /** Copy the page and its field tree with one reference map, including widget page pointers. */
 export const copyPagesWithForms = async (
   destination: PDFDocument, source: PDFDocument, indices: number[],
@@ -61,26 +101,7 @@ export const copyPagesWithForms = async (
     return PDFPage.of(node, reference, destination);
   });
   const retainedPageRefs = new Set(pages.map(page => page.ref));
-  const namedDestinations = new Map<string, PDFObject>();
-  const legacyDestinations = source.catalog.lookupMaybe(name('Dests'), PDFDict);
-  for (const [key, value] of legacyDestinations?.entries() ?? []) {
-    namedDestinations.set(key.decodeText(), value);
-  }
-  const nameTreeVisited = new Set<PDFDict>();
-  const readDestinationTree = (tree: PDFDict) => {
-    if (nameTreeVisited.has(tree)) return;
-    nameTreeVisited.add(tree);
-    const entries = tree.lookupMaybe(name('Names'), PDFArray);
-    for (let index = 0; entries && index + 1 < entries.size(); index += 2) {
-      namedDestinations.set(textOf(entries.lookup(index)), entries.get(index + 1));
-    }
-    for (const child of tree.lookupMaybe(name('Kids'), PDFArray)?.asArray() ?? []) {
-      const node = source.context.lookup(child);
-      if (node instanceof PDFDict) readDestinationTree(node);
-    }
-  };
-  const tree = source.catalog.lookupMaybe(name('Names'), PDFDict)?.lookupMaybe(name('Dests'), PDFDict);
-  if (tree) readDestinationTree(tree);
+  const namedDestinations = readNamedDestinations(source);
 
   // PDFObjectCopier follows links and annotation page pointers. Use the same page
   // reference map for every donor, then cut references to pages outside this copy.

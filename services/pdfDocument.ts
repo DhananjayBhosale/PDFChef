@@ -39,6 +39,7 @@ import { loadPdfLib, namesEncryption } from './pdfPageTree';
 import JSZip from 'jszip';
 import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
 import { copyPagesWithForms } from './pdfPageCopy';
+import { placePdfOutline, writePdfOutline, type PlacedOutlineEntry } from './pdfOutline.ts';
 import { planSizeChunks } from './sizeChunks.ts';
 import type { PDFMetadata } from '../types';
 import type { PdfFormFieldValue } from './pdfBrowser';
@@ -137,6 +138,8 @@ const pdfJobCheckpoint = async (signal?: AbortSignal, yieldToEvents = false) => 
 export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Uint8Array> => {
   await pdfJobCheckpoint(signal);
   const mergedPdf = await PDFDocument.create();
+  // Each file's own bookmarks, in merge order. No entry is made up, so no file name gets into the result.
+  const bookmarks: PlacedOutlineEntry[] = [];
   for (let index = 0; index < files.length; index += 1) {
     await pdfJobCheckpoint(signal, index > 0);
     const file = files[index];
@@ -155,9 +158,11 @@ export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Ui
     throwIfPdfJobAborted(signal);
     const copiedPages = await copyPagesWithForms(mergedPdf, pdf, pageIndices);
     copiedPages.forEach((page) => mergedPdf.addPage(page));
+    bookmarks.push(...placePdfOutline(pdf, pageIndices, copiedPages));
     throwIfPdfJobAborted(signal);
   }
   await pdfJobCheckpoint(signal, true);
+  writePdfOutline(mergedPdf, bookmarks);
   removeUnusedPdfObjects(mergedPdf);
   const bytes = await mergedPdf.save();
   await pdfJobCheckpoint(signal, true);
@@ -339,6 +344,7 @@ export const splitPDFByPagesPerFile = async (
       if ((index + 1) % 8 === 0) await pdfJobCheckpoint(signal, true);
     }
     await pdfJobCheckpoint(signal, true);
+    writePdfOutline(singlePdf, placePdfOutline(pdfDoc, exportIndices, copiedPages));
     removeUnusedPdfObjects(singlePdf);
     const bytes = await singlePdf.save();
     await pdfJobCheckpoint(signal, true);
@@ -359,6 +365,7 @@ export const splitPDFByPagesPerFile = async (
     const copiedPages = await copyPagesWithForms(partPdf, pdfDoc, chunk);
     throwIfPdfJobAborted(signal);
     copiedPages.forEach((page) => partPdf.addPage(page));
+    writePdfOutline(partPdf, placePdfOutline(pdfDoc, chunk, copiedPages));
     removeUnusedPdfObjects(partPdf);
     const partBytes = await partPdf.save();
     throwIfPdfJobAborted(signal);
@@ -403,6 +410,8 @@ export const splitPDFByMaximumSize = async (
     const pages = await copyPagesWithForms(candidate, source, chunk);
     throwIfPdfJobAborted(signal);
     pages.forEach((page) => candidate.addPage(page));
+    // Before the size is measured: the bytes measured here are the bytes saved.
+    writePdfOutline(candidate, placePdfOutline(source, chunk, pages));
     removeUnusedPdfObjects(candidate);
     const bytes = await candidate.save();
     throwIfPdfJobAborted(signal);
@@ -454,6 +463,7 @@ export const extractPages = async (
     if ((index + 1) % 8 === 0) await pdfJobCheckpoint(signal, true);
   }
   await pdfJobCheckpoint(signal, true);
+  writePdfOutline(newPdf, placePdfOutline(pdfDoc, resolved, copiedPages));
   removeUnusedPdfObjects(newPdf);
   const bytes = await newPdf.save();
   await pdfJobCheckpoint(signal, true);
@@ -490,6 +500,7 @@ export const deletePagesFromPDF = async (file: File, pageIndicesToDelete: number
   const newPdf = await PDFDocument.create();
   const copiedPages = await copyPagesWithForms(newPdf, pdfDoc, keptIndices);
   copiedPages.forEach((page) => newPdf.addPage(page));
+  writePdfOutline(newPdf, placePdfOutline(pdfDoc, keptIndices, copiedPages));
   removeUnusedPdfObjects(newPdf);
   return newPdf.save();
 };
@@ -510,6 +521,7 @@ export const reorderPDFPages = async (file: File, pageOrderIndices: number[]): P
   const newPdf = await PDFDocument.create();
   const copiedPages = await copyPagesWithForms(newPdf, pdfDoc, order);
   copiedPages.forEach((page) => newPdf.addPage(page));
+  writePdfOutline(newPdf, placePdfOutline(pdfDoc, order, copiedPages));
   removeUnusedPdfObjects(newPdf);
   return newPdf.save();
 };
@@ -1071,6 +1083,7 @@ export const removeBlankPagesFromPDF = async (
   const outputPdf = await PDFDocument.create();
   const copiedPages = await copyPagesWithForms(outputPdf, sourcePdf, keptIndices);
   copiedPages.forEach((page) => outputPdf.addPage(page));
+  writePdfOutline(outputPdf, placePdfOutline(sourcePdf, keptIndices, copiedPages));
   removeUnusedPdfObjects(outputPdf);
 
   return {

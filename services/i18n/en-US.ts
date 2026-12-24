@@ -2736,5 +2736,14 @@ export default {
   "output-center.compress": "Compress",
   "output-center.extractText": "Extract text",
   "output-center.renameNamed": "Rename {v0}",
-  "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result."
+  "ocrpdf.scanNotice": "Slower. Reads pictures of pages in English, Hindi or Marathi. Check the result.",
+  "reader.goTo": "Go to",
+  "reader.goTo.open": "{v0}. Go to a page",
+  "reader.goTo.of": "of {v0}",
+  "reader.goTo.go": "Go",
+  "reader.goTo.range": "Enter a page from 1 to {v0}.",
+  "reader.goTo.back": "Back to page {v0}",
+  "reader.goTo.bookmarks": "Bookmarks",
+  "reader.goTo.bookmark": "{v0}, page {v1}",
+  "merge-pdf.sortByName": "Sort by name"
 } as const;

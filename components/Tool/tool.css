@@ -1216,6 +1216,40 @@
 }
 .tk-rmenu-scrim[data-wide] { align-items: flex-start; justify-content: flex-end; padding: 60px 16px 16px; }
 .tk-rmenu-scrim[data-wide] .tk-rmenu { max-width: 360px; max-height: calc(100dvh - 80px); border-radius: var(--radius-pop); }
+/* "Go to": the page line under the file name is the control, with a small chevron after it. Its
+   touch area reaches 48 px through .chef-hit-y. The card opens under it on every screen size, so a
+   phone's keyboard never covers the number field. */
+.tk-rgoto-open { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-tertiary); font: inherit; text-align: start; cursor: pointer; }
+.tk-rgoto-open > .tk-rtitle-page { min-width: 0; color: inherit; }
+.tk-rgoto-open > svg { flex: none; }
+.tk-rgoto-open:hover, .tk-rgoto-open[aria-expanded="true"] { color: var(--text-primary); }
+.tk-rmenu-scrim.tk-rgoto-scrim { align-items: flex-start; justify-content: flex-start; padding: 64px 8px 8px; }
+.tk-rmenu-scrim.tk-rgoto-scrim[data-wide] { padding-inline: 16px; padding-bottom: 16px; }
+/* The number row and "Back to page" stay in place; the bookmarks scroll under them. On a very
+   low screen the list keeps two rows and the whole card scrolls. */
+.tk-rmenu-scrim.tk-rgoto-scrim .tk-rmenu.tk-rgoto { display: flex; flex-direction: column; max-width: 360px; max-height: min(30rem, 100%); border-radius: var(--radius-pop); }
+.tk-rgoto-form { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-block: 8px; padding-inline: 16px 4px; background: var(--surface-raised); }
+.tk-rgoto-form:not(:last-child) { border-bottom: 1px solid var(--border-hairline); }
+.tk-rgoto-label { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+.tk-rgoto-field.chef-field { flex: none; width: 4.5rem; padding-inline: 8px; text-align: center; }
+.tk-rgoto-field[aria-invalid="true"] { border-color: var(--status-danger-text); }
+.tk-rgoto-count { font-size: 0.875rem; color: var(--text-secondary); white-space: nowrap; }
+.tk-rgoto-go.tk-btn { margin-inline-start: auto; border-color: transparent; background: var(--accent-rest); color: var(--text-on-accent); }
+.tk-rgoto-go.tk-btn:hover { background: var(--accent-hover); }
+.tk-rgoto-close { display: grid; place-items: center; flex: none; border-radius: var(--radius-control); color: var(--text-secondary); }
+.tk-rgoto-error { flex: 1 1 100%; margin: 0; padding-inline-end: 12px; font-size: 0.8125rem; color: var(--status-danger-text); }
+.tk-rgoto-list { position: relative; flex: 1 1 auto; min-height: 6rem; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; }
+.tk-rgoto-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--size-touch-target); padding: 8px 16px; border: 0; background: none; color: var(--text-primary); font-size: 0.875rem; text-align: start; cursor: pointer; }
+.tk-rgoto-row:hover { background: var(--surface-sunken); }
+.tk-rgoto-row[data-level="0"] { font-weight: 600; }
+.tk-rgoto-row[data-level="1"] { padding-inline-start: 32px; }
+.tk-rgoto-row[data-level="2"] { padding-inline-start: 48px; }
+.tk-rgoto-row[data-level="3"] { padding-inline-start: 64px; }
+.tk-rgoto-row[aria-current] { background: var(--accent-quiet); color: var(--accent-text); }
+.tk-rgoto-title { flex: 1 1 auto; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.tk-rgoto-page { flex: none; font-size: 0.8125rem; color: var(--text-tertiary); }
+.tk-rgoto-row[aria-current] .tk-rgoto-page { color: inherit; }
+.tk-rgoto-back { flex: none; border-bottom: 1px solid var(--border-hairline); color: var(--text-secondary); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) {
   .tk-rfloat { transition: opacity 120ms linear; }
   .tk-rfloat[data-hidden] { transform: translateX(-50%); }
@@ -1602,6 +1636,7 @@
 .tk-order-name { flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--text-primary); }
 .tk-order-btns { flex: none; display: flex; gap: 6px; margin-inline-start: auto; }
 .tk-order-btns > .tk-btn { padding-inline: 12px; }
+.tk-order-sort { align-self: flex-start; margin-top: 8px; margin-inline-start: -12px; }
 
 /* Merge and Batch queue rows (T-12): one compact row each. The first page is the drag
    handle; Up, Down and Remove are 48 px icon buttons at the end. */

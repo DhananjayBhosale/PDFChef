@@ -46,12 +46,22 @@ import { isConfirmEnter } from '../UI/keys';
 import { pageCanvasContext } from '../../services/pageCanvas';
 import { READER_TOOL_PATHS } from '../../services/readerToolPaths';
 import { OFFICE_READ_ACCEPT, officeFileToPdf, officeKindOf } from '../../services/officeToPdf';
+import { pageBeingRead, readReaderBookmarks, type ReaderBookmark } from '../../services/readerBookmarks';
+import { readerPlaceKey, recallReaderPlace, rememberReaderPlace } from '../../services/readerPlace';
+import { ReaderGoTo } from './ReaderGoTo';
 
 // Word, Excel and PowerPoint files are read too (Play reviews, Nov–Dec 2026): each becomes a PDF
 // in memory on this device before the reader opens it.
 const READ_ACCEPT = `.pdf,application/pdf,${OFFICE_READ_ACCEPT}`;
 
 const VIEWER_TOOL_PATHS = READER_TOOL_PATHS;
+
+/** What a person does to scroll the pages themselves; it ends a jump that is still settling. */
+const USER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+/** Space left above a page the reader jumps to: the gap between two pages. */
+const JUMP_GAP = 12;
+/** How long a jump keeps its page in place while the pages above it take their real height. */
+const JUMP_SETTLE_MS = 3000;
 
 const viewerTools = VIEWER_TOOL_PATHS
   .map((path) => tools.find((tool) => tool.path === path))
@@ -61,7 +71,7 @@ const ViewerPage: React.FC<{
   pdfDoc: any;
   pageIndex: number;
   zoom: number;
-  onActivePage: (page: number) => void;
+  onActivePage: (page: number, inBand: boolean) => void;
   /** Horizontal space around the page that is not available to it (the scroller's padding). */
   gutter?: number;
 }> = ({ pdfDoc, pageIndex, zoom, onActivePage, gutter = 32 }) => {
@@ -91,12 +101,17 @@ const ViewerPage: React.FC<{
   }, [gutter]);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) onActivePage(pageIndex + 1);
+    let live = true;
+    // The newest entry of a batch is the state now; nothing is reported once the page is gone.
+    const observer = new IntersectionObserver((entries) => {
+      if (live) onActivePage(pageIndex + 1, entries[entries.length - 1].isIntersecting);
     }, { rootMargin: '-30% 0px -60% 0px' });
 
     if (containerRef.current) observer.observe(containerRef.current);
-    return () => observer.disconnect();
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
   }, [onActivePage, pageIndex]);
 
   useEffect(() => {
@@ -216,7 +231,23 @@ export const ViewPDF: React.FC = () => {
   // does not read "0 pages" before Find, nor keep the last query's count (round 5, desktop-04).
   const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+  // "Go to": the page line opens a card with a page number and the PDF's bookmarks.
+  const [goTo, setGoTo] = useState<{ top: number } | null>(null);
+  const goToRef = useRef<HTMLButtonElement>(null);
+  const [bookmarks, setBookmarks] = useState<ReaderBookmark[] | null>(null);
+  const [backPage, setBackPage] = useState<number | null>(null);
+  // This file's key in the tab's memory of reading places; null until known, and for a file whose
+  // place is not kept (services/readerPlace.ts).
+  const placeKeyRef = useRef<string | null>(null);
+  const jumpRef = useRef<{ page: number; cancel: () => void } | null>(null);
+  // Counted so a search that ends after a jump does not move the reader again, and so a search of
+  // an earlier file or an earlier query is dropped.
+  const jumpCountRef = useRef(0);
+  const searchRunRef = useRef(0);
   const [signatureReportOpening, setSignatureReportOpening] = useState(false);
   const [sharing, setSharing] = useState(false);
   const passwordAttemptRef = useRef(0);
@@ -290,12 +321,15 @@ export const ViewPDF: React.FC = () => {
   // beside the buttons.
   const pageCount = pdfDoc?.numPages ?? 0;
   const widestPage = pageCount ? t("view-pdf.page.of.477c22", { v0: pageCount, v1: pageCount }) : '';
-  const topRowRef = useLongName<HTMLDivElement>('.tk-rtitle-name', `${titleName}|${widestPage}`, (title) => {
+  // Measured again when the line becomes the Go to button (a one-page file whose bookmarks arrive).
+  const lineIsButton = pageCount > 1 || Boolean(bookmarks?.length);
+  const topRowRef = useLongName<HTMLDivElement>('.tk-rtitle-name', `${titleName}|${widestPage}|${lineIsButton}`, (title) => {
     const shown = middleFit(title, titleName);
     // The "…" is not a letter of the name: "qa…s.pdf" shows 7 of 15.
     if (shown !== null && Array.from(shown.replace('…', '')).length < Array.from(titleName).length / 2) return true;
-    const line = title.closest('.tk-rtitle')?.querySelector<HTMLElement>('.tk-rtitle-page');
-    if (!line || !widestPage) return false;
+    const block = title.closest<HTMLElement>('.tk-rtitle');
+    const line = block?.querySelector<HTMLElement>('.tk-rtitle-page');
+    if (!block || !line || !widestPage) return false;
     const probe = document.createElement('span');
     probe.className = line.className;
     probe.textContent = widestPage;
@@ -304,7 +338,13 @@ export const ViewPDF: React.FC = () => {
     const needed = probe.getBoundingClientRect().width;
     probe.remove();
     const spare = title.closest('.tk-rtop-row')?.querySelector<HTMLElement>(':scope > .tk-spacer')?.getBoundingClientRect().width ?? 0;
-    return needed > line.clientWidth + spare + 1;
+    // As the Go to button the line is only as wide as its text, so the room is the block's, less
+    // the button's chevron. (Measured against its own width, every file took the two-row header.)
+    const opener = line.closest<HTMLElement>('.tk-rgoto-open');
+    const room = opener
+      ? block.clientWidth - (opener.getBoundingClientRect().width - line.getBoundingClientRect().width)
+      : line.clientWidth;
+    return needed > room + spare + 1;
   });
   // The reader draws its own header (plan 2.3); before a file it is an ordinary ToolScreen.
   useShellOwnChrome(true);
@@ -327,7 +367,59 @@ export const ViewPDF: React.FC = () => {
     clearOpenedPdf();
     navigate(location.pathname, { replace: true, state: null });
   }, [clearOpenedPdf, location.pathname, navigate, readAnother]);
-  const handleActivePage = useCallback((page: number) => setCurrentPage(page), []);
+  // The page being read is the last page that crosses the band a third of the way down the
+  // screen. It depends on where the pages are, not on which page crossed the band last: a page
+  // above that grows when it is drawn must not take the page line from the page below it.
+  const bandPagesRef = useRef(new Set<number>());
+  const handleActivePage = useCallback((page: number, inBand: boolean) => {
+    const pages = bandPagesRef.current;
+    if (inBand) pages.add(page);
+    else pages.delete(page);
+    // After a jump the page line names the page that was asked for, until the person moves.
+    if (jumpRef.current) return;
+    const reading = pageBeingRead(pages);
+    if (reading !== null) setCurrentPage(reading);
+  }, []);
+  /**
+   * Puts a page at the top of the reader at once, just under the header. The page that was asked
+   * for is the page being read from that moment (the last page of a file, or a short page, may
+   * never reach the reading band), and it is the reading place that is kept, also when the person
+   * leaves at once. The pages above take their real height as they are drawn, which pushes the page
+   * down, so it is put back each time the pages change size, for a few seconds at most. The first
+   * touch, click, wheel or key in the reader ends all of that: the page line follows the pages again.
+   */
+  const goToPage = useCallback((page: number) => {
+    jumpRef.current?.cancel();
+    jumpCountRef.current += 1;
+    const reader = readerRef.current;
+    const scroller = reader?.querySelector<HTMLElement>('main') ?? null;
+    const align = () => {
+      const target = document.getElementById(`viewer-page-${page}`);
+      if (!target || !scroller) return;
+      scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - JUMP_GAP;
+    };
+    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(align);
+    let timer = 0;
+    const settle = () => {
+      resized?.disconnect();
+      window.clearTimeout(timer);
+    };
+    const release = () => {
+      settle();
+      USER_MOVES.forEach((type) => reader?.removeEventListener(type, release, true));
+      if (jumpRef.current === jump) jumpRef.current = null;
+    };
+    const jump = { page, cancel: release };
+    jumpRef.current = jump;
+    USER_MOVES.forEach((type) => reader?.addEventListener(type, release, { capture: true, passive: true }));
+    setCurrentPage(page);
+    if (placeKeyRef.current) rememberReaderPlace(placeKeyRef.current, page);
+    align();
+    const pages = document.getElementById(`viewer-page-${page}`)?.parentElement;
+    if (pages) resized?.observe(pages);
+    timer = window.setTimeout(settle, JUMP_SETTLE_MS);
+  }, []);
+  useEffect(() => () => jumpRef.current?.cancel(), []);
   const replacePdfDoc = useCallback((nextDocument: any | null) => {
     const previousDocument = pdfDocRef.current;
     pdfDocRef.current = nextDocument;
@@ -364,6 +456,12 @@ export const ViewPDF: React.FC = () => {
     setSearchQuery('');
     setSearchResults([]);
     setCurrentPage(1);
+    setGoTo(null);
+    setBookmarks(null);
+    setBackPage(null);
+    placeKeyRef.current = null;
+    jumpRef.current?.cancel();
+    searchRunRef.current += 1;
 
     loadDisposablePDFDocument(openedPdf.file)
       .then((doc) => {
@@ -394,6 +492,62 @@ export const ViewPDF: React.FC = () => {
       cancelled = true;
     };
   }, [openedPdf, replacePdfDoc]);
+
+  useEffect(() => {
+    if (!pdfDoc) return undefined;
+    let live = true;
+    void readReaderBookmarks(pdfDoc, () => live).then((list) => { if (live) setBookmarks(list); });
+    return () => { live = false; };
+  }, [pdfDoc]);
+  // Each file starts with no page in the reading band: the pages of the file before are gone.
+  useEffect(() => { bandPagesRef.current.clear(); }, [pdfDoc]);
+
+  // Back on the page this file was left on earlier in this tab (after a tool, or chosen again).
+  // Not for a preview-only file, a file opened with a password, or any other encrypted file (one
+  // that only limits editing opens without a password): no place is kept for those.
+  useEffect(() => {
+    placeKeyRef.current = null;
+    if (!pdfDoc || pdfDocRef.current !== pdfDoc || !openedPdf || openedPdf.previewOnly || verifiedPassword !== null) return undefined;
+    let live = true;
+    const encrypted: Promise<boolean> = pdfDoc.getMetadata().then(
+      (metadata: any) => Boolean(metadata?.info?.EncryptFilterName),
+      () => true,
+    );
+    void Promise.all([readerPlaceKey(openedPdf.file), encrypted]).then(([key, isEncrypted]) => {
+      if (!live || !key || isEncrypted || pdfDocRef.current !== pdfDoc) return;
+      placeKeyRef.current = key;
+      // The person may have moved while the key was worked out: then their place is the one to keep.
+      const scroller = readerRef.current?.querySelector<HTMLElement>('main');
+      if (jumpRef.current || (scroller?.scrollTop ?? 0) > 0) {
+        rememberReaderPlace(key, jumpRef.current?.page ?? currentPageRef.current);
+        return;
+      }
+      const page = recallReaderPlace(key);
+      if (page !== null && page <= pdfDoc.numPages) goToPage(page);
+    }, () => undefined);
+    return () => { live = false; };
+  }, [goToPage, openedPdf, pdfDoc, verifiedPassword]);
+  useEffect(() => {
+    if (placeKeyRef.current && !jumpRef.current) rememberReaderPlace(placeKeyRef.current, currentPage);
+  }, [currentPage]);
+
+  // Ctrl+F or Cmd+F opens the reader's own search: the pages are drawn, so the browser's Find
+  // finds nothing in them. Under a dialog (Tools, Go to, a sheet) the browser keeps its key.
+  useEffect(() => {
+    if (!pdfDoc) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'f' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (document.querySelector('[aria-modal="true"], .tk-rmenu-scrim')) return;
+      event.preventDefault();
+      setSearchOpen(true);
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [pdfDoc]);
 
   // The tools sheet closes on Escape and puts focus on its Close control, the
   // same contract every other modal in the product follows.
@@ -525,28 +679,49 @@ export const ViewPDF: React.FC = () => {
     }
   };
 
+  // A jump the person asked for by name (a bookmark, a page number, a search): the page it leaves
+  // is the one "Back to page" offers.
+  const leapTo = (page: number) => {
+    const from = jumpRef.current?.page ?? currentPageRef.current;
+    if (page !== from) setBackPage(from);
+    goToPage(page);
+  };
+
   const searchDocument = async () => {
     const query = searchQuery.trim().toLocaleLowerCase();
     if (!pdfDoc || !query) {
       setSearchResults([]);
       return;
     }
+    // What this search belongs to. Reading the pages takes time: by the end another file may be
+    // open, another search may have started, or the person may have jumped somewhere.
+    const run = (searchRunRef.current += 1);
+    const startPage = jumpRef.current?.page ?? currentPageRef.current;
+    const jumps = jumpCountRef.current;
+    const stale = () => pdfDocRef.current !== pdfDoc || searchRunRef.current !== run;
     setStatus({ isProcessing: true, progress: 5, message: t("view-pdf.searching.document.235a54") });
     const matches: number[] = [];
     try {
       for (let index = 0; index < pdfDoc.numPages; index += 1) {
         const page = await pdfDoc.getPage(index + 1);
         const content = await page.getTextContent();
+        if (stale()) return;
         const text = content.items.map((item: any) => item.str || '').join(' ').toLocaleLowerCase();
         if (text.includes(query)) matches.push(index + 1);
         setStatus({ isProcessing: true, progress: Math.round((index + 1) / pdfDoc.numPages * 95), message: t("view-pdf.searching.page.of.5a1f8e", { v0: index + 1, v1: pdfDoc.numPages }) });
       }
+      if (stale()) return;
       setSearchResults(matches);
-      setSearchIndex(0);
+      // The first match at or after the page the search was started on, then round to the start:
+      // a search on page 20 does not throw the reader back to page 2.
+      const first = Math.max(0, matches.findIndex((page) => page >= startPage));
+      setSearchIndex(first);
       setSearchedQuery(searchQuery.trim());
-      if (matches[0]) document.getElementById(`viewer-page-${matches[0]}`)?.scrollIntoView({ behavior: 'smooth' });
+      // A jump made while the pages were searched is the newer wish: the reader stays there.
+      if (matches.length && jumps === jumpCountRef.current) leapTo(matches[first]);
       setStatus({ isProcessing: false, progress: 100, message: matches.length ? t("view-pdf.matching.page.36e5c7", { count: matches.length }) : t("view-pdf.no.pages.contain.that.check.the.spelling.a2d06b") });
     } catch {
+      if (stale()) return;
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("view-pdf.search.is.unavailable.for.this.pdf.but.1766a0") });
     }
   };
@@ -556,7 +731,7 @@ export const ViewPDF: React.FC = () => {
     if (!searchResults.length) return;
     const next = (searchIndex + direction + searchResults.length) % searchResults.length;
     setSearchIndex(next);
-    document.getElementById(`viewer-page-${searchResults[next]}`)?.scrollIntoView({ behavior: 'smooth' });
+    goToPage(searchResults[next]);
   };
 
   // Zoom hides while the pages scroll down on a phone, and comes back on the way up.
@@ -621,6 +796,12 @@ export const ViewPDF: React.FC = () => {
   const noPages = unreadable || (needsPassword && !pdfDoc);
   const zoomCluster = <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={MAX_ZOOM} bare dense className="tk-rzoom" />;
   const gutter = wide ? 64 : 24;
+  // One page and no bookmarks: there is nowhere to go, so the line stays plain text.
+  const canGoTo = Boolean(pdfDoc) && (pdfDoc.numPages > 1 || Boolean(bookmarks?.length));
+  const goFromCard = (page: number) => {
+    setGoTo(null);
+    leapTo(page);
+  };
 
   return (
     <div ref={readerRef} className="tk-reader" data-wide={wide ? '' : undefined}>
@@ -646,7 +827,23 @@ export const ViewPDF: React.FC = () => {
               <h1 className="tk-rtitle-name" title={openedPdf.name}><MiddleName name={openedPdf.name} /></h1>
               {previewLocked && <Badge tone="caution">{t("view-pdf.preview.only.3673f9")}</Badge>}
             </div>
-            <p aria-live="polite" className="tk-rtitle-page">{pageStatus}</p>
+            {canGoTo && pageStatus ? (
+              <button
+                ref={goToRef}
+                type="button"
+                className="tk-rgoto-open chef-hit-y chef-pressable"
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(goTo)}
+                aria-controls={goTo ? 'viewer-go-to' : undefined}
+                aria-label={t('reader.goTo.open', { v0: pageStatus })}
+                onClick={(event) => setGoTo({ top: Math.round(event.currentTarget.getBoundingClientRect().bottom + 8) })}
+              >
+                <span aria-live="polite" className="tk-rtitle-page">{pageStatus}</span>
+                <ChevronDown aria-hidden size={12} strokeWidth={2} />
+              </button>
+            ) : (
+              <p aria-live="polite" className="tk-rtitle-page">{pageStatus}</p>
+            )}
           </div>
           <span className="tk-spacer" />
           <div className="tk-ractions">
@@ -739,6 +936,7 @@ export const ViewPDF: React.FC = () => {
             <form onSubmit={(event) => { event.preventDefault(); void searchDocument(); }} className="flex w-full items-center gap-1 rounded-[var(--radius-field)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-1.5">
               <Search aria-hidden size={18} className="ml-2 shrink-0 text-[var(--text-tertiary)]" />
               <input
+                ref={searchInputRef}
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 // Escape closes the search bar, as its close button does (desktop-04).
@@ -817,6 +1015,20 @@ export const ViewPDF: React.FC = () => {
             </div>
           </div>
         </Portal>
+      )}
+
+      {goTo && pdfDoc && (
+        <ReaderGoTo
+          pageCount={pdfDoc.numPages}
+          currentPage={currentPage}
+          bookmarks={bookmarks}
+          backPage={backPage}
+          top={goTo.top}
+          wide={wide}
+          opener={goToRef}
+          onGo={goFromCard}
+          onClose={() => setGoTo(null)}
+        />
       )}
 
       <main

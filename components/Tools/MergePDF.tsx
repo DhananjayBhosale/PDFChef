@@ -18,6 +18,8 @@ import { Notice, ProgressLine } from '../Tool/parts';
 import { QueueGhost, QueueRow } from '../Tool/QueueRow';
 import { useCanvasScroller } from '../Tool/useCanvasScroller';
 import { formatBytes, datedOutputName } from '../UI/format';
+import { isSortedByName, sortedByName } from '../../services/naturalFileOrder';
+import { getLocale } from '../../services/i18n/core.ts';
 
 const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
 
@@ -30,8 +32,13 @@ const MergeOrder: React.FC<{
   busy: boolean;
   onMove: (index: number, direction: -1 | 1) => void;
   onRemove: (id: string) => void;
-}> = ({ files, busy, onMove, onRemove }) => {
+  /** Puts the files in name order; absent while that is not allowed (files are being checked). */
+  onSort?: () => void;
+}> = ({ files, busy, onMove, onRemove, onSort }) => {
   const close = useCloseEditor();
+  const listRef = useRef<HTMLOListElement>(null);
+  // Three files or more that are not in name order already: with two, Up or Down does the same.
+  const canSort = Boolean(onSort) && files.length >= 3 && !isSortedByName(files, getLocale());
   // A move to the first or last place disables the button just pressed: focus goes to the other one.
   const move = (event: React.MouseEvent<HTMLButtonElement>, index: number, direction: -1 | 1) => {
     const row = event.currentTarget.closest('li');
@@ -40,7 +47,8 @@ const MergeOrder: React.FC<{
     if (edge) requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>(`[data-move="${direction < 0 ? 'down' : 'up'}"]`)?.focus());
   };
   return (
-    <ol className="tk-order" aria-label={t("merge-pdf.pdf.merge.order.a4787c")}>
+    <>
+    <ol ref={listRef} className="tk-order" aria-label={t("merge-pdf.pdf.merge.order.a4787c")}>
       {files.map((file, index) => (
         <li key={file.id} className="tk-order-row">
           <span aria-hidden className="tk-order-pos tabular">{formatNumber(index + 1)}</span>
@@ -63,6 +71,19 @@ const MergeOrder: React.FC<{
         </li>
       ))}
     </ol>
+    {canSort && (
+      <button
+        type="button"
+        disabled={busy}
+        className="tk-btn tk-btn-quiet tk-order-sort chef-pressable"
+        onClick={() => {
+          onSort?.();
+          // The button goes away once the list is in order: focus moves to the list's first control.
+          requestAnimationFrame(() => listRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus());
+        }}
+      >{t('merge-pdf.sortByName')}</button>
+    )}
+    </>
   );
 };
 
@@ -157,6 +178,11 @@ export const MergePDF: React.FC = () => {
     preflightGenerationRef.current += 1;
     setFiles([]);
     setStatus(idleStatus());
+  };
+
+  const sortFiles = () => {
+    if (status.isProcessing) return;
+    setFiles((current) => sortedByName(current, getLocale()));
   };
 
   const moveFile = (index: number, direction: -1 | 1) => {
@@ -276,7 +302,7 @@ export const MergePDF: React.FC = () => {
         files: {
           label: orderLabel,
           text: t('sentence.merge.files', { count: files.length }),
-          editor: <MergeOrder files={files} busy={status.isProcessing} onMove={moveFile} onRemove={removeFile} />,
+          editor: <MergeOrder files={files} busy={status.isProcessing} onMove={moveFile} onRemove={removeFile} onSort={isPreflighting ? undefined : sortFiles} />,
         },
       }}
     />
