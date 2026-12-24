@@ -324,6 +324,7 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                             documentURL: documentURL,
                             displayName: displayName,
                             documentSizeBytes: document.sizeBytes,
+                            contentHash: document.contentHash,
                             appearance: appearance,
                             from: presenter,
                             share: { [weak self] reader in

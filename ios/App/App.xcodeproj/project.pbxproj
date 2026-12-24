@@ -21,6 +21,8 @@
 		A30000000000000000000004 /* PdfChefPurchasesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000005 /* PdfChefPurchasesPlugin.swift */; };
 		A30000000000000000000008 /* PdfChefPurchasesPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000009 /* PdfChefPurchasesPolicyTests.swift */; };
 		A40000000000000000000001 /* PdfChefReaderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000002 /* PdfChefReaderViewController.swift */; };
+		AD0000000000000000000003 /* PdfChefReaderGoToViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000004 /* PdfChefReaderGoToViewController.swift */; };
+		AD0000000000000000000001 /* PdfChefReaderBookmarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000002 /* PdfChefReaderBookmarks.swift */; };
 		A50000000000000000000001 /* PdfChefPdfBatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000002 /* PdfChefPdfBatcher.swift */; };
 		A50000000000000000000003 /* PdfChefPdfBatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000004 /* PdfChefPdfBatcherTests.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -46,6 +48,7 @@
 		A70000000000000000000003 /* PdfChefAppUpdatePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70000000000000000000004 /* PdfChefAppUpdatePolicyTests.swift */; };
 		AB0000000000000000000001 /* PdfChefReviewPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000002 /* PdfChefReviewPrompt.swift */; };
 		AB0000000000000000000003 /* PdfChefReviewPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000004 /* PdfChefReviewPolicyTests.swift */; };
+		AD0000000000000000000005 /* PdfChefReaderGoToTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0000000000000000000006 /* PdfChefReaderGoToTests.swift */; };
 		A80000000000000000000001 /* PdfChefRendererRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80000000000000000000002 /* PdfChefRendererRecoveryTests.swift */; };
 		AC0000000000000000000003 /* PdfChefOpenInCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000004 /* PdfChefOpenInCoverTests.swift */; };
 		A90000000000000000000001 /* PdfChefLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90000000000000000000002 /* PdfChefLocalization.swift */; };
@@ -79,6 +82,8 @@
 		A30000000000000000000009 /* PdfChefPurchasesPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefPurchasesPolicyTests.swift; sourceTree = "<group>"; };
 		A3000000000000000000000A /* PDFChef.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = PDFChef.storekit; sourceTree = "<group>"; };
 		A40000000000000000000002 /* PdfChefReaderViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReaderViewController.swift; sourceTree = "<group>"; };
+		AD0000000000000000000004 /* PdfChefReaderGoToViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReaderGoToViewController.swift; sourceTree = "<group>"; };
+		AD0000000000000000000002 /* PdfChefReaderBookmarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReaderBookmarks.swift; sourceTree = "<group>"; };
 		A50000000000000000000002 /* PdfChefPdfBatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefPdfBatcher.swift; sourceTree = "<group>"; };
 		A50000000000000000000004 /* PdfChefPdfBatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefPdfBatcherTests.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -105,6 +110,7 @@
 		A70000000000000000000004 /* PdfChefAppUpdatePolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefAppUpdatePolicyTests.swift; sourceTree = "<group>"; };
 		AB0000000000000000000002 /* PdfChefReviewPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReviewPrompt.swift; sourceTree = "<group>"; };
 		AB0000000000000000000004 /* PdfChefReviewPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReviewPolicyTests.swift; sourceTree = "<group>"; };
+		AD0000000000000000000006 /* PdfChefReaderGoToTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefReaderGoToTests.swift; sourceTree = "<group>"; };
 		A80000000000000000000002 /* PdfChefRendererRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefRendererRecoveryTests.swift; sourceTree = "<group>"; };
 		AC0000000000000000000004 /* PdfChefOpenInCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefOpenInCoverTests.swift; sourceTree = "<group>"; };
 		A90000000000000000000002 /* PdfChefLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfChefLocalization.swift; sourceTree = "<group>"; };
@@ -183,6 +189,8 @@
 				A70000000000000000000002 /* PdfChefAppUpdate.swift */,
 				AB0000000000000000000002 /* PdfChefReviewPrompt.swift */,
 				A40000000000000000000002 /* PdfChefReaderViewController.swift */,
+				AD0000000000000000000004 /* PdfChefReaderGoToViewController.swift */,
+				AD0000000000000000000002 /* PdfChefReaderBookmarks.swift */,
 				A50000000000000000000002 /* PdfChefPdfBatcher.swift */,
 				A20000000000000000000007 /* OpenSSL-LICENSE.txt */,
 				A60000000000000000000002 /* cca_india_2022.der */,
@@ -216,6 +224,7 @@
 				A30000000000000000000009 /* PdfChefPurchasesPolicyTests.swift */,
 				A70000000000000000000004 /* PdfChefAppUpdatePolicyTests.swift */,
 				AB0000000000000000000004 /* PdfChefReviewPolicyTests.swift */,
+				AD0000000000000000000006 /* PdfChefReaderGoToTests.swift */,
 				A80000000000000000000002 /* PdfChefRendererRecoveryTests.swift */,
 				AC0000000000000000000004 /* PdfChefOpenInCoverTests.swift */,
 				A90000000000000000000010 /* PdfChefDocumentScannerTests.swift */,
@@ -394,6 +403,7 @@
 				A30000000000000000000008 /* PdfChefPurchasesPolicyTests.swift in Sources */,
 				A70000000000000000000003 /* PdfChefAppUpdatePolicyTests.swift in Sources */,
 				AB0000000000000000000003 /* PdfChefReviewPolicyTests.swift in Sources */,
+				AD0000000000000000000005 /* PdfChefReaderGoToTests.swift in Sources */,
 				A80000000000000000000001 /* PdfChefRendererRecoveryTests.swift in Sources */,
 				AC0000000000000000000003 /* PdfChefOpenInCoverTests.swift in Sources */,
 				A90000000000000000000009 /* PdfChefDocumentScannerTests.swift in Sources */,
@@ -415,6 +425,8 @@
 				A70000000000000000000001 /* PdfChefAppUpdate.swift in Sources */,
 				AB0000000000000000000001 /* PdfChefReviewPrompt.swift in Sources */,
 				A40000000000000000000001 /* PdfChefReaderViewController.swift in Sources */,
+				AD0000000000000000000003 /* PdfChefReaderGoToViewController.swift in Sources */,
+				AD0000000000000000000001 /* PdfChefReaderBookmarks.swift in Sources */,
 				A50000000000000000000001 /* PdfChefPdfBatcher.swift in Sources */,
 				A10000000000000000000012 /* PdfChefDocumentInbox.swift in Sources */,
 				A10000000000000000000011 /* PdfChefDocumentStore.swift in Sources */,

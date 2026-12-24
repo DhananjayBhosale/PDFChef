@@ -21,6 +21,7 @@ enum PdfChefBrand {
     static let accentText = color(light: 0xA93119, dark: 0xFF8A70)   // --accent-text (4.5:1 as text)
     static let accentQuiet = color(light: 0xFBE9E3, dark: 0x3A2018)  // --accent-quiet
     static let onAccentQuiet = color(light: 0x8A2814, dark: 0xFFC2B2) // --accent-on-quiet
+    static let dangerText = color(light: 0xA3301C, dark: 0xFF9F88)   // --status-danger-text
 
     /// The web app's display face (--font-display, Iowan Old Style 600) for the file name.
     static func displayFont(size: CGFloat) -> UIFont {
@@ -59,23 +60,89 @@ private final class PdfChefTitleLabel: UILabel {
     }
 }
 
-/// A label on a capsule, for the page count between Previous and Next.
-private final class PdfChefPillLabel: UIView {
+/// A label on a capsule, for the page count between Previous and Next. The page count is also
+/// the button that opens "Go to"; the match count stays a plain label.
+private final class PdfChefPillLabel: UIControl {
     let label = UILabel()
+    /// The capsule is drawn inside a 44-point control, so it looks the same and is easy to hit.
+    private let capsule = UIView()
+    private let chevron = UIImageView(image: UIImage(
+        systemName: "chevron.down",
+        withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)
+    ))
+    private var labelLeading: NSLayoutConstraint?
+    private var labelTrailing: NSLayoutConstraint?
+    private var chevronTrailing: NSLayoutConstraint?
+
+    var isButton = false {
+        didSet {
+            guard isButton != oldValue else { return }
+            applyButton()
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = PdfChefBrand.accentQuiet
+        capsule.backgroundColor = PdfChefBrand.accentQuiet
+        // Touches belong to the control, not to the views it draws.
+        capsule.isUserInteractionEnabled = false
         label.textColor = PdfChefBrand.onAccentQuiet
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
+        chevron.tintColor = PdfChefBrand.onAccentQuiet
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        chevron.setContentCompressionResistancePriority(.required, for: .horizontal)
+        for view in [capsule, label, chevron] { view.translatesAutoresizingMaskIntoConstraints = false }
+        addSubview(capsule)
+        capsule.addSubview(label)
+        capsule.addSubview(chevron)
+        let leading = label.leadingAnchor.constraint(equalTo: capsule.leadingAnchor, constant: 14)
+        labelLeading = leading
+        labelTrailing = label.trailingAnchor.constraint(equalTo: capsule.trailingAnchor, constant: -14)
+        chevronTrailing = chevron.trailingAnchor.constraint(equalTo: capsule.trailingAnchor, constant: -8)
+        // Below the priority of Previous and Next, which keep their full words.
+        let width = widthAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        width.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            label.topAnchor.constraint(equalTo: topAnchor, constant: 8),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: 36)
+            capsule.leadingAnchor.constraint(equalTo: leadingAnchor),
+            capsule.trailingAnchor.constraint(equalTo: trailingAnchor),
+            capsule.centerYAnchor.constraint(equalTo: centerYAnchor),
+            capsule.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            capsule.heightAnchor.constraint(greaterThanOrEqualToConstant: 36),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            width,
+            leading,
+            label.topAnchor.constraint(equalTo: capsule.topAnchor, constant: 8),
+            label.bottomAnchor.constraint(equalTo: capsule.bottomAnchor, constant: -8),
+            chevron.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 3),
+            chevron.centerYAnchor.constraint(equalTo: label.centerYAnchor)
         ])
+        applyButton()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _: UITraitCollection) in
+            self.applyButton()
+        }
+    }
+
+    /// The chevron takes most of its room from the capsule's own padding. At the accessibility
+    /// text sizes the bar has no room to spare and the page count keeps all of it.
+    private func applyButton() {
+        let showsChevron = isButton && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        chevron.isHidden = !showsChevron
+        labelLeading?.constant = showsChevron ? 12 : 14
+        // One goes before the other comes, so the two are never both on.
+        if showsChevron {
+            labelTrailing?.isActive = false
+            chevronTrailing?.isActive = true
+        } else {
+            chevronTrailing?.isActive = false
+            labelTrailing?.isActive = true
+        }
+        isUserInteractionEnabled = isButton
+        // As a button the whole pill is one element; as a label, VoiceOver reads the text itself.
+        isAccessibilityElement = isButton
+        accessibilityTraits = isButton ? [.button, .updatesFrequently] : .none
+    }
+
+    override var isHighlighted: Bool {
+        didSet { capsule.alpha = isHighlighted ? 0.6 : 1 }
     }
 
     @available(*, unavailable)
@@ -85,7 +152,7 @@ private final class PdfChefPillLabel: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = bounds.height / 2
+        capsule.layer.cornerRadius = capsule.bounds.height / 2
     }
 }
 
@@ -106,6 +173,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private static let matchColor = UIColor.systemYellow.withAlphaComponent(0.45)
     private static let currentMatchColor = UIColor.systemOrange.withAlphaComponent(0.6)
     private static let maximumToolHandoffBytes: Int64 = 200 * 1024 * 1024
+    /// Shared by every reader the app opens, so a PDF opens again on the page it was left on.
+    private static var readingPlaces = PdfChefReadingPlaces()
     /// Mirrors VIEWER_TOOL_PATHS in components/Tools/ViewPDF.tsx.
     nonisolated static let tools: [(title: String, path: String)] = [
         ("Compress PDF", "/compress"),
@@ -141,6 +210,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let documentURL: URL
     private let displayName: String
     private let documentSizeBytes: Int64
+    private let contentHash: String
     private let shareDocument: (UIViewController) -> Void
     private let canVerifySignatures: Bool
     private let verifySignatures: (UIViewController) -> Void
@@ -175,6 +245,11 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let pageTap = UITapGestureRecognizer()
     private let searchController = UISearchController(searchResultsController: nil)
     private var document: PDFDocument?
+    private var bookmarks: [PdfChefReaderBookmark] = []
+    /// The page the last jump from "Go to" left.
+    private var backPage: Int?
+    /// The page the reader was last sent to, and where the screen's corner then was on that page.
+    private var arrival: (page: Int, corner: CGPoint)?
     private var searchGeneration = 0
     private var searchWorkItem: DispatchWorkItem?
     private var searchMatches: [PDFSelection] = []
@@ -193,6 +268,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         documentURL: URL,
         displayName: String,
         documentSizeBytes: Int64,
+        contentHash: String,
         shareDocument: @escaping (UIViewController) -> Void,
         canVerifySignatures: Bool,
         verifySignatures: @escaping (UIViewController) -> Void,
@@ -206,6 +282,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         self.documentURL = documentURL
         self.displayName = displayName
         self.documentSizeBytes = documentSizeBytes
+        self.contentHash = contentHash
         self.shareDocument = shareDocument
         self.canVerifySignatures = canVerifySignatures
         self.verifySignatures = verifySignatures
@@ -332,15 +409,69 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     /// A reader opened while the app is still coming to the front (a PDF from another app)
     /// can lay the document out before its bars have their final size, which left page 1
     /// far below the search field. Until the reader has appeared with its document, page 1
-    /// is put back at the top after each layout change.
+    /// is put back at the top after each layout change. A PDF read earlier goes on to the page
+    /// it was left on in the same step, so the two never pull against each other.
     private func settleFirstPage() {
         guard firstPagePending, pdfView.document != nil else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.firstPagePending, !self.finished, self.pdfView.document != nil else { return }
             self.view.layoutIfNeeded()
             self.pdfView.goToFirstPage(nil)
+            if let document = self.document, document.pageCount > 0, let page = document.page(at: 0) {
+                self.arrived(at: page, number: 1)
+            }
+            if let placeKey = self.placeKey, let place = Self.readingPlaces.page(for: placeKey) {
+                self.show(page: place)
+            }
             if self.hasAppeared { self.firstPagePending = false }
+            self.pageChanged()
         }
+    }
+
+    /// What this PDF's reading place is kept under: its content's hash, which the document store
+    /// already has, so the same file is known again however it was opened. No place is kept for a
+    /// PDF with a password or any other encryption.
+    private var placeKey: String? {
+        guard let document, !document.isEncrypted else { return nil }
+        return contentHash
+    }
+
+    private func rememberPlace() {
+        // Until the first page has settled the reader is not yet where the person left it.
+        guard !firstPagePending, !finished, let placeKey, let page = pageBeingRead() else { return }
+        Self.readingPlaces.remember(page, for: placeKey)
+    }
+
+    /// Puts a page at the top of the screen, or a place on it when there is one.
+    private func show(page number: Int, point: CGPoint? = nil) {
+        guard let document, number >= 1, number <= document.pageCount,
+              let page = document.page(at: number - 1) else { return }
+        if let point {
+            pdfView.go(to: PDFDestination(page: page, at: point))
+        } else {
+            pdfView.go(to: page)
+        }
+        arrived(at: page, number: number)
+    }
+
+    private func arrived(at page: PDFPage, number: Int) {
+        arrival = (page: number, corner: pdfView.convert(CGPoint.zero, to: page))
+    }
+
+    /// The page being read, from 1. PDFKit goes by the middle of the screen, which with short
+    /// pages, or at the end of a file, can be another page than the one the reader was just sent
+    /// to. That page counts until the reader moves; without this, the place kept for a file of
+    /// slides would move on by a page each time it is opened.
+    private func pageBeingRead() -> Int? {
+        guard let document, let current = pdfView.currentPage else { return nil }
+        if let arrival, let page = document.page(at: arrival.page - 1) {
+            let corner = pdfView.convert(CGPoint.zero, to: page)
+            if abs(corner.x - arrival.corner.x) < 4, abs(corner.y - arrival.corner.y) < 4 {
+                return arrival.page
+            }
+            self.arrival = nil
+        }
+        return max(0, document.index(for: current)) + 1
     }
 
     /// The file name in the display face. Long button words (German "Schließen", "Werkzeuge")
@@ -573,6 +704,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pagePill.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         pageLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         pageLabel.accessibilityTraits.insert(.updatesFrequently)
+        pagePill.addTarget(self, action: #selector(showGoTo), for: .touchUpInside)
         let pageItems = [
             UIBarButtonItem(customView: previousPageButton),
             UIBarButtonItem(customView: pagePill),
@@ -762,6 +894,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         let documentURL = documentURL
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let loaded = PDFDocument(url: documentURL)
+            // Read here, once, while no other thread has the document. A locked PDF has none yet.
+            let bookmarks = loaded.map { PdfChefReaderBookmarks.read($0) } ?? []
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.finished, generation == self.loadGeneration else { return }
                 guard let loaded else {
@@ -773,14 +907,19 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
                     self.hideLoading()
                     self.requestPassword(for: loaded, message: nil)
                 } else {
-                    self.display(loaded)
+                    self.display(loaded, bookmarks: bookmarks)
                 }
             }
         }
     }
 
-    private func display(_ document: PDFDocument) {
+    private func display(_ document: PDFDocument, bookmarks: [PdfChefReaderBookmark]) {
         hideLoading()
+        self.bookmarks = bookmarks
+        backPage = nil
+        arrival = nil
+        // Also for a PDF loaded again (Retry, or after preparing parts): it opens anew.
+        firstPagePending = true
         document.delegate = self
         pdfView.document = document
         pdfView.autoScales = true
@@ -824,10 +963,11 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         showLoading(title: localized("Opening PDF"), detail: nil)
         DispatchQueue.global(qos: .userInitiated).async { [weak self, weak document] in
             let didUnlock = document?.unlock(withPassword: password) ?? false
+            let bookmarks = document.map { PdfChefReaderBookmarks.read($0) } ?? []
             DispatchQueue.main.async { [weak self, weak document] in
                 guard let self, let document, !self.finished, generation == self.loadGeneration else { return }
                 if didUnlock {
-                    self.display(document)
+                    self.display(document, bookmarks: bookmarks)
                 } else {
                     self.hideLoading()
                     self.requestPassword(for: document, message: localized("That password did not open this PDF."))
@@ -848,6 +988,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         previousPageButton.isEnabled = false
         nextPageButton.isEnabled = false
         pageLabel.text = "—"
+        pagePill.isButton = false
     }
 
     private func hideLoading() {
@@ -869,6 +1010,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         retryButton.isHidden = false
         cancelBatchButton.isHidden = true
         pageLabel.text = "—"
+        pagePill.isButton = false
         previousPageButton.isEnabled = false
         nextPageButton.isEnabled = false
         UIAccessibility.post(notification: .screenChanged, argument: statusTitle)
@@ -981,20 +1123,83 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     }
 
     @objc private func pageChanged() {
-        guard let document, let page = pdfView.currentPage else {
+        guard let document, let current = pageBeingRead() else {
             pageLabel.text = "—"
+            pagePill.isButton = false
             return
         }
-        let index = document.index(for: page)
-        let current = max(0, index) + 1
+        let spoken = localized("Page %lld of %lld", current, document.pageCount)
         pageLabel.text = localized("%lld of %lld", current, document.pageCount)
-        pageLabel.accessibilityLabel = localized("Page %lld of %lld", current, document.pageCount)
+        pageLabel.accessibilityLabel = spoken
+        pagePill.isButton = canGoTo
+        pagePill.accessibilityLabel = localized("%@. Go to a page", spoken)
         previousPageButton.isEnabled = pdfView.canGoToPreviousPage
         nextPageButton.isEnabled = pdfView.canGoToNextPage
+        rememberPlace()
     }
 
-    @objc private func previousPage() { pdfView.goToPreviousPage(nil) }
-    @objc private func nextPage() { pdfView.goToNextPage(nil) }
+    /// One page and no bookmarks: there is nowhere to go, so the page count stays a plain label.
+    private var canGoTo: Bool {
+        guard let document else { return false }
+        return document.pageCount > 1 || !bookmarks.isEmpty
+    }
+
+    @objc private func showGoTo() {
+        // An open search is itself presented over the reader, so the sheet opens from there.
+        let presenter: UIViewController = presentedViewController === searchController ? searchController : self
+        guard presenter.presentedViewController == nil, presenter.transitionCoordinator == nil,
+              canGoTo, let document, let current = pageBeingRead() else { return }
+        searchController.searchBar.searchTextField.resignFirstResponder()
+        let sheet = PdfChefReaderGoToViewController(
+            pageCount: document.pageCount,
+            currentPage: current,
+            backPage: backPage,
+            bookmarks: bookmarks,
+            onChoice: { [weak self] choice in self?.go(to: choice) },
+            onClosed: { [weak self] in
+                guard let self else { return }
+                UIAccessibility.post(notification: .screenChanged, argument: self.pagePill)
+            }
+        )
+        // A presented screen does not take these from the reader: Light or Dark, and the
+        // direction of the language, as chosen in the app.
+        sheet.overrideUserInterfaceStyle = navigationController?.overrideUserInterfaceStyle ?? .unspecified
+        let direction = PdfChefLocalization.layoutDirection
+        if direction != .unspecified { sheet.traitOverrides.layoutDirection = direction }
+        presenter.present(sheet, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    /// A jump from the "Go to" sheet. The page it leaves is the one "Back to page" offers next.
+    private func go(to choice: PdfChefReaderGoToChoice) {
+        let left = pageBeingRead()
+        switch choice {
+        case .page(let page):
+            if page != left { backPage = left }
+            show(page: page)
+        case .bookmark(let index):
+            guard bookmarks.indices.contains(index) else { return }
+            let bookmark = bookmarks[index]
+            if bookmark.page != left { backPage = left }
+            show(page: bookmark.page, point: bookmark.point)
+        case .back(let page):
+            backPage = nil
+            show(page: page)
+        }
+        // At once, also when PDFKit does not report another page.
+        pageChanged()
+    }
+
+    // Both pages may already be on the screen, and then the step moves on without scrolling.
+    @objc private func previousPage() {
+        arrival = nil
+        pdfView.goToPreviousPage(nil)
+    }
+
+    @objc private func nextPage() {
+        arrival = nil
+        pdfView.goToNextPage(nil)
+    }
+
     @objc private func retry() { loadDocument() }
     /// Bar buttons stay tappable while a sheet slides in over them. Presenting or
     /// closing from that moment leaves the new sheet unable to dismiss, so wait it out.
@@ -1157,6 +1362,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         navigationItem.rightBarButtonItems?.forEach { $0.isEnabled = enabled }
         previousPageButton.isEnabled = enabled && pdfView.canGoToPreviousPage
         nextPageButton.isEnabled = enabled && pdfView.canGoToNextPage
+        pagePill.isButton = enabled && canGoTo
         searchController.searchBar.isUserInteractionEnabled = enabled
     }
 
@@ -1179,6 +1385,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
 
     private func finish(_ result: PdfChefReaderResult) {
         guard !finished else { return }
+        rememberPlace()
         finished = true
         batchCancellation?.cancel()
         batchCancellation = nil
