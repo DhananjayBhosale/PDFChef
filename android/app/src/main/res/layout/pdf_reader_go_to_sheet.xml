@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "Go to" card: a page number to type, the way back after a jump, and the PDF's bookmarks.
+     This view fills the screen, so the card can be kept above the keyboard and a tap beside the
+     card closes it. The number row stays in place; everything under it scrolls. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no">
+
+    <LinearLayout
+        android:id="@+id/pdf_reader_go_to_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/pdf_reader_sheet_background"
+        android:orientation="vertical"
+        android:paddingBottom="8dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/pdf_reader_drag_cue"
+            android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp">
+
+            <!-- Western, Arabic, Persian and Hindi digits: a plain number field drops the last three. -->
+            <EditText
+                android:id="@+id/pdf_reader_go_to_field"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pdf_reader_field_background"
+                android:digits="0123456789٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹०१२३४५६७८९"
+                android:gravity="center"
+                android:imeOptions="actionGo|flagNoExtractUi|flagNoFullscreen"
+                android:importantForAutofill="no"
+                android:inputType="number"
+                android:maxLength="9"
+                android:maxWidth="132dp"
+                android:minWidth="76dp"
+                android:minHeight="48dp"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:selectAllOnFocus="true"
+                android:singleLine="true"
+                android:textColor="@color/pdf_reader_text_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/pdf_reader_go_to_count"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:textColor="@color/pdf_reader_text_secondary"
+                android:textSize="15sp" />
+
+            <!-- AppCompatButton for the same reason as in pdf_reader_activity.xml. -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/pdf_reader_go_to_go"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pdf_reader_button_primary"
+                android:minWidth="72dp"
+                android:minHeight="48dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/pdf_reader_go_to_go"
+                android:textAllCaps="false"
+                android:textColor="@color/pdf_reader_on_accent"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/pdf_reader_go_to_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp"
+            android:textColor="@color/pdf_reader_accent"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <ListView
+            android:id="@+id/pdf_reader_go_to_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:listSelector="?attr/selectableItemBackground"
+            android:scrollbars="none"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

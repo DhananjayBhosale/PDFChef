@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Fuld skærm</string>
     <string name="pdf_reader_search_match">Resultat %1$d af %2$d · Side %3$d</string>
     <string name="pdf_reader_search_match_limited">Resultat %1$d af de første %2$d · Side %3$d</string>
+    <string name="pdf_reader_go_to">Gå til</string>
+    <string name="pdf_reader_go_to_open">%1$s. Gå til en side</string>
+    <string name="pdf_reader_go_to_of">af %1$d</string>
+    <string name="pdf_reader_go_to_go">Gå</string>
+    <string name="pdf_reader_go_to_range">Angiv en side fra 1 til %1$d.</string>
+    <string name="pdf_reader_go_to_back">Tilbage til side %1$d</string>
+    <string name="pdf_reader_bookmarks">Bogmærker</string>
+    <string name="pdf_reader_bookmark">%1$s, side %2$d</string>
 </resources>

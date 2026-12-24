@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">全螢幕</string>
     <string name="pdf_reader_search_match">第 %1$d 個結果，共 %2$d 個 · 第 %3$d 頁</string>
     <string name="pdf_reader_search_match_limited">第 %1$d 個結果，前 %2$d 個 · 第 %3$d 頁</string>
+    <string name="pdf_reader_go_to">跳至</string>
+    <string name="pdf_reader_go_to_open">%1$s。跳至頁面</string>
+    <string name="pdf_reader_go_to_of">/ %1$d</string>
+    <string name="pdf_reader_go_to_go">前往</string>
+    <string name="pdf_reader_go_to_range">請輸入 1 到 %1$d 的頁碼。</string>
+    <string name="pdf_reader_go_to_back">返回第 %1$d 頁</string>
+    <string name="pdf_reader_bookmarks">書籤</string>
+    <string name="pdf_reader_bookmark">%1$s，第 %2$d 頁</string>
 </resources>

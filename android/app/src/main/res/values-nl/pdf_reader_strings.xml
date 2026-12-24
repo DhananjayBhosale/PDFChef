@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Volledig scherm</string>
     <string name="pdf_reader_search_match">Resultaat %1$d van %2$d · Pagina %3$d</string>
     <string name="pdf_reader_search_match_limited">Resultaat %1$d van de eerste %2$d · Pagina %3$d</string>
+    <string name="pdf_reader_go_to">Ga naar</string>
+    <string name="pdf_reader_go_to_open">%1$s. Ga naar een pagina</string>
+    <string name="pdf_reader_go_to_of">van %1$d</string>
+    <string name="pdf_reader_go_to_go">Ga</string>
+    <string name="pdf_reader_go_to_range">Voer een pagina van 1 tot en met %1$d in.</string>
+    <string name="pdf_reader_go_to_back">Terug naar pagina %1$d</string>
+    <string name="pdf_reader_bookmarks">Bladwijzers</string>
+    <string name="pdf_reader_bookmark">%1$s, pagina %2$d</string>
 </resources>

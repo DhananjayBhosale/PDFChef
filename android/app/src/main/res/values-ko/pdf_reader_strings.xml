@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">전체 화면</string>
     <string name="pdf_reader_search_match">%2$d개 중 %1$d번째 결과 · %3$d페이지</string>
     <string name="pdf_reader_search_match_limited">처음 %2$d개 중 %1$d번째 결과 · %3$d페이지</string>
+    <string name="pdf_reader_go_to">이동</string>
+    <string name="pdf_reader_go_to_open">%1$s. 페이지로 이동</string>
+    <string name="pdf_reader_go_to_of">/ %1$d</string>
+    <string name="pdf_reader_go_to_go">이동</string>
+    <string name="pdf_reader_go_to_range">1부터 %1$d까지의 페이지를 입력하세요.</string>
+    <string name="pdf_reader_go_to_back">%1$d페이지로 돌아가기</string>
+    <string name="pdf_reader_bookmarks">책갈피</string>
+    <string name="pdf_reader_bookmark">%1$s, %2$d페이지</string>
 </resources>

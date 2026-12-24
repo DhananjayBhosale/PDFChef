@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Pantalla completa</string>
     <string name="pdf_reader_search_match">Coincidencia %1$d de %2$d · Página %3$d</string>
     <string name="pdf_reader_search_match_limited">Coincidencia %1$d de las primeras %2$d · Página %3$d</string>
+    <string name="pdf_reader_go_to">Ir a</string>
+    <string name="pdf_reader_go_to_open">%1$s. Ir a una página</string>
+    <string name="pdf_reader_go_to_of">de %1$d</string>
+    <string name="pdf_reader_go_to_go">Ir</string>
+    <string name="pdf_reader_go_to_range">Ingresa una página del 1 al %1$d.</string>
+    <string name="pdf_reader_go_to_back">Volver a la página %1$d</string>
+    <string name="pdf_reader_bookmarks">Marcadores</string>
+    <string name="pdf_reader_bookmark">%1$s, página %2$d</string>
 </resources>

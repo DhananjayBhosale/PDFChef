@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">ملء الشاشة</string>
     <string name="pdf_reader_search_match">النتيجة %1$d من %2$d · الصفحة %3$d</string>
     <string name="pdf_reader_search_match_limited">النتيجة %1$d من أول %2$d · الصفحة %3$d</string>
+    <string name="pdf_reader_go_to">الانتقال إلى</string>
+    <string name="pdf_reader_go_to_open">%1$s. الانتقال إلى صفحة</string>
+    <string name="pdf_reader_go_to_of">من %1$d</string>
+    <string name="pdf_reader_go_to_go">انتقال</string>
+    <string name="pdf_reader_go_to_range">أدخل صفحة من 1 إلى %1$d.</string>
+    <string name="pdf_reader_go_to_back">العودة إلى الصفحة %1$d</string>
+    <string name="pdf_reader_bookmarks">الإشارات المرجعية</string>
+    <string name="pdf_reader_bookmark">%1$s، الصفحة %2$d</string>
 </resources>

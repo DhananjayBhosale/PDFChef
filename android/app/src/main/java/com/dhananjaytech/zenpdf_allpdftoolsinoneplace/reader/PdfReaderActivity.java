@@ -9,8 +9,11 @@ import android.net.Uri;
 import android.print.PrintManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.PointF;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,13 +22,21 @@ import android.util.SparseArray;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.TouchDelegate;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.EditorInfo;
+import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -36,10 +47,12 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -95,6 +108,15 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private static final long SEARCH_TYPING_DELAY_MS = 450L;
     /** The Search action and the Enter key of one press arrive this close together. */
     private static final long SEARCH_KEY_REPEAT_MS = 300L;
+    /** After this long a jump is over, and the page number follows the pages again. */
+    private static final long JUMP_SETTLE_MS = 3000L;
+    /** The times one jump may put its page back at the top of the screen. */
+    private static final int JUMP_ALIGNMENTS = 4;
+    private static final int TOUCH_TARGET_DP = 48;
+    /** The bookmarks open with the current one this far down, so the one before it is in view. */
+    private static final int CURRENT_BOOKMARK_OFFSET_DP = 104;
+    /** The part of the screen the "Go to" card leaves free above it while the keyboard is closed. */
+    private static final float GO_TO_FREE_SCREEN = 0.25f;
     /**
      * Highlight colours, the stock viewer's own: PdfView multiplies them onto the page, so the
      * text under them stays black. Every match is yellow; the current one is orange.
@@ -148,10 +170,16 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private static final class RetainedSession {
         private final PdfReaderDocumentSession session;
         private char[] password;
+        /** Kept in memory only, so the bookmarks are read once per opened document. */
+        @Nullable private final PdfReaderOutline.Result outline;
+        private final int backPage;
 
-        RetainedSession(PdfReaderDocumentSession session, char[] password) {
+        RetainedSession(PdfReaderDocumentSession session, char[] password,
+                @Nullable PdfReaderOutline.Result outline, int backPage) {
             this.session = session;
             this.password = password;
+            this.outline = outline;
+            this.backPage = backPage;
         }
 
         char[] takePassword() {
@@ -166,6 +194,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     // an illegal forward reference to a field declared further down.
     private final Runnable hideMessage = this::hideMessageBanner;
     private final Runnable searchAsTyped = this::runSearch;
+    private final Runnable endJump = this::followViewport;
 
     private ExecutorService executor;
     private DocumentLifecycleCoordinator coordinator;
@@ -191,6 +220,16 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private ImageButton toolsButton;
 
     private Dialog toolsDialog;
+    private Dialog goToDialog;
+    /** The open card's list, for bookmarks that arrive while it is open. */
+    @Nullable private ListView goToList;
+    @Nullable private PdfReaderOutline.Request outlineRequest;
+    /** This document's bookmarks, or null until they are read; dropped with the session. */
+    @Nullable private PdfReaderOutline.Result outline;
+    /** The page the last jump left, or 0 when there is no way back to offer. */
+    private int backPage;
+    /** This document's key in the memory of reading places, or null while its place is not kept. */
+    @Nullable private String placeKey;
     private AlertDialog signatureDialog;
     private AlertDialog passwordDialog;
     private boolean passwordPromptPending;
@@ -239,6 +278,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
      */
     private int pendingPageTarget;
     private boolean pendingRestoreIssued;
+    /** How often the running jump may still align its page; 0 for a restore. */
+    private int jumpAlignmentsLeft;
     private int pageCount;
     private int currentPage = 1;
     private int bottomInset;
@@ -304,7 +345,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         setContentView(R.layout.pdf_reader_activity);
         bindViews();
         applyInsets();
-        applyBarAppearance();
+        applyBarAppearance(getWindow());
 
         coordinator = ((PdfChefApplication) getApplicationContext()).getDocumentLifecycleCoordinator();
         actions = new PdfReaderActions(this, coordinator);
@@ -338,6 +379,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
             RetainedSession retained = (RetainedSession) carried;
             session = retained.session;
             documentPassword = retained.takePassword();
+            outline = retained.outline;
+            backPage = retained.backPage;
         }
 
         if (session != null) {
@@ -382,6 +425,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         findViewById(R.id.pdf_reader_retry).setOnClickListener(view -> retry());
         findViewById(R.id.pdf_reader_close).setOnClickListener(view -> finishClosed());
         bindSearchBar();
+        bindPageButton();
         tapDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onSingleTapConfirmed(@NonNull MotionEvent event) {
@@ -435,11 +479,11 @@ public final class PdfReaderActivity extends AppCompatActivity {
     }
 
     /** Status and navigation icons follow the theme the reader is actually drawn in. */
-    private void applyBarAppearance() {
+    private void applyBarAppearance(@NonNull Window window) {
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         WindowInsetsControllerCompat controller =
-                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                WindowCompat.getInsetsController(window, window.getDecorView());
         controller.setAppearanceLightStatusBars(!night);
         controller.setAppearanceLightNavigationBars(!night);
     }
@@ -473,6 +517,12 @@ public final class PdfReaderActivity extends AppCompatActivity {
                     return;
                 }
                 stagedAt = android.os.SystemClock.elapsedRealtime();
+                // Back on the page this document was left on earlier. A page restored from saved
+                // state is newer, and the reader's launch request has no page of its own.
+                if (currentPage <= 1) {
+                    currentPage = Math.max(1, PdfReaderPlaces.recall(
+                            PdfReaderPlaces.key(result.ref(), result.sizeBytes())));
+                }
                 attachViewer(result);
             });
         });
@@ -481,6 +531,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private void attachViewer(@NonNull PdfReaderDocumentSession staged) {
         if (session != null && session != staged) {
             closeLinkIndex();
+            dropOutline();
             session.close();
         }
         session = staged;
@@ -491,6 +542,9 @@ public final class PdfReaderActivity extends AppCompatActivity {
         viewerNeedsAttach = false;
         pageCount = 0;
         pdfView = null;
+        placeKey = null;
+        main.removeCallbacks(endJump);
+        jumpAlignmentsLeft = 0;
         // A fresh viewer starts at page one and says so before the saved page can
         // be reached. Until it is, those reports must not overwrite it.
         pendingPageTarget = currentPage > 1 ? currentPage : 0;
@@ -517,6 +571,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
 
     private void closeSession() {
         closeLinkIndex();
+        dropOutline();
         if (session != null) {
             session.close();
             session = null;
@@ -539,7 +594,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
             retainedPasswordAttempted = false;
         }
         pageCount = Math.max(pages, 0);
-        if (currentPage < 1) currentPage = 1;
+        if (currentPage < 1 || currentPage > pageCount) currentPage = 1;
+        keepReadingPlace();
         if (BuildConfig.DEBUG && openStartedAt > 0) {
             long now = android.os.SystemClock.elapsedRealtime();
             android.util.Log.d("PdfChefReader", "opened " + pageCount + " pages in "
@@ -559,6 +615,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
             setFullScreen(true);
         }
         hideToolbox();
+        readOutline();
         if (verifySignaturesOnLoad && !signatureVerificationPresented) {
             main.post(this::verifyDigitalSignatures);
         }
@@ -690,22 +747,408 @@ public final class PdfReaderActivity extends AppCompatActivity {
             // position; after it, the pages it passes on the way are not where
             // the person is either. Only arrival at the target hands tracking
             // back, so a restore can never be erased by its own journey.
-            if (!pendingRestoreIssued || page < pendingPageTarget) return;
-            pendingPageTarget = 0;
-            pendingRestoreIssued = false;
+            if (!pendingRestoreIssued || page < pendingPageTarget) {
+                realignJump(view);
+                return;
+            }
+            followViewport();
         }
         if (page == currentPage) return;
         currentPage = page;
         updatePageLabel();
+        rememberPlace();
+    }
+
+    /** Hands the page number back to the viewport, once a restore or a jump has been issued. */
+    private void followViewport() {
+        if (!pendingRestoreIssued) return;
+        pendingPageTarget = 0;
+        pendingRestoreIssued = false;
+        jumpAlignmentsLeft = 0;
     }
 
     private void updatePageLabel() {
         if (pageView == null) return;
         if (pageCount <= 0) {
             pageView.setText(R.string.pdf_reader_page_unknown);
+            pageView.setContentDescription(null);
+            setPageButtonEnabled(false);
             return;
         }
-        pageView.setText(getString(R.string.pdf_reader_page_of, currentPage, pageCount));
+        String label = getString(R.string.pdf_reader_page_of, currentPage, pageCount);
+        pageView.setText(label);
+        // One page and no bookmarks: there is nowhere to go, so the line stays plain text.
+        boolean canGoTo = pageCount > 1 || !bookmarks().isEmpty();
+        pageView.setContentDescription(canGoTo ? getString(R.string.pdf_reader_go_to_open, label) : null);
+        setPageButtonEnabled(canGoTo);
+    }
+
+    /* --------------------------------------------------------------- go to -- */
+
+    private void bindPageButton() {
+        pageView.setOnClickListener(view -> showGoTo());
+        ViewCompat.setAccessibilityDelegate(pageView, new AccessibilityDelegateCompat() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                    @NonNull AccessibilityNodeInfoCompat info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                if (host.isClickable()) info.setClassName(Button.class.getName());
+            }
+        });
+        topBar.addOnLayoutChangeListener((view, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> updatePageTouchArea());
+        setPageButtonEnabled(false);
+    }
+
+    private void setPageButtonEnabled(boolean enabled) {
+        boolean marked = pageView.getCompoundDrawablesRelative()[2] != null;
+        pageView.setClickable(enabled);
+        pageView.setFocusable(enabled);
+        if (marked == enabled) return;
+        Drawable chevron = null;
+        if (enabled) {
+            chevron = getDrawable(R.drawable.pdf_reader_ic_down).mutate();
+            chevron.setTint(getColor(R.color.pdf_reader_text_secondary));
+            // Sized from the text, so it grows with the font.
+            int size = Math.round(pageView.getTextSize() * 1.25f);
+            chevron.setBounds(0, 0, size, size);
+        }
+        pageView.setCompoundDrawablesRelative(null, null, chevron, null);
+        updatePageTouchArea();
+    }
+
+    /**
+     * The page line is one small line of text. Touches on the document name above it, which does
+     * nothing itself, count for it too, so the target is 48dp high without a taller bar.
+     */
+    private void updatePageTouchArea() {
+        if (!pageView.isClickable() || pageView.getWidth() == 0) {
+            topBar.setTouchDelegate(null);
+            return;
+        }
+        int minimum = dp(TOUCH_TARGET_DP);
+        Rect area = new Rect(0, 0, pageView.getWidth(), pageView.getHeight());
+        ((ViewGroup) topBar).offsetDescendantRectToMyCoords(pageView, area);
+        area.bottom = Math.max(area.bottom, topBar.getHeight());
+        area.top = Math.min(area.top, area.bottom - minimum);
+        if (area.width() < minimum) area.inset((area.width() - minimum) / 2, 0);
+        topBar.setTouchDelegate(new TouchDelegate(area, pageView));
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @NonNull
+    private List<PdfReaderBookmarks.Bookmark> bookmarks() {
+        return outline == null ? java.util.Collections.emptyList() : outline.bookmarks;
+    }
+
+    /** Once per opened document, in the background; the reader does not wait for it. */
+    private void readOutline() {
+        if (outline != null || outlineRequest != null || session == null) return;
+        char[] password = documentPassword == null ? null : documentPassword.clone();
+        try {
+            outlineRequest = PdfReaderOutline.read(this, session.snapshotForVerification(),
+                    session.sizeBytes(), password, pageCount, this::onOutlineRead);
+        } catch (IllegalStateException closed) {
+            clearPassword(password);
+        }
+    }
+
+    private void onOutlineRead(@NonNull PdfReaderOutline.Result result) {
+        outlineRequest = null;
+        if (isFinishing() || isDestroyed()) return;
+        outline = result;
+        if (result.encrypted && placeKey != null) {
+            // It opened without a password but is protected all the same: no place is kept.
+            PdfReaderPlaces.forget(placeKey);
+            placeKey = null;
+        }
+        updatePageLabel();
+        if (goToList != null) showBookmarks(goToList);
+    }
+
+    private void dropOutline() {
+        cancelOutlineRequest();
+        outline = null;
+        backPage = 0;
+        dismissGoTo();
+    }
+
+    private void cancelOutlineRequest() {
+        if (outlineRequest != null) {
+            outlineRequest.cancel();
+            outlineRequest = null;
+        }
+    }
+
+    /** From here on this document's page is remembered, unless it is protected with a password. */
+    private void keepReadingPlace() {
+        placeKey = null;
+        if (session == null) return;
+        String key = PdfReaderPlaces.key(session.ref(), session.sizeBytes());
+        if (documentPassword != null || (outline != null && outline.encrypted)) {
+            PdfReaderPlaces.forget(key);
+            return;
+        }
+        placeKey = key;
+        rememberPlace();
+    }
+
+    private void rememberPlace() {
+        if (placeKey != null) PdfReaderPlaces.remember(placeKey, currentPage);
+    }
+
+    /**
+     * The card opened by the page line: a page number to type, the way back after a jump, and the
+     * PDF's own bookmarks when it has them.
+     */
+    private void showGoTo() {
+        if (goToDialog != null && goToDialog.isShowing()) return;
+        if (pdfView == null || pageCount <= 0 || isFinishing()
+                || contentContainer.getVisibility() != View.VISIBLE) return;
+
+        View screen = LayoutInflater.from(this).inflate(R.layout.pdf_reader_go_to_sheet, null, false);
+        View card = screen.findViewById(R.id.pdf_reader_go_to_card);
+        EditText field = screen.findViewById(R.id.pdf_reader_go_to_field);
+        TextView count = screen.findViewById(R.id.pdf_reader_go_to_count);
+        TextView error = screen.findViewById(R.id.pdf_reader_go_to_error);
+        ListView list = screen.findViewById(R.id.pdf_reader_go_to_list);
+
+        count.setText(getString(R.string.pdf_reader_go_to_of, pageCount));
+        bindGoToField(field, error);
+        screen.findViewById(R.id.pdf_reader_go_to_go).setOnClickListener(view -> submitGoTo(field, error));
+        screen.setOnClickListener(view -> dismissGoTo());
+        // A tap inside the card is not a tap beside it.
+        card.setOnTouchListener((view, event) -> true);
+
+        if (backPage > 0 && backPage <= pageCount && backPage != currentPage) {
+            TextView back = (TextView) LayoutInflater.from(this)
+                    .inflate(R.layout.pdf_reader_tool_row, list, false);
+            back.setText(getString(R.string.pdf_reader_go_to_back, backPage));
+            // The list handles its rows, this one included.
+            back.setBackground(null);
+            back.setClickable(false);
+            back.setFocusable(false);
+            list.addHeaderView(back, backPage, true);
+            list.setAdapter(new BookmarkAdapter(java.util.Collections.emptyList(), -1));
+            list.setVisibility(View.VISIBLE);
+        }
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            Object item = parent.getItemAtPosition(position);
+            if (item instanceof PdfReaderBookmarks.Bookmark) {
+                leapTo(((PdfReaderBookmarks.Bookmark) item).page);
+            } else if (item instanceof Integer) {
+                int page = (Integer) item;
+                dismissGoTo();
+                backPage = 0;
+                goToPage(page);
+            }
+        });
+        showBookmarks(list);
+        keepCardClearOfBars(screen, card);
+
+        Dialog dialog = new Dialog(this, R.style.PdfReaderGoToDialog);
+        dialog.setContentView(screen);
+        // Not drawn; a screen reader says it when the card opens.
+        dialog.setTitle(R.string.pdf_reader_go_to);
+        dialog.setOnDismissListener(closed -> onGoToDismissed(dialog));
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+            WindowCompat.setDecorFitsSystemWindows(window, false);
+            applyBarAppearance(window);
+            // With bookmarks the list is what is wanted first, so the keyboard waits for a tap on
+            // the field instead of covering it.
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    | (bookmarks().isEmpty()
+                    ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+                    : WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN));
+        }
+        goToDialog = dialog;
+        goToList = list;
+        field.requestFocus();
+        dialog.show();
+        field.post(() -> moveScreenReaderTo(field));
+    }
+
+    private void bindGoToField(@NonNull EditText field, @NonNull TextView error) {
+        field.setText(localNumber(currentPage));
+        ViewCompat.setAccessibilityDelegate(field, new AccessibilityDelegateCompat() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                    @NonNull AccessibilityNodeInfoCompat info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setHintText(getString(R.string.pdf_reader_go_to));
+            }
+        });
+        field.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_GO && actionId != EditorInfo.IME_ACTION_DONE) {
+                if (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ENTER) return false;
+                // A keyboard's Enter arrives as down and up. One press acts once.
+                if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return true;
+            }
+            submitGoTo(field, error);
+            return true;
+        });
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int before, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int after) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                error.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    private void submitGoTo(@NonNull EditText field, @NonNull TextView error) {
+        int page = PdfReaderBookmarks.parsePage(field.getText().toString(), pageCount);
+        if (page > 0) {
+            leapTo(page);
+            return;
+        }
+        String range = getString(R.string.pdf_reader_go_to_range, pageCount);
+        error.setText(range);
+        error.setVisibility(View.VISIBLE);
+        error.announceForAccessibility(range);
+        field.requestFocus();
+        field.selectAll();
+    }
+
+    /** Fills the open card's list. Does nothing for a PDF without bookmarks. */
+    private void showBookmarks(@NonNull ListView list) {
+        List<PdfReaderBookmarks.Bookmark> bookmarks = bookmarks();
+        if (bookmarks.isEmpty()) return;
+        boolean hasBackRow = list.getHeaderViewsCount() > 0;
+        list.addHeaderView(LayoutInflater.from(this)
+                .inflate(R.layout.pdf_reader_bookmarks_heading, list, false), null, false);
+        int current = PdfReaderBookmarks.currentIndex(bookmarks, currentPage);
+        list.setAdapter(new BookmarkAdapter(bookmarks, current));
+        list.setVisibility(View.VISIBLE);
+        // The list opens at the section being read, except when that would hide the way back.
+        if (current > 0 && !hasBackRow) {
+            list.setSelectionFromTop(list.getHeaderViewsCount() + current, dp(CURRENT_BOOKMARK_OFFSET_DP));
+        }
+    }
+
+    /** The card sits above the navigation bar or the keyboard and never reaches the status bar. */
+    private void keepCardClearOfBars(@NonNull View screen, @NonNull View card) {
+        final int cardBottom = card.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(screen, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            int keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            boolean typing = keyboard > bars.bottom;
+            // The keyboard leaves little room, so then the card may use all of it.
+            int free = typing ? 0
+                    : Math.round(getResources().getDisplayMetrics().heightPixels * GO_TO_FREE_SCREEN);
+            view.setPadding(bars.left, bars.top + free, bars.right, typing ? keyboard : 0);
+            card.setPadding(card.getPaddingLeft(), card.getPaddingTop(), card.getPaddingRight(),
+                    cardBottom + (typing ? 0 : bars.bottom));
+            return WindowInsetsCompat.CONSUMED;
+        });
+    }
+
+    private void dismissGoTo() {
+        if (goToDialog != null) goToDialog.dismiss();
+    }
+
+    private void onGoToDismissed(@NonNull Dialog closed) {
+        if (goToDialog != closed) return;
+        goToDialog = null;
+        goToList = null;
+        if (isFinishing() || isDestroyed()) return;
+        pageView.requestFocus();
+        moveScreenReaderTo(pageView);
+    }
+
+    /** Does nothing when no screen reader is on. */
+    private static void moveScreenReaderTo(@NonNull View view) {
+        view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+    }
+
+    /** The number with the digits getString() uses for the app's language. */
+    private String localNumber(int value) {
+        return String.format(getResources().getConfiguration().getLocales().get(0), "%d", value);
+    }
+
+    /** A jump the person asked for in the card; the page it leaves is the one to go back to. */
+    private void leapTo(int page) {
+        dismissGoTo();
+        if (page != currentPage) backPage = currentPage;
+        goToPage(page);
+    }
+
+    /**
+     * Puts the page at the top of the screen, as a link does. The page asked for is the page being
+     * read from that moment: a short last page never becomes the first visible one. The next touch
+     * hands the number back to the viewport, and so does a short wait.
+     */
+    private void goToPage(int page) {
+        PdfView view = pdfView;
+        if (view == null || page < 1 || page > pageCount) return;
+        main.removeCallbacks(endJump);
+        pendingPageTarget = page;
+        pendingRestoreIssued = true;
+        jumpAlignmentsLeft = JUMP_ALIGNMENTS;
+        currentPage = page;
+        updatePageLabel();
+        rememberPlace();
+        alignJump(view, page);
+        main.postDelayed(endJump, JUMP_SETTLE_MS);
+    }
+
+    /**
+     * The viewer first has to measure the pages up to one that is far away. It then scrolls there
+     * by itself, but to the middle of the screen, so the page is put at the top once more.
+     */
+    private void realignJump(@NonNull PdfView view) {
+        if (jumpAlignmentsLeft <= 0) return;
+        jumpAlignmentsLeft--;
+        final int target = pendingPageTarget;
+        view.post(() -> {
+            if (view == pdfView && pendingRestoreIssued && pendingPageTarget == target) {
+                alignJump(view, target);
+            }
+        });
+    }
+
+    private void alignJump(@NonNull PdfView view, int page) {
+        try {
+            PdfReaderLinks.scrollToTop(view, new PdfPoint(page - 1, new PointF(0f, 0f)));
+        } catch (IllegalStateException notReady) {
+            // The viewer is between documents. Tracking goes back to what it shows.
+            followViewport();
+        }
+    }
+
+    /** The bookmark rows. The list keeps only the rows on screen, so 2,000 cost no more than ten. */
+    private final class BookmarkAdapter extends BaseAdapter {
+        private final List<PdfReaderBookmarks.Bookmark> bookmarks;
+        private final int current;
+
+        BookmarkAdapter(@NonNull List<PdfReaderBookmarks.Bookmark> bookmarks, int current) {
+            this.bookmarks = bookmarks;
+            this.current = current;
+        }
+
+        @Override public int getCount() { return bookmarks.size(); }
+        @Override public Object getItem(int position) { return bookmarks.get(position); }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View recycled, ViewGroup parent) {
+            PdfReaderBookmarkRow row = recycled instanceof PdfReaderBookmarkRow
+                    ? (PdfReaderBookmarkRow) recycled
+                    : (PdfReaderBookmarkRow) LayoutInflater.from(PdfReaderActivity.this)
+                            .inflate(R.layout.pdf_reader_bookmark_row, parent, false);
+            PdfReaderBookmarks.Bookmark bookmark = bookmarks.get(position);
+            row.bind(bookmark, localNumber(bookmark.page),
+                    getString(R.string.pdf_reader_bookmark, bookmark.title, bookmark.page),
+                    position == current);
+            return row;
+        }
     }
 
     /* -------------------------------------------------------------- states -- */
@@ -734,6 +1177,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         setCoveredContentHidden(true);
         setActionsEnabled(false);
         dismissTools();
+        dismissGoTo();
 
         // The error is where the person now is, so that is where focus goes, and
         // it is announced without a cause anyone would have to decode.
@@ -1542,6 +1986,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         // rotation keeps this Activity alive, so discard the old geometry and
         // let the next tap build a correctly sized sheet for the new viewport.
         dismissTools();
+        dismissGoTo();
     }
 
     @Override
@@ -1632,15 +2077,18 @@ public final class PdfReaderActivity extends AppCompatActivity {
         if (session == null) return null;
         char[] password = documentPassword;
         documentPassword = null;
-        return new RetainedSession(session, password);
+        return new RetainedSession(session, password, outline, backPage);
     }
 
     @Override
     protected void onDestroy() {
         main.removeCallbacks(hideMessage);
         main.removeCallbacks(searchAsTyped);
+        main.removeCallbacks(endJump);
         dismissSearch();
         dismissTools();
+        dismissGoTo();
+        cancelOutlineRequest();
         dismissSignatureDialog();
         dismissPasswordDialog();
         // Framework fragment state is deliberately omitted, so explicitly clear its non-config
@@ -1670,6 +2118,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
         for (int i = 0; i < event.getPointerCount(); i++) {
             if (!Float.isFinite(event.getX(i)) || !Float.isFinite(event.getY(i))) return true;
         }
+        // The person moves the pages now, so the page number follows them from here.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) followViewport();
         // Watch for a single tap on the page without taking the gesture from the viewer.
         if (tapDetector != null && contentContainer != null
                 && contentContainer.getVisibility() == View.VISIBLE) {

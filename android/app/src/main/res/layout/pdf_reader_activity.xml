@@ -54,13 +54,15 @@
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <!-- Hidden (ui14 PDF-F-354): the floating page pill is the live page number; this one
-                     repeated it and could disagree with it after a scroll. -->
+                <!-- The button that opens "Go to" (pdf_reader_go_to_sheet.xml), as in the web reader.
+                     It was hidden while it only repeated the floating page pill (ui14 PDF-F-354).
+                     Its touch area is made 48dp high in code, over the document name. -->
                 <TextView
                     android:id="@+id/pdf_reader_page"
-                    android:visibility="gone"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:drawablePadding="2dp"
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:textColor="@color/pdf_reader_text_secondary"

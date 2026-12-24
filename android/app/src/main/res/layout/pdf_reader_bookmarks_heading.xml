@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The heading of the bookmark list; it scrolls with the list. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:accessibilityHeading="true"
+    android:paddingStart="20dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="6dp"
+    android:text="@string/pdf_reader_bookmarks"
+    android:textColor="@color/pdf_reader_text_primary"
+    android:textSize="17sp"
+    android:textStyle="bold" />

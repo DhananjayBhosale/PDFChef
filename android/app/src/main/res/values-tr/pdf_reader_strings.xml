@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Tam ekran</string>
     <string name="pdf_reader_search_match">Eşleşme %1$d / %2$d · Sayfa %3$d</string>
     <string name="pdf_reader_search_match_limited">İlk %2$d eşleşmeden %1$d. · Sayfa %3$d</string>
+    <string name="pdf_reader_go_to">Sayfaya git</string>
+    <string name="pdf_reader_go_to_open">%1$s. Bir sayfaya git</string>
+    <string name="pdf_reader_go_to_of">/ %1$d</string>
+    <string name="pdf_reader_go_to_go">Git</string>
+    <string name="pdf_reader_go_to_range">1 ile %1$d arasında bir sayfa girin.</string>
+    <string name="pdf_reader_go_to_back">%1$d. sayfaya dön</string>
+    <string name="pdf_reader_bookmarks">Yer imleri</string>
+    <string name="pdf_reader_bookmark">%1$s, sayfa %2$d</string>
 </resources>

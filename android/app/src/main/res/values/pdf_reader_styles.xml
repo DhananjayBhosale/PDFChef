@@ -34,4 +34,12 @@
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
+
+    <!-- The "Go to" card's window covers the screen, so it can follow the keyboard; the system
+         bars stay clear over the dimmed reader. -->
+    <style name="PdfReaderGoToDialog" parent="PdfReaderToolsDialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

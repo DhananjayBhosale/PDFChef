@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">फ़ुल स्क्रीन</string>
     <string name="pdf_reader_search_match">परिणाम %1$d / %2$d · पेज %3$d</string>
     <string name="pdf_reader_search_match_limited">पहले %2$d में से परिणाम %1$d · पेज %3$d</string>
+    <string name="pdf_reader_go_to">पेज पर जाएं</string>
+    <string name="pdf_reader_go_to_open">%1$s। किसी पेज पर जाएं</string>
+    <string name="pdf_reader_go_to_of">/ %1$d</string>
+    <string name="pdf_reader_go_to_go">जाएं</string>
+    <string name="pdf_reader_go_to_range">1 से %1$d तक का कोई पेज दर्ज करें।</string>
+    <string name="pdf_reader_go_to_back">पेज %1$d पर वापस जाएं</string>
+    <string name="pdf_reader_bookmarks">बुकमार्क</string>
+    <string name="pdf_reader_bookmark">%1$s, पेज %2$d</string>
 </resources>

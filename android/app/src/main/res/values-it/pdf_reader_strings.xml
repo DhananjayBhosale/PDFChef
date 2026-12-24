@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Schermo intero</string>
     <string name="pdf_reader_search_match">Risultato %1$d di %2$d · Pagina %3$d</string>
     <string name="pdf_reader_search_match_limited">Risultato %1$d dei primi %2$d · Pagina %3$d</string>
+    <string name="pdf_reader_go_to">Vai a</string>
+    <string name="pdf_reader_go_to_open">%1$s. Vai a una pagina</string>
+    <string name="pdf_reader_go_to_of">di %1$d</string>
+    <string name="pdf_reader_go_to_go">Vai</string>
+    <string name="pdf_reader_go_to_range">Inserisci una pagina da 1 a %1$d.</string>
+    <string name="pdf_reader_go_to_back">Torna a pagina %1$d</string>
+    <string name="pdf_reader_bookmarks">Segnalibri</string>
+    <string name="pdf_reader_bookmark">%1$s, pagina %2$d</string>
 </resources>

@@ -108,4 +108,12 @@
     <string name="pdf_reader_full_screen">Полноэкранный режим</string>
     <string name="pdf_reader_search_match">Совпадение %1$d из %2$d · Страница %3$d</string>
     <string name="pdf_reader_search_match_limited">Совпадение %1$d из первых %2$d · Страница %3$d</string>
+    <string name="pdf_reader_go_to">Переход</string>
+    <string name="pdf_reader_go_to_open">%1$s. Перейти к странице</string>
+    <string name="pdf_reader_go_to_of">из %1$d</string>
+    <string name="pdf_reader_go_to_go">Перейти</string>
+    <string name="pdf_reader_go_to_range">Введите страницу от 1 до %1$d.</string>
+    <string name="pdf_reader_go_to_back">Назад к странице %1$d</string>
+    <string name="pdf_reader_bookmarks">Закладки</string>
+    <string name="pdf_reader_bookmark">%1$s, страница %2$d</string>
 </resources>
