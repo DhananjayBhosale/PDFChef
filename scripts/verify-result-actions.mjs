@@ -43,7 +43,7 @@ const assertActions = async (dialog, present, absent) => {
 const stripLine = (page) => page.locator('.chef-result-card .type-footnote').first().innerText();
 
 /** Runs Flatten on a one-page PDF and waits for the result strip. */
-const flattenOnce = async (page, label = 'Lock the answers and save') => {
+const flattenOnce = async (page, label = 'Flatten PDF') => {
   const source = await PDFDocument.create();
   source.addPage([300, 400]).drawText('Q1 result sheet');
   await page.locator('input[type=file]').setInputFiles({
@@ -128,7 +128,7 @@ try {
   await flattenPage.locator('input[type=file]').setInputFiles({
     name: 'source.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()),
   });
-  await flattenPage.getByRole('button', { name: 'Lock the answers and save' }).click();
+  await flattenPage.getByRole('button', { name: 'Flatten PDF' }).click();
   const flattenActions = flattenPage.getByRole('dialog');
   await flattenActions.waitFor();
   assert.match(await flattenActions.innerText(), /Result ready/);

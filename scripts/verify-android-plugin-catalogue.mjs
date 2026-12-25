@@ -63,13 +63,14 @@ const entries = [
   'registerPlugin(AndroidSupportPlugin.class)',
   'registerPlugin(AndroidLanguagePlugin.class)',
   'registerPlugin(AndroidImageDecoderPlugin.class)',
+  'registerPlugin(AndroidHapticsPlugin.class)',
   'super.onCreate(savedInstanceState)',
 ];
 const positions = entries.map(entry => activity.indexOf(entry));
 assert(positions.every(value => value >= 0), 'accepted registration missing');
 assert(positions.every((value, index) => index === 0 || value > positions[index - 1]), 'registration order drift');
-assert((activity.match(/registerPlugin\(/g) ?? []).length === 9, 'registration count drift');
-for (const entry of entries.slice(0, 9)) assert(activity.split(entry).length - 1 === 1, `duplicate ${entry}`);
+assert((activity.match(/registerPlugin\(/g) ?? []).length === 10, 'registration count drift');
+for (const entry of entries.slice(0, 10)) assert(activity.split(entry).length - 1 === 1, `duplicate ${entry}`);
 const documentMethods = [
   'readChunk', 'beginWrite', 'appendWrite', 'finishWrite', 'abortWrite',
   'listOwned', 'renameItem', 'trashOwned', 'restoreOwned', 'deleteOwned', 'clearOwned',
@@ -89,6 +90,7 @@ const storageClient = resolve(root, 'services/platform/android/androidStorageSta
 const workspaceComposition = resolve(root, 'services/platform/android/androidWorkspacePlatform.ts');
 const supportClient = resolve(root, 'services/platform/android/androidSupport.ts');
 const imageDecoderClient = resolve(root, 'services/platform/android/androidImageDecoder.ts');
+const hapticsClient = resolve(root, 'services/platform/android/androidHaptics.ts');
 for (const [file, label] of [
   [androidDocumentsClient, 'AndroidDocuments'],
   [scannerClient, 'AndroidDocumentScanner'],
@@ -98,6 +100,7 @@ for (const [file, label] of [
   [workspaceComposition, 'Android workspace composition'],
   [supportClient, 'AndroidSupport'],
   [imageDecoderClient, 'AndroidImageDecoder'],
+  [hapticsClient, 'AndroidHaptics'],
 ]) {
   assert(entryGraph.has(file), `${label} must enter the activated production graph`);
 }
@@ -130,7 +133,7 @@ for (const pluginName of ['AndroidAppMetadata', 'AndroidStorageStats']) {
   `runtime catalogue proof missing ${pluginName}`);
 }
 console.log('ANDROID_PLUGIN_CATALOGUE_VERIFIER: PASS');
-console.log(`CATALOGUE: AndroidLegacyInspector -> AndroidLegacySettingsWriter -> AndroidAppMetadata(getMetadata) -> AndroidStorageStats(getStorageStats) -> AndroidDocuments(${documentMethods.join(', ')}) -> AndroidDocumentScanner(scan) -> AndroidSupport(getSupport, support, manageSupport) -> AndroidImageDecoder(begin, append, convert, read, end)`);
+console.log(`CATALOGUE: AndroidLegacyInspector -> AndroidLegacySettingsWriter -> AndroidAppMetadata(getMetadata) -> AndroidStorageStats(getStorageStats) -> AndroidDocuments(${documentMethods.join(', ')}) -> AndroidDocumentScanner(scan) -> AndroidSupport(getSupport, support, manageSupport) -> AndroidImageDecoder(begin, append, convert, read, end) -> AndroidHaptics(lift)`);
 console.log(`FRONTEND_ENTRY_GRAPH: ${entryGraph.size} modules; device facts, scanner and reader activated behind native discovery`);
 console.log('SCANNER_RUNTIME_DISCOVERY: NOT_CHECKED; reserved for disposable-emulator gate');
 console.log('PRODUCTION_RELEASE_READY: REQUIRES_BUILD_AND_RUNTIME_GATES');

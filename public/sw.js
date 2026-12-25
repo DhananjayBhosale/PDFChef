@@ -7,7 +7,20 @@ const APP_SHELL = [
 ];
 const PRECACHE_ASSETS = /*__PDF_CHEF_PRECACHE__*/ [];
 const isHtmlResponse = (response) => (response.headers.get('content-type') || '').toLowerCase().includes('text/html');
-const precache = () => caches.open(CACHE_NAME).then((cache) => cache.addAll([...new Set([...APP_SHELL, ...PRECACHE_ASSETS])]));
+// OCR has three engine files, about 1.3 MB each to download, and a browser only ever loads the best
+// one it can run. Cache that one. The two checks are those of wasm-feature-detect, which
+// tesseract.js picks with; a file left out here still loads from the network and is cached then.
+const OCR_ENGINE = /^\/vendor\/tesseract\/core\/tesseract-core-.*lstm\.wasm\.js$/;
+const SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11];
+const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11];
+// Some strict browser modes have no WebAssembly at all. The rest of the app must still install there.
+const runsWasm = (bytes) => typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array(bytes));
+const ownOcrEngine = () => `/vendor/tesseract/core/tesseract-core-${runsWasm(RELAXED_SIMD) ? 'relaxedsimd-' : runsWasm(SIMD) ? 'simd-' : ''}lstm.wasm.js`;
+const filesToPrecache = () => {
+  const engine = ownOcrEngine();
+  return [...new Set([...APP_SHELL, ...PRECACHE_ASSETS.filter((path) => !OCR_ENGINE.test(path) || path === engine)])];
+};
+const precache = () => caches.open(CACHE_NAME).then((cache) => cache.addAll(filesToPrecache()));
 const ownCache = () => caches.open(CACHE_NAME);
 
 // One build per tab. After a release, or after the old/new switch, the website answers a load with

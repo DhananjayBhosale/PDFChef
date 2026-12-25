@@ -117,6 +117,8 @@
     <string name="pdf_reader_go_to_go">Go</string>
     <string name="pdf_reader_go_to_range">Enter a page from 1 to %1$d.</string>
     <string name="pdf_reader_go_to_back">Back to page %1$d</string>
+    <string name="pdf_reader_view_scroll">Scroll</string>
+    <string name="pdf_reader_view_pages">Page by page</string>
     <string name="pdf_reader_bookmarks">Bookmarks</string>
     <string name="pdf_reader_bookmark">%1$s, page %2$d</string>
 </resources>

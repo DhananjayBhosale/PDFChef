@@ -407,7 +407,7 @@ test('a password-protected PDF is explained rather than reported as broken', () 
   // A document that permits reading but not changes says so on open, not after the work is done.
   assert.match(editor, /doc\.getPermissions\?\.\(\)/);
   assert.match(copyText(editor), /allows reading but not changes/);
-  assert.match(read('services/pdfDocument.ts'), /PDF_EDIT_PERMISSION_MESSAGE/);
+  assert.match(read('services/pdfDocument.ts'), /new LocalizedError\("error\.pdfEditPermission"\)/);
 });
 
 test("the keyboard drives the editor history, not a paragraph's own undo", () => {
@@ -549,7 +549,7 @@ test('typing on a phone leaves the screen to the page', () => {
   assert.match(editor, /<div className="chef-hide-while-typing mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">\s*\{pageCount > 1 && \(/);
   assert.match(editor, /<ZoomControls zoom=\{zoom\} onZoomIn=\{zoomIn\} onZoomOut=\{zoomOut\} onReset=\{resetZoom\} max=\{MAX_ZOOM\} compact /);
   assert.equal((editor.match(/max=\{MAX_ZOOM\}/g) ?? []).length, 2);
-  assert.match(zoomControls, /\{percent\}<span className="sr-only">/);
+  assert.match(zoomControls, /\{percent\}<\/Rolling><span className="sr-only">/);
   // The add row and the home-indicator inset give way to the keyboard.
   assert.match(css, /:root\[data-chef-keyboard\] \.chef-hide-while-typing \{\s*display: none;/);
   assert.match(css, /:root\[data-chef-keyboard\] \.chef-safe-bottom\.chef-keyboard-flush \{\s*padding-bottom: var\(--chef-safe-bottom-base, 0px\);/);

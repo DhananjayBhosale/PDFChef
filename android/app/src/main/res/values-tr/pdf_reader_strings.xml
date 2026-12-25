@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Git</string>
     <string name="pdf_reader_go_to_range">1 ile %1$d arasında bir sayfa girin.</string>
     <string name="pdf_reader_go_to_back">%1$d. sayfaya dön</string>
+    <string name="pdf_reader_view_scroll">Kaydırma</string>
+    <string name="pdf_reader_view_pages">Sayfa sayfa</string>
     <string name="pdf_reader_bookmarks">Yer imleri</string>
     <string name="pdf_reader_bookmark">%1$s, sayfa %2$d</string>
 </resources>

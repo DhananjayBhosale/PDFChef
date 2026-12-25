@@ -1,4 +1,4 @@
-import { localizeError } from '../../services/i18n/errors.ts';
+import { LocalizedError, localizeError, nativeDocumentMessage } from '../../services/i18n/errors.ts';
 import { t, formatDate, setLocalePreference } from '../../services/i18n/core.ts';
 import { locales, type LocalePreference } from '../../services/i18n/locales.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -126,9 +126,10 @@ export const SettingsPage: React.FC = () => {
   const [settings, setSettings] = useState<WorkspaceSettings>(() => getWorkspaceSettings());
   const [confirm, setConfirm] = useState<'history' | 'reset' | 'detector' | 'signatures' | null>(null);
   // Signatures kept for Sign PDF on this device (services/signatureLibrary.ts): shown and deletable here too.
-  const [savedSignatures, setSavedSignatures] = useState(0);
+  // null: they could not be read. The row stays, without a count, so they can still be deleted.
+  const [savedSignatures, setSavedSignatures] = useState<number | null>(0);
   useEffect(() => {
-    const read = () => { void listSavedSignatures().then((items) => setSavedSignatures(items.length), () => setSavedSignatures(0)); };
+    const read = () => { void listSavedSignatures().then((items) => setSavedSignatures(items.length), () => setSavedSignatures(null)); };
     read();
     window.addEventListener(SIGNATURES_CHANGED_EVENT, read);
     return () => window.removeEventListener(SIGNATURES_CHANGED_EVENT, read);
@@ -398,8 +399,8 @@ export const SettingsPage: React.FC = () => {
               <Button tone="destructive" onClick={() => setConfirm('detector')}>{t('settings-page.fieldDetector.remove')}</Button>
             </Row>
           )}
-          {savedSignatures > 0 && (
-            <Row label={t('settings-page.savedSignatures')} detail={t('settings-page.savedSignatures.count', { count: savedSignatures })}>
+          {savedSignatures !== 0 && (
+            <Row label={t('settings-page.savedSignatures')} detail={savedSignatures === null ? undefined : t('settings-page.savedSignatures.count', { count: savedSignatures })}>
               <Button tone="destructive" onClick={() => setConfirm('signatures')}>{t('settings-page.savedSignatures.delete')}</Button>
             </Row>
           )}
@@ -522,9 +523,11 @@ export const SettingsPage: React.FC = () => {
             setNotice(t("settings-page.recent.cleared.598fd2"));
           } catch (caught) {
             setProblem(
-              caught instanceof Error && caught.message
-                ? caught.message
-                : t("settings-page.recent.could.not.be.cleared.nothing.was.30ad92"),
+              // Any other error's own text is English and internal. Not "Nothing was removed": on a
+              // phone the files are deleted one by one, and some may be gone.
+              caught instanceof LocalizedError || nativeDocumentMessage(caught)
+                ? localizeError(caught as Error)
+                : t("recent-page.that.could.not.be.cleared.0a5d6f"),
             );
           } finally {
             setConfirm(null);

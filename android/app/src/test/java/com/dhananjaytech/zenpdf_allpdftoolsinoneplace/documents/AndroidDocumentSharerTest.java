@@ -80,24 +80,57 @@ public final class AndroidDocumentSharerTest {
         assertFalse(Files.exists(legacyMetadata));
     }
 
-    @Test public void processDeathDuringPreparationIsBusyThenExpires() throws Exception {
-        Path files = Files.createTempDirectory("share-crash");
-        AtomicLong clock = new AtomicLong(100);
-        AndroidDocumentSharer crashing = sharer(files, clock::get,
-                tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
-                    if (checkpoint == AndroidDocumentSharer.Checkpoint.AFTER_STAGE_MOVE) {
-                        throw new AssertionError("simulated process death");
-                    }
-                });
-        try { crashing.prepare(source(PDF), () -> false); fail("Expected process death"); }
-        catch (AssertionError expected) { }
+    @Test public void aShareKilledDuringPreparationIsCleanedUpByTheNextShareAtOnce()
+            throws Exception {
+        for (AndroidDocumentSharer.Checkpoint moment : List.of(
+                AndroidDocumentSharer.Checkpoint.AFTER_PREPARING_RECORD,
+                AndroidDocumentSharer.Checkpoint.AFTER_STAGE_MOVE)) {
+            for (boolean collection : new boolean[] {false, true}) {
+                Path files = Files.createTempDirectory("share-crash");
+                AndroidDocumentSharer crashing = sharer(files, () -> 100,
+                        tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+                            if (checkpoint == moment) throw new AssertionError("simulated process death");
+                        });
+                boolean died = false;
+                try {
+                    if (collection) crashing.prepareCollection(imageCollection(files), () -> false);
+                    else crashing.prepare(source(PDF), () -> false);
+                } catch (AssertionError expected) { died = true; }
+                assertTrue(died);
 
-        AndroidDocumentSharer restarted = sharer(files, clock::get,
-                tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
-        assertFailure("DOCUMENT_LIMIT_EXCEEDED",
-                () -> restarted.prepare(source(PDF), () -> false));
-        clock.set(100 + AndroidDocumentSharer.STAGE_EXPIRY_MILLIS + 1);
-        assertTrue(restarted.prepare(source(PDF), () -> false).sizeBytes > 0);
+                AndroidDocumentSharer restarted = sharer(files, () -> 101,
+                        tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
+                AndroidDocumentSharer.Stage next = restarted.prepare(source(PDF), () -> false);
+                assertArrayEquals(PDF, Files.readAllBytes(restarted.stagedPathForProvider(next)));
+                assertEquals(List.of("zyxwvutsrqponmlkjihgfe.pdf", "zyxwvutsrqponmlkjihgfe.share"),
+                        shareFiles(files));
+            }
+        }
+    }
+
+    @Test public void aShareThatIsStillBeingPreparedBlocksAnotherAndIsLeftAlone() throws Exception {
+        for (AndroidDocumentSharer.Checkpoint moment : List.of(
+                AndroidDocumentSharer.Checkpoint.AFTER_PREPARING_RECORD,
+                AndroidDocumentSharer.Checkpoint.AFTER_STAGE_MOVE)) {
+            Path files = Files.createTempDirectory("share-running");
+            AndroidDocumentSharer other = sharer(files, () -> 101,
+                    tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
+            AndroidDocumentSharer running = sharer(files, () -> 100,
+                    tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+                        if (checkpoint != moment) return;
+                        assertFailure("DOCUMENT_LIMIT_EXCEEDED",
+                                () -> other.prepare(source(PDF), () -> false));
+                    });
+            AndroidDocumentSharer.Stage stage = running.prepare(source(PDF), () -> false);
+            assertArrayEquals(PDF, Files.readAllBytes(running.stagedPathForProvider(stage)));
+            assertTrue(other.prepare(source(PDF), () -> false).sizeBytes > 0);
+        }
+    }
+
+    private static List<String> shareFiles(Path files) throws IOException {
+        try (var stream = Files.list(files.resolve("pdfchef_documents/share"))) {
+            return stream.map(path -> path.getFileName().toString()).sorted().toList();
+        }
     }
 
     @Test public void retainedStagesStayBoundedAndTheOldestMakesRoomForTheNextShare()

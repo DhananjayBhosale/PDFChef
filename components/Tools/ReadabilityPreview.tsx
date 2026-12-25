@@ -4,6 +4,8 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useState, useRef, useCallback, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { lessMotion } from '../../lib/motion';
+import { Rolling } from '../UI/Rolling';
 import {
   AlertTriangle,
   Eye,
@@ -18,15 +20,19 @@ import {
 import { Portal } from '../UI/Primitives';
 import { ChefSlider } from '../UI/ChefSlider';
 import { type AdaptiveConfig, generatePreviewPair, getInterpolatedConfig } from '../../services/pdfBrowser';
+import { qualityBand } from '../../services/pdfCompressionConfig';
+import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { ErrorText } from '../UI/ErrorText';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 
 interface Props {
   file: File;
   files?: Array<{ file: File; name: string }>;
-  config: AdaptiveConfig;
+  /** The Compress screen's own 0–100 quality; the slider here starts on it and hands its value back. */
+  quality: number;
   isTextHeavy: boolean;
   onClose: () => void;
-  onConfirm: (config: AdaptiveConfig) => void;
+  onConfirm: (quality: number) => void;
   /** Keep-text mode: the preview shows the photos recompressed and the text untouched (plan 2.6). */
   keepText?: boolean;
 }
@@ -44,13 +50,17 @@ type TouchGesture =
       currentPan: { x: number; y: number };
     };
 
-export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initialConfig, isTextHeavy, onClose, onConfirm, keepText = false }) => {
+export const ReadabilityPreview: React.FC<Props> = ({ file, files, quality, isTextHeavy, onClose, onConfirm, keepText = false }) => {
   useI18n();
   const [images, setImages] = useState<{ original: string; compressed: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Why the page could not be shown; it takes the place of the two panes. */
+  const [failure, setFailure] = useState('');
 
-  const [sliderValue, setSliderValue] = useState(50);
-  const [currentConfig, setCurrentConfig] = useState<AdaptiveConfig>(initialConfig);
+  const [sliderValue, setSliderValue] = useState(quality);
+  const currentConfig = useMemo(() => getInterpolatedConfig(sliderValue, isTextHeavy), [isTextHeavy, sliderValue]);
+  const configRef = useRef(currentConfig);
+  configRef.current = currentConfig;
   const [sizeEstimate, setSizeEstimate] = useState<{ estimatedSize: number; ratio: number } | null>(null);
 
   const [pageIndex, setPageIndex] = useState(0);
@@ -73,6 +83,16 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
+  // − and + glide to the next zoom. Fingers, the mouse and the wheel move the page themselves, so nothing eases behind them.
+  const [gliding, setGliding] = useState(false);
+  const glideTimer = useRef(0);
+  const glide = (change: () => void) => {
+    window.clearTimeout(glideTimer.current);
+    setGliding(!lessMotion());
+    glideTimer.current = window.setTimeout(() => setGliding(false), 260);
+    change();
+  };
+  useEffect(() => () => window.clearTimeout(glideTimer.current), []);
 
   useDialogFocus(panelRef, onClose);
 
@@ -102,7 +122,10 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
     async (sourceFile: File, cfg: AdaptiveConfig, requestedPageIndex: number) => {
       const requestId = requestIdRef.current + 1;
       requestIdRef.current = requestId;
+      // A slider move still waiting for its turn is for the page this request replaces.
+      if (debounceRef.current) clearTimeout(debounceRef.current);
       setLoading(true);
+      setFailure('');
 
       try {
         const result = await generatePreviewPair(sourceFile, cfg, { pageIndex: requestedPageIndex, keepText });
@@ -118,6 +141,11 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
         } : null);
       } catch (error) {
         console.error(error);
+        if (requestId !== requestIdRef.current) return;
+        // The last picture was made with another setting or page: it goes.
+        setImages(null);
+        setSizeEstimate(null);
+        setFailure(pdfProblemMessage(error) ?? t("pdfto-image.preview.image.could.not.be.opened.70d755"));
       } finally {
         if (requestId === requestIdRef.current) {
           setLoading(false);
@@ -127,22 +155,12 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
     [keepText],
   );
 
+  // Another file is shown at the quality chosen so far.
   useEffect(() => {
-    const startDPI = initialConfig.projectedDPI;
-    const approxSlider = Math.max(0, Math.min(100, ((startDPI - 43) / (300 - 43)) * 100));
-    const normalizedSlider = Number(approxSlider.toFixed(1));
-    setSliderValue(normalizedSlider);
-    setCurrentConfig(initialConfig);
     setZoom(1);
     setPan({ x: 0, y: 0 });
-    void generate(activeFile.file, initialConfig, 0);
-  }, [activeFile.file, generate, initialConfig]);
-
-  useEffect(() => {
-    if (fileIndex >= previewFiles.length) {
-      setFileIndex(0);
-    }
-  }, [fileIndex, previewFiles.length]);
+    void generate(activeFile.file, configRef.current, 0);
+  }, [activeFile.file, generate]);
 
   useEffect(
     () => () => {
@@ -183,19 +201,6 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
     }
     setPan((current) => clampPanToBounds(current));
   }, [bounds, clampPanToBounds, zoom]);
-
-  const setZoomTo = useCallback(
-    (nextZoom: number) => {
-      setZoom((previousZoom) => {
-        const clamped = Math.max(1, Math.min(10, Number(nextZoom.toFixed(2))));
-        if (clamped === previousZoom) return previousZoom;
-
-        setPan((currentPan) => (clamped <= 1 ? { x: 0, y: 0 } : clampPanToBounds(currentPan, clamped)));
-        return clamped;
-      });
-    },
-    [clampPanToBounds],
-  );
 
   const setZoomByDelta = useCallback(
     (delta: number) => {
@@ -263,10 +268,12 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [clampPanToBounds, isPanning]);
 
@@ -364,7 +371,6 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
     const normalized = Math.max(0, Math.min(100, value));
     setSliderValue(normalized);
     const nextConfig = getInterpolatedConfig(normalized, isTextHeavy);
-    setCurrentConfig(nextConfig);
 
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -382,8 +388,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
   };
 
   const dpi = currentConfig.projectedDPI;
-  // Always-MB read "0.00 MB" for anything under about 5 KB, which is the size a
-  // heavily compressed page most wants to show off.
+  const band = qualityBand(dpi);
 
   return (
     <Portal>
@@ -445,7 +450,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
               >
                 <ChevronLeft size={18} className="rtl:rotate-180" />
               </button>
-              <div className="rounded-lg bg-paper-800 px-3 py-2 text-xs font-semibold text-paper-200">{t("readability-preview.message.61ebc290b6", { v0: pageIndex + 1, v1: pageCount })}</div>
+              <div className="rounded-lg bg-paper-800 px-3 py-2 text-xs font-semibold text-paper-200"><Rolling>{t("readability-preview.message.61ebc290b6", { v0: pageIndex + 1, v1: pageCount })}</Rolling></div>
               <button
                 type="button"
                 onClick={() => requestPage(pageIndex + 1)}
@@ -460,17 +465,17 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setZoomByDelta(-0.25)}
+                onClick={() => glide(() => setZoomByDelta(-0.25))}
                 disabled={zoom <= 1}
                 className="chef-pressable chef-target grid place-items-center rounded-md text-paper-300 transition hover:bg-paper-800 disabled:opacity-55"
                 aria-label={t("readability-preview.zoom.out.bc7b63")}
               >
                 <Minus size={16} />
               </button>
-              <span className="tabular w-12 text-center text-sm font-bold text-paper-25">{formatPercent(Math.round(zoom * 100))}</span>
+              <span className="tabular w-12 text-center text-sm font-bold text-paper-25"><Rolling>{formatPercent(Math.round(zoom * 100))}</Rolling></span>
               <button
                 type="button"
-                onClick={() => setZoomByDelta(0.25)}
+                onClick={() => glide(() => setZoomByDelta(0.25))}
                 disabled={zoom >= 10}
                 className="chef-pressable chef-target grid place-items-center rounded-md text-paper-300 transition hover:bg-paper-800 disabled:opacity-55"
                 aria-label={t("readability-preview.zoom.in.0e47f0")}
@@ -479,10 +484,10 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setZoomTo(1);
+                onClick={() => glide(() => {
+                  setZoom(1);
                   setPan({ x: 0, y: 0 });
-                }}
+                })}
                 className="chef-pressable chef-target grid place-items-center rounded-md text-paper-300 transition hover:bg-paper-800"
                 aria-label={t("readability-preview.reset.zoom.91a661")}
               >
@@ -497,6 +502,11 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
         </div>
 
         <div ref={wheelSurfaceRef} className="relative flex flex-1 flex-col divide-y divide-paper-600 overflow-hidden bg-black/60 md:flex-row md:divide-x md:divide-y-0">
+          {failure && (
+            <div role="alert" className="absolute inset-0 z-20 grid place-items-center bg-paper-950 p-6 text-center text-sm font-medium text-paper-25">
+              <span className="max-w-sm"><ErrorText text={failure} file={activeFile.file} /></span>
+            </div>
+          )}
           <div
             ref={containerRef}
             className={`relative flex flex-1 items-center justify-center overflow-hidden bg-paper-900/40 ${
@@ -523,7 +533,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
                   style={{
                     transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                     transformOrigin: 'center center',
-                    transition: isPanning || reduceMotion ? 'none' : 'transform 160ms ease-out',
+                    transition: gliding && !isPanning ? 'transform var(--duration-transition) var(--ease-settle)' : 'none',
                   }}
                   draggable={false}
                 />
@@ -552,10 +562,10 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
                   <div className="rounded-full bg-ink-600 px-3 py-1 text-xs font-bold text-paper-25">{t("readability-preview.compressed.e2d1ca")}</div>
                   <div
                     className={`rounded-full border border-white/10 px-3 py-1 text-xs font-bold text-paper-25 shadow-lg ${
-                      dpi < 100 ? 'bg-danger-600' : 'bg-black/65'
+                      band === 'Low' ? 'bg-danger-600' : 'bg-black/65'
                     }`}
                   >
-                    {dpi < 100 ? t("readability-preview.low.detail.09e3c5") : dpi < 175 ? t("readability-preview.medium.detail.1c7539") : t("readability-preview.high.detail.b6a390")}
+                    {band === 'Low' ? t("readability-preview.low.detail.09e3c5") : band === 'Medium' ? t("readability-preview.medium.detail.1c7539") : t("readability-preview.high.detail.b6a390")}
                   </div>
                 </div>
                 <img
@@ -567,7 +577,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
                   style={{
                     transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                     transformOrigin: 'center center',
-                    transition: isPanning || reduceMotion ? 'none' : 'transform 160ms ease-out',
+                    transition: gliding && !isPanning ? 'transform var(--duration-transition) var(--ease-settle)' : 'none',
                   }}
                   draggable={false}
                 />
@@ -618,7 +628,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, config: initi
 
             <button
               type="button"
-              onClick={() => onConfirm(currentConfig)}
+              onClick={() => onConfirm(sliderValue)}
               className="chef-target chef-pressable flex w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-ink-500 px-6 font-bold text-paper-25 transition hover:bg-ink-400 sm:w-auto"
             >
               {/* Below 100 DPI the output can be hard to read, which is the one

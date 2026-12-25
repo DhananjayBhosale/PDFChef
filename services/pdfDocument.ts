@@ -24,6 +24,8 @@ import {
   grayscale,
   cmyk,
   degrees,
+  defaultDropdownAppearanceProvider,
+  defaultOptionListAppearanceProvider,
   popGraphicsState,
   pushGraphicsState,
   setCharacterSpacing,
@@ -33,8 +35,10 @@ import {
   setGraphicsState,
   setCharacterSqueeze,
   StandardFonts,
+  type PDFFont,
 } from 'pdf-lib';
 import { flattenFormFields } from './pdfFormFlatten';
+import { waitForTick } from './yieldToBrowser';
 import { loadPdfLib, namesEncryption } from './pdfPageTree';
 import JSZip from 'jszip';
 import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
@@ -46,17 +50,17 @@ import type { PdfFormFieldValue } from './pdfBrowser';
 import { loadDisposablePDFDocument, loadPDFDocument, loadProtectedPDFDocument, opensWithoutPassword, releaseCanvas } from './pdfBrowser';
 import { readFileAsArrayBuffer } from './pdfShared';
 import { pageCanvasContext, whiteBehind } from './pageCanvas';
-import { clearPDFMetadataAndCatalogActions, readSafely, removeActiveContent, removeCommentAnnotations, removeHiddenInfo, removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
+import { clearPDFMetadataAndCatalogActions, readSafely, removeActiveContent, removeCommentAnnotations, removeHiddenInfo, removeUnusedPdfObjects, removeXmpMetadata } from './pdfHiddenInfo.ts';
+import { updateXmpDetails, type XmpDetail } from './pdfXmp.ts';
 export { readHiddenInfo, type HiddenInfoItem, type HiddenInfoKey } from './pdfHiddenInfo.ts';
 import { headerFooterFontSize, headerFooterLines, type HeaderFooterOptions } from './headerFooterText';
 import { getPdfPageVisualGeometry } from './pdfPageGeometry';
-import { assertFormValuesDrawable, formFieldText, layoutTextBox, PdfTextBoxError } from './pdfTextBoxLayout';
+import { assertFormValuesDrawable, formFieldText, layoutTextBox, PdfFormFieldError, PdfTextBoxError } from './pdfTextBoxLayout';
 import { decryptPdf, encryptPdfWithAes256 } from './qpdfBrowser';
 import { qpdfStoppedOnFile, runQpdfOnCopy } from './qpdfRetry';
 import { type LoadedPageDrawers, pageDrawingsMatchInLoads } from './pageDrawingMatch';
 import {
   getVisualPageSize,
-  normalizePageRotation,
   rotatePointAroundCenter,
   rotatedBoxOrigin,
   shownPageRotation,
@@ -131,7 +135,7 @@ const throwIfPdfJobAborted = (signal?: AbortSignal) => {
 const pdfJobCheckpoint = async (signal?: AbortSignal, yieldToEvents = false) => {
   throwIfPdfJobAborted(signal);
   if (!signal || !yieldToEvents) return;
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await waitForTick();
   throwIfPdfJobAborted(signal);
 };
 
@@ -169,8 +173,7 @@ export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Ui
   return bytes;
 };
 
-// Each image is drawn whole and centred on an A4 page. No caller chose another fit, so the unused
-// `layout` option is gone (review F-25).
+// Each image is drawn whole and centred on an A4 page.
 export const createPDFFromImages = async (files: File[]): Promise<Uint8Array> => {
   const pdfDoc = await PDFDocument.create();
 
@@ -264,10 +267,6 @@ export const createPDFFromLayout = async (pages: PDFPageLayout[]): Promise<Uint8
 
   return pdfDoc.save();
 };
-
-/** One page per file, which is the Android tool's `pagesPerSplit=1` default. */
-export const splitPDF = async (file: File, signal?: AbortSignal): Promise<SplitResult> =>
-  splitPDFByPagesPerFile(file, 1, [], undefined, signal);
 
 export interface SplitResult {
   blob: Blob;
@@ -552,8 +551,7 @@ export const rotateSpecificPages = async (
     if (sanitized !== 0) requested.set(pageIndex, sanitized);
   });
 
-  // Every caller (Rotate, Batch) sends quarter turns. The old free-angle redraw was never reached and
-  // turned pages the wrong way (review N-18 / F-4), so another angle is refused instead.
+  // Every caller (Rotate, Batch) sends quarter turns, so another angle is refused.
   if ([...requested.values()].some((degreesValue) => pageRotationMetadataDegreesOrNull(degreesValue) === null)) {
     throw new Error('Rotate accepts quarter turns only.');
   }
@@ -787,25 +785,33 @@ export const setPDFMetadata = async (
     pdfDoc.setKeywords([]);
     pdfDoc.setCreator('');
     pdfDoc.setProducer('');
+    // XMP holds the same details again, also on pages and pictures. It goes whole, with its PDF/A mark.
+    removeXmpMetadata(pdfDoc);
   }
 
-  const write = (value: string | undefined, apply: (sanitized: string) => void) => {
+  const details: Partial<Record<XmpDetail, string>> = {};
+  const write = (detail: XmpDetail, apply: (sanitized: string) => void) => {
+    const value = metadata[detail];
     if (value === undefined) return;
     const sanitized = sanitizePdfText(value);
+    details[detail] = sanitized;
     apply(sanitized);
   };
 
-  write(metadata.title, (value) => pdfDoc.setTitle(value));
-  write(metadata.author, (value) => pdfDoc.setAuthor(value));
-  write(metadata.subject, (value) => pdfDoc.setSubject(value));
+  write('title', (value) => pdfDoc.setTitle(value));
+  write('author', (value) => pdfDoc.setAuthor(value));
+  write('subject', (value) => pdfDoc.setSubject(value));
   // The app stores the keywords string verbatim; pdf-lib joins the array with a space, so a
   // single-element array round-trips the same text instead of re-splitting the user's phrasing.
-  write(metadata.keywords, (value) => pdfDoc.setKeywords([value]));
-  write(metadata.creator, (value) => pdfDoc.setCreator(value));
-  write(metadata.producer, (value) => pdfDoc.setProducer(value));
+  write('keywords', (value) => pdfDoc.setKeywords([value]));
+  write('creator', (value) => pdfDoc.setCreator(value));
+  write('producer', (value) => pdfDoc.setProducer(value));
 
   if (metadata.creationDate !== undefined) pdfDoc.setCreationDate(metadata.creationDate);
   if (metadata.modificationDate !== undefined) pdfDoc.setModificationDate(metadata.modificationDate);
+  updateXmpDetails(pdfDoc, details);
+  // pdf-lib writes objects nothing points at any more, so the old details would still be in the file.
+  removeUnusedPdfObjects(pdfDoc);
   return pdfDoc.save();
 };
 
@@ -847,8 +853,7 @@ const unreadablePdfError = (error: unknown): unknown => {
 
 /**
  * `FlattenPdfToolProcessor`. The app calls `documentCatalog?.acroForm?.flatten()`, so a PDF with no
- * form is re-saved untouched instead of failing; pdf-lib's `getForm()` synthesises an empty form
- * whose `flatten()` can still throw on unsupported widgets, so that case degrades the same way.
+ * form is re-saved untouched instead of failing.
  */
 export const flattenPDF = async (file: File): Promise<Uint8Array> => {
   const arrayBuffer = await readFileAsArrayBuffer(file);
@@ -932,7 +937,7 @@ export const cropPDFMargins = async (file: File, options: CropBoxOptions): Promi
     const box = { x: geometry.cropX, y: geometry.cropY, width: geometry.cropWidth, height: geometry.cropHeight };
     // The controls name visible edges; a clockwise quarter turn maps visible top to PDF left.
     const edges = [margins.top, margins.right, margins.bottom, margins.left];
-    const turns = normalizePageRotation(page.getRotation().angle) / 90;
+    const turns = geometry.rotation / 90;
     const [topMargin, rightMargin, bottomMargin, leftMargin] = edges.map((_, index) => edges[(index + turns) % 4]);
     const left = box.width * (leftMargin / 100);
     const bottom = box.height * (bottomMargin / 100);
@@ -1239,9 +1244,6 @@ export interface ParagraphFace {
 
 export type ParagraphSaveEdit = ParagraphDirectEdit | ParagraphReflowEdit;
 
-/** Shown when a document's own permissions forbid writing it back. */
-export const PDF_EDIT_PERMISSION_MESSAGE = english["error.pdfEditPermission"];
-
 // PDF.js reports null for both signed and empty signature widgets.
 // A signing tool can reserve a zero-filled /Contents before signing.
 function hasSignedFields(pdf: PDFDocument): boolean {
@@ -1286,27 +1288,35 @@ export async function preparePdfEdit(file: File) {
   };
 }
 
+/** The row a list box starts at so that its chosen rows show, as PDF.js scrolls it. */
+const firstRowShown = (chosen: readonly number[], rows: number) => (
+  chosen.length ? Math.max(0, Math.min(chosen[chosen.length - 1] - rows + 1, chosen[0])) : 0
+);
+
 /**
- * The appearance of a text field whose value its font cannot show: each widget gets the value drawn
- * by the device's fonts, in the field's own size, colour and alignment, wrapped when the field is
- * multi-line.
+ * The appearance of a field whose text its font cannot show: each widget gets the text drawn by the
+ * device's fonts, in the field's own size, colour and alignment, wrapped when the field is
+ * multi-line. A list box gives its rows, one per line, and the numbers of the chosen ones.
  */
-const drawFormFieldText = async (pdfDoc: PDFDocument, field: PDFTextField, text: string) => {
+const drawFormFieldText = async (
+  pdfDoc: PDFDocument, field: PDFTextField | PDFDropdown | PDFOptionList, text: string, chosen: readonly number[] = [],
+) => {
   const appearance = field.acroField.getDefaultAppearance() ?? '';
   const size = Number(/(\d+(?:\.\d+)?)\s+Tf/.exec(appearance)?.[1] ?? 0);
   const rgbMatch = /([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+rg/.exec(appearance);
   const grayMatch = /([\d.]+)\s+g(?:\s|$)/.exec(appearance);
   const color = rgbMatch ? rgb(Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3]))
     : grayMatch ? rgb(Number(grayMatch[1]), Number(grayMatch[1]), Number(grayMatch[1])) : rgb(0, 0, 0);
-  const multiline = field.isMultiline();
-  const align = (field.getAlignment() as number) as 0 | 1 | 2;
+  const list = field instanceof PDFOptionList;
+  const multiline = list || (field instanceof PDFTextField && field.isMultiline());
+  const align = (field instanceof PDFTextField ? field.getAlignment() as number : 0) as 0 | 1 | 2;
   for (const widget of field.acroField.getWidgets()) {
     const { width, height } = widget.getRectangle();
     if (!(width > 0 && height > 0)) continue;
     const fontSize = size > 0 ? size : Math.max(4, Math.min(multiline ? 10 : 12, height * 0.7));
     const lines: string[] = [];
     for (const paragraph of text.split(/\r\n|\r|\n/)) {
-      if (!multiline) { lines.push(paragraph); continue; }
+      if (!multiline || list) { lines.push(paragraph); continue; }
       let current = '';
       for (const word of paragraph.split(/(\s+)/)) {
         if (current && measureDrawnText(current + word, fontSize) > width - 4) {
@@ -1316,11 +1326,68 @@ const drawFormFieldText = async (pdfDoc: PDFDocument, field: PDFTextField, text:
       }
       lines.push(current);
     }
-    const ref = await drawnTextAppearance(pdfDoc, multiline ? lines : [lines.join(' ')], {
-      width, height, size: fontSize, color, align, multiline,
+    const first = firstRowShown(chosen, Math.max(1, Math.floor((height - 4) / (fontSize * 1.15))));
+    const ref = await drawnTextAppearance(pdfDoc, multiline ? lines.slice(first) : [lines.join(' ')], {
+      width, height, size: fontSize, color, align, multiline, highlighted: chosen.map((row) => row - first),
     });
     widget.setNormalAppearance(ref);
   }
+};
+
+/**
+ * Saves the chosen options of a drop-down or list box. An option can be stored under another value
+ * than the label a reader sees ("IN" for "India"). pdf-lib's own select() takes labels only: it
+ * refused such a value in a list box, and in a drop-down made the field free text and drew the code.
+ */
+const writeChoice = async (pdfDoc: PDFDocument, field: PDFDropdown | PDFOptionList, values: readonly string[], font: PDFFont) => {
+  const options = field.acroField.getOptions();
+  const chosen = values.map((value) => options.findIndex((option) => option.value.decodeText() === value)).sort((a, b) => a - b);
+  if (chosen.includes(-1)) throw new Error('The value is not one of the field\'s options');
+  const stored = chosen.map((row) => options[row].value);
+  const { dict } = field.acroField;
+  if (stored.length) dict.set(PDFName.of('V'), stored.length === 1 ? stored[0] : pdfDoc.context.obj(stored));
+  else dict.delete(PDFName.of('V'));
+  if (stored.length > 1) dict.set(PDFName.of('I'), pdfDoc.context.obj(chosen));
+  else dict.delete(PDFName.of('I'));
+
+  const labels = options.map((option) => option.display.decodeText());
+  const chosenLabels = chosen.map((row) => labels[row]);
+  if (field instanceof PDFDropdown) {
+    const label = chosenLabels[0] ?? '';
+    if (!fontCanEncode(font, label)) return drawFormFieldText(pdfDoc, field, label);
+    // pdf-lib draws what getSelected() says, so it is given the label for the drawing alone.
+    const shown: PDFDropdown = Object.create(field, { getSelected: { value: () => [label] } });
+    return field.updateAppearances(font, (_, widget, drawnWith) => defaultDropdownAppearanceProvider(shown, widget, drawnWith));
+  }
+  if (!fontCanEncode(font, labels.join(''))) {
+    return drawFormFieldText(pdfDoc, field, labels.map((label) => label.replace(/[\r\n]+/g, ' ')).join('\n'), chosen);
+  }
+  field.updateAppearances(font, (_, widget, drawnWith) => {
+    const size = Number(/(\d+(?:\.\d+)?)\s+Tf/.exec(widget.getDefaultAppearance() ?? field.acroField.getDefaultAppearance() ?? '')?.[1] ?? 0);
+    // Size 0 fits every row in the box, so there is nothing to scroll.
+    const rows = size > 0 ? Math.max(1, Math.floor((widget.getRectangle().height - 4) / (drawnWith.heightAtSize(size) * 1.2))) : labels.length;
+    const first = firstRowShown(chosen, rows);
+    const shown: PDFOptionList = Object.create(field, {
+      getOptions: { value: () => labels.slice(first) },
+      getSelected: { value: () => chosenLabels },
+      isSorted: { value: () => false },
+    });
+    return defaultOptionListAppearanceProvider(shown, widget, drawnWith);
+  });
+};
+
+/** What each box of a check box field stands for, as PDF.js names it. */
+const boxAnswers = (field: PDFCheckBox) => {
+  const exportValues = field.acroField.getExportValues();
+  return field.acroField.getWidgets().map((widget, index) => (exportValues?.[index] ?? widget.getOnValue())?.decodeText());
+};
+
+/** Ticks the one box, of several that share a name, that stands for `value`; '' ticks none. */
+const tickBoxFor = (field: PDFCheckBox, value: string) => {
+  const widgets = field.acroField.getWidgets();
+  const state = (value && widgets[boxAnswers(field).indexOf(value)]?.getOnValue()) || PDFName.of('Off');
+  field.acroField.dict.set(PDFName.of('V'), state);
+  widgets.forEach((widget) => widget.setAppearanceState(widget.getOnValue() === state ? state : PDFName.of('Off')));
 };
 
 export const savePDFWithAnnotations = async (
@@ -1542,22 +1609,7 @@ const saveAnnotations = async (
     CourierBoldOblique: await pdfDoc.embedFont(StandardFonts.CourierBoldOblique),
   };
 
-  const hexToRgb = (hex: string) => {
-    const normalized = hex.trim().replace('#', '');
-    const full = normalized.length === 3
-      ? normalized.split('').map((char) => `${char}${char}`).join('')
-      : normalized;
-
-    if (!/^[0-9a-fA-F]{6}$/.test(full)) {
-      return rgb(0, 0, 0);
-    }
-
-    return rgb(
-      parseInt(full.slice(0, 2), 16) / 255,
-      parseInt(full.slice(2, 4), 16) / 255,
-      parseInt(full.slice(4, 6), 16) / 255,
-    );
-  };
+  const hexToRgb = parseHexColor;
 
   if (Object.keys(formValues).length) {
     const form = pdfDoc.getForm();
@@ -1565,10 +1617,17 @@ const saveAnnotations = async (
     // device's fonts into the field's appearance; the field keeps the typed text as its value. Only
     // where nothing can draw it is the field named and the save refused, as before.
     if (!canDrawText()) assertFormValuesDrawable(form, formValues, fonts.Helvetica);
+    const unsaved = new Set(Object.keys(formValues));
     for (const field of form.getFields()) {
       const fieldName = field.getName();
       if (!Object.hasOwn(formValues, fieldName)) continue;
       const value = formValues[fieldName];
+      // Two fields can share one name, each with some of the answers. The one without the chosen
+      // answer is switched off, and does not count as holding it.
+      const answers = field instanceof PDFRadioGroup ? field.getOptions()
+        : field instanceof PDFCheckBox && typeof value === 'string' ? boxAnswers(field) : null;
+      const holdsValue = !answers || !value || answers.includes(value as string);
+      if (holdsValue) unsaved.delete(fieldName);
       try {
         if (field instanceof PDFTextField) {
           const text = typeof value === 'string' ? value : '';
@@ -1579,10 +1638,11 @@ const saveAnnotations = async (
             continue;
           }
         } else if (field instanceof PDFCheckBox) {
-          if (field.isChecked() === Boolean(value)) continue;
-          value ? field.check() : field.uncheck();
+          if (typeof value === 'string') tickBoxFor(field, holdsValue ? value : '');
+          else if (field.isChecked() === Boolean(value)) continue;
+          else value ? field.check() : field.uncheck();
         } else if (field instanceof PDFRadioGroup) {
-          const selected = typeof value === 'string' ? value : '';
+          const selected = typeof value === 'string' && holdsValue ? value : '';
           if ((field.getSelected() ?? '') === selected) continue;
           if (selected) field.select(selected);
           else field.clear();
@@ -1591,8 +1651,8 @@ const saveAnnotations = async (
           const selected = field.isMultiselect() ? choices : choices.slice(0, 1);
           const original = field.getSelected();
           if (selected.length === original.length && selected.every((v, i) => original[i] === v)) continue;
-          if (selected.length) field.select(selected);
-          else field.clear();
+          await writeChoice(pdfDoc, field, selected, fonts.Helvetica);
+          continue;
         } else continue;
         // A global refresh also synthesises missing appearances on fields
         // that nobody edited. Leave their original /AP and /V alone.
@@ -1610,9 +1670,14 @@ const saveAnnotations = async (
           if (missing) field.defaultUpdateAppearances();
         } else if (field.needsAppearancesUpdate()) field.defaultUpdateAppearances(fonts.Helvetica);
       } catch (error) {
-        console.warn(`Failed to update form field "${fieldName}"`, error);
+        // The person typed or chose this: a save that left it out must not look complete.
+        const refused = new PdfFormFieldError(fieldName);
+        refused.cause = error;
+        throw refused;
       }
     }
+    // A field the page shows but the file's form does not list cannot be written.
+    for (const fieldName of unsaved) throw new PdfFormFieldError(fieldName);
   }
 
   const visualTextRuns: Array<{ pageIndex: number; text: string; x: number; y: number; width: number; size: number }> = [];
@@ -1627,14 +1692,7 @@ const saveAnnotations = async (
       if (retained.has(edit)) continue;
       if (edit.pageIndex < 0 || edit.pageIndex >= pages.length) continue;
       const page = pages[edit.pageIndex];
-      const cropBox = page.getCropBox();
-      const geometry = {
-        cropX: cropBox.x,
-        cropY: cropBox.y,
-        cropWidth: cropBox.width,
-        cropHeight: cropBox.height,
-        rotation: normalizePageRotation(page.getRotation().angle),
-      };
+      const geometry = getPdfPageVisualGeometry(page);
       const visualSize = getVisualPageSize(geometry);
       const visualX = edit.x * visualSize.width;
       const visualY = edit.y * visualSize.height;

@@ -7,6 +7,7 @@ import { useHeaderLinks, useWide } from '../../hooks/useMediaQuery';
 import { ToolBackButton, usePrimaryNav, useToolBack } from '../Layout/AppShell';
 import { pathBehind, returnToTools } from '../Layout/navigationHistory';
 import { ToolIdentity } from '../Tools/ToolIdentity';
+import { markInTool } from '../Tools/markFlight';
 import { tools, type ToolCardData } from '../Tools/toolCatalog';
 import { BetaBadge } from '../UI/Primitives';
 import { useReplaceOnDrop } from '../../hooks/useFileDrop';
@@ -264,15 +265,14 @@ const nameOverTwoLines = (row: HTMLElement) => {
 };
 
 const MAX_LEVEL = 5;
-const tooLong = (row: HTMLElement, level: number, settled: boolean) => {
-  if (level === 0) return rowWrapped(row, false) || nameWrapped(row);
+const tooLong = (row: HTMLElement, level: number) => {
   // The name keeps one line before the "change file" word does (owner, 2026-11-15: "Change"
   // put Page Numbers on two lines on a 366 px phone).
-  if (level === 1) return rowWrapped(row, false) || nameWrapped(row);
+  if (level <= 1) return rowWrapped(row, false) || nameWrapped(row);
   // Still two lines after the change-file word has gone: the mark gives way (level 3). Still
   // two lines after that: Tools' word gives way too, and the mark stays off (level 4).
-  if (level === 2 || level === 3) return rowWrapped(row, settled) || nameWrapped(row) || (level === 3 && nameOverTwoLines(row));
-  return rowWrapped(row, settled) || nameTooTall(row);
+  if (level === 2 || level === 3) return rowWrapped(row, true) || nameWrapped(row) || (level === 3 && nameOverTwoLines(row));
+  return rowWrapped(row, true) || nameTooTall(row);
 };
 
 const useCompactRow = (deps: unknown[]) => {
@@ -291,7 +291,7 @@ const useCompactRow = (deps: unknown[]) => {
     for (; next < MAX_LEVEL; next += 1) {
       if (next) row.setAttribute('data-compact', String(next));
       else row.removeAttribute('data-compact');
-      if (!tooLong(row, next, true)) break;
+      if (!tooLong(row, next)) break;
     }
     if (drawn === null) row.removeAttribute('data-compact');
     else row.setAttribute('data-compact', drawn);
@@ -358,6 +358,8 @@ export const ToolTop: React.FC<{
   const Title = heading ? 'h1' : 'span';
   const isBeta = beta ?? Boolean(tool?.beta);
   const { rowRef, level } = useCompactRow([title, isBeta, wide, links]);
+  const markPath = tool?.path;
+  React.useLayoutEffect(() => markInTool(rowRef.current?.querySelector('.tk-top-name') ?? null, markPath), [markPath]);
   const navFit = useNavFit(wide && !bare);
   // Phones (T-04): BETA is glued to the title's last word, so it never drops to a line of its
   // own. It is drawn inside the heading but hidden from it, and said once after it, so the
@@ -455,20 +457,14 @@ export const ChangeFile: React.FC<{
       data-tk-change=""
       className={wide ? 'tk-change tk-change-wide chef-pressable' : asText ? 'tk-change tk-change-text chef-pressable' : 'tk-change tk-change-word chef-pressable'}
     >
-      {asText ? (wide ? (
-        // The words; the phone's icon only when the header is still too long (useNavFit level 3).
+      {asText ? (
+        // The words (wide, or a short word on a phone: "Change", Japanese "別のファイルを選択"); they
+        // give way to the icon only when the header row is still too long (useNavFit level 3).
         <>
           <Icon aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
           <span>{label}</span>
         </>
       ) : (
-        // A short word on a phone ("Change", Japanese "別のファイルを選択") still gives way to
-        // its icon when the header row is too long, like the longer labels do.
-        <>
-          <Icon aria-hidden size={18} strokeWidth={1.75} className="tk-change-compact" />
-          <span>{label}</span>
-        </>
-      )) : (
         // Phone (B-007): the icon and a short word, so the button says what it does;
         // the full label follows it in its name. The key is the tools' shared "Change".
         <>

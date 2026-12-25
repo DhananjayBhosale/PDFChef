@@ -175,6 +175,12 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private static let maximumToolHandoffBytes: Int64 = 200 * 1024 * 1024
     /// Shared by every reader the app opens, so a PDF opens again on the page it was left on.
     private static var readingPlaces = PdfChefReadingPlaces()
+    /// "Page by page" instead of the long scroll, as last chosen in "Go to".
+    static let pageByPageKey = "PdfChefReaderPageByPage"
+    private static var readsPageByPage: Bool {
+        get { UserDefaults.standard.bool(forKey: pageByPageKey) }
+        set { UserDefaults.standard.set(newValue, forKey: pageByPageKey) }
+    }
     /// Mirrors VIEWER_TOOL_PATHS in components/Tools/ViewPDF.tsx.
     nonisolated static let tools: [(title: String, path: String)] = [
         ("Compress PDF", "/compress"),
@@ -222,6 +228,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private let onFinished: (PdfChefReaderResult) -> Void
 
     private let pdfView = PDFView()
+    /// Lies over the scrolling pages while the PDF is read page by page.
+    private var paged: PdfChefReaderPagedViewController?
     private let pagePill = PdfChefPillLabel()
     private var pageLabel: UILabel { pagePill.label }
     private let previousPageButton = UIButton(type: .system)
@@ -446,6 +454,10 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private func show(page number: Int, point: CGPoint? = nil) {
         guard let document, number >= 1, number <= document.pageCount,
               let page = document.page(at: number - 1) else { return }
+        if let paged {
+            paged.turn(to: number - 1, animated: !firstPagePending)
+            return
+        }
         if let point {
             pdfView.go(to: PDFDestination(page: page, at: point))
         } else {
@@ -463,6 +475,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     /// to. That page counts until the reader moves; without this, the place kept for a file of
     /// slides would move on by a page each time it is opened.
     private func pageBeingRead() -> Int? {
+        if let paged { return paged.page + 1 }
         guard let document, let current = pdfView.currentPage else { return nil }
         if let arrival, let page = document.page(at: arrival.page - 1) {
             let corner = pdfView.convert(CGPoint.zero, to: page)
@@ -601,11 +614,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     }
 
     @objc private func pageTapped(_ tap: UITapGestureRecognizer) {
-        guard tap.state == .ended, pdfView.document != nil, !pdfView.isHidden, batchCancellation == nil else { return }
-        if searchController.isActive {
-            searchController.searchBar.searchTextField.resignFirstResponder()
-            return
-        }
+        guard tap.state == .ended, !searchFieldTookTap() else { return }
         let location = tap.location(in: pdfView)
         // A tap on a link or a form field belongs to it; PDFKit follows the link.
         if let page = pdfView.page(for: location, nearest: false),
@@ -613,7 +622,76 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             let kind = (annotation.type ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             if kind == "Link" || kind == "Widget" || annotation.url != nil || annotation.action != nil { return }
         }
+        toggleFullScreen()
+    }
+
+    /// While a search is open, a tap on the page only puts the keyboard away.
+    private func searchFieldTookTap() -> Bool {
+        guard searchController.isActive else { return false }
+        searchController.searchBar.searchTextField.resignFirstResponder()
+        return true
+    }
+
+    private func toggleFullScreen() {
+        guard pdfView.document != nil, !pdfView.isHidden, batchCancellation == nil else { return }
         setFullScreen(!isFullScreen)
+    }
+
+    // MARK: Page by page
+
+    /// Shows the PDF in the way last chosen, on the page being read.
+    private func applyReadingView() {
+        guard let document, !document.isLocked else { return }
+        if Self.readsPageByPage, document.pageCount > 1 {
+            guard paged == nil else { return }
+            let page = (pageBeingRead() ?? 1) - 1
+            let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let paged = PdfChefReaderPagedViewController(document: document, page: page, rightToLeft: rightToLeft)
+            paged.onPage = { [weak self] in self?.pageChanged() }
+            paged.onTap = { [weak self] in
+                guard let self, !self.searchFieldTookTap() else { return }
+                self.toggleFullScreen()
+            }
+            paged.onLink = { [weak self] number in self?.go(to: .page(number)) }
+            addChild(paged)
+            paged.view.translatesAutoresizingMaskIntoConstraints = false
+            paged.view.isHidden = pdfView.isHidden
+            view.insertSubview(paged.view, aboveSubview: pdfView)
+            NSLayoutConstraint.activate([
+                paged.view.leadingAnchor.constraint(equalTo: pdfView.leadingAnchor),
+                paged.view.trailingAnchor.constraint(equalTo: pdfView.trailingAnchor),
+                paged.view.topAnchor.constraint(equalTo: pdfView.topAnchor),
+                paged.view.bottomAnchor.constraint(equalTo: pdfView.bottomAnchor)
+            ])
+            paged.didMove(toParent: self)
+            pdfView.accessibilityElementsHidden = true
+            self.paged = paged
+        } else if let paged {
+            let page = paged.page + 1
+            removePaged()
+            show(page: page)
+        }
+        if !shownMatches.isEmpty { showMatch(at: searchIndex) }
+        pageChanged()
+    }
+
+    private func removePaged() {
+        guard let paged else { return }
+        self.paged = nil
+        paged.willMove(toParent: nil)
+        paged.view.removeFromSuperview()
+        paged.removeFromParent()
+        pdfView.accessibilityElementsHidden = false
+    }
+
+    private func setPagesHidden(_ hidden: Bool) {
+        pdfView.isHidden = hidden
+        paged?.view.isHidden = hidden
+    }
+
+    private var canGoBack: Bool { paged.map { $0.page > 0 } ?? pdfView.canGoToPreviousPage }
+    private var canGoOn: Bool {
+        paged.map { $0.page < (document?.pageCount ?? 0) - 1 } ?? pdfView.canGoToNextPage
     }
 
     /// Full-screen reading: the bars, the status bar and the home indicator go away and the
@@ -629,7 +707,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             self.setNeedsStatusBarAppearanceUpdate()
             self.setNeedsUpdateOfHomeIndicatorAutoHidden()
         }
-        UIAccessibility.post(notification: .layoutChanged, argument: pdfView)
+        UIAccessibility.post(notification: .layoutChanged, argument: paged?.view ?? pdfView)
     }
 
     override var prefersStatusBarHidden: Bool { isFullScreen }
@@ -803,7 +881,11 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         }
         pdfView.highlightedSelections = nil
         pdfView.highlightedSelections = coloured
-        scrollToMatch(shownMatches[searchIndex])
+        if let paged {
+            paged.show(matches: shownMatches, current: searchIndex, color: Self.matchColor, currentColor: Self.currentMatchColor)
+        } else {
+            scrollToMatch(shownMatches[searchIndex])
+        }
         let position = searchIndex + 1
         matchPill.label.text = localized("%lld of %lld", position, count)
         matchPill.label.accessibilityLabel = localized("%lld of %lld", position, shownMatchCount)
@@ -889,6 +971,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         let generation = loadGeneration
         showLoading(title: localized("Opening PDF"), detail: localized("Large files may take a moment."))
         stopSearch()
+        removePaged()
         pdfView.document = nil
         document = nil
         let documentURL = documentURL
@@ -924,9 +1007,9 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pdfView.document = document
         pdfView.autoScales = true
         updateZoomBounds()
-        pageChanged()
+        applyReadingView()
         settleFirstPage()
-        UIAccessibility.post(notification: .screenChanged, argument: pdfView)
+        UIAccessibility.post(notification: .screenChanged, argument: paged?.view ?? pdfView)
     }
 
     private func updateZoomBounds() {
@@ -977,7 +1060,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     }
 
     private func showLoading(title: String, detail: String?) {
-        pdfView.isHidden = true
+        setPagesHidden(true)
         statusTitle.text = title
         statusDetail.text = detail
         statusDetail.isHidden = detail == nil
@@ -997,12 +1080,12 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         statusDetail.isHidden = false
         retryButton.isHidden = false
         cancelBatchButton.isHidden = true
-        pdfView.isHidden = false
+        setPagesHidden(false)
     }
 
     private func showLoadError() {
         statusActivity.stopAnimating()
-        pdfView.isHidden = true
+        setPagesHidden(true)
         statusTitle.text = localized("Couldn’t open PDF")
         statusDetail.text = localized("The file may be damaged or use an unsupported PDF feature.")
         statusStack.isHidden = false
@@ -1060,13 +1143,14 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
                 : localized("%lld matches", matchCount)
             guard !matches.isEmpty else {
                 self.pdfView.highlightedSelections = nil
+                self.paged?.clearMatches()
                 self.setToolbarItems(self.pageToolbarItems, animated: false)
                 return
             }
             // Start at the first match on or after the page being read.
             var start = 0
-            if let document = self.document, let current = self.pdfView.currentPage {
-                let currentIndex = document.index(for: current)
+            if let document = self.document, let current = self.pageBeingRead() {
+                let currentIndex = current - 1
                 start = matches.firstIndex { match in
                     guard let page = match.pages.first else { return false }
                     return document.index(for: page) >= currentIndex
@@ -1111,6 +1195,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         searchStateLock.unlock()
         pdfView.highlightedSelections = nil
         pdfView.currentSelection = nil
+        paged?.clearMatches()
         shownMatches = []
         shownMatchCount = 0
         searchIndex = 0
@@ -1133,8 +1218,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         pageLabel.accessibilityLabel = spoken
         pagePill.isButton = canGoTo
         pagePill.accessibilityLabel = localized("%@. Go to a page", spoken)
-        previousPageButton.isEnabled = pdfView.canGoToPreviousPage
-        nextPageButton.isEnabled = pdfView.canGoToNextPage
+        previousPageButton.isEnabled = canGoBack
+        nextPageButton.isEnabled = canGoOn
         rememberPlace()
     }
 
@@ -1155,7 +1240,12 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
             currentPage: current,
             backPage: backPage,
             bookmarks: bookmarks,
+            pageByPage: Self.readsPageByPage,
             onChoice: { [weak self] choice in self?.go(to: choice) },
+            onView: { [weak self] pageByPage in
+                Self.readsPageByPage = pageByPage
+                self?.applyReadingView()
+            },
             onClosed: { [weak self] in
                 guard let self else { return }
                 UIAccessibility.post(notification: .screenChanged, argument: self.pagePill)
@@ -1191,11 +1281,19 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
 
     // Both pages may already be on the screen, and then the step moves on without scrolling.
     @objc private func previousPage() {
+        if let paged {
+            paged.step(-1)
+            return
+        }
         arrival = nil
         pdfView.goToPreviousPage(nil)
     }
 
     @objc private func nextPage() {
+        if let paged {
+            paged.step(1)
+            return
+        }
         arrival = nil
         pdfView.goToNextPage(nil)
     }
@@ -1360,8 +1458,8 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     private func setReaderChromeEnabled(_ enabled: Bool) {
         navigationItem.leftBarButtonItem?.isEnabled = enabled
         navigationItem.rightBarButtonItems?.forEach { $0.isEnabled = enabled }
-        previousPageButton.isEnabled = enabled && pdfView.canGoToPreviousPage
-        nextPageButton.isEnabled = enabled && pdfView.canGoToNextPage
+        previousPageButton.isEnabled = enabled && canGoBack
+        nextPageButton.isEnabled = enabled && canGoOn
         pagePill.isButton = enabled && canGoTo
         searchController.searchBar.isUserInteractionEnabled = enabled
     }
@@ -1381,6 +1479,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         stopSearch()
+        paged?.dropSparePictures()
     }
 
     private func finish(_ result: PdfChefReaderResult) {

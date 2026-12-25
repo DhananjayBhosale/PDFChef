@@ -110,7 +110,7 @@ try {
   await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.37);
   await page.mouse.up();
   await page.locator('select').last().selectOption('dropdown');
-  const create = page.getByRole('button', { name: 'Create fillable PDF', exact: true });
+  const create = page.getByRole('button', { name: 'Make fillable', exact: true });
   assert.equal(await create.isDisabled(), true, 'changing to dropdown requires choices');
   const options = page.getByLabel('Options', { exact: true });
   await options.fill('Only choice');

@@ -84,6 +84,8 @@ export const RotatePDF: React.FC = () => {
     const controller = new AbortController();
     setPreviewProgress(null);
     setDrawnSoFar([]);
+    // A message about the last file does not stay for the next one.
+    setStatus({ isProcessing: false, progress: 0, message: '' });
 
     if (file) {
       setLoadingPreviews(true);

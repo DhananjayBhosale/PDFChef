@@ -89,6 +89,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AndroidSupportPlugin.class);
         registerPlugin(AndroidLanguagePlugin.class);
         registerPlugin(AndroidImageDecoderPlugin.class);
+        registerPlugin(AndroidHapticsPlugin.class);
         // Capacitor passes the launch intent to onNewIntent from inside onCreate; a hand-over
         // is delivered once below instead, after the bridge exists.
         creating = true;

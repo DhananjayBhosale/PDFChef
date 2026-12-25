@@ -105,9 +105,8 @@ const DraggableResizableImage: React.FC<{
    onRotate: () => void,
    onEdit: () => void,
    onDragStart: (e: React.PointerEvent, pageId: string, element: ImageElement, containerRef: React.RefObject<HTMLDivElement>) => void,
-   zoom: number,
    isDraggingGlobally: boolean
-}> = ({ element, pageId, containerRef, onUpdate, onRemove, onRotate, onEdit, onDragStart, zoom, isDraggingGlobally }) => {
+}> = ({ element, pageId, containerRef, onUpdate, onRemove, onRotate, onEdit, onDragStart, isDraggingGlobally }) => {
   useI18n();
   const [resizingHandle, setResizingHandle] = useState<string | null>(null);
   const startRef = useRef({ pointerId: -1, x: 0, y: 0, ex: 0, ey: 0, w: 0, h: 0, element: { x: 0, y: 0, width: 0, height: 0 } });
@@ -168,13 +167,16 @@ const DraggableResizableImage: React.FC<{
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    // The system took the touch: the drag ends where it was.
+    window.addEventListener('pointercancel', handlePointerUp);
     window.addEventListener('pointerdown', handleSecondFinger, true);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('pointerdown', handleSecondFinger, true);
     };
-  }, [resizingHandle, onUpdate, zoom, element.aspectRatio, element.height, element.x, element.y, containerRef]);
+  }, [resizingHandle, onUpdate, element.aspectRatio, element.height, element.x, element.y, containerRef]);
 
   const handleDown = (e: React.PointerEvent) => {
      e.stopPropagation();
@@ -257,14 +259,13 @@ const DraggableResizableImage: React.FC<{
 
 const CanvasPage: React.FC<{
   page: PageData,
-  zoom: number,
   updateElement: (pageId: string, elementId: string, updates: Partial<ImageElement>) => void,
   removeElement: (pageId: string, elementId: string) => void,
   rotateElement: (pageId: string, element: ImageElement) => void,
   editElement: (pageId: string, element: ImageElement) => void,
   onImageDragStart: (e: React.PointerEvent, pageId: string, element: ImageElement, containerRef: React.RefObject<HTMLDivElement>) => void,
   activeImageDragId: string | null
-}> = ({ page, zoom, updateElement, removeElement, rotateElement, editElement, onImageDragStart, activeImageDragId }) => {
+}> = ({ page, updateElement, removeElement, rotateElement, editElement, onImageDragStart, activeImageDragId }) => {
   useI18n();
   const pageRef = useRef<HTMLDivElement>(null);
 
@@ -286,7 +287,6 @@ const CanvasPage: React.FC<{
             onRotate={() => rotateElement(page.id, el)}
             onEdit={() => editElement(page.id, el)}
             onDragStart={onImageDragStart}
-            zoom={zoom}
             isDraggingGlobally={activeImageDragId === el.id}
          />
       ))}
@@ -327,7 +327,7 @@ export const ImageToPDF: React.FC = () => {
   const [canvasViewportWidth, setCanvasViewportWidth] = useState(0);
   
   // Reorder Engine for Pages
-  const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<PageData>({
+  const { activeId, dragHandlers, registerItem, overlayStyle, overlayRef } = useDragReorder<PageData>({
     items: pages,
     onReorder: setPages,
     keyExtractor: p => p.id,
@@ -436,10 +436,12 @@ export const ImageToPDF: React.FC = () => {
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
     window.addEventListener('pointerdown', handleSecondFinger, true);
     return () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
       window.removeEventListener('pointerdown', handleSecondFinger, true);
     };
   }, [activeImageDrag ? true : false]);
@@ -487,31 +489,38 @@ export const ImageToPDF: React.FC = () => {
     return () => observer.disconnect();
   }, [pages.length]);
 
-  // Initialize with pages if files dropped
-  const handleFilesSelected = async (newFiles: File[]) => {
+  /** Pictures still being prepared: they hold their places in the limit. */
+  const placesHeld = useRef(0);
+  /** Every way in ends here: a page for each picture, or all of them on the page `pageId` names. */
+  const addImages = async (newFiles: File[], pageId?: string) => {
     const images = newFiles.filter(f => f.type.startsWith('image/'));
     if (images.length === 0) {
       if (newFiles.length) setStatus({ isProcessing: false, progress: 0, message: '', error: t("image-to-pdf.that.file.is.not.a.picture.choose.a.f92482") });
       return;
     }
     const currentImageCount = pages.reduce((total, page) => total + page.elements.length, 0);
-    const availableSlots = Math.max(0, MAX_IMAGE_TO_PDF_FILES - currentImageCount);
+    const availableSlots = Math.max(0, MAX_IMAGE_TO_PDF_FILES - currentImageCount - placesHeld.current);
     const acceptedImages = images.slice(0, availableSlots);
     if (acceptedImages.length === 0) {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t("image-to-pdf.image.to.pdf.supports.up.to.images.f8e117", { v0: MAX_IMAGE_TO_PDF_FILES }) });
       return;
     }
     
-    // Create a new page for each image by default (standard flow)
     setImagesBeingAdded(count => count + 1);
+    placesHeld.current += acceptedImages.length;
     let prepared: Awaited<ReturnType<typeof createImageElements>>;
     try {
-      prepared = await createImageElements(acceptedImages, 0.8);
+      prepared = pageId
+        ? await createImageElements(acceptedImages, 0.4, { x: 0.1, y: 0.1 })
+        : await createImageElements(acceptedImages, 0.8);
     } finally {
+      placesHeld.current -= acceptedImages.length;
       setImagesBeingAdded(count => count - 1);
     }
     const { elements, skipped } = prepared;
-    setPages(prev => [...prev, ...elements.map((element) => ({ id: uuidv4(), elements: [element] }))]);
+    setPages(prev => pageId
+      ? prev.map(p => p.id === pageId ? { ...p, elements: [...p.elements, ...elements] } : p)
+      : [...prev, ...elements.map((element) => ({ id: uuidv4(), elements: [element] }))]);
     const limitNotice = acceptedImages.length < images.length
       ? t("image-to-pdf.added.images.the.image.limit.has.been.83b23e", { count: elements.length, v1: MAX_IMAGE_TO_PDF_FILES })
       : '';
@@ -523,6 +532,8 @@ export const ImageToPDF: React.FC = () => {
       error: skipped.length ? [skippedImagesMessage(skipped), limitNotice].filter(Boolean).join(' ') : undefined,
     });
   };
+
+  const handleFilesSelected = (newFiles: File[]) => addImages(newFiles);
 
   const addEmptyPage = () => {
     setPages(prev => [...prev, { id: uuidv4(), elements: [] }]);
@@ -825,21 +836,7 @@ export const ImageToPDF: React.FC = () => {
                                     accept="image/*" 
                                     aria-label={t("image-to-pdf.add.an.image.to.this.page.20871a")}
                                     className="sr-only" 
-                                    onChange={async e => {
-                                       if (e.target.files) {
-                                         const files = Array.from(e.target.files) as File[];
-                                          setImagesBeingAdded(count => count + 1);
-                                          let prepared: Awaited<ReturnType<typeof createImageElements>>;
-                                          try {
-                                            prepared = await createImageElements(files, 0.4, { x: 0.1, y: 0.1 });
-                                          } finally {
-                                            setImagesBeingAdded(count => count - 1);
-                                          }
-                                          const { elements: newElements, skipped } = prepared;
-                                          setPages(prev => prev.map(p => p.id === page.id ? { ...p, elements: [...p.elements, ...newElements] } : p));
-                                          if (skipped.length) setStatus({ isProcessing: false, progress: 0, message: '', error: skippedImagesMessage(skipped) });
-                                       }
-                                    }}
+                                    onChange={e => e.target.files && addImages(Array.from(e.target.files), page.id)}
                                  />
                               </label>
                            </div>
@@ -850,7 +847,6 @@ export const ImageToPDF: React.FC = () => {
 
                          <CanvasPage
                             page={page}
-                            zoom={zoom}
                             updateElement={updateElement}
                             removeElement={removeElement}
                             rotateElement={rotateElement}
@@ -867,6 +863,7 @@ export const ImageToPDF: React.FC = () => {
       {/* Page Drag Overlay */}
       {activeId && activePage && createPortal(
          <div 
+            ref={overlayRef}
             className="pointer-events-none fixed z-50 bg-white opacity-90 shadow-[var(--elevation-sheet)] ring-2 ring-ink-500"
             style={{ 
                top: overlayStyle.top, 

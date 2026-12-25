@@ -167,39 +167,36 @@ public final class AndroidDocumentScannerPlugin extends Plugin {
 
     private void importResult(long operation, PluginCall call, Uri pdfUri,
             List<Uri> jpegUris, int pageCount) {
-        AndroidDocumentScannerResultSource.Batch batch = null;
         JSObject completed = null;
         String failureCode = null;
         try {
             ArrayList<String> jpegAddresses = new ArrayList<>(jpegUris.size());
             for (Uri uri : jpegUris) jpegAddresses.add(uri.toString());
-            batch = AndroidDocumentScannerResultSource.resolve(
+            AndroidDocumentScannerResultSource.Batch batch = AndroidDocumentScannerResultSource.resolve(
                     getContext().getCacheDir().toPath(), pdfUri.toString(), jpegAddresses);
-            try (InputStream input = batch.openPdf(
-                    () -> getContext().getContentResolver().openInputStream(pdfUri))) {
-                PdfChefApplication application =
-                        (PdfChefApplication) getContext().getApplicationContext();
-                AndroidDocumentScannerImporter.OwnedItem item =
-                        AndroidDocumentScannerImporter.forCoordinator(
-                                application.getDocumentLifecycleCoordinator())
-                                .importPdf(input, Thread.currentThread()::isInterrupted);
-                JSObject publicItem = new JSObject();
-                publicItem.put("kind", "file");
-                publicItem.put("ref", item.ref());
-                publicItem.put("displayName", item.displayName());
-                publicItem.put("mimeType", item.mimeType());
-                publicItem.put("sizeBytes", item.sizeBytes());
-                publicItem.put("contentHash", item.contentHash());
-                publicItem.put("createdAt", item.createdAtMillis());
-                publicItem.put("available", true);
-                publicItem.put("pending", false);
+            PdfChefApplication application =
+                    (PdfChefApplication) getContext().getApplicationContext();
+            AndroidDocumentScannerImporter.OwnedItem item = importAndClean(batch,
+                    () -> getContext().getContentResolver().openInputStream(pdfUri),
+                    input -> AndroidDocumentScannerImporter.forCoordinator(
+                            application.getDocumentLifecycleCoordinator())
+                            .importPdf(input, Thread.currentThread()::isInterrupted));
+            JSObject publicItem = new JSObject();
+            publicItem.put("kind", "file");
+            publicItem.put("ref", item.ref());
+            publicItem.put("displayName", item.displayName());
+            publicItem.put("mimeType", item.mimeType());
+            publicItem.put("sizeBytes", item.sizeBytes());
+            publicItem.put("contentHash", item.contentHash());
+            publicItem.put("createdAt", item.createdAtMillis());
+            publicItem.put("available", true);
+            publicItem.put("pending", false);
 
-                completed = new JSObject();
-                completed.put("status", "completed");
-                completed.put("item", publicItem);
-                completed.put("pageCount", pageCount);
-                completed.put("jpegPageCount", jpegUris.size());
-            }
+            completed = new JSObject();
+            completed.put("status", "completed");
+            completed.put("item", publicItem);
+            completed.put("pageCount", pageCount);
+            completed.put("jpegPageCount", jpegUris.size());
         } catch (AndroidDocumentScannerImporter.Failure failure) {
             failureCode = code(failure.code());
         } catch (AndroidDocumentScannerResultSource.Failure failure) {
@@ -207,14 +204,6 @@ public final class AndroidDocumentScannerPlugin extends Plugin {
         } catch (Exception failure) {
             failureCode = Thread.currentThread().isInterrupted()
                     ? "SCANNER_INTERRUPTED" : "SCANNER_IMPORT_FAILED";
-        } finally {
-            if (batch != null) {
-                try { batch.close(); }
-                catch (AndroidDocumentScannerResultSource.Failure failure) {
-                    failureCode = "SCANNER_IMPORT_FAILED";
-                    completed = null;
-                }
-            }
         }
 
         if (failureCode == null && completed != null) {
@@ -223,6 +212,31 @@ public final class AndroidDocumentScannerPlugin extends Plugin {
             failOnMain(operation, call,
                     failureCode == null ? "SCANNER_IMPORT_FAILED" : failureCode);
         }
+    }
+
+    @FunctionalInterface interface ScanImport<T> { T run(InputStream input) throws Exception; }
+
+    /**
+     * Imports the scan and removes the scanner's own files. Once the import has returned, the scan
+     * is in Recent: a failure while closing or cleaning up must not ask the person to scan again.
+     */
+    static <T> T importAndClean(AndroidDocumentScannerResultSource.Batch batch,
+            AndroidDocumentScannerResultSource.ContentOpener opener, ScanImport<T> scanImport)
+            throws Exception {
+        T imported = null;
+        Exception failure = null;
+        try (InputStream input = batch.openPdf(opener)) {
+            imported = scanImport.run(input);
+        } catch (Exception cause) {
+            failure = cause;
+        } finally {
+            try { batch.close(); }
+            catch (AndroidDocumentScannerResultSource.Failure cause) {
+                if (failure == null) failure = cause;
+            }
+        }
+        if (imported == null) throw failure;
+        return imported;
     }
 
     private void completeOnMain(long operation, PluginCall call, JSObject result) {

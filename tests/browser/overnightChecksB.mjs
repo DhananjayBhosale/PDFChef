@@ -177,7 +177,7 @@ check('b7', 'Reorder: the move, drag and history controls are off while it saves
   assert.equal(await order(), '1,0,2,3');
   const cdp = await context.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 40 });
-  await page.getByRole('button', { name: 'Save reordered PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Save new order', exact: true }).click();
   const during = await page.evaluate(() => {
     const named = (name) => Array.from(document.querySelectorAll('button')).find((button) => button.getAttribute('aria-label') === name);
     const on = (button) => Boolean(button) && !button.disabled && button.getAttribute('aria-disabled') !== 'true';
@@ -192,7 +192,7 @@ check('b7', 'Reorder: the move, drag and history controls are off while it saves
     move?.click();
     return result;
   });
-  await page.getByRole('button', { name: 'Save reordered PDF', exact: true }).or(page.getByRole('dialog')).first().waitFor({ timeout: 120_000 });
+  await page.getByRole('button', { name: 'Save new order', exact: true }).or(page.getByRole('dialog')).first().waitFor({ timeout: 120_000 });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await page.waitForTimeout(500);
   assert.equal(during.saving, true, 'the save was running when the controls were read');
@@ -233,7 +233,7 @@ check('s3-05', 'Batch Protect: a 3-character or all-space password keeps Process
   await page.locator('select').first().selectOption({ label: 'Protect PDF' });
   const field = page.locator('input[type=password], input[autocomplete="new-password"]').first();
   const run = page.getByRole('button', { name: /^Process/ });
-  for (const [value, reason] of [['abc', 'At least 4 characters, with spaces preserved exactly.'], ['    ', 'Password is required to protect a PDF.']]) {
+  for (const [value, reason] of [['abc', 'At least 4 characters. Spaces count.'], ['    ', 'Password is required to protect a PDF.']]) {
     await field.fill(value);
     await page.waitForTimeout(400);
     assert.equal(await run.isEnabled(), false, `Process runs with the password ${JSON.stringify(value)}`);
@@ -463,12 +463,11 @@ check('s5-02', 'Remove hidden info on an unreadable file says its details could 
   const page = await context.newPage();
   await page.goto(`${origin}/remove-metadata`, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type=file]').first().setInputFiles(file);
-  const side = page.locator('.tk-hidinfo');
-  await side.getByText('This PDF’s details could not be read. Choose another file, or run Repair PDF on it first.')
-    .waitFor({ timeout: 15_000 }).catch(() => {});
-  const text = (await side.innerText()).replace(/\s+/g, ' ');
-  assert.doesNotMatch(text, /no hidden info/i);
-  assert.match(text, /details could not be read/);
+  // The reason stands once, in the notice above the action; the list and its heading are not shown.
+  const reason = page.locator('main').getByRole('alert').filter({ hasText: /could not be read|is not a PDF/ });
+  await reason.first().waitFor({ timeout: 15_000 });
+  assert.doesNotMatch(await page.locator('main').innerText(), /no hidden info/i);
+  assert.equal(await page.locator('.tk-hidinfo').count(), 0, 'no empty list beside the reason');
   await context.close();
 });
 
@@ -528,7 +527,7 @@ for (const tool of ['watermark', 'crop']) {
     await move(-140, -160, true);
     const after = await scroll();
     assert.ok(after.x - before.x > 100 && after.y - before.y > 100, `scrolled from ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
-    if (tool === 'watermark') assert.match(await page.getByRole('dialog').innerText(), /X 50\.0% · Y 50\.0%/);
+    if (tool === 'watermark') assert.match(await page.getByRole('dialog').innerText(), /X 50% · Y 50%/);
     await context.close();
   });
 }
@@ -541,20 +540,23 @@ check('b14', 'page-numbers at 400% on a 390 px touch screen: one finger still pa
   await context.close();
 });
 
-// s3-06: Header & Footer will not save a line its Helvetica cannot print; it says which character.
-check('s3-06', 'Header & Footer with a Devanagari header keeps its action off and names the character', async (browser) => {
+// s3-06: Header & Footer will not save a line its fonts cannot print; it says which character.
+// Devanagari has a bundled face since 16 Dec 2026 and is accepted; Tamil has none.
+check('s3-06', 'Header & Footer: a Tamil header keeps its action off and names the character, a Devanagari one is accepted', async (browser) => {
   const context = await newContext(browser, { width: 1440, height: 900 });
   const page = await context.newPage();
   await page.goto(`${origin}/header-footer`, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type=file]').first().setInputFiles(await textPdf('three.pdf', 3));
-  await page.getByPlaceholder('Optional header').fill('भारत');
+  await page.getByPlaceholder('Optional header').fill('தமிழ்');
   await page.waitForTimeout(800);
-  const action = page.getByRole('button', { name: 'Add header/footer' });
+  const action = page.getByRole('button', { name: 'Add header and footer' });
   assert.equal(await action.isDisabled(), true, 'the action is on');
-  assert.match(await page.locator('main').innerText(), /This PDF font cannot display भ \(U\+092D\)/);
-  await page.getByPlaceholder('Optional header').fill('QA header');
-  await page.waitForTimeout(400);
-  assert.equal(await action.isDisabled(), false, 'the action stays off for a Latin header');
+  assert.match(await page.locator('main').innerText(), /This PDF font cannot display த \(U\+0BA4\)/);
+  for (const [script, text] of [['Devanagari', 'भारत'], ['Latin', 'QA header']]) {
+    await page.getByPlaceholder('Optional header').fill(text);
+    await page.waitForTimeout(800);
+    assert.equal(await action.isDisabled(), false, `the action stays off for a ${script} header`);
+  }
   await context.close();
 });
 

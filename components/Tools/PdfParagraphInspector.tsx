@@ -74,6 +74,34 @@ export const keepCaret = (event: React.PointerEvent) => {
     event.preventDefault();
   }
 };
+
+/** The text and shape colour row: fixed colours, then the platform's picker for anything else. */
+export const ColourSwatches: React.FC<{
+  label: string;
+  swatches: ReadonlyArray<{ colour: string; label: string }>;
+  value: string;
+  onPick: (colour: string) => void;
+}> = ({ label, swatches, value, onPick }) => {
+  useI18n();
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 items-center gap-0.5">
+      {swatches.map((swatch) => (
+        <button key={swatch.colour} type="button" aria-label={swatch.label} aria-pressed={value === swatch.colour}
+          onPointerDown={keepCaret} onClick={() => onPick(swatch.colour)}
+          className="chef-pressable chef-hit-y grid h-9 w-9 place-items-center rounded-full">
+          <span aria-hidden style={{ backgroundColor: swatch.colour }}
+            className={`h-6 w-6 rounded-full border border-[var(--border-strong)] ${value === swatch.colour ? 'outline outline-2 outline-offset-2 outline-[var(--accent-rest)]' : ''}`} />
+        </button>
+      ))}
+      <label className="chef-pressable chef-hit-y relative grid h-9 w-9 place-items-center rounded-full text-[var(--text-secondary)]">
+        <Palette aria-hidden size={18} />
+        <input type="color" aria-label={t("pdf-paragraph-inspector.colour.more")} value={value}
+          onChange={(event) => onPick(event.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+      </label>
+    </div>
+  );
+};
 const MAX_FONT_SIZE = 96;
 
 export const PdfParagraphInspector: React.FC<Props> = ({
@@ -255,35 +283,8 @@ export const PdfParagraphInspector: React.FC<Props> = ({
       .map((swatch) => ({ colour: swatch.colour, label: swatch.label })),
   ];
   const colourField = (
-    <div role="group" aria-label={t("pdf-paragraph-inspector.text.colour.25e9c8")} className="flex shrink-0 items-center gap-0.5">
-      {swatches.map((swatch) => (
-        <button
-          key={swatch.colour}
-          type="button"
-          aria-label={swatch.label}
-          aria-pressed={currentColour === swatch.colour}
-          onPointerDown={keepCaret}
-          onClick={() => onUpdate({ color: swatch.colour })}
-          className="chef-pressable chef-hit-y grid h-9 w-9 place-items-center rounded-full"
-        >
-          <span
-            aria-hidden
-            className={`h-6 w-6 rounded-full border border-[var(--border-strong)] ${currentColour === swatch.colour ? 'outline outline-2 outline-offset-2 outline-[var(--accent-rest)]' : ''}`}
-            style={{ backgroundColor: swatch.colour }}
-          />
-        </button>
-      ))}
-      <label className="chef-pressable chef-hit-y relative grid h-9 w-9 place-items-center rounded-full text-[var(--text-secondary)]">
-        <Palette aria-hidden size={18} />
-        <input
-          type="color"
-          aria-label={t("pdf-paragraph-inspector.colour.more")}
-          value={currentColour}
-          onChange={(event) => onUpdate({ color: event.target.value })}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-        />
-      </label>
-    </div>
+    <ColourSwatches label={t("pdf-paragraph-inspector.text.colour.25e9c8")} swatches={swatches} value={currentColour}
+      onPick={(color) => onUpdate({ color })} />
   );
 
   const grouping = <>

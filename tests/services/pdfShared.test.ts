@@ -41,7 +41,8 @@ const installBrowserHarness = (settings = {
         events.push({ type: event.type, detail: event.detail });
         return true;
       },
-      setTimeout,
+      // A download link is released 45 s later. Do not keep the test process open for it.
+      setTimeout: (callback: () => void, delay: number) => setTimeout(callback, delay).unref(),
     },
   });
   Object.defineProperty(globalThis, 'document', {

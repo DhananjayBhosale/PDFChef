@@ -87,15 +87,17 @@ try {
     const viewport = page.locator('div.cursor-grab');
     const image = viewport.locator(':scope > div[style]').last();
     const bounds = await viewport.boundingBox();
-    await image.getAttribute('style');
+    // Where the page is; the rest of its style also says how it gets there (the zoom's glide).
+    const place = () => image.evaluate((node) => node.style.transform);
+    await place();
     await page.evaluate(() => window.__markPanListeners());
     const beforeListeners = await page.evaluate(() => window.__panListeners());
     const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
     const start = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 20, y + 15); };
     const checkStopped = async label => {
-      const end = await image.getAttribute('style');
+      const end = await place();
       await page.mouse.move(x + 70, y + 45); await page.waitForTimeout(50);
-      assert.equal(await image.getAttribute('style'), end, `${route}: ${label} keeps image still`);
+      assert.equal(await place(), end, `${route}: ${label} keeps image still`);
       assert.deepEqual(await page.evaluate(() => window.__panListeners()), beforeListeners, `${route}: ${label} removes listeners`);
     };
     await start(); await page.mouse.up(); await checkStopped('pointerup');
@@ -108,19 +110,20 @@ try {
     await start(); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.mouse.up(); await checkStopped('blur');
 
     const cdp = await context.newCDPSession(page);
-    const beforeTouch = await image.getAttribute('style');
+    const beforeTouch = await place();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     // Back the other way: the mouse drags above left the page at its edge in this direction.
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 30, y: y - 25 }] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    assert.notEqual(await image.getAttribute('style'), beforeTouch, `${route}: touch pan moves the page`);
+    assert.notEqual(await place(), beforeTouch, `${route}: touch pan moves the page`);
     await checkStopped('touchend');
     await cdp.detach();
 
     await start();
     if (route === '/reorder') await page.keyboard.press('Escape');
     else await page.locator('a[href="/"]').first().evaluate(element => element.click());
-    await page.waitForTimeout(100);
+    // The next screen is drawn first: 0.1 to 0.25 s until the old one is gone.
+    await page.waitForFunction((count) => window.__panListeners().join() === count, beforeListeners.join(), { timeout: 2000 }).catch(() => {});
     assert.deepEqual(await page.evaluate(() => window.__panListeners()), beforeListeners, `${route}: unmount removes listeners`);
     await page.mouse.up();
     assert.deepEqual(errors, [], `${route}: gestures cause no browser exceptions`);
@@ -134,7 +137,7 @@ try {
     for (let iteration = 0; iteration < 3; iteration++) {
       await page.locator('input[type=file]').setInputFiles(fixture);
       await page.locator('main img').first().waitFor();
-      await page.getByRole('button', { name: 'Choose another file', exact: true }).click();
+      await page.getByRole('button', { name: /^(Change: )?Choose another file$/ }).click();
       await page.locator('input[type=file]').waitFor({ state: 'attached' });
       await expectNoPdfWorkers(page);
     }

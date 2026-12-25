@@ -55,6 +55,19 @@ find "$OUT" -name .DS_Store -delete
 rsync -a --ignore-existing "$WORK/dist/assets/" "$OUT/assets/"
 mkdir -p "$OUT/__old"
 cp "$WORK/dist/index.html" "$WORK/dist/sw.js" "$OUT/__old/"
+# The old version's worker caches its whole list or nothing. Files on it that today's build no longer
+# has (the OCR engines' .wasm twins since Dec 2026) come from the old build.
+node -e '
+  const { cpSync, existsSync, readFileSync } = require("node:fs");
+  const [old, out] = process.argv.slice(1);
+  const list = (worker) => JSON.parse(readFileSync(`${out}/${worker}`, "utf8").match(/const PRECACHE_ASSETS = (\[[^;]*\]);/)[1]);
+  const file = (path) => path === "/" ? "/index.html" : path;
+  const added = list("__old/sw.js").map(file).filter((path) => !existsSync(out + path) && existsSync(old + path));
+  for (const path of added) cpSync(old + path, out + path);
+  if (added.length) console.log(`added ${added.length} files only the old version uses`);
+  const missing = ["sw.js", "__old/sw.js"].flatMap(list).map(file).filter((path) => !existsSync(out + path));
+  if (missing.length) { console.error(`missing from the site: ${missing.join(", ")}`); process.exit(1); }
+' "$WORK/dist" "$OUT"
 OUT=$(cd "$OUT" && pwd)
 [ -n "$PREVIOUS" ] || PREVIOUS=$(ls -d "$ROOT"/output/web/deploy-*/site 2>/dev/null | grep -v -x "$OUT" | sort | tail -1)
 if [ -n "$PREVIOUS" ] && [ -f "$PREVIOUS/sw.js" ]; then

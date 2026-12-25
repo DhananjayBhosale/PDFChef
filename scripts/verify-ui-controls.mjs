@@ -9,6 +9,10 @@
 // Options: --only=split,merge  --sizes=390x844,1440x900  --states=empty,loaded,result
 //          --inventory=<path>  --concurrency=4  --touch (also fail on controls under 48 px on phones)
 //          --settle=1800 (ms to wait after files load; raise it when the Mac is busy)
+//
+// Allowed differences (scripts/lib/ui-control-exceptions.json): `renamed` (the new name must be there),
+// `moved` (every control in `needs`, as "role|name", must be there), `sameControl`, `caseOnly` and
+// `absent` (removed on purpose). Each may be narrowed with `screens`, `kind`, `states` and `sizes`.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -100,7 +104,7 @@ await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, asy
 }));
 await browser.close();
 
-const gitHead = (() => { try { return execFileSync('git', ['log', '-1', '--format=%h'], { cwd: root }).toString().trim(); } catch { return 'unknown'; } })();
+const gitHead = (() => { try { return execFileSync('git', ['log', '-1', '--format=%h'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return 'unknown'; } })();
 
 if (record) {
   const inventory = {
@@ -132,7 +136,10 @@ if (record) {
   // Default file names carry today's date ("Merge PDF 12 Nov.pdf"): compare them without it,
   // so the baseline does not fail on every later day.
   const undate = (text) => text.replace(/\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, '<date>');
-  const appliesTo = (rule, id, kind) => (!rule.screens || rule.screens.includes(id)) && (!rule.kind || rule.kind === kind);
+  // `sizes` and `states` narrow a rule to the captures where the change happened.
+  const appliesTo = (rule, id, kind, state, sizeKey) => (!rule.screens || rule.screens.includes(id)) && (!rule.kind || rule.kind === kind)
+    && (!rule.states || rule.states.includes(state)) && (!rule.sizes || rule.sizes.includes(sizeKey));
+  const has = (present, line) => present.has(undate(line.replace('|', '\u0000')));
   for (const [id, entry] of Object.entries(inventory.screens)) {
     if (only && !only.includes(id)) continue;
     for (const [state, bySize] of Object.entries(entry.states)) {
@@ -154,12 +161,15 @@ if (record) {
         for (const line of before.controls) {
           const control = parse(line);
           if (present.has(undate(controlKey(control)))) continue;
-          const excuse = exceptions.rules.find((rule) => appliesTo(rule, id, entry.kind) && (
+          const excuse = exceptions.rules.find((rule) => appliesTo(rule, id, entry.kind, state, sizeKey) && (
             (rule.type === 'absent' && rule.role === control.role && rule.names.includes(control.name))
             || (rule.type === 'sameControl' && rule.names.includes(control.name) && rule.roles.includes(control.role)
               && rule.roles.some(role => present.has(`${role}\u0000${control.name}`)))
             || (rule.type === 'caseOnly' && presentLower.has(controlKey(control).toLowerCase()))
-            || (rule.type === 'renamed' && rule.role === control.role && rule.from === control.name && present.has(`${rule.role}\u0000${rule.to}`))));
+            || (rule.type === 'renamed' && rule.role === control.role && rule.from === control.name && has(present, `${rule.role}|${rule.to}`))
+            // Moved, or its job done by other controls: excused only while every one of `needs` is there.
+            || (rule.type === 'moved' && rule.role === control.role && rule.names.includes(control.name)
+              && rule.needs.length > 0 && rule.needs.every(line => has(present, line)))));
           if (!excuse) failures.push(`${label}: missing ${control.role} "${control.name}"`);
         }
         if ((before.colorInputs ?? 0) > now.colorInputs) failures.push(`${label}: colour inputs ${before.colorInputs} -> ${now.colorInputs}`);

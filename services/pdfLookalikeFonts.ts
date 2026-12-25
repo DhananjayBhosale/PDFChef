@@ -200,7 +200,6 @@ export const chooseLookalike = (target: LookalikeTarget): string => {
   return fileFor(scored[0]?.family ?? fallback, weight, target.italic, target.stem);
 };
 
-export const lookalikeFileUrl = (file: string) => FILES[file];
 
 const cache = new Map<string, Promise<Uint8Array>>();
 

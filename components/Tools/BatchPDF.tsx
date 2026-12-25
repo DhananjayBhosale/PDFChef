@@ -11,9 +11,12 @@ import { ClampedNumberInput } from '../UI/ClampedNumberInput';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { Sentence, type SlotDef } from '../Tool/Sentence';
 import { Notice, ProgressLine } from '../Tool/parts';
-import { QueueGhost, QueueRow } from '../Tool/QueueRow';
+import { QueueRow } from '../Tool/QueueRow';
+import { LIFT, LiftedCopy } from '../Tool/LiftedCopy';
 import { useCanvasScroller } from '../Tool/useCanvasScroller';
 import { useDragReorder } from '../../hooks/useDragReorder';
+import { useHaptics } from '../../hooks/useWorkspaceRuntime';
+import { MoveInPlace } from '../UI/MoveInPlace';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { quoted, clipLength } from '../Tool/values';
 import { useWide } from '../../hooks/useMediaQuery';
@@ -21,6 +24,7 @@ import { addPageNumbersToPDF, addWatermarkToPDF, analyzePDF, compressPDFAdaptive
 import { downloadBlob, revokeObjectUrl } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { recordSavings } from '../../services/workspace';
+import { isUsefulCompression } from '../../services/pdfCompressionConfig';
 import type { ProcessingStatus } from '../../types';
 import { formatBytes, keptPdfName, toolOutputName, datedOutputName } from '../UI/format';
 import { useRemembered } from '../Tool/useRemembered';
@@ -133,14 +137,19 @@ export const BatchPDF: React.FC = () => {
   const totalSize = useMemo(() => files.reduce((sum, file) => sum + file.size, 0), [files]);
   // The font Watermark PDF checks against, loaded only when the batch adds a watermark.
   const [watermarkFont, setWatermarkFont] = useState<PDFFont | null>(null);
+  // The font did not load: said on the notice line, and Run stays on, because a run asks for it again.
+  const [watermarkFontFailed, setWatermarkFontFailed] = useState(false);
   useEffect(() => {
-    if (action !== 'watermark' || watermarkFont) return undefined;
+    if (action !== 'watermark' || watermarkFont || watermarkFontFailed) return undefined;
     let live = true;
-    void getPdfPreviewFont(true).then((font) => { if (live) setWatermarkFont(font); }).catch(() => undefined);
+    getPdfPreviewFont(true).then(
+      (font) => { if (live) setWatermarkFont(font); },
+      () => { if (live) setWatermarkFontFailed(true); },
+    );
     return () => { live = false; };
-  }, [action, watermarkFont]);
+  }, [action, watermarkFont, watermarkFontFailed]);
   const watermarkText = useLineTextCheck(watermarkFont, action === 'watermark' ? [sanitizeWatermarkText(watermark)] : [], WATERMARK_DEVANAGARI_FONT);
-  const watermarkPending = action === 'watermark' && (!watermarkFont || watermarkText.pending);
+  const watermarkPending = action === 'watermark' && ((!watermarkFont && !watermarkFontFailed) || watermarkText.pending);
   const validationMessage = useMemo(() => {
     if (!files.length) return t("batch-pdf.add.at.least.one.pdf.to.start.8ab537");
     if ((action === 'protect' || (action === 'unlock' && !noneLocked)) && password.length === 0) {
@@ -200,8 +209,11 @@ export const BatchPDF: React.FC = () => {
     setStatus(idleStatus());
   };
 
+  /** The file whose Up or Down was pressed last: it passes over the row it changes places with. */
+  const [movedKey, setMovedKey] = useState<string | null>(null);
   const moveFile = (fromIndex: number, toIndex: number) => {
     if (status.isProcessing || toIndex < 0 || toIndex >= files.length) return;
+    setMovedKey(fileKey(files[fromIndex]));
     setFiles((current) => {
       const next = [...current];
       const [moved] = next.splice(fromIndex, 1);
@@ -212,7 +224,8 @@ export const BatchPDF: React.FC = () => {
   };
 
   const scroller = useCanvasScroller();
-  const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<File>({
+  const haptic = useHaptics();
+  const { activeId, dragHandlers, holdHandlers, registerItem, overlayStyle, overlayRef, dragged } = useDragReorder<File>({
     scrollContainerRef: scroller.ref,
     items: files,
     onReorder: (next) => {
@@ -221,14 +234,15 @@ export const BatchPDF: React.FC = () => {
       clearRunFeedback();
     },
     keyExtractor: fileKey,
+    onLift: () => haptic('lift'),
+    disabled: status.isProcessing,
   });
-  const draggedFile = files.find((file) => fileKey(file) === activeId);
 
   const processFile = async (
     file: File,
     onProgress: (progress: number) => void,
     isCanceled: () => boolean,
-  ): Promise<{ blob: Blob; filename: string }> => {
+  ): Promise<{ blob: Blob; filename: string; reducedFrom?: number }> => {
     const checkCanceled = () => {
       if (isCanceled()) throw new BatchCanceledError();
     };
@@ -253,10 +267,9 @@ export const BatchPDF: React.FC = () => {
       );
       checkCanceled();
       if (result.status !== 'success') throw new Error(t("batch-pdf.compression.was.blocked.by.the.readability.safety.99233a"));
-      // Like Compress PDF: when the new copy is not smaller, the original is what is kept.
-      if (result.data.length === 0 || result.data.length >= file.size) return { blob: file, filename: keptPdfName(file.name) };
-      recordSavings(file.size, result.data.length);
-      return { blob: bytesBlob(result.data), filename: toolOutputName('compress', file.name, 'pdf') };
+      // Like Compress PDF: when the new copy is not clearly smaller, the original is what is kept.
+      if (!isUsefulCompression(file.size, result.data.length)) return { blob: file, filename: keptPdfName(file.name) };
+      return { blob: bytesBlob(result.data), filename: toolOutputName('compress', file.name, 'pdf'), reducedFrom: file.size };
     }
     if (action === 'split') {
       const result = finish(await splitPDFByPagesPerFile(file, pagesPerSplit));
@@ -317,18 +330,29 @@ export const BatchPDF: React.FC = () => {
     cancelRequestedRef.current = false;
     setCancelPending(false);
     setSelectionNotice('');
+    setWatermarkFontFailed(false);
     setItemStatuses(Object.fromEntries(files.map((file) => [
       fileKey(file),
       { phase: 'queued', progress: 0 } satisfies BatchItemStatus,
     ])));
     setStatus({ isProcessing: true, progress: 1, message: t("batch-pdf.starting.batch.ae96f9") });
 
-    const zip = new (await loadJSZip())();
+    // Without its font no watermark can be made: said as that, not as a fault in every file.
+    if (action === 'watermark' && !await getPdfPreviewFont(true).catch(() => null)) {
+      setItemStatuses({});
+      setStatus(idleStatus());
+      setCancelPending(false);
+      setWatermarkFontFailed(true);
+      return;
+    }
+
     const archiveNames = new Set<string>(['failures.txt']);
     const failures: string[] = [];
+    const savings: [before: number, after: number][] = [];
     let completedCount = 0;
 
     try {
+      const zip = new (await loadJSZip())();
       for (let index = 0; index < files.length; index += 1) {
         if (cancelRequestedRef.current) break;
         const file = files[index];
@@ -350,6 +374,7 @@ export const BatchPDF: React.FC = () => {
           const result = await processFile(file, updateProgress, () => cancelRequestedRef.current);
           if (cancelRequestedRef.current) throw new BatchCanceledError();
           zip.file(reserveArchiveName(result.filename, archiveNames), result.blob);
+          if (result.reducedFrom) savings.push([result.reducedFrom, result.blob.size]);
           completedCount += 1;
           setItemStatuses((current) => ({ ...current, [key]: { phase: 'completed', progress: 100 } }));
         } catch (error) {
@@ -409,6 +434,10 @@ export const BatchPDF: React.FC = () => {
       }
       const outputName = datedOutputName(t("tool-catalog.batch.processing.36bf5b"), 'zip');
       downloadBlob(archive, outputName, 'application/zip', { screen });
+      // Counted once the ZIP exists: a canceled batch saved nothing.
+      for (const [before, after] of savings) recordSavings(before, after);
+      // As Protect PDF and Unlock PDF do: the password is not kept once the job is done.
+      setPassword('');
       setStatus({
         isProcessing: false,
         progress: 100,
@@ -607,9 +636,12 @@ export const BatchPDF: React.FC = () => {
     ? <Notice tone="error" role="alert">{status.error}</Notice>
     : !status.isProcessing && status.message && status.progress !== 100
       ? <Notice tone="caution" role="status">{status.message}</Notice>
-    : !status.isProcessing && validationMessage && files.length > 0
+    // Not after a finished run: Protect PDF's password is cleared then, which asks for nothing.
+    : !status.isProcessing && status.progress !== 100 && validationMessage && files.length > 0
     // Today shows the skipped-files line and the validation together; keep both.
     ? <Notice tone="caution">{validationMessage}{selectionNotice && <><br />{selectionNotice}</>}</Notice>
+    : action === 'watermark' && watermarkFontFailed && files.length > 0
+      ? <Notice tone="caution" role="status">{t("office-document.the.font.needed.for.the.pdf.could.10b58d")}</Notice>
     : selectionNotice
       ? <Notice tone="caution" role="status">{selectionNotice}</Notice>
       : <Notice>{t("batch-pdf.every.result.is.returned.in.one.zip.5e9c36")}</Notice>;
@@ -692,6 +724,13 @@ export const BatchPDF: React.FC = () => {
             </label>
           )}
         </div>
+        <MoveInPlace
+          within={scroller.ref}
+          order={files.map(fileKey).join()}
+          lead={movedKey}
+          dragged={dragged}
+          lift={LIFT.row}
+        />
         <ol className="tk-queue" aria-labelledby="batch-queue-heading">
           {files.map((file, index) => {
             const key = fileKey(file);
@@ -700,6 +739,7 @@ export const BatchPDF: React.FC = () => {
             return (
               <QueueRow
                 key={key}
+                moveKey={key}
                 roomy={files.length <= 3}
                 file={file}
                 name={file.name}
@@ -725,6 +765,7 @@ export const BatchPDF: React.FC = () => {
                 dragging={activeId === key}
                 rowRef={(element) => registerItem(key, element)}
                 onGrab={(event) => dragHandlers.onPointerDown(event, key)}
+                onHold={(event) => holdHandlers.onPointerDown(event, key)}
                 onMove={(direction) => moveFile(index, index + direction)}
                 onRemove={() => removeFile(file)}
                 onPages={(count) => setPageCounts((current) => (current[key] === count ? current : { ...current, [key]: count }))}
@@ -747,7 +788,7 @@ export const BatchPDF: React.FC = () => {
                     aria-valuenow={itemStatus.progress}
                     className="tk-qrow-below h-1.5 overflow-hidden rounded-full bg-[var(--surface-sunken)]"
                   >
-                    <div className="h-full rounded-full bg-[var(--accent-rest)] transition-[width]" style={{ width: `${itemStatus.progress}%` }} />
+                    <div className="chef-fill" style={{ '--fill': `${itemStatus.progress}%` } as React.CSSProperties} />
                   </div>
                 )}
                 {itemStatus.phase === 'failed' && itemStatus.message && (
@@ -777,7 +818,7 @@ export const BatchPDF: React.FC = () => {
         progress={progress}
         toast={toast}
       />
-      {draggedFile && <QueueGhost name={draggedFile.name} style={overlayStyle} />}
+      {dragged && <LiftedCopy item={dragged.node} size="row" style={overlayStyle} overlayRef={overlayRef} />}
     </>
   );
 };

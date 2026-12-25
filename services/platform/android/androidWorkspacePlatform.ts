@@ -51,6 +51,7 @@ import { syncAndroidLanguage } from './androidLanguage.ts';
 import { setDeviceMemorySource } from '../../imageNormalization.ts';
 import { setNativeImageDecoder } from '../../imageIntake.ts';
 import { createAndroidImageDecoder, isAndroidImageDecoderAvailable } from './androidImageDecoder.ts';
+import { createAndroidHaptics, isAndroidHapticsAvailable } from './androidHaptics.ts';
 import { assertOutputSize, installOutputDeliveryHandler } from '../../pdfShared.ts';
 import type {
   AndroidLegacyCollectionHistoryEntry,
@@ -469,17 +470,20 @@ export const createAndroidWorkspacePlatform = (
   // event or process restart cannot strand a completed picker result. The
   // consumer boundary is intentionally storage-only: after it resolves, native
   // acknowledgement atomically promotes the exact batch into listOwned().
-  let pendingRecoveryFailure: unknown = null;
-  const pendingRecoveryReady = activatePendingRecovery
-    ? pendingImports.start(async imports => { void imports; })
-        .then(() => undefined)
-        .catch((error: unknown) => { pendingRecoveryFailure = error; })
-    : Promise.resolve();
-
+  let pendingRecovery: Promise<unknown> | null = null;
   const requirePendingRecovery = async (): Promise<void> => {
-    await pendingRecoveryReady;
-    if (pendingRecoveryFailure !== null) throw pendingRecoveryFailure;
+    if (!activatePendingRecovery) return;
+    // One failed start must not close Recent for the whole session: the next read tries again.
+    pendingRecovery ??= pendingImports.start(async imports => { void imports; });
+    const attempt = pendingRecovery;
+    try {
+      await attempt;
+    } catch (error) {
+      if (pendingRecovery === attempt) pendingRecovery = null;
+      throw error;
+    }
   };
+  void requirePendingRecovery().catch(() => undefined);
 
   const pickerMimeTypes = (values: readonly string[] | undefined): readonly SupportedPickerMime[] => {
     const selected = values ?? ANDROID_PICKER_MIME_TYPES;
@@ -643,6 +647,8 @@ export const createAndroidWorkspacePlatform = (
     },
   };
 
+  if (isAndroidHapticsAvailable()) platform.haptics = createAndroidHaptics();
+
   if (isAndroidDocumentScannerAvailable()) {
     platform.documentScanner = createAndroidDocumentScannerService();
   }
@@ -679,6 +685,17 @@ export const createAndroidWorkspacePlatform = (
     } catch (failure) {
       await documents.abortWrite(session.sessionRef).catch(() => undefined);
       throw failure;
+    }
+  };
+
+  // The save or share is already decided: a copy that will not go away must not turn it into
+  // an error. It stays out of Recent, and Android removes it at the next launch.
+  const deleteTransient = async (ref: string) => {
+    try {
+      await documents.deleteOwned(ref);
+      transientRefs.delete(ref);
+    } catch {
+      // Still in transientRefs, so it is never listed.
     }
   };
 
@@ -725,8 +742,7 @@ export const createAndroidWorkspacePlatform = (
     } finally {
       // A download-only result must not become a permanent Recent document.
       if (!request.keepLocalHistory) {
-        await documents.deleteOwned(document.ref);
-        transientRefs.delete(document.ref);
+        await deleteTransient(document.ref);
       }
     }
   };
@@ -739,8 +755,7 @@ export const createAndroidWorkspacePlatform = (
       if (delivery.status === 'cancelled') throw new LocalizedError("android-workspace-platform.error.ff5066dbb7");
       return savedCopyOf(delivery);
     } finally {
-      await documents.deleteOwned(document.ref);
-      transientRefs.delete(document.ref);
+      await deleteTransient(document.ref);
     }
   };
   // The kept copy goes back to the result sheet, so a later Rename renames it (review C-35).
@@ -751,8 +766,7 @@ export const createAndroidWorkspacePlatform = (
     try {
       await documents.shareItem(document.ref, result.name, document.mimeType);
     } finally {
-      await documents.deleteOwned(document.ref);
-      transientRefs.delete(document.ref);
+      await deleteTransient(document.ref);
     }
   };
 

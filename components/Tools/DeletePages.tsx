@@ -13,6 +13,7 @@ import { downloadBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfSha
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { notePress } from '../../lib/motion';
 import { StatusToast } from '../UI/StatusToast';
 import { parseBoundedPageRange } from '../../services/pageRange';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -77,6 +78,8 @@ export const DeletePages: React.FC = () => {
     const controller = new AbortController();
     setPreviewProgress(null);
     setDrawnSoFar([]);
+    // A message about the last file does not stay for the next one.
+    setStatus({ isProcessing: false, progress: 0, message: '' });
 
     if (file) {
       setLoadingPreviews(true);
@@ -343,7 +346,7 @@ export const DeletePages: React.FC = () => {
               <div key={index} className="tk-peekbox" data-peek-page={index}>
               <button
                 type="button"
-                onClick={() => togglePage(index)}
+                onClick={(event) => { notePress(event.currentTarget); togglePage(index); }}
                 disabled={loadingPreviews}
                 aria-pressed={isMarked}
                 aria-label={t("delete-pages.page.893387", { v0: isMarked ? t("delete-pages.restore.a76e13") : t("delete-pages.mark.d7cda0"), v1: index + 1 })}
@@ -352,7 +355,7 @@ export const DeletePages: React.FC = () => {
               >
                 <span className="tk-tile-page">
                   <img src={url} alt={t("delete-pages.page.preview.7f7e5e", { v0: index + 1 })} loading="lazy" decoding="async" draggable={false} />
-                  {isMarked && <span aria-hidden className="tk-tile-mark"><Trash2 size={22} /></span>}
+                  {isMarked && <span aria-hidden className="tk-tile-mark chef-mark-tint"><Trash2 size={22} className="chef-mark" /></span>}
                 </span>
                 <span className="tk-tile-label tabular">{t("delete-pages.message.c140ba4857", { v0: index + 1 })}</span>
               </button>

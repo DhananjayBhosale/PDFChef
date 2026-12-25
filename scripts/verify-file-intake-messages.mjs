@@ -1,7 +1,8 @@
 // What the one-file tools say about a file they cannot use: one message, said once, and the main
 // action off when the tool already knows the run would fail. Also: Remove hidden info's locked
 // message links Unlock PDF, and Header & footer keeps Add off until its character check is ready.
-// Compress names each chosen file that is not a PDF; PDF to Word refuses one when it is chosen.
+// Compress names each chosen file that is not a PDF. A tool that refuses a file when it is chosen
+// keeps its drop area, says why there, and has no main action at all.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
 //   PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:intake-messages
@@ -41,9 +42,12 @@ async function screen(width, route, file, { run = false, holdScripts = false } =
   await page.locator('input[type=file]').first().setInputFiles(file);
   await page.waitForTimeout(holdScripts ? 800 : 2500);
   const action = page.locator('button[data-run]').first();
-  if (run && await action.isEnabled()) { await action.click(); await page.waitForTimeout(3000); }
+  if (run && await isOn(action)) { await action.click(); await page.waitForTimeout(3000); }
   return { context, page, action, releaseScripts };
 }
+
+/** The main action is there and can be pressed. */
+const isOn = async (action) => await action.count() > 0 && await action.isEnabled();
 
 /** How many times a message is visible on screen, wherever it is drawn. */
 const shown = (page, text) => page.evaluate((text) => {
@@ -80,7 +84,7 @@ for (const width of [360, 1280]) {
       const { context, page, action } = await screen(width, route, file);
       try {
         expect(await shown(page, message) === 1, `"${message}" shown ${await shown(page, message)} times`);
-        expect(!(await action.isEnabled()), 'the main action is on');
+        expect(!(await isOn(action)), 'the main action is on');
         expect(await page.getByText('crop by numbers').count() === 0, 'still offers to crop by numbers');
         expect(await page.getByText('This file has no hidden info.').count() === 0, 'says the locked file has no hidden info');
         if (message === LOCKED) {
@@ -101,7 +105,7 @@ for (const width of [360, 1280]) {
     try {
       const named = `${notPdf.name} is not a PDF. Remove it.`;
       expect(await shown(page, named) === 1, `"${named}" shown ${await shown(page, named)} times`);
-      expect(!(await action.isEnabled()), 'Compress is on');
+      expect(!(await isOn(action)), 'Compress is on');
       await page.getByRole('button', { name: `Remove ${notPdf.name}` }).click();
       await page.waitForFunction(() => !document.querySelector('button[data-run]')?.disabled, null, { timeout: 30_000 });
       expect(await shown(page, named) === 0, 'the message stays after the file is removed');
@@ -113,9 +117,10 @@ for (const width of [360, 1280]) {
     try {
       expect(await shown(page, NOT_PDF) === 1, `"${NOT_PDF}" shown ${await shown(page, NOT_PDF)} times`);
       expect(await page.getByText('That did not work').count() === 0, 'titled "That did not work"');
-      expect((await action.innerText()).trim() === 'Choose another file', `the action reads "${(await action.innerText()).trim()}"`);
-      await action.click();
-      await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 10_000 });
+      expect(await page.getByRole('button', { name: 'Try again' }).count() === 0, 'offers to try the same file again');
+      expect(!(await isOn(action)), 'the main action is on');
+      await page.locator('input[type=file]').first().setInputFiles(qa);
+      await page.waitForFunction(() => document.querySelector('button[data-run]')?.disabled === false, null, { timeout: 30_000 });
       expect(await shown(page, NOT_PDF) === 0, 'the message stays after choosing another file');
     } finally { await context.close(); }
   });
@@ -124,7 +129,7 @@ for (const width of [360, 1280]) {
     const { context, page, action } = await screen(width, '/pdf-to-word', qa);
     try {
       expect(await page.locator('[role=alert]').count() === 0, 'an alert is shown');
-      expect(await action.isEnabled(), 'the main action is off');
+      expect(await isOn(action), 'the main action is off');
     } finally { await context.close(); }
   });
 
@@ -132,7 +137,7 @@ for (const width of [360, 1280]) {
     const { context, page, action } = await screen(width, '/sanitize', qa);
     try {
       expect(await page.locator('[role=alert]').count() === 0, 'an alert is shown');
-      expect(await action.isEnabled(), 'the main action is off');
+      expect(await isOn(action), 'the main action is off');
     } finally { await context.close(); }
   });
 }
@@ -140,7 +145,7 @@ for (const width of [360, 1280]) {
 await check('/header-footer: Add waits for the character check, then turns on', async () => {
   const { context, page, action, releaseScripts } = await screen(1280, '/header-footer', qa, { holdScripts: true });
   try {
-    expect(!(await action.isEnabled()), 'Add is on before the font that checks the characters has loaded');
+    expect(!(await isOn(action)), 'Add is on before the font that checks the characters has loaded');
     releaseScripts();
     await page.waitForFunction(() => !document.querySelector('button[data-run]')?.disabled, null, { timeout: 30_000 });
   } finally { await context.close(); }

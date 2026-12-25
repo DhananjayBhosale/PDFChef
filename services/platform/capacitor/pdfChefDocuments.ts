@@ -14,6 +14,7 @@ import {
   IOS_PDF_READER_TOOL_PATHS,
   type IOSPdfReaderNativeResult,
 } from './iosPdfReader.ts';
+import { bytesToBase64, canonicalBase64ToBytes } from '../base64.ts';
 
 export const PDF_CHEF_MAXIMUM_CHUNK_BYTES = 512 * 1024;
 
@@ -127,32 +128,16 @@ const imports = (value: unknown, context: string): readonly ImportedDocument[] =
   });
 };
 
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  let binary = '';
-  const block = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += block) {
-    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + block, bytes.length)));
-  }
-  return btoa(binary);
-};
-
 const base64ToBytes = (value: unknown, context: string): Uint8Array => {
   if (typeof value !== 'string') throw new TypeError(`${context} must be a base64 string`);
-  const encoded = value;
-  if (encoded.length > Math.ceil(PDF_CHEF_MAXIMUM_CHUNK_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) {
+  if (value.length > Math.ceil(PDF_CHEF_MAXIMUM_CHUNK_BYTES / 3) * 4) {
     throw new TypeError(`${context} is not one bounded base64 chunk`);
   }
-  let binary: string;
-  try {
-    binary = atob(encoded);
-  } catch {
-    throw new TypeError(`${context} is not valid base64`);
-  }
-  if (binary.length > PDF_CHEF_MAXIMUM_CHUNK_BYTES) {
+  const bytes = canonicalBase64ToBytes(value);
+  if (!bytes) throw new TypeError(`${context} is not valid base64`);
+  if (bytes.byteLength > PDF_CHEF_MAXIMUM_CHUNK_BYTES) {
     throw new TypeError(`${context} exceeds the chunk limit`);
   }
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
 };
 
@@ -345,12 +330,9 @@ export class PdfChefDocumentsBridge {
         // The queue remains durable and a future event/launch retries delivery.
       });
     });
-    try {
-      await deliver();
-    } catch (error) {
-      await listener.remove();
-      throw error;
-    }
+    // The listener stays when this first look fails: the files are still queued, and without it
+    // no PDF opened from another app would arrive until the app is started again.
+    await deliver().catch(() => undefined);
     return async () => listener.remove();
   }
 

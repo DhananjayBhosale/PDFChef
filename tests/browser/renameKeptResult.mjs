@@ -11,7 +11,7 @@ for (const keep of [true, false]) {
   const context = await newContext(browser, { width: 1440, height: 900, phone: false }, { keepLocalHistory: keep, autoDownload: false });
   const page = await context.newPage();
   await loadFixture(page, '/merge', [qaPdf, fixtureFiles.fillable], { origin });
-  await page.getByRole('button', { name: /^Save the combined PDF$/ }).click();
+  await page.getByRole('button', { name: /^Merge PDFs$/ }).click();
   const sheet = await openResultSheet(page);
   if (!keep) {
     await sheet.getByRole('button', { name: 'Keep in Recent' }).click();

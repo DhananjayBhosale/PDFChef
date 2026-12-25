@@ -14,7 +14,7 @@ import { StatusToast } from '../UI/StatusToast';
 import { ActionRow, Notice, ProgressLine, ResultSlot, useToolAnnounce } from '../Tool/parts';
 import { Button, Sheet } from '../UI/Primitives';
 import { formatBytes } from '../UI/format';
-import { DETECTOR_DOWNLOAD_BYTES } from '../../services/formFieldModel';
+import { automaticFieldName, DETECTOR_DOWNLOAD_BYTES } from '../../services/formFieldModel';
 import { Pop, openerProps, usePop } from '../Tool/Popover';
 import { formatNumber } from '../../services/i18n/core.ts';
 import { useWide } from '../../hooks/useMediaQuery';
@@ -215,6 +215,8 @@ export const MakeFillable: React.FC = () => {
     }
   };
 
+  // Never a name another field has: after a field is removed, the count alone gives one again.
+  const automaticName = automaticFieldName(kind, fields.map((field) => field.name));
   const addField = (x: number, y: number, width: number, height: number) => {
     const isSquare = kind === 'checkbox' || kind === 'radio';
     // A box is square on the page, not in fractions: the page is taller than wide, so the same
@@ -222,7 +224,7 @@ export const MakeFillable: React.FC = () => {
     const rect = previewRef.current?.getBoundingClientRect();
     const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.height / rect.width : 1;
     const side = Math.max(0.035, Math.min(width, height * aspect));
-    const nextName = name.trim() || `${kind}_${fields.length + 1}`;
+    const nextName = name.trim() || automaticName;
     const id = makeId();
     setFields((current) => [...current, {
       id,
@@ -482,7 +484,7 @@ export const MakeFillable: React.FC = () => {
     <>
       <label className="block text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.type.baaddf")}<select value={kind} onChange={(event) => setKind(event.target.value as FillableFieldKind)} className="chef-field mt-1">{fieldKinds.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       {(() => {
-        const nameBox = <label className="block min-w-0 text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={name} onChange={(event) => setName(event.target.value)} placeholder={`${kind}_${fields.length + 1}` /* the automatic name, in ASCII digits as saved (B-033) */} className="chef-field mt-1" /></label>;
+        const nameBox = <label className="block min-w-0 text-sm font-semibold text-[var(--text-secondary)]">{t("make-fillable.name.dcd1d5")}<input value={name} onChange={(event) => setName(event.target.value)} placeholder={automaticName /* the automatic name, in ASCII digits as saved (B-033) */} className="chef-field mt-1" /></label>;
         // Name and Group share the row for a radio button, each half as wide.
         return kind === 'radio' ? (
           <div className="grid grid-cols-2 gap-2">

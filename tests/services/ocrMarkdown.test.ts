@@ -28,6 +28,21 @@ test('paragraphs are joined, broken words rejoined, lists kept and formatting ch
   ].join('\n'));
 });
 
+// Audit, 25 Dec 2026, finding 23: "J. Kumar signed" came out as "J\\) Kumar signed".
+test('a name or an abbreviation that starts a line is left as it was read', () => {
+  assert.equal(textToMarkdown('J. Kumar signed'), 'J. Kumar signed');
+  assert.equal(textToMarkdown('This agreement was signed by\nJ. Kumar in Pune'), 'This agreement was signed by J. Kumar in Pune');
+  assert.equal(textToMarkdown('c. 1900 the mill closed'), 'c. 1900 the mill closed');
+  assert.equal(textToMarkdown('- Water supply stops\n\nV. Rao, Secretary'), '- Water supply stops\n\nV. Rao, Secretary');
+});
+
+test('lettered and roman lists keep one item a line and their own mark', () => {
+  assert.equal(textToMarkdown('Rules\na. No parking\nb. No pets'), 'Rules\n\na. No parking\nb. No pets');
+  assert.equal(textToMarkdown('i. Scope\nii. Term\niii. Fees'), 'i. Scope\nii. Term\niii. Fees');
+  assert.equal(textToMarkdown('A. Scope covers the\nwhole site\nB. Term'), 'A. Scope covers the\n\nwhole site\n\nB. Term');
+  assert.equal(textToMarkdown('a) Bring ID\nb) Pay dues'), 'a\\) Bring ID\nb\\) Pay dues');
+});
+
 test('each page with words gets its own heading; a one-page file needs none', () => {
   assert.equal(ocrPagesToMarkdown([{ pageNumber: 1, text: 'Hello' }]), 'Hello\n');
   assert.equal(

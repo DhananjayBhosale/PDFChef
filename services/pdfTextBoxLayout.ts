@@ -107,16 +107,24 @@ export class PdfTextBoxError extends LocalizedError {
   }
 }
 
+/** A form field cannot hold its new value (longer than its limit, not one of its options). */
+export class PdfFormFieldError extends LocalizedError {
+  readonly fieldName: string;
+  constructor(fieldName: string, ...message: Partial<ConstructorParameters<typeof LocalizedError>>) {
+    super(message[0] ?? 'edit-pdf.formFieldNotSaved', message[1]);
+    this.name = 'PdfFormFieldError';
+    this.fieldName = fieldName;
+  }
+}
+
 /**
  * A form field's new value has letters the form's font cannot show (Hindi, Russian, emoji with
  * Helvetica). Saving named no field and failed with pdf-lib's raw WinAnsi error (review C-23).
  */
-export class PdfFormFieldFontError extends LocalizedError {
-  readonly fieldName: string;
+export class PdfFormFieldFontError extends PdfFormFieldError {
   constructor(fieldName: string, characters: readonly string[]) {
-    super('edit-pdf.formFieldFontMissing', { v0: characters.slice(0, 3).join(', ') + (characters.length > 3 ? '…' : '') });
+    super(fieldName, 'edit-pdf.formFieldFontMissing', { v0: characters.slice(0, 3).join(', ') + (characters.length > 3 ? '…' : '') });
     this.name = 'PdfFormFieldFontError';
-    this.fieldName = fieldName;
   }
 }
 

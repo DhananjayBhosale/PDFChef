@@ -49,6 +49,7 @@ const hasMagic = (bytes, magic) => magic.every((value, index) => bytes[index] ==
 const indexPath = resolve(dist, 'index.html');
 const serviceWorkerPath = resolve(dist, 'sw.js');
 const DEPLOYMENT_CONTROL_FILES = new Set(['_headers', '_redirects', '_routes.json']);
+const SITE_ONLY_FILES = new Set(['og-image.png', 'pdf-chef-logo-exact.png', 'robots.txt', 'sitemap.xml']);
 await requireFile(indexPath, 'dist/index.html');
 await requireFile(serviceWorkerPath, 'dist/sw.js');
 
@@ -79,15 +80,12 @@ const distFiles = await walk(dist);
 const assetFiles = await walk(assetsDirectory);
 const assetNames = assetFiles.map(path => relative(assetsDirectory, path).split(sep).join('/'));
 
-// OCR: exact ten-file set, package bytes (decompressed model), and local wiring.
+// OCR: exact seven-file set, package bytes (decompressed model), and local wiring.
 const ocrAssets = [
   ['node_modules/tesseract.js/dist/worker.min.js', 'worker.min.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'core/tesseract-core-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm', 'core/tesseract-core-lstm.wasm'],
   ['node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'core/tesseract-core-simd-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm', 'core/tesseract-core-simd-lstm.wasm'],
   ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js', 'core/tesseract-core-relaxedsimd-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm', 'core/tesseract-core-relaxedsimd-lstm.wasm'],
   ['node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'lang/eng.traineddata'],
   ['node_modules/@tesseract.js-data/hin/4.0.0_best_int/hin.traineddata.gz', 'lang/hin.traineddata'],
   ['node_modules/@tesseract.js-data/mar/4.0.0_best_int/mar.traineddata.gz', 'lang/mar.traineddata'],
@@ -100,9 +98,6 @@ for (const [source, destination] of ocrAssets) {
   const sourceBytes = source.endsWith('.gz') ? gunzipSync(packagedSourceBytes) : packagedSourceBytes;
   const builtBytes = await readFile(resolve(builtOcrRoot, destination));
   if (sha256(sourceBytes) !== sha256(builtBytes)) fail(`OCR asset differs from package source: ${destination}`);
-  if (destination.endsWith('.wasm') && !hasMagic(builtBytes, [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])) {
-    fail(`invalid WebAssembly magic: ${destination}`);
-  }
   if (destination.endsWith('.js') && builtBytes.length === 0) fail(`empty OCR JavaScript: ${destination}`);
 }
 const ocrSource = await readFile(resolve(root, 'components/Tools/OCRPDF.tsx'), 'utf8');
@@ -208,8 +203,9 @@ assert.deepEqual(manifest, sorted(new Set(manifest)), 'precache manifest must be
 const expectedManifest = sorted(distFiles
   .filter(path => !['index.html', 'sw.js'].includes(relative(dist, path)))
   .filter(path => !DEPLOYMENT_CONTROL_FILES.has(relative(dist, path)))
+  .filter(path => !SITE_ONLY_FILES.has(relative(dist, path)))
   .map(relativeUrl));
-assert.deepEqual(manifest, expectedManifest, 'precache manifest must exactly cover dist except index.html and sw.js');
+assert.deepEqual(manifest, expectedManifest, 'precache manifest must exactly cover dist except index.html, sw.js and the site-only files');
 if (manifest.includes('/index.html') || manifest.includes('/sw.js')) fail('precache includes an excluded service-worker control file');
 // Make Fillable's field detector and its 15 MB WebAssembly runtime are downloaded on request from
 // the website's /models/ (services/formFieldModelStore.ts): never built in, precached or packaged.

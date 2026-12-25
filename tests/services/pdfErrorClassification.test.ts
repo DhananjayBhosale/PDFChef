@@ -187,9 +187,12 @@ test('Unlock PDF asks for no password when the file opens without one', () => {
 test('a refused Open with hand-over shows why', () => {
   const handler = read('components/Layout/AndroidIncomingPdfHandler.tsx');
   assert.match(handler, /addIncomingPdfRejectedListener\(reason =>/);
-  assert.match(handler, /"android-incoming-pdf-handler\.this\.pdf\.is\.too\.large\.to\.open\.080096"/);
-  assert.match(handler, /'error\.pdfNotPdf'/);
-  assert.match(handler, /"android-incoming-pdf-handler\.this\.file\.could\.not\.be\.opened\.bf6e8b"/);
+  assert.match(handler, /<IncomingPdfNotice notice=\{notice\}/);
+  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /catch \{[^}]*setNotice\('failed'\);/);
+  const notice = read('components/Layout/IncomingPdfNotice.tsx');
+  assert.match(notice, /"android-incoming-pdf-handler\.this\.pdf\.is\.too\.large\.to\.open\.080096"/);
+  assert.match(notice, /'error\.pdfNotPdf'/);
+  assert.match(notice, /"android-incoming-pdf-handler\.this\.file\.could\.not\.be\.opened\.bf6e8b"/);
 });
 
 // Fuzz corpus, Dec 2026: Merge, Split and Rotate showed pdf-lib's own words for a damaged file

@@ -103,7 +103,7 @@ try {
   await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.26, { steps: 8 });
   await page.mouse.up();
   await page.getByText('1 new field').waitFor();
-  await page.getByRole('button', { name: 'Create fillable PDF' }).click();
+  await page.getByRole('button', { name: 'Make fillable' }).click();
   const formPath = await saveCurrentOutput(page, 'forms');
   const formPdf = await inspectPdf(formPath);
   const sourceFormPdf = await PDFDocument.load(await fs.readFile(formPdfPath));
@@ -158,7 +158,7 @@ try {
   await page.goto(`${baseUrl}/unlock`);
   await page.getByRole('heading', { name: 'Unlock PDF' }).waitFor();
   await page.locator('input[type=file]').setInputFiles(protectedPath);
-  await page.getByLabel('Enter Password').fill(exactPassword);
+  await page.getByLabel('Current password').fill(exactPassword);
   await page.getByRole('button', { name: 'Unlock PDF' }).click();
   const unlockedPath = await saveCurrentOutput(page, 'unlock');
   const unlockedPdf = await inspectPdf(unlockedPath);

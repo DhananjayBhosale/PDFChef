@@ -2,8 +2,6 @@ import { LocalizedError } from '../i18n/errors.ts';
 import { t } from '../i18n/core.ts';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  PDF_CHEF_LIFETIME_PRODUCT_ID,
-  PDF_CHEF_MONTHLY_PRODUCT_ID,
   PdfChefPurchases,
   isPdfChefPurchasesAvailable,
   type PdfChefPurchaseAccess,
@@ -13,13 +11,6 @@ import {
 } from '../platform/capacitor/pdfChefPurchases.ts';
 import { installOutputAccessHandler, type OutputAccessDisposition } from '../pdfShared.ts';
 import { PendingExport, authorizeExport } from './exportAccess.ts';
-
-export {
-  PDF_CHEF_LIFETIME_PRODUCT_ID,
-  PDF_CHEF_MONTHLY_PRODUCT_ID,
-  type PdfChefPurchaseAccess as MonetizationAccess,
-  type PdfChefPurchaseProduct as MonetizationProduct,
-};
 
 export interface MonetizationState {
   available: boolean;
@@ -45,7 +36,6 @@ export interface MonetizationContextValue extends MonetizationState {
   /** Closes the paywall and abandons the export waiting behind it. */
   dismissPaywall(): void;
   showPaywall(): void;
-  requestUnlock(): Promise<boolean>;
   /** Complete one idempotent processing job without presenting purchase UI. */
   completeJob(operationId: string): Promise<JobAccessGrant>;
   /** Pass the result's operation ID so its export is metered against fresh native state. */
@@ -253,14 +243,13 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
     paywallOpen,
     dismissPaywall,
     showPaywall: () => setPaywallOpen(true),
-    requestUnlock,
     completeJob,
     runWithExportAccess,
     cancelPendingExport,
     purchase,
     restore,
     manageSubscriptions,
-  }), [cancelPendingExport, completeJob, dismissPaywall, manageSubscriptions, paywallOpen, purchase, requestUnlock, restore, runWithExportAccess, state]);
+  }), [cancelPendingExport, completeJob, dismissPaywall, manageSubscriptions, paywallOpen, purchase, restore, runWithExportAccess, state]);
 
   return <MonetizationContext.Provider value={value}>{children}</MonetizationContext.Provider>;
 };

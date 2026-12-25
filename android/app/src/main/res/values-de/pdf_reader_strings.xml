@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Los</string>
     <string name="pdf_reader_go_to_range">Geben Sie eine Seite von 1 bis %1$d ein.</string>
     <string name="pdf_reader_go_to_back">Zurück zu Seite %1$d</string>
+    <string name="pdf_reader_view_scroll">Scrollen</string>
+    <string name="pdf_reader_view_pages">Seitenweise</string>
     <string name="pdf_reader_bookmarks">Lesezeichen</string>
     <string name="pdf_reader_bookmark">%1$s, Seite %2$d</string>
 </resources>

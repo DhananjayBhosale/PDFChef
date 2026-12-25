@@ -154,6 +154,15 @@ public final class AndroidDocumentsPluginContractTest {
                 fixed.invoke(null, "DOCUMENT_CANCELLED"));
         assertEquals("Another document operation is in progress.",
                 fixed.invoke(null, "DOCUMENT_BUSY"));
+        assertEquals("The document may already be saved.",
+                fixed.invoke(null, "DOCUMENT_DURABILITY_UNCERTAIN"));
+        assertEquals("The document operation failed.", fixed.invoke(null, "DOCUMENT_FAILED"));
+        Method code = AndroidDocumentsPlugin.class.getDeclaredMethod("allowlistedCode", String.class);
+        code.setAccessible(true);
+        for (String known : new String[] {"DOCUMENT_DURABILITY_UNCERTAIN", "DOCUMENT_FAILED"}) {
+            assertEquals(known, code.invoke(null, known));
+        }
+        assertEquals("DOCUMENT_INVALID_ARGUMENT", code.invoke(null, "content://private"));
     }
 
     @Test public void deliveryRequestIsExactOpaqueAndUsesSafeDefaults() {

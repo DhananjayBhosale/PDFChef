@@ -91,7 +91,7 @@ export interface StorageInformationService {
   getStorageInformation(): Promise<StorageInformation>;
 }
 
-export type HapticSignal = 'selection' | 'commit' | 'warning' | 'error';
+export type HapticSignal = 'selection' | 'lift' | 'commit' | 'warning' | 'error';
 
 export interface HapticsService {
   signal(signal: HapticSignal): Promise<void>;

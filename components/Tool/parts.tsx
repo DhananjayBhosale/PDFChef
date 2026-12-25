@@ -5,6 +5,8 @@ import { announceOutputNote, getStripInSlot, getStripNote, subscribeStripInSlot,
 import { Minus, Plus } from 'lucide-react';
 import { t } from '../../services/i18n/core.ts';
 import { useResultSlotRef } from '../UI/resultSlot';
+import { useBarPart, useButtonPart } from '../UI/jobMorph';
+import { Rolling } from '../UI/Rolling';
 
 /** A number field with − and + beside it (the buttons are new; the field is today's). */
 export const Stepper: React.FC<{
@@ -138,18 +140,20 @@ export const ProgressLine: React.FC<{
       if (!quietRef.current) voice.announce(t('tool.canceled'));
     };
   }, [voice]);
+  const blockRef = useRef<HTMLDivElement>(null);
+  useBarPart(blockRef);
   const labelId = useId();
   const barName = name ?? (title ? t('pdf-advanced-tools.progress.459332', { v0: title }) : undefined);
   const now = value === undefined ? undefined : Math.round(Math.max(0, Math.min(100, value)));
   return (
-    <div className="tk-progress-block">
+    <div ref={blockRef} className="tk-progress-block">
       <div role="status" aria-live="polite" className="tk-progress">
         <span aria-hidden className="tk-spinner" />
         <span className="tk-progress-text">
           <span id={labelId} className="tk-progress-label">{label}</span>
           {detail && <span className="tk-progress-detail">{detail}</span>}
         </span>
-        {percent && <span className="tk-progress-pct tabular">{percent}</span>}
+        {percent && <span className="tk-progress-pct tabular">{typeof percent === 'string' ? <Rolling>{percent}</Rolling> : percent}</span>}
         {cancel && (
           <span className="contents" onClickCapture={() => { if (voice) voice.cancelAsked.current = true; }}>{cancel}</span>
         )}
@@ -167,7 +171,7 @@ export const ProgressLine: React.FC<{
           aria-busy
           className="tk-progress-track"
         >
-          <div className="tk-progress-fill" style={{ width: `${now}%` }} />
+          <div className="chef-fill" style={{ '--fill': `${now}%` } as React.CSSProperties} />
         </div>
       )}
     </div>
@@ -377,6 +381,7 @@ const keepReachable = (node: React.ReactNode, reason: string): React.ReactNode =
 export const ActionRow: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => {
   const reason = useContext(ActionReasonContext);
   const rowRef = useRef<HTMLDivElement>(null);
+  useButtonPart(rowRef);
   const [stacked, setStacked] = useState(false);
   useLayoutEffect(() => {
     const row = rowRef.current;

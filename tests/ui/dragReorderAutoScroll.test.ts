@@ -220,7 +220,7 @@ test('Reorder Pages drags with the shared hook and records one undo step per dra
   assert.match(source, /ref=\{\(element\) => registerItem\(item\.id, element\)\}/);
   // A page marks itself as the drag starts, so it stays marked where it lands.
   assert.match(source, /onPointerDown=\{\(e\) => \{ setSelectedId\(item\.id\); dragHandlers\.onPointerDown\(e, item\.id\); \}\}/);
-  assert.match(source, /top: overlayStyle\.top/);
+  assert.match(source, /<LiftedCopy item=\{dragged\.node\} size="tile" style=\{overlayStyle\} overlayRef=\{overlayRef\} \/>/);
   // The hand-rolled drag that never scrolled is gone.
   assert.doesNotMatch(source, /requestAnimationFrame|data-pageid|addEventListener\('pointermove'/);
   // The buttons still move a page one place without dragging, and the moved page stays marked.

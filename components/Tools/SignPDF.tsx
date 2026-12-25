@@ -1,5 +1,5 @@
 import { t } from '../../services/i18n/core.ts';
-import { pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -20,8 +20,11 @@ import {
 } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { ChefSliderField } from '../UI/ChefSlider';
+import { Rolling } from '../UI/Rolling';
 import { ZoomControls } from '../UI/ZoomControls';
 import { Portal } from '../UI/Primitives';
+import { SheetLeaves, pullToClose } from '../UI/sheetMotion';
+import { awaitSignature, landSignature, liftSignature } from '../UI/signFlight';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { MAX_ZOOM, useZoom } from '../../hooks/useZoom';
 import { usePdfPinchZoom } from '../../hooks/usePdfPinchZoom';
@@ -29,7 +32,7 @@ import { useFileDrop } from '../../hooks/useFileDrop';
 import { useDiscardPrompt, useLeaveGuarded } from '../../hooks/useConfirmDiscard';
 import { ChangeFile } from '../Tool/ToolTop';
 import { useWorkInput } from '../UI/workSignature';
-import { applySignaturesToPDF, loadPDFDocument } from '../../services/pdfLazy';
+import { applySignaturesToPDF, loadPDFDocument, releasePDFDocument } from '../../services/pdfLazy';
 import { getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
@@ -55,7 +58,6 @@ import { MQ_LG, useWide } from '../../hooks/useMediaQuery';
 
 interface SignatureItem {
   localId: string;
-  id: string;
   pageIndex: number;
   dataUrl: string;
   x: number;
@@ -339,10 +341,6 @@ const PDFPageCanvas: React.FC<{
   const [dimensions, setDimensions] = useState({ width: 600, height: 850 });
 
   useEffect(() => {
-    setRendered(false);
-  }, [pageIndex]);
-
-  useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) setVisible(true);
@@ -427,6 +425,8 @@ export const SignPDF: React.FC = () => {
   useI18n();
   const wide = useWide();
   const dropBusy = useRef(false);
+  // The file chosen last: one chosen before it that opens later is let go.
+  const openingRef = useRef<File | null>(null);
   const [file, setFile] = useState<PDFFile | null>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
@@ -461,8 +461,11 @@ export const SignPDF: React.FC = () => {
   const [inkColor, setInkColor] = useState('#111827');
   const [typedSignature, setTypedSignature] = useState('');
   const [uploadedSignatureSource, setUploadedSignatureSource] = useState<File | null>(null);
+  // Of two quick picks the last one counts, whichever is ready first.
+  const signaturePick = useRef(0);
   const [uploadedSignature, setUploadedSignature] = useState('');
   const [uploadError, setUploadError] = useState('');
+  const [stampError, setStampError] = useState('');
   const [transparentUpload, setTransparentUpload] = useState(true);
   const [isPreparingUpload, setIsPreparingUpload] = useState(false);
   const [hasDrawnSignature, setHasDrawnSignature] = useState(false);
@@ -587,7 +590,7 @@ export const SignPDF: React.FC = () => {
   // The saved list is read once and again whenever it changes (another tab, or a save here).
   useEffect(() => {
     let current = true;
-    const read = () => { void listSavedSignatures().then((items) => { if (current) setSavedList(items); }).catch(() => { if (current) setSavedList([]); }); };
+    const read = () => { void listSavedSignatures().then((items) => { if (current) setSavedList(items); }).catch(() => { if (current) setSavedList((shown) => shown ?? []); }); };
     read();
     window.addEventListener(SIGNATURES_CHANGED_EVENT, read);
     return () => {
@@ -606,6 +609,10 @@ export const SignPDF: React.FC = () => {
   // A stamp that was just added, or picked in the list, is scrolled into view: zoomed in, the
   // middle of the page where a stamp starts can be below the screen (round 6, desktop-03).
   const revealStampRef = useRef<string | null>(null);
+  // The ink is on its way from the dialog: the stamp is first seen when it lands.
+  useLayoutEffect(() => {
+    if (revealStampRef.current) awaitSignature(document.querySelector<HTMLImageElement>(`[data-stamp-id="${revealStampRef.current}"] img`));
+  }, [signatures]);
   useEffect(() => {
     const id = revealStampRef.current;
     if (!id || id !== selectedSignatureId) return undefined;
@@ -614,6 +621,7 @@ export const SignPDF: React.FC = () => {
       if (!stamp) return;
       revealStampRef.current = null;
       stamp.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      landSignature();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [selectedSignatureId, signatures, currentPageIndex]);
@@ -692,16 +700,25 @@ export const SignPDF: React.FC = () => {
       return false;
     }
     const selected = files[0];
+    openingRef.current = selected;
     setStatus({ isProcessing: true, progress: 5, message: t("sign-pdf.opening.pdf.3b7ab1") });
 
     try {
       const doc = await loadPDFDocument(selected);
+      if (openingRef.current !== selected) {
+        void releasePDFDocument(selected);
+        return false;
+      }
       // There is no page to sign; not a password problem, which the fallback below would say.
       if (!doc.numPages) {
         setStatus({ isProcessing: false, progress: 0, message: '', error: t("extract-pages.this.pdf.has.no.pages.in.it.8c754b") });
         return false;
       }
       const firstWidth = (await doc.getPage(1)).getViewport({ scale: 1 }).width;
+      if (openingRef.current !== selected) {
+        void releasePDFDocument(selected);
+        return false;
+      }
       firstPageWidthRef.current = firstWidth;
       setFile({ id: uuidv4(), file: selected, name: selected.name, size: selected.size });
       setPdfDoc(doc);
@@ -724,6 +741,7 @@ export const SignPDF: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '' });
       return true;
     } catch (error) {
+      if (openingRef.current !== selected) return false;
       setStatus({
         isProcessing: false,
         progress: 0,
@@ -737,7 +755,6 @@ export const SignPDF: React.FC = () => {
   const addSignature = async (dataUrl: string, pageIndex = currentPageIndex) => {
     const nextSignature: SignatureItem = {
       localId: uuidv4(),
-      id: uuidv4(),
       pageIndex,
       dataUrl,
       x: 0.35,
@@ -830,8 +847,8 @@ export const SignPDF: React.FC = () => {
       downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outputName, 'application/pdf', { screen });
       setSavedSignatures(signatures);
       setStatus({ isProcessing: false, progress: 100, message: t("sign-pdf.signed.copy.ready.f2efbd", { v0: outputName }) });
-    } catch {
-      setStatus({ isProcessing: false, progress: 0, message: '', error: t("sign-pdf.the.signed.pdf.could.not.be.saved.0a4825") });
+    } catch (error) {
+      setStatus({ isProcessing: false, progress: 0, message: '', error: pdfFailureMessage(error, t("sign-pdf.the.signed.pdf.could.not.be.saved.0a4825")) });
     }
   };
 
@@ -859,10 +876,12 @@ export const SignPDF: React.FC = () => {
     setSignatureMode(savedCount > 0 ? 'saved' : 'draw');
     setTransparentUpload(true);
     setDarkenUpload(false);
+    signaturePick.current += 1;
     setUploadedSignatureSource(null);
     setUploadedSignature('');
     setUploadedStamp(null);
     setUploadError('');
+    setStampError('');
     setTypedSignature('');
     setLibraryNotice('');
     setDeletePending(null);
@@ -888,9 +907,9 @@ export const SignPDF: React.FC = () => {
       canvas.style.width = '100%';
       canvas.style.height = `${targetHeight}px`;
 
-      const rect = canvas.getBoundingClientRect();
-      const cssWidth = Math.max(1, Math.floor(rect.width));
-      const cssHeight = Math.max(1, Math.floor(rect.height));
+      // Its laid-out size: the dialog may still be coming in, drawn a little smaller.
+      const cssWidth = Math.max(1, canvas.offsetWidth);
+      const cssHeight = Math.max(1, canvas.offsetHeight);
 
       canvas.width = Math.floor(cssWidth * dpr);
       canvas.height = Math.floor(cssHeight * dpr);
@@ -967,11 +986,14 @@ export const SignPDF: React.FC = () => {
   const handleSignatureUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
     if (!selected) return;
+    const pick = ++signaturePick.current;
     setUploadError('');
     setIsPreparingUpload(true);
     try {
-      setUploadedSignatureSource(await shrinkSignatureImage(selected));
+      const picture = await shrinkSignatureImage(selected);
+      if (pick === signaturePick.current) setUploadedSignatureSource(picture);
     } catch (error) {
+      if (pick !== signaturePick.current) return;
       setUploadedSignatureSource(null);
       setUploadedSignature('');
       setUploadedStamp(null);
@@ -995,8 +1017,12 @@ export const SignPDF: React.FC = () => {
   };
 
   const applySignatureFromModal = async () => {
+    setStampError('');
     const finished = await finishedStamp().catch(() => null);
-    if (!finished) return;
+    if (!finished) {
+      setStampError(t("sign-pdf.unable.to.use.this.signature.image.148751"));
+      return;
+    }
     if (saveForLater) {
       try {
         const kept = await saveSignature({ ...finished.stamp, source: finished.source });
@@ -1014,12 +1040,14 @@ export const SignPDF: React.FC = () => {
         });
       }
     }
+    liftSignature(signatureMode === 'draw' ? signatureCanvasRef.current : signatureDialogRef.current?.querySelector<HTMLImageElement>('[data-ink]'), finished.stamp.dataUrl);
     void addSignature(finished.stamp.dataUrl);
     setShowModal(false);
   };
 
-  const placeSaved = (saved: SavedSignature) => {
+  const placeSaved = (saved: SavedSignature, picked: HTMLElement) => {
     setDeletePending(null);
+    liftSignature(picked.querySelector('img'), saved.dataUrl);
     void addSignature(saved.dataUrl);
     setShowModal(false);
   };
@@ -1110,7 +1138,7 @@ export const SignPDF: React.FC = () => {
                   >
                     <ChevronLeft size={16} className="rtl:rotate-180" />
                   </button>
-                  <div className="tabular rounded-[var(--radius-control)] bg-[var(--surface-sunken)] px-3 py-1 text-xs font-semibold text-[var(--text-body)]">{t("sign-pdf.message.61ebc290b6", { v0: currentPageIndex + 1, v1: Math.max(1, pageCount) })}</div>
+                  <div className="tabular rounded-[var(--radius-control)] bg-[var(--surface-sunken)] px-3 py-1 text-xs font-semibold text-[var(--text-body)]"><Rolling>{t("sign-pdf.message.61ebc290b6", { v0: currentPageIndex + 1, v1: Math.max(1, pageCount) })}</Rolling></div>
                   <button
                     onClick={() => jumpToPage(currentPageIndex + 1)}
                     disabled={!pageCount || currentPageIndex >= pageCount - 1}
@@ -1131,7 +1159,8 @@ export const SignPDF: React.FC = () => {
                 {pdfDoc ? (
                   <div className="flex flex-col items-center">
                     <PDFPageCanvas
-                      key={currentPageIndex}
+                      // A new page view for each page of each file: a page still being drawn belongs to the old one.
+                      key={`${file?.id}-${currentPageIndex}`}
                       pdfDoc={pdfDoc}
                       pageIndex={currentPageIndex}
                       zoom={zoom}
@@ -1266,25 +1295,7 @@ export const SignPDF: React.FC = () => {
           <div className="grid min-h-0 flex-1 gap-2 md:grid-cols-[minmax(0,1fr)_320px]">
             <div className="relative flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-sunken)]">
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--border-hairline)] bg-[var(--surface-raised)] px-3 py-2 sm:px-4">
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => jumpToPage(currentPageIndex - 1)}
-                    disabled={currentPageIndex <= 0}
-                    aria-label={t("sign-pdf.previous.page.1208ec")}
-                    className="chef-hit-y chef-pressable grid h-11 w-touch place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)] disabled:opacity-55"
-                  >
-                    <ChevronLeft size={16} className="rtl:rotate-180" />
-                  </button>
-                  <div className="tabular rounded-[var(--radius-control)] bg-[var(--surface-sunken)] px-3 py-1 text-xs font-semibold text-[var(--text-body)]">{t("sign-pdf.message.61ebc290b6", { v0: currentPageIndex + 1, v1: Math.max(1, pageCount) })}</div>
-                  <button
-                    onClick={() => jumpToPage(currentPageIndex + 1)}
-                    disabled={!pageCount || currentPageIndex >= pageCount - 1}
-                    aria-label={t("sign-pdf.next.page.c08ac7")}
-                    className="chef-hit-y chef-pressable grid h-11 w-touch place-items-center rounded-[var(--radius-control)] text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)] disabled:opacity-55"
-                  >
-                    <ChevronRight size={16} className="rtl:rotate-180" />
-                  </button>
-                </div>
+                {pager}
                 <ZoomControls
                   className="w-fit max-w-full"
                   zoom={view}
@@ -1336,13 +1347,14 @@ export const SignPDF: React.FC = () => {
 
   const modal = showModal && (
         <Portal>
-        <div className="chef-safe-x fixed inset-0 z-[100] flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
+        <div className="chef-scrim chef-scrim-in chef-safe-x fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             ref={signatureDialogRef}
             aria-labelledby="create-signature-title"
-            className="chef-scroller max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto rounded-t-[var(--radius-sheet)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[var(--elevation-sheet)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-[var(--radius-sheet)] sm:p-5"
+            onPointerDown={(event) => pullToClose(event, signatureDialogRef.current, () => setShowModal(false))}
+            className="chef-sheet chef-enter-sheet chef-scroller max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-2xl overflow-y-auto rounded-t-[var(--radius-sheet)] border border-[var(--border-strong)] bg-[var(--surface-raised)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[var(--elevation-sheet)] sm:max-h-[calc(100dvh-2rem)] sm:rounded-[var(--radius-sheet)] sm:p-5"
           >
             <h3 id="create-signature-title" className="mb-3 font-bold text-[var(--text-primary)]">{t("sign-pdf.create.signature.stamp.e32443")}</h3>
 
@@ -1357,7 +1369,7 @@ export const SignPDF: React.FC = () => {
                   { value: 'upload', label: t("sign-pdf.upload.865e89") },
                   { value: 'type', label: t("sign-pdf.type.baaddf") },
                 ]}
-                onChange={(next) => { setDeletePending(null); setSignatureMode(next); }}
+                onChange={(next) => { setDeletePending(null); setStampError(''); setSignatureMode(next); }}
               />
             </div>
 
@@ -1368,7 +1380,7 @@ export const SignPDF: React.FC = () => {
                     <li key={saved.id} className="tk-sign-saved-item">
                       <button
                         type="button"
-                        onClick={() => placeSaved(saved)}
+                        onClick={(event) => placeSaved(saved, event.currentTarget)}
                         aria-label={t('sign-pdf.library.place', { v0: index + 1 })}
                         className="tk-sign-saved-pick chef-pressable"
                         style={CHECKERBOARD}
@@ -1417,7 +1429,7 @@ export const SignPDF: React.FC = () => {
               <div className="mb-3 space-y-2.5">
                 <label className="block text-sm font-semibold text-[var(--text-secondary)]">{t("sign-pdf.signature.text.9e82cf")}<input value={typedSignature} onChange={(event) => setTypedSignature(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing && typedSignature.trim()) { event.preventDefault(); void applySignatureFromModal(); } } /* Enter adds the stamp, as Add stamp does (round 6, desktop-11) */} placeholder={t("sign-pdf.your.name.2c6b2e")} className="chef-field mt-2 text-2xl italic" /></label>
                 <label className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)]">{t("sign-pdf.ink.color.6ca8e0")}<input type="color" value={inkColor} onChange={(event) => setInkColor(event.target.value)} className="h-8 w-10 rounded border-0 bg-transparent" /></label>
-                {typedSignature.trim() && <div className="rounded-[var(--radius-field)] border border-[var(--border-hairline)] bg-white p-3"><img src={typedSignatureImage(typedSignature, inkColor)} alt={t("sign-pdf.typed.signature.preview.450d64")} className="max-h-28" /></div>}
+                {typedSignature.trim() && <div className="rounded-[var(--radius-field)] border border-[var(--border-hairline)] bg-white p-3"><img src={typedSignatureImage(typedSignature, inkColor)} alt={t("sign-pdf.typed.signature.preview.450d64")} data-ink="" className="max-h-28" /></div>}
               </div>
             ) : (
               <div className="mb-3 space-y-2.5">
@@ -1448,7 +1460,7 @@ export const SignPDF: React.FC = () => {
                     className="flex items-center justify-center rounded-[var(--radius-field)] border border-[var(--border-hairline)] p-3"
                     style={CHECKERBOARD}
                   >
-                    <img src={uploadedSignature} alt={t("sign-pdf.uploaded.signature.6fe731")} className="max-h-28 object-contain" />
+                    <img src={uploadedSignature} alt={t("sign-pdf.uploaded.signature.6fe731")} data-ink="" className="max-h-28 object-contain" />
                   </div>
                 )}
                 {isPreparingUpload && (
@@ -1473,6 +1485,8 @@ export const SignPDF: React.FC = () => {
               </label>
             )}
 
+            {stampError && <p role="alert" className="mb-3 text-sm font-medium text-[var(--status-danger-text)]">{stampError}</p>}
+
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowModal(false)} className="chef-target chef-pressable rounded-[var(--radius-control)] px-4 font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-sunken)]">{t("sign-pdf.cancel.19766e")}</button>
               {signatureMode !== 'saved' && <button
@@ -1482,6 +1496,7 @@ export const SignPDF: React.FC = () => {
               >{t("sign-pdf.add.stamp.3f11eb")}</button>}
             </div>
           </div>
+          <SheetLeaves />
         </div>
         </Portal>
   );

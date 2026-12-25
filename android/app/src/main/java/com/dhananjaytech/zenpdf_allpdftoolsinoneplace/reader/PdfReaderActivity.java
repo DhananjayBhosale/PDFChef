@@ -37,7 +37,9 @@ import android.widget.ImageButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.RadioGroup;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
@@ -201,6 +203,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private PdfReaderActions actions;
     private PdfReaderDocumentSession session;
     private PdfView pdfView;
+    /** "Page by page" lies over the viewer while it is on; null while the PDF scrolls. */
+    @Nullable private PdfReaderPagesView pagesView;
 
     private String ref;
     private String displayName;
@@ -540,6 +544,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
             return;
         }
         viewerNeedsAttach = false;
+        closePages();
         pageCount = 0;
         pdfView = null;
         placeKey = null;
@@ -562,6 +567,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private void removeViewer() {
         // Detach the callback target first: SDK layout/viewport callbacks during teardown must
         // not change the page we are about to save or mark a replacement document as loaded.
+        closePages();
         pdfView = null;
         Fragment current = getSupportFragmentManager().findFragmentByTag(FRAGMENT_TAG);
         if (current != null) {
@@ -603,6 +609,9 @@ public final class PdfReaderActivity extends AppCompatActivity {
                     + (now - stagedAt) + " ms)");
             openStartedAt = 0;
         }
+        // The viewer gets the document only after this call returns.
+        setViewerHidden(readsPageByPage());
+        main.post(this::applyReadingView);
         showViewer();
         updatePageLabel();
         // The page the person was on, and the search they had open, survive the
@@ -739,7 +748,8 @@ public final class PdfReaderActivity extends AppCompatActivity {
     }
 
     void onPageChanged(@NonNull PdfView view, int firstVisiblePage) {
-        if (view != pdfView) return;
+        // While pages are turned, the scroll under them is not where the person is.
+        if (view != pdfView || pagesView != null) return;
         int page = firstVisiblePage + 1;
         if (page < 1) return;
         if (pendingPageTarget > 0) {
@@ -919,6 +929,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         count.setText(getString(R.string.pdf_reader_go_to_of, pageCount));
         bindGoToField(field, error);
         screen.findViewById(R.id.pdf_reader_go_to_go).setOnClickListener(view -> submitGoTo(field, error));
+        bindViewSwitch(screen.findViewById(R.id.pdf_reader_view_switch));
         screen.setOnClickListener(view -> dismissGoTo());
         // A tap inside the card is not a tap beside it.
         card.setOnTouchListener((view, event) -> true);
@@ -1088,6 +1099,10 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private void goToPage(int page) {
         PdfView view = pdfView;
         if (view == null || page < 1 || page > pageCount) return;
+        if (pagesView != null) {
+            pagesView.turnTo(page - 1);
+            return;
+        }
         main.removeCallbacks(endJump);
         pendingPageTarget = page;
         pendingRestoreIssued = true;
@@ -1121,6 +1136,115 @@ public final class PdfReaderActivity extends AppCompatActivity {
             // The viewer is between documents. Tracking goes back to what it shows.
             followViewport();
         }
+    }
+
+    /* -------------------------------------------------------- page by page -- */
+
+    /** "Scroll" or "Page by page", as the card offers it. One page has nothing to turn. */
+    private void bindViewSwitch(@NonNull RadioGroup choices) {
+        if (pageCount < 2) {
+            choices.setVisibility(View.GONE);
+            return;
+        }
+        choices.check(readsPageByPage() ? R.id.pdf_reader_view_pages : R.id.pdf_reader_view_scroll);
+        choices.setOnCheckedChangeListener((group, chosen) -> {
+            PdfReaderViewMode.remember(PdfReaderViewMode.store(this), chosen == R.id.pdf_reader_view_pages);
+            dismissGoTo();
+            applyReadingView();
+        });
+    }
+
+    private boolean readsPageByPage() {
+        return pageCount > 1 && PdfReaderViewMode.isPageByPage(PdfReaderViewMode.store(this));
+    }
+
+    /**
+     * Lays "Page by page" over the viewer, or takes it away, on the same page. The viewer keeps the
+     * document either way.
+     */
+    private void applyReadingView() {
+        if (pdfView == null || isFinishing() || isDestroyed() || readsPageByPage() == (pagesView != null)) return;
+        PdfDocument document = pdfView.getPdfDocument();
+        if (document == null) {
+            // The viewer is between documents; what it shows stays in view.
+            setViewerHidden(false);
+            return;
+        }
+        if (pagesView != null) {
+            closePages();
+            goToPage(currentPage);
+            return;
+        }
+        pagesView = new PdfReaderPagesView(this, document, pageCount, currentPage - 1, new PdfReaderPagesView.Host() {
+            @Override
+            public void onPageTurned(int page) {
+                currentPage = page + 1;
+                updatePageLabel();
+                rememberPlace();
+            }
+
+            @Override
+            public void onPageShown(int page) {
+                setViewerHidden(true);
+                // The page's links are read now, so a tap finds them ready.
+                PdfReaderLinks.find(document, new PdfPoint(page, new PointF(-1f, -1f)), linkIndex(), hit -> { });
+            }
+
+            @Override
+            public void onTap(@Nullable PdfPoint point, boolean turns) {
+                onPagesTapped(document, point, turns);
+            }
+        });
+        pdfView.clearCurrentSelection();
+        ((ViewGroup) contentContainer).addView(pagesView);
+        // The keys turn pages from the first press on.
+        if (!searchActive) pagesView.requestFocus();
+        applySearchHighlights();
+    }
+
+    private void closePages() {
+        PdfReaderPagesView pages = pagesView;
+        pagesView = null;
+        if (pages == null) return;
+        ((ViewGroup) contentContainer).removeView(pages);
+        setViewerHidden(false);
+    }
+
+    /** Out of sight, it takes no touch and a screen reader passes it by. */
+    private void setViewerHidden(boolean hidden) {
+        PdfViewerFragment viewer = viewer();
+        View view = viewer == null ? null : viewer.getView();
+        if (view != null) view.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    /** As {@link #onPageTapped}: a link is followed; else the page turns, or the bars come and go. */
+    private void onPagesTapped(@NonNull PdfDocument document, @Nullable PdfPoint point, boolean turns) {
+        final PdfReaderPagesView pages = pagesView;
+        if (pages == null) return;
+        if (point == null) {
+            if (turns) pages.settleTap(true);
+            else if (!searchActive) setFullScreen(!fullScreen);
+            return;
+        }
+        final int generation = ++tapGeneration;
+        PdfReaderLinks.find(document, point, linkIndex(), hit -> main.post(() -> {
+            if (generation != tapGeneration || pages != pagesView || isFinishing() || isDestroyed()) return;
+            // At the side of the page it may have turned already.
+            if (turns && !pages.settleTap(hit == null)) return;
+            if (hit == null) {
+                if (!turns && !searchActive) setFullScreen(!fullScreen);
+            } else if (hit.internal) {
+                goToPage(hit.page + 1);
+            } else {
+                pages.openWebLink(point, this::openWebLink);
+            }
+        }));
+    }
+
+    /** The way the viewer opens it. */
+    @SuppressLint("RestrictedApi")
+    private void openWebLink(@NonNull Uri link) {
+        if (pdfView != null) pdfView.openExternalLink$pdf_viewer(link);
     }
 
     /** The bookmark rows. The list keeps only the rows on screen, so 2,000 cost no more than ten. */
@@ -1414,6 +1538,11 @@ public final class PdfReaderActivity extends AppCompatActivity {
         PdfReaderSearchEngine.Match match = searchMatches.get(searchResultIndex);
         applySearchHighlights();
         updateSearchCount();
+        if (pagesView != null) {
+            pagesView.reveal(new PdfPoint(match.page, match.rectCount() == 0 ? new PointF(0f, 0f)
+                    : new PointF((match.rects[0] + match.rects[2]) / 2f, (match.rects[1] + match.rects[3]) / 2f)));
+            return;
+        }
         try {
             if (match.rectCount() > 0) {
                 // Centre the match itself, so it is in view even when the page is zoomed in.
@@ -1444,6 +1573,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
                 }
             }
         }
+        if (pagesView != null) pagesView.setMarks(highlights);
         try {
             pdfView.setHighlights(highlights);
         } catch (RuntimeException ignored) {
@@ -1547,7 +1677,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
      */
     private boolean onPageTapped(@NonNull MotionEvent tap) {
         PdfView view = pdfView;
-        if (view == null || pageCount <= 0 || searchActive) return false;
+        if (view == null || pagesView != null || pageCount <= 0 || searchActive) return false;
         int[] origin = new int[2];
         view.getLocationOnScreen(origin);
         float x = tap.getRawX() - origin[0];
@@ -1631,12 +1761,18 @@ public final class PdfReaderActivity extends AppCompatActivity {
         savePending = true;
         setActionsEnabled(errorView.getVisibility() != View.VISIBLE);
         actions.save(ref, displayName, result -> {
+            int message = result != null && result.completed()
+                    ? R.string.pdf_reader_saved
+                    : R.string.pdf_reader_save_failed;
+            if (isFinishing() || isDestroyed()) {
+                // The save went on after Back, so its result has no reader left to show it.
+                Toast.makeText(getApplicationContext(), getText(message), Toast.LENGTH_LONG).show();
+                return;
+            }
             savePending = false;
             setActionsEnabled(errorView.getVisibility() != View.VISIBLE);
             // A save that did not happen leaves the document exactly where it was.
-            showMessage(result != null && result.completed()
-                    ? R.string.pdf_reader_saved
-                    : R.string.pdf_reader_save_failed);
+            showMessage(message);
         });
     }
 
@@ -2091,6 +2227,7 @@ public final class PdfReaderActivity extends AppCompatActivity {
         cancelOutlineRequest();
         dismissSignatureDialog();
         dismissPasswordDialog();
+        closePages();
         // Framework fragment state is deliberately omitted, so explicitly clear its non-config
         // ViewModels on recreation instead of leaving an unused old document behind.
         if (isChangingConfigurations()) removeViewer();
@@ -2106,6 +2243,14 @@ public final class PdfReaderActivity extends AppCompatActivity {
         session = null;
         pdfView = null;
         super.onDestroy();
+    }
+
+    /** The keys turn pages, but not while something is typed. */
+    @Override
+    public boolean onKeyDown(int key, @NonNull KeyEvent event) {
+        if (pagesView != null && event.hasNoModifiers() && !(getCurrentFocus() instanceof EditText)
+                && pagesView.turnByKey(key)) return true;
+        return super.onKeyDown(key, event);
     }
 
     /**

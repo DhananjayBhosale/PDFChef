@@ -233,9 +233,9 @@ test('the in-flight marker is parsed strictly or not at all', () => {
     `{"confirmed":"light","target":"dark","pad":"${'x'.repeat(200)}"}`,
   ];
   for (const raw of rejected) assert.equal(appearance.parseThemeMarker(raw), null, String(raw).slice(0, 40));
-  // What it writes is what it accepts.
+  // The shape older builds wrote is what it accepts.
   assert.deepEqual(
-    appearance.parseThemeMarker(appearance.serializeThemeMarker({ target: 'system', confirmed: 'dark' })),
+    appearance.parseThemeMarker('{"confirmed":"dark","target":"system"}'),
     { target: 'system', confirmed: 'dark' },
   );
 });
@@ -266,7 +266,7 @@ test('a pending marker is reconciled even when a valid local theme exists', asyn
   const test = harness({
     storage: storageStub({
       [THEME_KEY]: 'light',
-      [MARKER_KEY]: appearance.serializeThemeMarker({ target: 'dark', confirmed: 'light' }),
+      [MARKER_KEY]: '{"confirmed":"light","target":"dark"}',
     }),
     legacy: async () => resolutionOf('dark', 'DARK'),
   });
@@ -283,7 +283,7 @@ test('a device holding another real choice makes that choice the confirmed one',
   const test = harness({
     storage: storageStub({
       [THEME_KEY]: 'light',
-      [MARKER_KEY]: appearance.serializeThemeMarker({ target: 'dark', confirmed: 'light' }),
+      [MARKER_KEY]: '{"confirmed":"light","target":"dark"}',
     }),
     legacy: async () => resolutionOf('light', 'LIGHT'),
   });
@@ -298,7 +298,7 @@ test('an unhealthy reconciliation keeps the marker, claims nothing, and puts bac
   const test = harness({
     storage: storageStub({
       [THEME_KEY]: 'light',
-      [MARKER_KEY]: appearance.serializeThemeMarker({ target: 'dark', confirmed: 'light' }),
+      [MARKER_KEY]: '{"confirmed":"light","target":"dark"}',
     }),
     legacy: async () => resolutionOf(null, null, 'corrupt'),
   });
@@ -312,7 +312,7 @@ test('an unhealthy reconciliation keeps the marker, claims nothing, and puts bac
 test('the last confirmed theme is restored on screen even when the local key is gone', async () => {
   const test = harness({
     storage: storageStub({
-      [MARKER_KEY]: appearance.serializeThemeMarker({ target: 'dark', confirmed: 'light' }),
+      [MARKER_KEY]: '{"confirmed":"light","target":"dark"}',
     }),
     legacy: async () => resolutionOf(null, null, 'corrupt'),
   });

@@ -43,7 +43,7 @@ test('the control is named in the language in use', async () => {
   try {
     await setLocalePreference('de-DE', false);
     const message = localizeError(splitSizeRefusal({ blob: { size: 300 * MB }, isArchive: true }, ANDROID_LIMIT)!);
-    assert.ok(message.includes(`“${t('split-pdf.pages.to.include.225127')}”`), message);
+    assert.ok(message.includes(`„${t('split-pdf.pages.to.include.225127')}“`), message);
     assert.notEqual(t('split-pdf.pages.to.include.225127'), 'Pages to include');
   } finally {
     await setLocalePreference('en-US', false);

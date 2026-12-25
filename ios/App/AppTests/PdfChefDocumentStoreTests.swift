@@ -106,6 +106,42 @@ final class PdfChefDocumentStoreTests: XCTestCase {
         XCTAssertEqual(try store.storageInformation().retainedBytes, 0)
     }
 
+    func testOneDamagedDetailsFileNeitherHidesTheOthersNorLosesItsDocument() throws {
+        func keep(_ name: String, _ text: String) throws -> PdfChefStoredDocument {
+            let session = try store.beginWrite(name: name, mimeType: "application/pdf")
+            try store.append(sessionID: session, data: Data(text.utf8))
+            return try store.finishWrite(sessionID: session)
+        }
+        let good = try keep("good.pdf", "%PDF-1.7 good")
+        let damaged = try keep("damaged.pdf", "%PDF-1.7 damaged")
+        let lost = try keep("lost.pdf", "%PDF-1.7 lost")
+        let metadata = rootURL.appendingPathComponent("Metadata", isDirectory: true)
+        for ref in [damaged.ref, lost.ref] {
+            try Data("{\"ref\":".utf8).write(to: metadata.appendingPathComponent(ref).appendingPathExtension("json"))
+        }
+        try FileManager.default.removeItem(
+            at: rootURL.appendingPathComponent("Documents/\(lost.ref)").appendingPathExtension("data")
+        )
+        try Data("[".utf8).write(to: rootURL.appendingPathComponent("pending-imports.json"))
+        try Data("{".utf8).write(to: rootURL.appendingPathComponent("mutation.json"))
+
+        store = nil
+        store = try PdfChefDocumentStore(rootURL: rootURL)
+
+        let listed = try store.listDocuments().map(\.document)
+        XCTAssertEqual(Set(listed.map(\.ref)), [good.ref, damaged.ref])
+        XCTAssertEqual(listed.first { $0.ref == good.ref }, good)
+        let rebuilt = try store.stat(ref: damaged.ref)
+        XCTAssertNil(rebuilt.name)
+        XCTAssertEqual(rebuilt.mimeType, "application/pdf")
+        XCTAssertEqual(rebuilt.contentHash, damaged.contentHash)
+        XCTAssertEqual(rebuilt.sizeBytes, damaged.sizeBytes)
+        XCTAssertEqual(try store.readChunk(ref: damaged.ref, offset: 0, length: 64).data, Data("%PDF-1.7 damaged".utf8))
+        XCTAssertTrue(try store.takePendingImports().isEmpty)
+        try store.enqueuePending(good)
+        XCTAssertEqual(try store.takePendingImports().map(\.document), [good])
+    }
+
     func testListingRetainsMissingMetadataAndMarksPendingDocuments() throws {
         let available = try retain(Data("available".utf8), name: "available.pdf")
         let pending = try retain(Data("pending".utf8), name: "pending.pdf")

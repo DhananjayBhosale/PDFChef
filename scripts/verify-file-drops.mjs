@@ -148,13 +148,13 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(500);
   assert.equal(await fieldCount(), 1, 'one drawn field');
-  await page.getByRole('button', { name: 'Choose another file', exact: true }).first().click();
+  await page.getByRole('button', { name: /^(Change: )?Choose another file$/ }).first().click();
   await discardQuestion.waitFor({ timeout: 5000 });
   await discardQuestion.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.waitForTimeout(500);
   assert.equal(await fieldCount(), 1, 'Cancel keeps the field');
   assert.equal(await page.locator('[data-file-upload]').count(), 0, 'Cancel keeps the file');
-  await page.getByRole('button', { name: 'Choose another file', exact: true }).first().click();
+  await page.getByRole('button', { name: /^(Change: )?Choose another file$/ }).first().click();
   await discardQuestion.waitFor({ timeout: 5000 });
   await discardQuestion.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.locator('[data-file-upload]').waitFor();

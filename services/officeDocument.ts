@@ -22,6 +22,7 @@ import {
 } from './pdfDevanagari.ts';
 import { measureWordRuns, splitWordRuns, uncoveredCharacters, type WordFace } from './wordTextFaces.ts';
 import { canDrawText, drawTextAsImage, measureDrawnText } from './pdfDrawnText.ts';
+import { nextFrame } from './yieldToBrowser.ts';
 import type {
   PresentationData,
   PptxFiles,
@@ -75,10 +76,6 @@ const stripExternalPptxRelationships = (files: PptxFiles): PptxFiles => {
     chartRels: sanitizeMap(files.chartRels),
   };
 };
-
-const readableError = (error: unknown, fallback: string) => error instanceof Error && error.message
-  ? error.message
-  : fallback;
 
 interface ZipByteStream {
   on(event: 'data', callback: (chunk: Uint8Array) => void): ZipByteStream;
@@ -163,6 +160,9 @@ const readParagraph = (paragraph: Element): DocxBlock[] => {
       // A text box is stored twice, as mc:Choice and as its mc:Fallback copy; reading both printed
       // its text twice (review N-21).
       if (element.namespaceURI === MARKUP_COMPATIBILITY_NAMESPACE && element.localName === 'Fallback') return;
+      // Tracked moved text is stored at both places; only the new one (w:moveTo) shows. Tracked
+      // deletions keep their tabs and page breaks, and a paragraph's settings its tab stops.
+      if (element.namespaceURI === WORD_NAMESPACE && ['moveFrom', 'del', 'pPr'].includes(element.localName)) return;
       if (element.namespaceURI === WORD_NAMESPACE && element.localName === 't') {
         text += element.textContent || '';
         return;
@@ -197,6 +197,10 @@ const readParagraph = (paragraph: Element): DocxBlock[] => {
   if (section && sectionType !== 'continuous' && sectionType !== 'nextColumn') {
     blocks[blocks.length - 1].breakAfter = true;
   }
+  // A paragraph moved away or deleted as a whole leaves no empty line behind.
+  const mark = wordChild(properties, 'rPr');
+  if ((wordChild(mark, 'moveFrom') || wordChild(mark, 'del'))
+    && blocks.length === 1 && !blocks[0].text.trim() && !blocks[0].breakBefore && !blocks[0].breakAfter) return [];
   return blocks;
 };
 
@@ -408,7 +412,8 @@ export const convertDocxToPdf = async (
 
 const settleLayout = async () => {
   if (document.fonts?.ready) await document.fonts.ready;
-  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  await nextFrame();
+  await nextFrame();
 };
 
 const renderPresentation = async (
@@ -533,7 +538,15 @@ export const convertPptxToPdf = async (
       renderer.RECOMMENDED_ZIP_LIMITS,
     );
   } catch (error) {
-    throw new Error(readableError(error, 'Unable to read this PowerPoint presentation.'));
+    if (error instanceof LocalizedError) throw error;
+    // The reader's own words ("Corrupted zip…") are English and internal: a file it cannot open is
+    // not a presentation, and one past its limits is too large.
+    const tooLarge = error instanceof Error && error.message.startsWith('PPTX zip limit exceeded');
+    const unreadable = new LocalizedError(tooLarge
+      ? "office-document.this.presentation.is.too.large.to.convert.8fae01"
+      : "office-document.choose.a.pptx.powerpoint.file.4f366c");
+    unreadable.cause = error;
+    throw unreadable;
   }
 
   const sourceWidth = presentation.width;

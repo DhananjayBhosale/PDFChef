@@ -1,8 +1,9 @@
 // Every browser check in one command (npm run test:browser:all).
 // Builds into its own folder (never dist/), starts the preview and the dev server, runs each check
-// against the server it needs, one at a time, writes one log per check, stops both servers, prints
-// a table and exits 1 when a trusted check fails.
-//   npm run test:browser:all [-- --only=save-separately,ui-controls] [--skip-build]
+// against the server it needs, writes one log per check, stops both servers, prints a table and
+// exits 1 when a trusted check fails. One check at a time, or --jobs=4 on a machine with the memory
+// for it; a check that fails beside others runs again alone, and that second result counts.
+//   npm run test:browser:all [-- --only=save-separately,ui-controls] [--skip-build] [--jobs=4]
 // Env: PDF_CHEF_ALL_DIR (default output/web/browser-all), PDF_CHEF_ALL_PREVIEW_PORT (4173),
 // PDF_CHEF_ALL_DEV_PORT (4195).
 import { spawn } from 'node:child_process';
@@ -51,6 +52,7 @@ const FILES = [
   { file: 'scripts/verify-preview-lifecycle.mjs', server: 'dev', trusted: true },
   { file: 'scripts/verify-service-worker-updates.mjs', server: 'none', trusted: true },
   { file: 'tests/browser/conversionAndFormIntegrity.mjs', server: 'dev', trusted: true },
+  { file: 'tests/browser/signReplaceAndWordText.mjs', server: 'dev', trusted: true },
   { file: 'tests/browser/finalFixChecks.mjs', server: 'preview', trusted: true },
   { file: 'tests/browser/overnightChecksB.mjs', server: 'preview', trusted: true },
   { file: 'tests/browser/overnightChecksC.mjs', server: 'preview', trusted: true },
@@ -124,18 +126,31 @@ try {
   process.exit(1);
 }
 
-const results = [];
-for (const check of checks) {
+const jobs = Math.max(1, Number(option('jobs')) || 1);
+const runCheck = async (check, suffix = '') => {
   const url = check.server === 'none' ? '' : `http://127.0.0.1:${ports[check.server]}`;
-  const logFile = resolve(logs, `${check.name}.log`);
+  const logFile = resolve(logs, `${check.name}${suffix}.log`);
   const started = Date.now();
-  process.stdout.write(`${check.name} (${check.server}) … `);
   // PDF_CHEF_BASE_URL: the older name one check still reads.
   const code = await run(check.command, { PDF_CHEF_URL: url, PDF_CHEF_BASE_URL: url, PDF_CHEF_DIST_DIR: dist }, logFile);
   const seconds = Math.round((Date.now() - started) / 1000);
-  results.push({ ...check, code, seconds, logFile });
-  console.log(`${code === 0 ? 'pass' : 'FAIL'} in ${seconds} s`);
+  console.log(`${check.name} (${check.server}) … ${code === 0 ? 'pass' : 'FAIL'} in ${seconds} s${suffix && ', alone'}`);
+  return { ...check, code, seconds, logFile };
+};
+const began = Date.now();
+const waiting = [...checks];
+let results = [];
+await Promise.all(Array.from({ length: jobs }, async () => {
+  while (waiting.length) results.push(await runCheck(waiting.shift()));
+}));
+if (jobs > 1) {
+  for (const failed of results.filter((result) => result.code !== 0)) {
+    const again = await runCheck(failed, '-alone');
+    results = results.map((result) => (result === failed ? again : result));
+  }
 }
+results.sort((left, right) => checks.findIndex(({ name }) => name === left.name) - checks.findIndex(({ name }) => name === right.name));
+console.log(`Checks took ${Math.round((Date.now() - began) / 1000)} s with ${jobs} at a time.`);
 stopAll();
 
 console.log('\nCheck | Server | Trusted | Result | Log');

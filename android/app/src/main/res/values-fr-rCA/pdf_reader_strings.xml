@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Aller</string>
     <string name="pdf_reader_go_to_range">Entrez un numéro de page de 1 à %1$d.</string>
     <string name="pdf_reader_go_to_back">Retour à la page %1$d</string>
+    <string name="pdf_reader_view_scroll">Défilement</string>
+    <string name="pdf_reader_view_pages">Page par page</string>
     <string name="pdf_reader_bookmarks">Signets</string>
     <string name="pdf_reader_bookmark">%1$s, page %2$d</string>
 </resources>

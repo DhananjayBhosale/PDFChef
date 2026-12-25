@@ -164,7 +164,7 @@ const fillOpacity = async (bytes) => {
 };
 
 const saveWatermark = async (page, tap = true) => {
-  const save = page.getByRole('button', { name: /Save stamped PDF/i }).first();
+  const save = page.getByRole('button', { name: /Add watermark/i }).first();
   if (tap) await save.tap(); else await save.click();
   const download = page.getByRole('dialog').getByRole('button', { name: /^Download$/ }).first();
   await download.waitFor({ timeout: 30_000 });

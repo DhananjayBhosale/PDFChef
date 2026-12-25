@@ -40,56 +40,12 @@ export const getInterpolatedConfig = (
   };
 };
 
-export const calculateTargetSize = (
-  originalSize: number,
-  level: CompressionLevel,
-  isTextHeavy: boolean,
-): number => {
-  const baseRatio = level === 'extreme' ? 0.3 : level === 'recommended' ? 0.6 : 0.9;
-  const ratio = isTextHeavy ? Math.min(0.95, baseRatio + 0.12) : baseRatio;
-  return Math.round(originalSize * ratio);
-};
+/** Low, medium or high: the one word every screen uses for a setting's detail. */
+export const qualityBand = (dpi: number): 'Low' | 'Medium' | 'High' => (dpi < 110 ? 'Low' : dpi < 175 ? 'Medium' : 'High');
 
-/**
- * The three preset ratios above, read as points on a curve so a slider between
- * them has a size to show at every stop rather than only at three of them.
- *
- * The anchors are the shipped presets, so a slider parked on a preset reports
- * exactly what that preset has always reported. Between and beyond them the
- * ratio is linear in DPI and clamped, which keeps it monotonic: moving the
- * slider towards Low can never predict a larger file.
- */
-const RATIO_ANCHORS: ReadonlyArray<readonly [dpi: number, ratio: number]> = [
-  [72, 0.3],
-  [144, 0.6],
-  [200, 0.9],
-  [300, 0.98],
-];
-
-export const estimateCompressionRatio = (projectedDPI: number, isTextHeavy: boolean): number => {
-  const first = RATIO_ANCHORS[0];
-  const last = RATIO_ANCHORS[RATIO_ANCHORS.length - 1];
-
-  let base: number;
-  if (projectedDPI <= first[0]) base = first[1];
-  else if (projectedDPI >= last[0]) base = last[1];
-  else {
-    const upperIndex = RATIO_ANCHORS.findIndex(([dpi]) => dpi >= projectedDPI);
-    const [lowDPI, lowRatio] = RATIO_ANCHORS[upperIndex - 1];
-    const [highDPI, highRatio] = RATIO_ANCHORS[upperIndex];
-    base = lowRatio + ((projectedDPI - lowDPI) / (highDPI - lowDPI)) * (highRatio - lowRatio);
-  }
-
-  // Text and fonts compress poorly, so a text-heavy document keeps the same
-  // penalty the presets already applied to it.
-  return isTextHeavy ? Math.min(0.95, base + 0.12) : base;
-};
-
-export const estimateCompressedSize = (
-  originalSize: number,
-  config: AdaptiveConfig,
-  isTextHeavy: boolean,
-): number => Math.round(originalSize * estimateCompressionRatio(config.projectedDPI, isTextHeavy));
+/** A copy must be at least 5% smaller to be worth handing back (Compress PDF and Batch alike). */
+export const isUsefulCompression = (originalSize: number, compressedSize: number): boolean =>
+  compressedSize > 0 && compressedSize <= originalSize * 0.95;
 
 /* ------------------------------------------------- Measured estimates --- */
 
@@ -111,8 +67,8 @@ export interface CompressionSizeMeasurement {
 /**
  * Project a whole-document size from pages that were genuinely encoded.
  *
- * The ratio table this replaces was an average over someone else's corpus, so a
- * scanned page and a text page were predicted the same way and both were wrong.
+ * A fixed ratio per setting is an average over someone else's corpus, so it predicts
+ * a scanned page and a text page the same way and gets both wrong.
  * Measuring a page through the export's own encoder and multiplying by the page
  * count describes *this* document instead.
  */

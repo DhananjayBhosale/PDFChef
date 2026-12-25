@@ -59,6 +59,12 @@ final class OwnedDocumentWriter {
     private final TokenSource tokens;
     private final FaultInjector faults;
     private final java.util.Map<String, String> transientSessions = new java.util.HashMap<>();
+    /**
+     * Progress of the writes this process is receiving. Their journal on disk still says zero
+     * bytes until finish, so a restart cuts such a write back to nothing: the page that held its
+     * session is gone with the process, and nothing could continue it.
+     */
+    private final java.util.Map<String, SessionRecord> appending = new java.util.HashMap<>();
 
     OwnedDocumentWriter(Path filesDir) {
         this(filesDir, ignored -> filesDir.toFile().getUsableSpace(), System::currentTimeMillis,
@@ -134,16 +140,12 @@ final class OwnedDocumentWriter {
                 channel.position(session.committedBytes);
                 ByteBuffer buffer = ByteBuffer.wrap(bytes);
                 while (buffer.hasRemaining()) channel.write(buffer);
-                channel.force(true);
             }
-            faults.checkpoint(Checkpoint.AFTER_APPEND_DATA_FORCE);
+            faults.checkpoint(Checkpoint.AFTER_APPEND_DATA);
             checkCancelled(cancellation);
-            long updatedBytes = session.committedBytes + bytes.length;
-            SessionRecord updated = new SessionRecord(session.sessionId, session.displayName, session.mimeType,
-                    updatedBytes, session.createdAt, now(), State.OPEN);
-            publishReplace(layout.sessionRecord(sessionId), encodeSession(updated));
-            fsyncDirectory(layout.sessions);
-            faults.checkpoint(Checkpoint.AFTER_APPEND_JOURNAL_PUBLISH);
+            appending.put(sessionId, new SessionRecord(session.sessionId, session.displayName,
+                    session.mimeType, session.committedBytes + bytes.length, session.createdAt, now(),
+                    State.OPEN));
             return bytes.length;
         } catch (Failure failure) {
             markInterrupted(layout, session);
@@ -176,6 +178,7 @@ final class OwnedDocumentWriter {
             requireRegular(part, session.committedBytes);
             FileDigest digest = digest(part, session.committedBytes, cancellation, session.mimeType);
             validateMagic(session.mimeType, digest.prefix);
+            commitAppends(layout, part, session);
             String ref = prior == null
                     ? transientSessions.getOrDefault(sessionId, null) : prior.ref;
             if (ref == null) ref = nextRef("d1_");
@@ -313,6 +316,18 @@ final class OwnedDocumentWriter {
         }
     }
 
+    /** Flushes an appended file and then records its size, so a finish can be replayed. */
+    private void commitAppends(Layout layout, Path part, SessionRecord session) throws IOException {
+        if (!appending.containsKey(session.sessionId)) return;
+        try (FileChannel channel = FileChannel.open(part,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            channel.force(true);
+        }
+        publishReplace(layout.sessionRecord(session.sessionId), encodeSession(session));
+        fsyncDirectory(layout.sessions);
+        appending.remove(session.sessionId);
+    }
+
     boolean abort(String sessionId) throws Failure {
         if (!isSessionRef(sessionId)) throw invalid();
         Layout layout = prepareAndRecover();
@@ -330,6 +345,7 @@ final class OwnedDocumentWriter {
                     || Files.exists(layout.sessionRecord(sessionId), LinkOption.NOFOLLOW_LINKS);
             deleteExact(layout.sessionPart(sessionId));
             deleteExact(layout.sessionRecord(sessionId));
+            appending.remove(sessionId);
             fsyncDirectory(layout.sessions);
             return present;
         } catch (IOException failure) {
@@ -1039,6 +1055,7 @@ final class OwnedDocumentWriter {
         fsyncDirectory(layout.operations);
         deleteVerified(layout.sessionPart(sessionId));
         deleteVerified(layout.sessionRecord(sessionId));
+        appending.remove(sessionId);
         fsyncDirectory(layout.sessions);
         completeDelete(layout, ref, marker);
         transientSessions.remove(sessionId);
@@ -1139,15 +1156,13 @@ final class OwnedDocumentWriter {
         List<Path> records = listBounded(layout.sessions, ".session", MAXIMUM_OPEN_SESSIONS);
         long current = now();
         for (Path path : records) {
-            SessionRecord session = decodeSession(readRecord(path));
+            SessionRecord session = currentSession(path);
             Path part = layout.sessionPart(session.sessionId);
             if (!Files.exists(part, LinkOption.NOFOLLOW_LINKS)) {
-                FinishRecord finish = loadFinishIfPresent(layout, session.sessionId);
-                if (finish != null && finish.committed) {
-                    deleteExact(path);
-                    continue;
-                }
-                markInterrupted(layout, session);
+                // Finished, or its data is gone. Neither can go on, and kept it would fill a slot for good.
+                loadFinishIfPresent(layout, session.sessionId);
+                deleteExact(path);
+                appending.remove(session.sessionId);
                 continue;
             }
             requireRegular(part, -1);
@@ -1157,6 +1172,7 @@ final class OwnedDocumentWriter {
             if (expired) {
                 deleteExact(part);
                 deleteExact(path);
+                appending.remove(session.sessionId);
                 continue;
             }
             if (actual < session.committedBytes) {
@@ -1211,7 +1227,7 @@ final class OwnedDocumentWriter {
         try {
             List<Path> paths = listBounded(layout.sessions, ".session", MAXIMUM_OPEN_SESSIONS);
             ArrayList<SessionRecord> result = new ArrayList<>();
-            for (Path path : paths) result.add(decodeSession(readRecord(path)));
+            for (Path path : paths) result.add(currentSession(path));
             return result;
         } catch (Failure failure) {
             throw failure;
@@ -1220,11 +1236,16 @@ final class OwnedDocumentWriter {
         }
     }
 
+    private SessionRecord currentSession(Path path) throws IOException {
+        SessionRecord journaled = decodeSession(readRecord(path));
+        return appending.getOrDefault(journaled.sessionId, journaled);
+    }
+
     private SessionRecord loadSession(Layout layout, String id) throws Failure {
         try {
             Path path = layout.sessionRecord(id);
             if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            SessionRecord record = decodeSession(readRecord(path));
+            SessionRecord record = currentSession(path);
             if (!record.sessionId.equals(id)) throw corrupt();
             return record;
         } catch (Failure failure) {
@@ -1305,9 +1326,11 @@ final class OwnedDocumentWriter {
     }
 
     private void markInterrupted(Layout layout, SessionRecord session) {
+        SessionRecord interrupted = new SessionRecord(session.sessionId, session.displayName, session.mimeType,
+                session.committedBytes, session.createdAt, session.lastActivity, State.INTERRUPTED);
+        // Also in memory: on a full disk the journal below may still say this write is open and empty.
+        appending.put(session.sessionId, interrupted);
         try {
-            SessionRecord interrupted = new SessionRecord(session.sessionId, session.displayName, session.mimeType,
-                    session.committedBytes, session.createdAt, session.lastActivity, State.INTERRUPTED);
             publishReplace(layout.sessionRecord(session.sessionId), encodeSession(interrupted));
             fsyncDirectory(layout.sessions);
         } catch (IOException ignored) {
@@ -1978,7 +2001,7 @@ final class OwnedDocumentWriter {
     @FunctionalInterface interface Clock { long nowMillis(); }
     @FunctionalInterface interface TokenSource { String next(); }
     @FunctionalInterface interface FaultInjector { void checkpoint(Checkpoint checkpoint) throws IOException; }
-    enum Checkpoint { AFTER_TRANSIENT_MARKER, AFTER_APPEND_DATA_FORCE, AFTER_APPEND_JOURNAL_PUBLISH,
+    enum Checkpoint { AFTER_TRANSIENT_MARKER, AFTER_APPEND_DATA,
         AFTER_FINISH_INTENT, AFTER_FINISH_DATA_MOVE, AFTER_RETAIN_DATA_MOVE,
         AFTER_OWNED_TARGET_DIGEST, AFTER_OWNED_RECORD_PUBLISH, AFTER_OWNED_SOURCE_OPEN,
         AFTER_OWNED_READER_SOURCE_READ, AFTER_RENAME_RECORD_FORCE,

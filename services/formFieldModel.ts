@@ -35,6 +35,14 @@ export const NMS_IOU = 0.5;
 /** All suggestions in one Detect, over every page (was 80: a long form lost most of its fields). */
 export const SUGGESTION_CAP = 300;
 
+/** The name a field gets when none is typed: "text_3" for the third field, or the next number no field has. */
+export const automaticFieldName = (kind: string, taken: readonly string[]): string => {
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let number = taken.length + 1;
+  while (used.has(`${kind}_${number}`)) number += 1;
+  return `${kind}_${number}`;
+};
+
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 

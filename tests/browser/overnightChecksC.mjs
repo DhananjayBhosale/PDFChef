@@ -19,6 +19,9 @@ import { ensureFixtures, fixtureFiles, loadFiles, qaPdf, settle, tools } from '.
 const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const only = (process.argv.find((arg) => arg.startsWith('--only=')) ?? '').slice('--only='.length).split(',').filter(Boolean);
 
+/** `--tools=^(ocr|split)$` limits the c3-all sweep to matching tool ids. */
+const toolPattern = new RegExp((process.argv.find((arg) => arg.startsWith('--tools=')) ?? '--tools=').slice('--tools='.length));
+
 const newContext = (browser, { width = 390, height = 844, locale = 'en-US' } = {}) => browser.newContext({
   viewport: { width, height }, deviceScaleFactor: width < 768 ? 2 : 1, isMobile: width < 768, hasTouch: width < 768, locale,
 }).then(async (context) => {
@@ -185,7 +188,8 @@ const punctuationOnlyLines = (page) => page.evaluate(() => {
           }
         } else if (child instanceof Element) {
           if (child.matches('[data-slot], [data-slot-inline], [data-slot-text], .tk-static, .tk-inline, button, input')) {
-            add(child.getBoundingClientRect(), false, `[${(child.textContent ?? '').trim()}]`);
+            // A plain value (`.tk-static`) can run over two lines: one rectangle for each line.
+            for (const rect of child.getClientRects()) add(rect, false, `[${(child.textContent ?? '').trim()}]`);
           } else {
             walk(child);
           }
@@ -238,7 +242,7 @@ for (const locale of ['en-US', 'de-DE']) {
 for (const locale of ['en-US', 'de-DE']) {
   check('c3-all', `every tool, ${locale}: no sentence line is only punctuation at ${widths.join(', ')} px`, async (browser) => {
     const problems = [];
-    for (const tool of tools) {
+    for (const tool of tools.filter((item) => toolPattern.test(item.id))) {
       const context = await newContext(browser, { width: 430, height: 932, locale });
       try {
         const page = await open(context, tool.route, tool.files());

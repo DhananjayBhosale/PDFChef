@@ -108,6 +108,7 @@ const registrationEntries = [
   'registerPlugin(AndroidSupportPlugin.class)',
   'registerPlugin(AndroidLanguagePlugin.class)',
   'registerPlugin(AndroidImageDecoderPlugin.class)',
+  'registerPlugin(AndroidHapticsPlugin.class)',
   'super.onCreate(savedInstanceState)',
 ];
 const pluginCount = registrationEntries.length - 1;

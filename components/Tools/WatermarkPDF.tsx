@@ -23,7 +23,7 @@ import { clip, clipLength, degrees, pair, percent, points } from '../Tool/values
 import { useWide } from '../../hooks/useMediaQuery';
 import { useReplaceOnDrop } from '../../hooks/useFileDrop';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { addWatermarkToPDF, loadPDFDocument, pdfFileProblem, renderPageAsImage } from '../../services/pdfLazy';
+import { addWatermarkToPDF, loadDisposablePDFDocument, pdfFileProblem, renderPageAsImage } from '../../services/pdfLazy';
 import { WATERMARK_DEVANAGARI_FONT } from '../../services/pdfDevanagari';
 import { devanagariCssFamily } from '../../services/pdfDevanagari';
 import { useLineTextCheck } from '../../hooks/useLineTextCheck';
@@ -256,7 +256,8 @@ export const WatermarkPDF: React.FC = () => {
     const renderOriginal = async () => {
       setPreviewLoading(true);
       try {
-        pdfDoc = await loadPDFDocument(file.file);
+        // Its own copy: closing the shared one would close it for another screen that still draws from it.
+        pdfDoc = await loadDisposablePDFDocument(file.file);
         const rendered = await renderPageAsImage(pdfDoc, 0, {
           scale: 1.4,
           format: 'image/jpeg',

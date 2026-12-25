@@ -25,51 +25,52 @@ import { MobileAppWelcome } from './components/UI/MobileAppWelcome';
 import { isMobileAppWelcomeRoute, mobileAppWelcomeDismissedKey, smartphonePlatform, welcomeThisSession } from './services/mobileAppWelcome';
 import { getWorkspaceSettings, rememberToolUse } from './services/workspace';
 import { INCOMING_FILE_SETTLE_MS, beginIncomingFile, firstRunSheetMayShow, incomingFileOpening, subscribeIncomingFile } from './services/incomingFileFlow';
+import { screenLoader } from './services/screenLoaders';
 import { toolScreenKey } from './services/toolScreenKey';
 import { newToolScreen, showToolScreen } from './services/toolScreenSession';
 import { ToolScreenContext } from './hooks/useToolScreen';
 
-const MergePDF = React.lazy(() => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF })));
-const ViewPDF = React.lazy(() => import('./components/Tools/ViewPDF').then((module) => ({ default: module.ViewPDF })));
-const ImageToPDF = React.lazy(() => import('./components/Tools/ImageToPDF').then((module) => ({ default: module.ImageToPDF })));
-const SplitPDF = React.lazy(() => import('./components/Tools/SplitPDF').then((module) => ({ default: module.SplitPDF })));
-const RotatePDF = React.lazy(() => import('./components/Tools/RotatePDF').then((module) => ({ default: module.RotatePDF })));
-const CompressPDF = React.lazy(() => import('./components/Tools/CompressPDF').then((module) => ({ default: module.CompressPDF })));
-const SecurityPDF = React.lazy(() => import('./components/Tools/SecurityPDF').then((module) => ({ default: module.SecurityPDF })));
-const MetadataPDF = React.lazy(() => import('./components/Tools/MetadataPDF').then((module) => ({ default: module.MetadataPDF })));
-const ReorderPDF = React.lazy(() => import('./components/Tools/ReorderPDF').then((module) => ({ default: module.ReorderPDF })));
-const DeletePages = React.lazy(() => import('./components/Tools/DeletePages').then((module) => ({ default: module.DeletePages })));
-const ExtractPages = React.lazy(() => import('./components/Tools/ExtractPages').then((module) => ({ default: module.ExtractPages })));
-const PDFToImage = React.lazy(() => import('./components/Tools/PDFToImage').then((module) => ({ default: module.PDFToImage })));
-const UnlockPDF = React.lazy(() => import('./components/Tools/UnlockPDF').then((module) => ({ default: module.UnlockPDF })));
-const FlattenPDF = React.lazy(() => import('./components/Tools/FlattenPDF').then((module) => ({ default: module.FlattenPDF })));
-const OCRPDF = React.lazy(() => import('./components/Tools/OCRPDF').then((module) => ({ default: module.OCRPDF })));
-const EditPDF = React.lazy(() => import('./components/Tools/EditPDF').then((module) => ({ default: module.EditPDF })));
-const SignPDF = React.lazy(() => import('./components/Tools/SignPDF').then((module) => ({ default: module.SignPDF })));
-const VerifySignaturesPDF = React.lazy(() => import('./components/Tools/VerifySignaturesPDF').then((module) => ({ default: module.VerifySignaturesPDF })));
-const ComparePDF = React.lazy(() => import('./components/Tools/ComparePDF').then((module) => ({ default: module.ComparePDF })));
-const WatermarkPDF = React.lazy(() => import('./components/Tools/WatermarkPDF').then((module) => ({ default: module.WatermarkPDF })));
-const PageNumbersPDF = React.lazy(() => import('./components/Tools/PageNumbersPDF').then((module) => ({ default: module.PageNumbersPDF })));
-const RepairPDF = React.lazy(() => import('./components/Tools/RepairPDF').then((module) => ({ default: module.RepairPDF })));
-const MakePDF = React.lazy(() => import('./components/Tools/MakePDF').then((module) => ({ default: module.MakePDF })));
-const PDFToWord = React.lazy(() => import('./components/Tools/PDFToWord').then((module) => ({ default: module.PDFToWord })));
-const MakeFillable = React.lazy(() => import('./components/Tools/MakeFillable').then((module) => ({ default: module.MakeFillable })));
-const WordToPDF = React.lazy(() => import('./components/Tools/WordToPDF').then((module) => ({ default: module.WordToPDF })));
-const ExcelToPDF = React.lazy(() => import('./components/Tools/ExcelToPDF').then((module) => ({ default: module.ExcelToPDF })));
-const PowerPointToPDF = React.lazy(() => import('./components/Tools/PowerPointToPDF').then((module) => ({ default: module.PowerPointToPDF })));
-const BatchPDF = React.lazy(() => import('./components/Tools/BatchPDF').then((module) => ({ default: module.BatchPDF })));
-const CreateInvoice = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateInvoice })));
-const CreateReceipt = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateReceipt })));
-const CreateQuote = React.lazy(() => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateQuote })));
-const CropPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.CropPDF })));
-const IdCardPDF = React.lazy(() => import('./components/Tools/IdCardPDF').then((module) => ({ default: module.IdCardPDF })));
-const ConvertImage = React.lazy(() => import('./components/Tools/ConvertImage').then((module) => ({ default: module.ConvertImage })));
-const HeaderFooterPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.HeaderFooterPDF })));
-const RemoveMetadataPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveMetadataPDF })));
-const RemoveAnnotationsPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveAnnotationsPDF })));
-const RemoveBlankPagesPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveBlankPagesPDF })));
-const ExtractImagesPDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.ExtractImagesPDF })));
-const SanitizePDF = React.lazy(() => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.SanitizePDF })));
+const MergePDF = React.lazy(screenLoader('/merge', () => import('./components/Tools/MergePDF').then((module) => ({ default: module.MergePDF }))));
+const ViewPDF = React.lazy(screenLoader('/view', () => import('./components/Tools/ViewPDF').then((module) => ({ default: module.ViewPDF }))));
+const ImageToPDF = React.lazy(screenLoader('/image-to-pdf', () => import('./components/Tools/ImageToPDF').then((module) => ({ default: module.ImageToPDF }))));
+const SplitPDF = React.lazy(screenLoader('/split', () => import('./components/Tools/SplitPDF').then((module) => ({ default: module.SplitPDF }))));
+const RotatePDF = React.lazy(screenLoader('/rotate', () => import('./components/Tools/RotatePDF').then((module) => ({ default: module.RotatePDF }))));
+const CompressPDF = React.lazy(screenLoader('/compress', () => import('./components/Tools/CompressPDF').then((module) => ({ default: module.CompressPDF }))));
+const SecurityPDF = React.lazy(screenLoader('/protect', () => import('./components/Tools/SecurityPDF').then((module) => ({ default: module.SecurityPDF }))));
+const MetadataPDF = React.lazy(screenLoader('/metadata', () => import('./components/Tools/MetadataPDF').then((module) => ({ default: module.MetadataPDF }))));
+const ReorderPDF = React.lazy(screenLoader('/reorder', () => import('./components/Tools/ReorderPDF').then((module) => ({ default: module.ReorderPDF }))));
+const DeletePages = React.lazy(screenLoader('/delete-pages', () => import('./components/Tools/DeletePages').then((module) => ({ default: module.DeletePages }))));
+const ExtractPages = React.lazy(screenLoader('/extract', () => import('./components/Tools/ExtractPages').then((module) => ({ default: module.ExtractPages }))));
+const PDFToImage = React.lazy(screenLoader('/pdf-to-jpg', () => import('./components/Tools/PDFToImage').then((module) => ({ default: module.PDFToImage }))));
+const UnlockPDF = React.lazy(screenLoader('/unlock', () => import('./components/Tools/UnlockPDF').then((module) => ({ default: module.UnlockPDF }))));
+const FlattenPDF = React.lazy(screenLoader('/flatten', () => import('./components/Tools/FlattenPDF').then((module) => ({ default: module.FlattenPDF }))));
+const OCRPDF = React.lazy(screenLoader('/ocr', () => import('./components/Tools/OCRPDF').then((module) => ({ default: module.OCRPDF }))));
+const EditPDF = React.lazy(screenLoader('/edit', () => import('./components/Tools/EditPDF').then((module) => ({ default: module.EditPDF }))));
+const SignPDF = React.lazy(screenLoader('/sign', () => import('./components/Tools/SignPDF').then((module) => ({ default: module.SignPDF }))));
+const VerifySignaturesPDF = React.lazy(screenLoader('/verify-signatures', () => import('./components/Tools/VerifySignaturesPDF').then((module) => ({ default: module.VerifySignaturesPDF }))));
+const ComparePDF = React.lazy(screenLoader('/compare', () => import('./components/Tools/ComparePDF').then((module) => ({ default: module.ComparePDF }))));
+const WatermarkPDF = React.lazy(screenLoader('/watermark', () => import('./components/Tools/WatermarkPDF').then((module) => ({ default: module.WatermarkPDF }))));
+const PageNumbersPDF = React.lazy(screenLoader('/page-numbers', () => import('./components/Tools/PageNumbersPDF').then((module) => ({ default: module.PageNumbersPDF }))));
+const RepairPDF = React.lazy(screenLoader('/repair', () => import('./components/Tools/RepairPDF').then((module) => ({ default: module.RepairPDF }))));
+const MakePDF = React.lazy(screenLoader('/make-pdf', () => import('./components/Tools/MakePDF').then((module) => ({ default: module.MakePDF }))));
+const PDFToWord = React.lazy(screenLoader('/pdf-to-word', () => import('./components/Tools/PDFToWord').then((module) => ({ default: module.PDFToWord }))));
+const MakeFillable = React.lazy(screenLoader('/make-fillable', () => import('./components/Tools/MakeFillable').then((module) => ({ default: module.MakeFillable }))));
+const WordToPDF = React.lazy(screenLoader('/word-to-pdf', () => import('./components/Tools/WordToPDF').then((module) => ({ default: module.WordToPDF }))));
+const ExcelToPDF = React.lazy(screenLoader('/excel-to-pdf', () => import('./components/Tools/ExcelToPDF').then((module) => ({ default: module.ExcelToPDF }))));
+const PowerPointToPDF = React.lazy(screenLoader('/powerpoint-to-pdf', () => import('./components/Tools/PowerPointToPDF').then((module) => ({ default: module.PowerPointToPDF }))));
+const BatchPDF = React.lazy(screenLoader('/batch', () => import('./components/Tools/BatchPDF').then((module) => ({ default: module.BatchPDF }))));
+const CreateInvoice = React.lazy(screenLoader('/invoice', () => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateInvoice }))));
+const CreateReceipt = React.lazy(screenLoader('/receipt', () => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateReceipt }))));
+const CreateQuote = React.lazy(screenLoader('/quote', () => import('./components/Tools/BusinessDocumentBuilder').then((module) => ({ default: module.CreateQuote }))));
+const CropPDF = React.lazy(screenLoader('/crop', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.CropPDF }))));
+const IdCardPDF = React.lazy(screenLoader('/id-card', () => import('./components/Tools/IdCardPDF').then((module) => ({ default: module.IdCardPDF }))));
+const ConvertImage = React.lazy(screenLoader('/convert-image', () => import('./components/Tools/ConvertImage').then((module) => ({ default: module.ConvertImage }))));
+const HeaderFooterPDF = React.lazy(screenLoader('/header-footer', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.HeaderFooterPDF }))));
+const RemoveMetadataPDF = React.lazy(screenLoader('/remove-metadata', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveMetadataPDF }))));
+const RemoveAnnotationsPDF = React.lazy(screenLoader('/remove-annotations', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveAnnotationsPDF }))));
+const RemoveBlankPagesPDF = React.lazy(screenLoader('/remove-blank-pages', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.RemoveBlankPagesPDF }))));
+const ExtractImagesPDF = React.lazy(screenLoader('/extract-images', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.ExtractImagesPDF }))));
+const SanitizePDF = React.lazy(screenLoader('/sanitize', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.SanitizePDF }))));
 const PrivacyPolicy = React.lazy(() => import('./components/Pages/PrivacyPolicy').then((module) => ({ default: module.PrivacyPolicy })));
 const PdfChefPrivacy = React.lazy(() => import('./components/Pages/PdfChefPrivacy').then((module) => ({ default: module.PdfChefPrivacy })));
 const TermsConditions = React.lazy(() => import('./components/Pages/TermsConditions').then((module) => ({ default: module.TermsConditions })));
@@ -275,14 +276,7 @@ export interface AppRootProps {
   /**
    * The typed platform adapter. Omit it and the interface runs on the browser
    * fallback, which reports every capability it does not have rather than
-   * pretending to have it.
-   *
-   * Codex injects the native adapter here and nothing visual changes:
-   *
-   * ```tsx
-   * import { AppRoot } from './App';
-   * root.render(<AppRoot platform={createIosPlatform()} />);
-   * ```
+   * pretending to have it. index.tsx injects the native adapter here.
    */
   platform?: WorkspacePlatform;
 }
@@ -312,8 +306,3 @@ export const AppRoot: React.FC<AppRootProps> = ({ platform }) => {
 
   return <RouterProvider router={router} />;
 };
-
-/** Default entry point: browser fallback, no adapter injected. */
-const App: React.FC = () => { return <AppRoot />; };
-
-export default App;

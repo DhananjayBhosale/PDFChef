@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">跳转</string>
     <string name="pdf_reader_go_to_range">请输入 1 到 %1$d 的页码。</string>
     <string name="pdf_reader_go_to_back">返回第 %1$d 页</string>
+    <string name="pdf_reader_view_scroll">滚动</string>
+    <string name="pdf_reader_view_pages">逐页</string>
     <string name="pdf_reader_bookmarks">书签</string>
     <string name="pdf_reader_bookmark">%1$s，第 %2$d 页</string>
 </resources>

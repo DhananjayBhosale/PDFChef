@@ -1,9 +1,9 @@
 import { t, formatNumber } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useState } from 'react';
-import { Minus, MoreHorizontal, Palette, Plus, Trash2 } from 'lucide-react';
+import { Minus, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import type { EditorElement } from '../../services/pdfDocument';
-import { keepCaret, SWATCHES } from './PdfParagraphInspector';
+import { ColourSwatches, keepCaret, SWATCHES } from './PdfParagraphInspector';
 
 /**
  * A phone's controls for an added text box, picture or shape, in the paragraph dock's words.
@@ -56,22 +56,7 @@ export const PdfElementDock: React.FC<Props> = ({ element, label, more, onChange
   );
 
   const swatches = (
-    <div role="group" aria-label={t('edit-pdf.colour.3a9dfa')} className="flex shrink-0 items-center gap-0.5">
-      {SWATCHES.map((swatch) => (
-        <button key={swatch.colour} type="button" aria-label={swatch.label} aria-pressed={colour === swatch.colour}
-          onPointerDown={keepCaret} onClick={() => onChange({ color: swatch.colour })}
-          className="chef-pressable chef-hit-y grid h-9 w-9 place-items-center rounded-full">
-          <span aria-hidden style={{ backgroundColor: swatch.colour }}
-            className={`h-6 w-6 rounded-full border border-[var(--border-strong)] ${colour === swatch.colour ? 'outline outline-2 outline-offset-2 outline-[var(--accent-rest)]' : ''}`} />
-        </button>
-      ))}
-      <label className={`chef-pressable chef-hit-y relative grid h-9 w-9 place-items-center rounded-full ${quiet}`}>
-        <Palette aria-hidden size={18} />
-        <input type="color" aria-label={t('pdf-paragraph-inspector.colour.more')} value={colour}
-          onChange={(event) => onChange({ color: event.target.value })}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-      </label>
-    </div>
+    <ColourSwatches label={t('edit-pdf.colour.3a9dfa')} swatches={SWATCHES} value={colour} onPick={(color) => onChange({ color })} />
   );
 
   const deleteButton = (

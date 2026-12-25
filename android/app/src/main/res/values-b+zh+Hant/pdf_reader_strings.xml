@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">前往</string>
     <string name="pdf_reader_go_to_range">請輸入 1 到 %1$d 的頁碼。</string>
     <string name="pdf_reader_go_to_back">返回第 %1$d 頁</string>
+    <string name="pdf_reader_view_scroll">捲動</string>
+    <string name="pdf_reader_view_pages">逐頁</string>
     <string name="pdf_reader_bookmarks">書籤</string>
     <string name="pdf_reader_bookmark">%1$s，第 %2$d 頁</string>
 </resources>

@@ -594,10 +594,7 @@ public final class DocumentLifecycleCoordinator {
             return new Snapshot(complete, mimeType, total);
         } catch (LegacyDocumentOpenResolver.Failure failure) {
             deleteExact(part); deleteExact(complete);
-            if ("LEGACY_DOCUMENT_COLLECTION_UNSUPPORTED".equals(failure.code())) {
-                throw collection();
-            }
-            throw new Failure(failure.code(), failure.getMessage());
+            throw wrapLegacy(failure);
         } catch (Failure failure) {
             deleteExact(part); deleteExact(complete); throw failure;
         } catch (IOException | RuntimeException failure) {
@@ -632,8 +629,7 @@ public final class DocumentLifecycleCoordinator {
             }
             if (offset != expected || local.read(ByteBuffer.allocate(1)) != -1) throw unsafe();
         } catch (LegacyDocumentOpenResolver.Failure failure) {
-            if ("LEGACY_DOCUMENT_COLLECTION_UNSUPPORTED".equals(failure.code())) throw collection();
-            throw new Failure(failure.code(), failure.getMessage());
+            throw wrapLegacy(failure);
         }
     }
 

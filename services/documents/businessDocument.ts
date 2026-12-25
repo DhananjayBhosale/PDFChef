@@ -1,6 +1,7 @@
 import english from '../i18n/en-US.ts';
 import { LocalizedError } from '../i18n/errors.ts';
 import type { TranslationKey } from '../i18n/core.ts';
+import { decimalOf, roundedUnits } from '../decimalRounding.ts';
 /**
  * Invoices, receipts and quotes, drawn from what someone typed.
  *
@@ -110,13 +111,21 @@ const WORDING: Record<BusinessDocumentKind, {
 
 export const documentWording = (kind: BusinessDocumentKind) => WORDING[kind];
 
-const round = (value: number) => Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100;
+/**
+ * left × right (or right percent of left) in whole cents, worked out on the decimals someone typed:
+ * 3 × 3.335 is 1001 cents, not the 1000 its binary product gives.
+ */
+const productInCents = (left: number, right: number, percent = false): number => {
+  const a = decimalOf(left);
+  const b = decimalOf(right);
+  return Number(roundedUnits({ digits: a.digits * b.digits, places: a.places + b.places + (percent ? 2 : 0) }, 2));
+};
 const MAX_AMOUNT = Number.MAX_SAFE_INTEGER / 100;
 const finiteOrZero = (value: number) => Number.isFinite(value) ? value : 0;
 
 export class BusinessDocumentValidationError extends LocalizedError {}
 
-/** Scripts the document fonts cannot draw yet (Arabic, Chinese, Japanese, Korean). */
+/** Scripts no bundled face covers (Arabic, Chinese, Japanese, Korean): a new document starts with an ISO date. */
 const UNDRAWN_SCRIPT = /[\u0600-\u06ff\u0750-\u077f\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]/;
 
 /**
@@ -160,8 +169,10 @@ export const parseDocumentNumber = (value: string, decimalMark: '.' | ',' = '.')
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 };
 
-export const lineAmountOf = (item: DocumentLineItem): number =>
-  round(finiteOrZero(item.quantity) * finiteOrZero(item.unitPrice));
+const lineCentsOf = (item: DocumentLineItem): number =>
+  productInCents(finiteOrZero(item.quantity), finiteOrZero(item.unitPrice));
+
+export const lineAmountOf = (item: DocumentLineItem): number => lineCentsOf(item) / 100;
 
 /**
  * Totals are derived on every read.
@@ -172,20 +183,16 @@ export const lineAmountOf = (item: DocumentLineItem): number =>
 export const totalsOf = (
   document: Pick<BusinessDocument, 'items' | 'taxRate'>,
 ): DocumentTotals => {
-  const subtotal = round(
-    document.items.reduce(
-      (sum, item) => sum + lineAmountOf(item),
-      0,
-    ),
-  );
-  const tax = round((subtotal * (Number(document.taxRate) || 0)) / 100);
-  return { subtotal, tax, total: round(subtotal + tax) };
+  // Whole cents, so the lines, the subtotal, the tax and the total on the page add up.
+  const subtotal = document.items.reduce((sum, item) => sum + lineCentsOf(item), 0);
+  const tax = productInCents(finiteOrZero(subtotal / 100), finiteOrZero(Number(document.taxRate)), true);
+  return { subtotal: subtotal / 100, tax: tax / 100, total: (subtotal + tax) / 100 };
 };
 
 /** Grouped thousands and at least two decimals, with the entered currency. */
 export const formatMoney = (amount: number, currency: string, precision = 2): string => {
   if (!Number.isFinite(amount) || Math.abs(amount) > MAX_AMOUNT) return '—';
-  const rounded = precision === 2 ? round(amount) : amount;
+  const rounded = precision === 2 ? productInCents(amount, 1) / 100 : amount;
   const [whole, fraction] = Math.abs(rounded).toFixed(precision).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const body = `${grouped}.${fraction}`;
@@ -409,7 +416,8 @@ const bundledFonts: BusinessFontSource = {
 /**
  * Liberation Sans has Helvetica's widths and covers Polish, Turkish, Cyrillic and Greek. Noto
  * Sans adds the currency signs it lacks (₺, ₩ and the rest) and Vietnamese. Chinese, Japanese,
- * Korean, Arabic and the like are not drawn yet, and say so by field.
+ * Korean, Arabic and the like are drawn by the device's own fonts (pdfDrawnText.ts); where that
+ * cannot run, the field is named and refused.
  */
 const FALLBACK_FACES: ReadonlyArray<Record<'regular' | 'bold', BusinessFontName>> = [
   { regular: 'LiberationSans-Regular', bold: 'LiberationSans-Bold' },

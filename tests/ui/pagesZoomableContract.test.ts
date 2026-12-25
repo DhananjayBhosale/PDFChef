@@ -75,9 +75,9 @@ test('the moved-page previews pinch about the fingers through the reader\'s gest
 
 // Pass 6a (output/web/review-fable-2/REVIEW.md section 4, items 1, 2, 3, 7, 12, 15 and 20).
 test('the large preview fits the whole page at 100% and moves a page larger than its frame', () => {
-  const modal = read('components/UI/PDFPreviewModal.tsx');
-  assert.match(modal, /relative flex min-h-0 flex-1 items-center justify-center overflow-hidden/);
-  assert.match(modal, /className="flex h-full w-full items-center justify-center"/);
+  const page = read('components/UI/TurningPage.tsx');
+  assert.match(page, /relative flex min-h-0 flex-1 items-center justify-center overflow-hidden/);
+  assert.match(page, /className="flex h-full w-full items-center justify-center"/);
   const hook = read('hooks/usePanZoom.ts');
   assert.match(hook, /!overflows\(frame, zoomRef\.current\)\) return;/);
   assert.match(hook, /root\.addEventListener\('wheel', onWheel, \{ passive: false \}\)/);

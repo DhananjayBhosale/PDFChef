@@ -92,8 +92,9 @@ public final class PdfReaderLifecycleInstrumentedTest {
                 }
             });
             Bundle state = saved.get();
-            assertEquals(4, state.size());
+            assertEquals(5, state.size());
             assertEquals(1, state.getInt("pdfchef.reader.page"));
+            assertTrue(state.containsKey("pdfchef.reader.fullScreen"));
             assertFalse(state.containsKey("large.transient.view.state"));
             Parcel parcel = Parcel.obtain();
             try {

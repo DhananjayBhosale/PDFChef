@@ -29,6 +29,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Inactive delayed-recipient share staging. FileProvider registration remains T040. */
 final class AndroidDocumentSharer {
@@ -40,6 +42,11 @@ final class AndroidDocumentSharer {
     private static final int VERSION = 2;
     private static final int MAXIMUM_RECORD_BYTES = 768;
     private static final String DISPLAY_NAME_QUERY = "displayName";
+    /**
+     * Shares this process is preparing now. Shares are prepared only in the app's main process,
+     * so an unfinished record whose token is not here was left by a process that is gone.
+     */
+    private static final Set<String> RUNNING = ConcurrentHashMap.newKeySet();
 
     private final Path filesDir;
     private final String providerAuthority;
@@ -86,9 +93,11 @@ final class AndroidDocumentSharer {
         try { makeRoom(layout, records, source.sizeBytes()); }
         catch (IOException failure) { throw unsafe(); }
         long required = source.sizeBytes() + OwnedDocumentWriter.STORAGE_RESERVE_BYTES;
+        String token = null;
         try {
             if (storageProbe.availableBytes(required) < required) throw storageFull();
-            String token = validToken();
+            token = validToken();
+            RUNNING.add(token);
             long createdAt = now();
             StageRecord record = new StageRecord(token, source.mimeType(), source.sizeBytes(),
                     createdAt, false, false, null, 1, false);
@@ -115,6 +124,8 @@ final class AndroidDocumentSharer {
         } catch (IOException | RuntimeException failure) {
             cleanupPreparing(layout);
             throw unsafe();
+        } finally {
+            if (token != null) RUNNING.remove(token);
         }
     }
 
@@ -132,6 +143,7 @@ final class AndroidDocumentSharer {
             if (retained > MAXIMUM_RETAINED_BYTES - record.size) throw unsafe();
             retained += record.size;
         }
+        String token = null;
         try {
             collection.validateUnchanged();
             int count = collection.itemCount();
@@ -142,7 +154,8 @@ final class AndroidDocumentSharer {
             makeRoom(layout, records, total);
             long required = total + OwnedDocumentWriter.STORAGE_RESERVE_BYTES;
             if (storageProbe.availableBytes(required) < required) throw storageFull();
-            String token = validToken();
+            token = validToken();
+            RUNNING.add(token);
             StageRecord record = new StageRecord(token, collection.mimeType(), total, now(),
                     false, false, null, count, true);
             Path metadata = layout.metadata(token);
@@ -183,6 +196,8 @@ final class AndroidDocumentSharer {
             cleanupPreparing(layout); throw failure;
         } catch (IOException | RuntimeException failure) {
             cleanupPreparing(layout); throw unsafe();
+        } finally {
+            if (token != null) RUNNING.remove(token);
         }
     }
 
@@ -333,12 +348,13 @@ final class AndroidDocumentSharer {
             List<StageRecord> records = readRecords(layout);
             long current = now();
             for (StageRecord record : records) {
-                if (current - record.createdAt >= STAGE_EXPIRY_MILLIS) {
+                if (!record.complete && RUNNING.contains(record.token)) {
+                    // The single active share preparation.
+                    validatePreparingFiles(layout, record);
+                } else if (!record.complete
+                        || current - record.createdAt >= STAGE_EXPIRY_MILLIS) {
                     deleteStageFiles(layout, record);
                     deleteExact(layout.metadata(record.token));
-                } else if (!record.complete) {
-                    // A non-expired preparation is the single active share preparation.
-                    validatePreparingFiles(layout, record);
                 } else {
                     validateCompletedFiles(layout, record);
                 }

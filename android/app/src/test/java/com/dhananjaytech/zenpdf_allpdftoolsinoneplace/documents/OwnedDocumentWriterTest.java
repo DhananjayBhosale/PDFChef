@@ -193,7 +193,7 @@ public final class OwnedDocumentWriterTest {
         OwnedDocumentWriter interrupted = new OwnedDocumentWriter(files,
                 required -> required + 1_000_000, clock::get,
                 tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
-                    if (checkpoint == OwnedDocumentWriter.Checkpoint.AFTER_APPEND_DATA_FORCE) {
+                    if (checkpoint == OwnedDocumentWriter.Checkpoint.AFTER_APPEND_DATA) {
                         throw new IOException("simulated process loss");
                     }
                 });
@@ -207,6 +207,97 @@ public final class OwnedDocumentWriterTest {
                 () -> restarted.append(session, PDF, () -> false));
         Path part = files.resolve("pdfchef_documents/sessions/" + session + ".part");
         assertEquals(0, Files.size(part));
+    }
+
+    @Test public void appendedChunksKeepTheirOrderAndARestartDropsAnUnfinishedWrite()
+            throws Exception {
+        Path files = Files.createTempDirectory("owned-appending");
+        OwnedDocumentWriter writer = writer(files, tokens("abcdefghijklmnopqrstuv",
+                "zyxwvutsrqponmlkjihgfe", "mnopqrstuvabcdefghijkl"), ignored -> {});
+        String session = writer.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        writer.append(session, PDF, () -> false);
+        byte[] tail = "tail".getBytes(StandardCharsets.US_ASCII);
+        writer.append(session, tail, () -> false);
+        // Another operation runs recovery between chunks and must leave the write alone.
+        assertTrue(writer.listOwned().isEmpty());
+        writer.append(session, tail, () -> false);
+        OwnedDocumentWriter.OwnedDocument document = writer.finish(session, () -> false);
+        assertEquals(PDF.length + 2 * tail.length, document.sizeBytes);
+        byte[] expected = java.util.Arrays.copyOf(PDF, PDF.length + 2 * tail.length);
+        System.arraycopy(tail, 0, expected, PDF.length, tail.length);
+        System.arraycopy(tail, 0, expected, PDF.length + tail.length, tail.length);
+        assertArrayEquals(expected, Files.readAllBytes(
+                files.resolve("pdfchef_documents/owned/zyxwvutsrqponmlkjihgfe.bin")));
+
+        String unfinished = writer.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        writer.append(unfinished, PDF, () -> false);
+        OwnedDocumentWriter restarted = writer(files, tokens(), ignored -> {});
+        assertFailure("DOCUMENT_INTERRUPTED",
+                () -> restarted.append(unfinished, PDF, () -> false));
+        assertFailure("DOCUMENT_INTERRUPTED", () -> restarted.finish(unfinished, () -> false));
+        assertEquals(0, Files.size(files.resolve(
+                "pdfchef_documents/sessions/" + unfinished + ".part")));
+        assertTrue(restarted.abort(unfinished));
+    }
+
+    @Test public void fourWritesThatLostTheirDataDoNotBlockTheNextWrite() throws Exception {
+        Path files = Files.createTempDirectory("owned-lost-parts");
+        OwnedDocumentWriter writer = writer(files, tokens("abcdefghijklmnopqrstu1",
+                "abcdefghijklmnopqrstu2", "abcdefghijklmnopqrstu3", "abcdefghijklmnopqrstu4"),
+                ignored -> {});
+        Path sessions = files.resolve("pdfchef_documents/sessions");
+        for (int index = 0; index < OwnedDocumentWriter.MAXIMUM_OPEN_SESSIONS; index++) {
+            String lost = writer.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+            // A kill between the two deletes of an aborted or expired write leaves only the record.
+            Files.delete(sessions.resolve(lost + ".part"));
+        }
+        OwnedDocumentWriter restarted = writer(files, tokens("zyxwvutsrqponmlkjihgfe",
+                "mnopqrstuvabcdefghijkl"), ignored -> {});
+        String session = restarted.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        restarted.append(session, PDF, () -> false);
+        assertEquals(PDF.length, restarted.finish(session, () -> false).sizeBytes);
+        try (var left = Files.list(sessions)) { assertEquals(0, left.count()); }
+    }
+
+    @Test public void aFailedChunkOnAFullDiskCannotBeWrittenPast() throws Exception {
+        Path files = Files.createTempDirectory("owned-full-disk");
+        Path sessions = files.resolve("pdfchef_documents/sessions");
+        java.util.concurrent.atomic.AtomicInteger chunks = new java.util.concurrent.atomic.AtomicInteger();
+        OwnedDocumentWriter writer = writer(files, tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+            if (checkpoint == OwnedDocumentWriter.Checkpoint.AFTER_APPEND_DATA
+                    && chunks.incrementAndGet() == 2) {
+                // The journal cannot record the failure either.
+                Files.setPosixFilePermissions(sessions,
+                        java.nio.file.attribute.PosixFilePermissions.fromString("r-x------"));
+                throw new IOException("disk full");
+            }
+        });
+        String session = writer.begin("text/plain").sessionId;
+        byte[] chunk = "AAAA".getBytes(StandardCharsets.US_ASCII);
+        writer.append(session, chunk, () -> false);
+        assertFailure("DOCUMENT_UNSAFE_STATE", () -> writer.append(session, chunk, () -> false));
+        Files.setPosixFilePermissions(sessions,
+                java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        writer.listOwned();
+        assertFailure("DOCUMENT_INTERRUPTED", () -> writer.append(session, chunk, () -> false));
+        assertFailure("DOCUMENT_INTERRUPTED", () -> writer.finish(session, () -> false));
+        assertTrue(writer.abort(session));
+    }
+
+    @Test public void aFinishInterruptedAfterItsIntentCompletesAfterARestart() throws Exception {
+        Path files = Files.createTempDirectory("owned-finish-intent");
+        OwnedDocumentWriter interrupted = writer(files, tokens("abcdefghijklmnopqrstuv",
+                "zyxwvutsrqponmlkjihgfe"), checkpoint -> {
+            if (checkpoint == OwnedDocumentWriter.Checkpoint.AFTER_FINISH_INTENT) {
+                throw new IOException("simulated process loss");
+            }
+        });
+        String session = interrupted.begin(AndroidDocumentIngressPolicy.MIME_PDF).sessionId;
+        interrupted.append(session, PDF, () -> false);
+        assertFailure("DOCUMENT_UNSAFE_STATE", () -> interrupted.finish(session, () -> false));
+
+        OwnedDocumentWriter restarted = writer(files, tokens(), ignored -> {});
+        assertEquals(PDF.length, restarted.finish(session, () -> false).sizeBytes);
     }
 
     @Test public void finishRecoveryCompletesMovedDataAndReturnsSameRef() throws Exception {

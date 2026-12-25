@@ -32,7 +32,7 @@ test('every PDF to Image result goes through the awaited save', () => {
   const pages = between('const handlePageExport = async', 'const selectedEmbeddedImages');
   assert.match(pages, /await saveResult\(\s*blob,/);
   assert.match(pages, /await saveResult\(content, toolOutputName\('images', file\.name, 'zip'\)\)/);
-  const embedded = between('const downloadEmbeddedImages = async', 'const handleEmbeddedExport');
+  const embedded = between('const downloadEmbeddedImages = async', 'const handleStartOver');
   assert.match(embedded, /await saveResult\(images\[0\]\.blob,/);
   assert.match(embedded, /await saveResult\(content, toolOutputName\('images', file\.name, 'zip'\)\)/);
   // The single-image save is inside the try, so a failed write is reported.
@@ -54,7 +54,7 @@ test('the PDF to Image preview fits the whole page inside its box', () => {
   assert.match(preview, /className="absolute inset-0 m-auto block max-h-full max-w-full /);
   // T-13: the zoom sits in the preview frame's own row above the stage, so the page box fills it.
   assert.match(source, /<PreviewFrame tools=\{<ZoomControls /);
-  assert.match(source, /className="absolute inset-0"\s*style=\{zoom === 1 \? undefined/);
+  assert.match(source, /className="absolute inset-0"\s*style=\{\{ transform: zoom === 1 \? undefined/);
 });
 
 // NAV-39: Quality and Resolution side by side were wider than the card on a 360 px screen.

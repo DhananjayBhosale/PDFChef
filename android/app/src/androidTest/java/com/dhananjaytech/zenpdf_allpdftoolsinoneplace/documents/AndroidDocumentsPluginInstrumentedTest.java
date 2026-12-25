@@ -199,8 +199,11 @@ public final class AndroidDocumentsPluginInstrumentedTest {
                         "Capacitor.Plugins.AndroidDocuments.exportItem({ref:'" + owned.ref()
                         + "',displayName:'" + exportName
                         + "',mimeType:'application/pdf'})");
-                assertEquals(1, exportedResult.length());
+                assertEquals(3, exportedResult.length());
                 assertEquals("completed", exportedResult.getString("status"));
+                assertEquals("the name Android kept", exportName, exportedResult.getString("savedName"));
+                String exportRef = exportedResult.getString("exportRef");
+                assertFalse("an opaque reference, not an address", exportRef.isEmpty() || exportRef.contains("/") || exportRef.contains(":"));
                 exported = findDownload(context, exportName);
                 assertNotNull("published MediaStore row", exported);
                 try (java.io.InputStream input = context.getContentResolver()
@@ -251,6 +254,9 @@ public final class AndroidDocumentsPluginInstrumentedTest {
 
     @Test public void systemBarContrastTracksTheExplicitWebTheme() throws Exception {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            // The page sets its own style once, as it starts: after that, only this test does.
+            bridgeValue(scenario, "new Promise(done=>{const look=()=>document.querySelector('#root')?.childElementCount"
+                    + "?setTimeout(()=>done({done:true}),1500):setTimeout(look,100);look();})");
             for (boolean light : new boolean[] {false, true}) {
                 bridgeValue(scenario, "Capacitor.Plugins.StatusBar.setStyle({style:'" + (light ? "LIGHT" : "DARK") + "'}).then(()=>({done:true}))");
                 java.util.concurrent.atomic.AtomicBoolean matched = new java.util.concurrent.atomic.AtomicBoolean();

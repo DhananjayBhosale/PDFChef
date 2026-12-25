@@ -173,14 +173,8 @@ export const datedFileStem = (word: string, date: Date, locale: string): string 
   `${word} ${shortDayMonth(date, locale)}`;
 
 // Android's file store refuses a name longer than 180 UTF-16 units, extension included.
-const outputName = (stem: string, extension: string): string => {
-  let result = '';
-  for (const character of sanitizeFilenameStem(stem)) {
-    if (result.length + character.length + extension.length + 1 > 180) break;
-    result += character;
-  }
-  return `${result.trim()}.${extension}`;
-};
+const outputName = (stem: string, extension: string): string =>
+  `${limitLength(sanitizeFilenameStem(stem), MAXIMUM_FILENAME_LENGTH - extension.length - 1).trim()}.${extension}`;
 
 /** "Merge PDF 13 Oct.pdf": for a result that has no single file's name to build on. */
 export const datedOutputName = (word: string, extension: string, date = new Date(), locale = getLocale()): string =>

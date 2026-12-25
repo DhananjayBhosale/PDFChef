@@ -9,7 +9,7 @@ enum PdfChefReaderGoToChoice {
 }
 
 /// The reader's "Go to" sheet, opened from the page count: a page number to type, the way back
-/// after a jump, and the PDF's own bookmarks when it has them. It holds plain values and no
+/// after a jump, how the pages are shown, and the PDF's own bookmarks when it has them. It holds plain values and no
 /// document. Mirrors components/Tools/ReaderGoTo.tsx.
 final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {
     private static let margin: CGFloat = 20
@@ -20,7 +20,9 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
     private let backPage: Int?
     private let bookmarks: [PdfChefReaderBookmark]
     private let currentBookmark: Int?
+    private let pageByPage: Bool
     private let onChoice: (PdfChefReaderGoToChoice) -> Void
+    private let onView: (Bool) -> Void
     private let onClosed: () -> Void
     private var hasChosen = false
 
@@ -29,6 +31,7 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
     private let pageRow = UIStackView()
     private let field = UITextField()
     private let errorLabel = UILabel()
+    private let viewControl = UISegmentedControl()
     private let tableView = UITableView(frame: .zero, style: .plain)
     private lazy var fieldWidth = field.widthAnchor.constraint(greaterThanOrEqualToConstant: 72)
 
@@ -37,7 +40,9 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
         currentPage: Int,
         backPage: Int?,
         bookmarks: [PdfChefReaderBookmark],
+        pageByPage: Bool,
         onChoice: @escaping (PdfChefReaderGoToChoice) -> Void,
+        onView: @escaping (Bool) -> Void,
         onClosed: @escaping () -> Void
     ) {
         self.pageCount = pageCount
@@ -45,7 +50,9 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
         self.backPage = backPage == currentPage ? nil : backPage
         self.bookmarks = bookmarks
         self.currentBookmark = PdfChefReaderBookmarks.currentIndex(in: bookmarks, page: currentPage)
+        self.pageByPage = pageByPage
         self.onChoice = onChoice
+        self.onView = onView
         self.onClosed = onClosed
         super.init(nibName: nil, bundle: nil)
         // A sheet from the bottom on iPhone, a centred form sheet on iPad.
@@ -167,6 +174,16 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
         form.addArrangedSubview(pageRow)
         form.addArrangedSubview(errorLabel)
 
+        if pageCount > 1 {
+            viewControl.insertSegment(withTitle: localized("Scroll"), at: 0, animated: false)
+            viewControl.insertSegment(withTitle: localized("Page by page"), at: 1, animated: false)
+            viewControl.selectedSegmentIndex = pageByPage ? 1 : 0
+            viewControl.accessibilityLabel = localized("View")
+            viewControl.addTarget(self, action: #selector(viewChosen), for: .valueChanged)
+            viewControl.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            form.addArrangedSubview(viewControl)
+        }
+
         if let backPage {
             let backButton = UIButton(type: .system)
             var back = UIButton.Configuration.plain()
@@ -259,6 +276,11 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
         let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         pageRow.axis = stacked ? .vertical : .horizontal
         pageRow.alignment = stacked ? .fill : .center
+        // The control's own text does not grow; past this size "Page by page" would not fit a phone.
+        let viewFont = UIFontMetrics(forTextStyle: .subheadline)
+            .scaledFont(for: .systemFont(ofSize: 15, weight: .medium), maximumPointSize: 22, compatibleWith: traitCollection)
+        viewControl.setTitleTextAttributes([.font: viewFont, .foregroundColor: PdfChefBrand.inkSecondary], for: .normal)
+        viewControl.setTitleTextAttributes([.font: viewFont, .foregroundColor: PdfChefBrand.accentText], for: .selected)
         fieldWidth.constant = UIFontMetrics(forTextStyle: .body).scaledValue(for: 72, compatibleWith: traitCollection)
         applyFieldBorder()
     }
@@ -294,6 +316,13 @@ final class PdfChefReaderGoToViewController: UIViewController, UITableViewDataSo
     @objc private func goBack() {
         guard let backPage else { return }
         choose(.back(backPage))
+    }
+
+    @objc private func viewChosen() {
+        guard !hasChosen else { return }
+        hasChosen = true
+        onView(viewControl.selectedSegmentIndex == 1)
+        close()
     }
 
     private func choose(_ choice: PdfChefReaderGoToChoice) {

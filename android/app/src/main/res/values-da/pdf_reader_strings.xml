@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Gå</string>
     <string name="pdf_reader_go_to_range">Angiv en side fra 1 til %1$d.</string>
     <string name="pdf_reader_go_to_back">Tilbage til side %1$d</string>
+    <string name="pdf_reader_view_scroll">Rul</string>
+    <string name="pdf_reader_view_pages">Side for side</string>
     <string name="pdf_reader_bookmarks">Bogmærker</string>
     <string name="pdf_reader_bookmark">%1$s, side %2$d</string>
 </resources>

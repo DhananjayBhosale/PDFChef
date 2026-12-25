@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
 import androidx.test.runner.lifecycle.Stage;
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.IncomingPdfActivity;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.MainActivity;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.R;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.PdfChefApplication;
@@ -84,7 +85,7 @@ public final class IncomingPdfIntakeInstrumentedTest {
             ContentValues published = new ContentValues();
             published.put(MediaStore.Downloads.IS_PENDING, 0);
             assertEquals(1, resolver.update(uri, published, null, null));
-            Intent intent = new Intent(context, MainActivity.class).setAction(Intent.ACTION_VIEW)
+            Intent intent = new Intent(context, IncomingPdfActivity.class).setAction(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/pdf")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             context.startActivity(intent);

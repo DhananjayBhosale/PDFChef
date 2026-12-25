@@ -6,7 +6,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
-import { getInterpolatedConfig, type AdaptiveConfig } from '../../services/pdfCompressionConfig';
+import { getInterpolatedConfig, isUsefulCompression, qualityBand, type AdaptiveConfig } from '../../services/pdfCompressionConfig';
 import { downloadBlob } from '../../services/pdfShared';
 import { loadJSZip, pdfFileProblem } from '../../services/pdfLazy';
 import { reserveArchiveName } from '../../services/pdfToolResults';
@@ -21,7 +21,7 @@ import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { Notice, ProgressLine, useAnnouncer } from '../Tool/parts';
-import { setNextOutputDetail } from '../UI/outputNote';
+import { setOutputDetail } from '../UI/outputNote';
 import { FilePreview } from '../Tool/FilePreview';
 import { useRemembered } from '../Tool/useRemembered';
 
@@ -39,12 +39,7 @@ const sliderForDPI = (dpi: number, isTextHeavy: boolean): number => {
 const PRESET_DPI = { Low: 72, Medium: 144, High: 200 } as const;
 type PresetName = keyof typeof PRESET_DPI;
 
-/** Low, medium or high: the word the sentence and the card show, and the preset chip that is selected. */
-const qualityBand = (dpi: number): PresetName => (dpi < 110 ? 'Low' : dpi < 175 ? 'Medium' : 'High');
 const qualityLabel = (dpi: number): string => ({ Low: t("compress-pdf.low.f793de"), Medium: t("compress-pdf.medium.8e588c"), High: t("compress-pdf.high.c4ebc6") })[qualityBand(dpi)];
-
-/** A result must be at least 5% smaller to be worth handing back as a compressed copy. */
-const MIN_USEFUL_RATIO = 0.95;
 
 /** A cancelled run: thrown from the progress callback, so the compressor stops at its next page. */
 const cancelledRun = () => new DOMException('cancelled', 'AbortError');
@@ -82,7 +77,6 @@ export const CompressPDF: React.FC = () => {
   const [announcer, announce] = useAnnouncer();
 
   const [showPreview, setShowPreview] = useState(false);
-  const [previewConfig, setPreviewConfig] = useState<AdaptiveConfig | null>(null);
 
   const [analysis, setAnalysis] = useState<{
     byId: Record<string, boolean>;
@@ -101,24 +95,33 @@ export const CompressPDF: React.FC = () => {
   const [presetSizes, setPresetSizes] = useState<Partial<Record<PresetName, number>>>({});
   const [measuredEstimate, setMeasuredEstimate] = useState<number | null>(null);
   const [measuring, setMeasuring] = useState(false);
-  const measureToken = useRef(0);
 
   // Analysing, previewing and compressing all open the file through the shared document cache;
-  // closing the tool is what lets those documents, and their workers, go.
+  // removing the file or closing the tool is what lets those documents, and their workers, go.
   // The release starts in the same tick the tool closes, so a next screen that picks up the same
   // file afterwards is counted and keeps its document.
-  const heldFiles = useRef(files);
-  heldFiles.current = files;
+  const heldFiles = useRef<PDFFile[]>([]);
   const pdfBrowser = useRef<typeof import('../../services/pdfBrowser') | null>(null);
-  useEffect(() => () => {
-    const held = heldFiles.current;
-    if (held.length === 0) return;
+  const releaseFiles = (gone: PDFFile[]) => {
+    if (gone.length === 0) return;
     const release = (module: typeof import('../../services/pdfBrowser')) => {
-      held.forEach(({ file }) => void module.releasePDFDocument(file).catch(() => undefined));
+      gone.forEach(({ file }) => void module.releasePDFDocument(file).catch(() => undefined));
     };
     if (pdfBrowser.current) release(pdfBrowser.current);
     else void import('../../services/pdfBrowser').then(release);
-  }, []);
+  };
+  useEffect(() => {
+    releaseFiles(heldFiles.current.filter((held) => !files.some((kept) => kept.file === held.file)));
+    heldFiles.current = files;
+  }, [files]);
+  useEffect(() => () => releaseFiles(heldFiles.current), []);
+
+  // "Already as small as it gets" and "Save anyway" speak of the settings they were made with:
+  // another quality or text choice starts afresh, so what is saved is what the screen says.
+  useEffect(() => {
+    setSkipped(false);
+    setSmallGain([]);
+  }, [quality, keepText]);
 
   // A valid PDF with no pages has nothing to compress; without this it reported "Already as small as it gets".
   const noPages = files.length === 1 && analysis.done && analysis.pageCountById[files[0].id] === 0;
@@ -156,7 +159,8 @@ export const CompressPDF: React.FC = () => {
           pdfBrowser.current = module;
           return module;
         })
-        .then(({ analyzePDF }) => Promise.all(files.map(async (selectedFile) => {
+        // Files already removed are not opened: nothing would let them go again.
+        .then(({ analyzePDF }) => Promise.all((cancelled ? [] : files).map(async (selectedFile) => {
           const result = await analyzePDF(selectedFile.file);
           return [selectedFile.id, result] as const;
         })))
@@ -261,19 +265,20 @@ export const CompressPDF: React.FC = () => {
       return;
     }
 
-    const token = measureToken.current + 1;
-    measureToken.current = token;
+    // An answer that comes after the files or the settings changed is for the old ones.
+    let cancelled = false;
     setMeasuring(true);
 
     const timer = window.setTimeout(() => {
       void measureAll(config, 2).then((size) => {
-        if (measureToken.current !== token) return;
+        if (cancelled) return;
         setMeasuredEstimate(size > 0 ? size : null);
         setMeasuring(false);
       });
     }, 220);
 
     return () => {
+      cancelled = true;
       window.clearTimeout(timer);
     };
   }, [config, files.length, analysis.done, keepText, measureAll]);
@@ -292,12 +297,18 @@ export const CompressPDF: React.FC = () => {
   const deliver = (results: { name: string; originalSize: number; blob: Blob }[]) => {
     for (const result of results) {
       recordSavings(result.originalSize, result.blob.size);
-      const change = Math.round(((result.originalSize - result.blob.size) / result.originalSize) * 100);
-      setNextOutputDetail(result.name, t('compress-pdf.size.change', {
-        before: formatSize(result.originalSize),
-        after: formatSize(result.blob.size),
-        change: formatPercent(change),
-      }));
+      // Sizes, not the result: the count must not keep the file in memory.
+      const { originalSize, blob: { size: newSize } } = result;
+      const before = formatSize(originalSize);
+      const sizeChange = (size: number) => t('compress-pdf.size.change', {
+        before,
+        after: formatSize(size),
+        change: formatPercent(Math.round(((originalSize - size) / originalSize) * 100)),
+      });
+      setOutputDetail(result.blob, {
+        text: sizeChange(newSize),
+        at: (progress) => sizeChange(Math.round(originalSize + (newSize - originalSize) * progress)),
+      });
       downloadBlob(result.blob, result.name);
     }
   };
@@ -340,7 +351,6 @@ export const CompressPDF: React.FC = () => {
 
         if (resultObj.status === 'blocked') {
           setStatus({ isProcessing: false, progress: 0, message: '' });
-          setPreviewConfig(effectiveConfig);
           setShowPreview(true);
           return;
         }
@@ -353,8 +363,8 @@ export const CompressPDF: React.FC = () => {
           blob: new Blob([resultObj.data], { type: 'application/pdf' }),
         };
         // Less than 5% smaller is all but the same file: said plainly instead of saved as a result.
-        if (resultObj.meta.compressedSize > selectedFile.size * MIN_USEFUL_RATIO) small.push(result);
-        else made.push(result);
+        if (isUsefulCompression(selectedFile.size, resultObj.meta.compressedSize)) made.push(result);
+        else small.push(result);
       }
       if (cancelRef.current) throw cancelledRun();
 
@@ -366,12 +376,10 @@ export const CompressPDF: React.FC = () => {
       if (made.length > 1 && !settings.keepLocalHistory && !savedByItself) {
         const zip = new (await loadJSZip())();
         const names = new Set<string>();
-        for (const result of made) {
-          recordSavings(result.originalSize, result.blob.size);
-          zip.file(reserveArchiveName(result.name, names), result.blob);
-        }
+        for (const result of made) zip.file(reserveArchiveName(result.name, names), result.blob);
         const archive = await zip.generateAsync({ type: 'blob' });
         if (cancelRef.current) throw cancelledRun();
+        for (const result of made) recordSavings(result.originalSize, result.blob.size);
         downloadBlob(archive, datedOutputName(title, 'zip'), 'application/zip');
         setSkipped(false);
         setStatus({ isProcessing: false, progress: 100, message: '' });
@@ -455,10 +463,7 @@ export const CompressPDF: React.FC = () => {
     );
   }
 
-  const openPreview = () => {
-    setPreviewConfig(config);
-    setShowPreview(true);
-  };
+  const openPreview = () => setShowPreview(true);
 
   /* ---- body: the files ---- */
   const fileList = (
@@ -548,6 +553,7 @@ export const CompressPDF: React.FC = () => {
           step={1}
           value={quality}
           onChange={setQuality}
+          disabled={status.isProcessing}
           ariaLabel={t("compress-pdf.compression.quality.4038b0")}
         />
 
@@ -580,9 +586,10 @@ export const CompressPDF: React.FC = () => {
   );
 
   /* ---- the sentence: files and quality are plain text, the text mode is a slot ---- */
-  const qualityPhrase = config.projectedDPI < 110
+  const band = qualityBand(config.projectedDPI);
+  const qualityPhrase = band === 'Low'
     ? t('sentence.compress.quality.low')
-    : config.projectedDPI < 175 ? t('sentence.compress.quality.medium') : t('sentence.compress.quality.high');
+    : band === 'Medium' ? t('sentence.compress.quality.medium') : t('sentence.compress.quality.high');
   // The switch keeps its meaning, "keep the text selectable", on or off: words that changed to
   // "turn the pages into pictures" beside an off switch read as the opposite (iOS sync,
   // 2026-11-15). The sentence around it follows the switch, so it is true in both states:
@@ -760,18 +767,20 @@ export const CompressPDF: React.FC = () => {
       runLabel={runLabel}
       progress={progress}
       toast={toast}
-      extra={<>{announcer}{showPreview && files[0] && previewConfig ? (
+      extra={<>{announcer}{showPreview && files[0] ? (
         <React.Suspense fallback={null}>
           <ReadabilityPreview
             file={files[0].file}
             files={previewFiles}
-            config={previewConfig}
-            isTextHeavy={analysis.byId[files[0].id] ?? analysis.isTextHeavy}
+            quality={quality}
+            isTextHeavy={analysis.isTextHeavy}
             keepText={keepText}
             onClose={() => setShowPreview(false)}
-            onConfirm={(finalConfig) => {
+            onConfirm={(chosen) => {
               setShowPreview(false);
-              void executeCompression(true, finalConfig);
+              // The screen shows the quality the file is made with.
+              setQuality(chosen);
+              void executeCompression(true, getInterpolatedConfig(chosen, analysis.isTextHeavy));
             }}
           />
         </React.Suspense>

@@ -341,6 +341,14 @@ test('fresh export and share failures still delete transient retained documents'
   assert.equal(second.bridge.retainCalls[0].metadata.transient, true);
 });
 
+test('a finished save or share stays finished when its temporary copy cannot be removed', async () => {
+  const { bridge, platform } = harness();
+  bridge.delete = async () => { throw new Error('busy'); };
+  await platform.saveFresh({ blob: new Blob(['save']), name: 'save.pdf', mimeType: 'application/pdf' });
+  await platform.shareFresh({ blob: new Blob(['share']), name: 'share.pdf', mimeType: 'application/pdf' });
+  assert.deepEqual(await platform.records.list(), [], 'the copy left behind is not shown');
+});
+
 test('fresh presentation staging is never reconciled into phantom Recent history', async () => {
   const { bridge, recent, platform } = harness();
   let release!: () => void;

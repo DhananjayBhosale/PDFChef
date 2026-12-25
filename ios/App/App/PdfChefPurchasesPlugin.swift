@@ -230,10 +230,12 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
             case Self.lifetimeProductID:
                 lifetimeOwned = true
             case Self.monthlyProductID:
-                guard transaction.expirationDate.map({ $0 > now }) ?? true else { continue }
-                if let expiration = transaction.expirationDate,
-                   monthlyExpirationDate.map({ expiration > $0 }) ?? true {
-                    monthlyExpirationDate = expiration
+                var accessEnd = transaction.expirationDate
+                if let expiration = accessEnd, expiration <= now {
+                    accessEnd = Self.gracePeriodEnd(await transaction.subscriptionStatus)
+                }
+                if let accessEnd, accessEnd > now, monthlyExpirationDate.map({ accessEnd > $0 }) ?? true {
+                    monthlyExpirationDate = accessEnd
                 }
             default:
                 break
@@ -249,6 +251,14 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
         if notify && changed {
             notifyListeners("accessChanged", data: accessDictionary())
         }
+    }
+
+    /// After a failed renewal Apple gives the subscriber a billing grace period: the paid month
+    /// is over, Pro is not. Billing retry, an ended subscription and a refund give nothing.
+    private static func gracePeriodEnd(_ status: Product.SubscriptionInfo.Status?) -> Date? {
+        guard let status, status.state == .inGracePeriod,
+              case .verified(let renewal) = status.renewalInfo else { return nil }
+        return renewal.gracePeriodExpirationDate
     }
 
     @MainActor private func accessDictionary() -> [String: Any] {

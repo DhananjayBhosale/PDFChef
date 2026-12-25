@@ -122,7 +122,7 @@ import { usePdfPinchZoom } from '../../hooks/usePdfPinchZoom';
 import { MQ_LG, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useShellOwnChrome } from '../Layout/AppShell';
 import { PDF_TEXT_OVERFLOW_MESSAGE } from '../../services/pdfTextEditSafety';
-import { layoutTextBox, PdfFormFieldFontError, PdfTextBoxError, TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from '../../services/pdfTextBoxLayout';
+import { layoutTextBox, PdfFormFieldError, PdfTextBoxError, TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from '../../services/pdfTextBoxLayout';
 import { pdfPageFromScrollBoundary, pdfPageFromSwipe } from '../../services/pdfZoomGesture';
 import { preflightPageRewrite, releaseNativePdfTextDocument } from '../../services/pdfNativeTextEditor';
 import { dismissOutputBanner } from '../../services/workspace';
@@ -725,7 +725,7 @@ const buildInitialFormValues = (fields: PdfFormFieldDefinition[]) => {
   fields.forEach((field) => {
     const hasExistingValue = Object.prototype.hasOwnProperty.call(nextValues, field.fieldName);
 
-    if (field.kind === 'radio') {
+    if (field.kind === 'radio' || field.radioValue !== undefined) {
       if (!hasExistingValue || (typeof field.value === 'string' && field.value)) {
         nextValues[field.fieldName] = typeof field.value === 'string' ? field.value : '';
       }
@@ -873,8 +873,8 @@ const PDFFormFieldControl: React.FC<{
         <input
           {...sharedProps}
           type="checkbox"
-          checked={Boolean(value)}
-          onChange={(event) => onChange(event.target.checked)}
+          checked={field.radioValue === undefined ? Boolean(value) : value === field.radioValue}
+          onChange={(event) => onChange(field.radioValue === undefined ? event.target.checked : event.target.checked ? field.radioValue : '')}
           style={{ ...hit.style, width: unit(16), height: unit(16) }}
           className={`accent-blue-600 ${hit.className}`}
         />
@@ -950,6 +950,7 @@ const PDFFormFieldControl: React.FC<{
       <textarea
         {...sharedProps}
         value={typeof value === 'string' ? value : ''}
+        maxLength={field.maxLength}
         onChange={(event) => onChange(event.currentTarget.value)}
         style={{
           ...baseStyle,
@@ -968,6 +969,7 @@ const PDFFormFieldControl: React.FC<{
       {...sharedProps}
       type="text"
       value={typeof value === 'string' ? value : ''}
+      maxLength={field.maxLength}
       onChange={(event) => onChange(event.currentTarget.value)}
       style={{
         ...baseStyle,
@@ -1798,6 +1800,7 @@ export const EditPDF: React.FC = () => {
     setSelectedId(null);
     setFormFields([]);
     setFormValues({});
+    setFontBlockedField(null);
     setTargetPageIndex(0);
     // Each document opens fitted to the screen, not at the zoom the last one was left at.
     resetZoom();
@@ -2261,6 +2264,8 @@ export const EditPDF: React.FC = () => {
     const found: Array<{ pageIndex: number; blockId: string; match: StyledMatch; offset: number }> = [];
     [...pageTextRef.current.keys()].sort((a, b) => a - b).forEach((pageIndex) => {
       pageTextRef.current.get(pageIndex)?.blocks.forEach((block) => {
+        // A scan's hidden text layer is not on the page to see, to highlight or to replace.
+        if (block.hiddenText) return;
         const lines = blockSegments(block, blockEdits[block.id]);
         findInStyledLines(lines, findQuery, findCaseSensitive).forEach((match) => {
           // The overlay holds the paragraph as one string with newlines, so a match's position on
@@ -2419,7 +2424,7 @@ export const EditPDF: React.FC = () => {
     const byBlock = new Map<string, PdfTextBlock>();
     findMatches.forEach((match) => {
       const block = blockIndexRef.current.get(match.blockId);
-      if (block && !block.hiddenText) byBlock.set(match.blockId, block);
+      if (block) byBlock.set(match.blockId, block);
     });
     const updates: Array<{ block: PdfTextBlock; lines: StyledSegment[][] }> = [];
     let total = 0;
@@ -3904,7 +3909,7 @@ export const EditPDF: React.FC = () => {
       return true;
     } catch (error) {
       if (generation !== documentGeneration.current) return;
-      if (error instanceof PdfFormFieldFontError) {
+      if (error instanceof PdfFormFieldError) {
         const field = formFields.find((item) => item.fieldName === error.fieldName);
         if (field) setTargetPageIndex(field.pageIndex);
         setFontBlockedField(error.fieldName);

@@ -194,7 +194,7 @@ test('Create PDF, Flatten and the invoice builder ask before Back drops unsaved 
 test('Create PDF keeps its pages for Back only, and starts empty any other way in', () => {
   const make = read('components/Tools/MakePDF.tsx');
   assert.match(make, /if \(navigationType !== 'POP'\) releaseMakePdfDraft\(\);/);
-  assert.match(make, /useState<CapturedImage\[\]>\(\(\) => makePdfDraft\.pages\)/);
+  assert.match(make, /useState<DraftPage\[\]>\(\(\) => makePdfDraft\.pages\)/);
   assert.match(make, /useState<string \| null>\(\(\) => makePdfDraft\.typedName\)/);
   assert.match(make, /if \(keepsMakePdfDraftOnLeave\(entry\.index, nextIndex\)\) return;/);
 });

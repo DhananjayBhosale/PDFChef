@@ -9,11 +9,6 @@
 
 export type PhotoFilter = 'original' | 'document' | 'grayscale' | 'bw';
 
-export const PHOTO_FILTERS: readonly PhotoFilter[] = ['original', 'document', 'grayscale', 'bw'];
-
-export const isPhotoFilter = (value: unknown): value is PhotoFilter =>
-  typeof value === 'string' && (PHOTO_FILTERS as readonly string[]).includes(value);
-
 /** Rec. 601 luma, the brightness a reader sees. */
 export const luma = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b;
 

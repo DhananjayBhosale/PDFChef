@@ -19,14 +19,10 @@ export interface PdfRectangle extends PdfPoint {
 /**
  * A page's /Rotate as PDF.js shows it: a quarter turn, or none when the value is not a multiple of
  * 90 (pdf-lib refuses to write such a value back, so a tool adding a turn must start from this).
+ * Everything placed on a page uses this one rule, or it lands turned against the page the reader sees.
  */
 export const shownPageRotation = (rotation: number): PdfPageVisualGeometry['rotation'] =>
   (Number.isFinite(rotation) && rotation % 90 === 0 ? ((rotation % 360) + 360) % 360 : 0) as PdfPageVisualGeometry['rotation'];
-
-export const normalizePageRotation = (rotation: number): PdfPageVisualGeometry['rotation'] => {
-  const normalized = ((Math.round(rotation / 90) * 90) % 360 + 360) % 360;
-  return normalized as PdfPageVisualGeometry['rotation'];
-};
 
 export const getVisualPageSize = (geometry: PdfPageVisualGeometry) =>
   geometry.rotation === 90 || geometry.rotation === 270

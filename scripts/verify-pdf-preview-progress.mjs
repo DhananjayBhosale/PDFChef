@@ -304,7 +304,7 @@ try {
     await openSlot(page, /^Page numbers or ranges/);
     await page.locator('[data-page-range-selector] input').fill('1-3');
     await page.locator('[data-page-range-selector] button').click();
-    assert.equal(await page.getByRole('button', { name: 'Export 3 selected pages' }).isEnabled(), true);
+    assert.equal(await page.getByRole('button', { name: /^(Extract|Export) 3 (selected )?pages$/ }).isEnabled(), true);
     pass('iPhone WebKit Extract: opening feedback, lazy previews, page selection remains usable');
     await context.close();
   }

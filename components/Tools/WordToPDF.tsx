@@ -1,5 +1,5 @@
-import { fileHasZipHeader, localizeError } from '../../services/i18n/errors.ts';
-import { t } from '../../services/i18n/core.ts';
+import { fileHasZipHeader, isKnownError, localizeError } from '../../services/i18n/errors.ts';
+import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileText, Save } from 'lucide-react';
@@ -11,14 +11,21 @@ import { OfficeReadButton } from '../Tool/OfficeReadButton';
 import { officeFileToPdf } from '../../services/officeToPdf';
 import type { ProcessingStatus } from '../../types';
 
-const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
+/** Nothing in the file can be converted, so Try again would only fail again. */
+const REFUSALS: readonly TranslationKey[] = [
+  'office-document.there.is.no.readable.text.in.this.65b5c1',
+  'office-document.this.package.does.not.contain.a.word.4f3f48',
+  'office-document.this.is.not.a.readable.word.file.c2c4ca',
+];
+
+const idleStatus = (): ProcessingStatus & { refused?: boolean } => ({ isProcessing: false, progress: 0, message: '' });
 
 const isAbortError = (error: unknown) => error instanceof Error && error.name === 'AbortError';
 
 export const WordToPDF: React.FC = () => {
   useI18n();
   const [file, setFile] = useState<File | null>(null);
-  const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  const [status, setStatus] = useState(idleStatus);
   const activeRun = useRef(0);
 
   useEffect(() => () => {
@@ -74,6 +81,7 @@ export const WordToPDF: React.FC = () => {
         progress: 0,
         message: '',
         error: error instanceof Error && error.message ? localizeError(error) : t("word-to-pdf.word.to.pdf.conversion.failed.2f69fc"),
+        refused: isKnownError(error, REFUSALS),
       });
     }
   };
@@ -88,8 +96,6 @@ export const WordToPDF: React.FC = () => {
     setFile(null);
     setStatus(idleStatus());
   };
-
-  const refusal = Boolean(status.error && /no readable text|does not contain a word document|not a readable word file/i.test(status.error));
 
   const title = t("word-to-pdf.word.to.pdf.8d26d0");
 
@@ -111,8 +117,8 @@ export const WordToPDF: React.FC = () => {
           disabled={status.isProcessing}
         />
       )}
-      errorTitle={refusal ? t("word-to-pdf.there.is.nothing.to.convert.16ffb2") : t("word-to-pdf.that.did.not.work.93a203")}
-      refused={refusal}
+      errorTitle={status.refused ? t("word-to-pdf.there.is.nothing.to.convert.16ffb2") : t("word-to-pdf.that.did.not.work.93a203")}
+      refused={Boolean(status.refused)}
       actionLabel={t("word-to-pdf.save.pdf.2462a8")}
       tryAgainLabel={t("word-to-pdf.try.again.d8b839")}
       cancelLabel={t("word-to-pdf.cancel.19766e")}
@@ -126,7 +132,7 @@ export const WordToPDF: React.FC = () => {
           file={file}
           disabled={status.isProcessing}
           convert={(chosen) => officeFileToPdf(chosen)}
-          onError={(message) => setStatus({ ...idleStatus(), error: message })}
+          onError={(message, error) => setStatus({ ...idleStatus(), error: message, refused: isKnownError(error, REFUSALS) })}
         />
       ) : undefined}
     />

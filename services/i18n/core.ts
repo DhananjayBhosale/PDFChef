@@ -121,6 +121,5 @@ export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) 
 export const dateFormat = (target: string, options?: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(target, { ...options, calendar: 'gregory' });
 export const formatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) => dateFormat(locale, options).format(value);
-export const formatCurrency = (value: number, currency: string) => formatNumber(value, { style: 'currency', currency });
 /** UI percentages only. CSS geometry and numeric input values retain their machine format. */
 export const formatPercent = (value: number) => formatNumber(value / 100, { style: 'percent', maximumFractionDigits: 0 });

@@ -177,7 +177,10 @@ export const PageNumbersPDF: React.FC = () => {
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0 || !isPdfFile(files[0])) return;
     const selected = files[0];
+    // A file chosen while this one is still read takes its place, however fast it reads.
+    const request = ++previewRequestRef.current;
     const count = await getPDFPageCount(selected).catch(() => 1);
+    if (request !== previewRequestRef.current) return;
     const normalizedCount = Math.max(1, count);
 
     setFile({
@@ -191,6 +194,9 @@ export const PageNumbersPDF: React.FC = () => {
     setStartPage('1');
     setEndPage(String(normalizedCount));
     setPreviewPageIndex(0);
+    // Messages about the last file do not stay for this one.
+    setPreviewError(null);
+    setStatus({ isProcessing: false, progress: 0, message: '' });
 
     void renderPreviewPage(selected, 0);
   };
@@ -305,10 +311,13 @@ export const PageNumbersPDF: React.FC = () => {
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    // The system took the touch (a call, a system gesture): the drag ends where it was.
+    window.addEventListener('pointercancel', onPointerUp);
 
     return () => {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
     };
   }, [editing, previewSize.height, previewSize.width]);
 
@@ -360,6 +369,7 @@ export const PageNumbersPDF: React.FC = () => {
       previewUrlRef.current = null;
     }
     setPreviewUrl(null);
+    setStatus({ isProcessing: false, progress: 0, message: '' });
   };
 
   // Below 768 px the header has no Change control, so the screen takes a dropped file itself.
@@ -399,7 +409,7 @@ export const PageNumbersPDF: React.FC = () => {
   // The editors' controls: in each slot's editor on phones, beside the page on desktop
   // (owner decision 1, B-017), so each change is one step. Same nodes, names and handlers.
   const pagesEditor = (
-    <div className="tk-fieldrow">
+    <div className="tk-fieldrow tk-numrow">
       <label className="tk-field" htmlFor="page-numbers-start">
         <span>{t("page-numbers-pdf.start.page.d0b3b9")}</span>
         <input id="page-numbers-start"
@@ -578,7 +588,7 @@ export const PageNumbersPDF: React.FC = () => {
       {/* In the large preview only: the part in sight at full detail, under the number. */}
       <SharpPageLayer source={{ file: file?.file ?? null }} pageIndex={previewPageIndex} />
       {previewIsNumbered && layout && (
-        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${previewDimensions.width} ${previewDimensions.height}`} aria-hidden>
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${previewDimensions.width} ${previewDimensions.height}`} aria-hidden style={{ direction: 'ltr' }}>
           <text
             x={layout.baselineX}
             y={previewDimensions.height - layout.baselineY}
@@ -632,7 +642,8 @@ export const PageNumbersPDF: React.FC = () => {
       {previewUrl && (
         <div ref={previewPinchRef} className="tk-pinchbox">
         <FitStage width={previewDimensions.width} height={previewDimensions.height}>
-          <div ref={previewContainerRef} className="tk-wm-surface relative h-full w-full overflow-hidden bg-white">
+          {/* The PDF page is not mirrored in Arabic: the number's box, its text and its handle lie as on paper. */}
+          <div dir="ltr" ref={previewContainerRef} className="tk-wm-surface relative h-full w-full overflow-hidden bg-white">
             {pageDrawing}
             {previewIsNumbered && (
               <div

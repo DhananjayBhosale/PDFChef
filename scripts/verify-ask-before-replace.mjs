@@ -28,10 +28,10 @@ import { PDFDocument, StandardFonts } from 'pdf-lib';
 
 const origin = process.env.PDF_CHEF_URL || 'http://127.0.0.1:4173';
 const shots = process.env.PDF_CHEF_SHOTS || '';
-const PAGES = Number(process.env.PDF_CHEF_PAGES || 5000);
+let PAGES = Number(process.env.PDF_CHEF_PAGES || 5000);
 const QUESTION = 'Stop the current job and open the new PDF?';
 const TOOL = '/watermark';
-const ACTION = 'Save stamped PDF';
+const ACTION = 'Add watermark';
 
 const makePdf = async (pages, label) => {
   const pdf = await PDFDocument.create();
@@ -122,7 +122,12 @@ try {
     if (!(await waitResult(page, 120_000))) throw new Error('the job alone did not finish in 120 s');
     const ms = Date.now() - at;
     lines.push(`${TOOL} on ${PAGES} pages: the job alone takes ${ms} ms`);
-    if (ms < 3000) throw new Error(`the job takes only ${ms} ms: too short to hand a file over while it runs (raise PDF_CHEF_PAGES)`);
+    // A fast computer gets a longer file: the checks below hand a file over while the job runs.
+    if (ms < 4000) {
+      PAGES = Math.min(30_000, Math.ceil((PAGES * 5000) / ms / 1000) * 1000);
+      first.buffer = await makePdf(PAGES, 'First');
+      lines.push(`too short to hand a file over while it runs: ${PAGES} pages from here on`);
+    }
     return page;
   });
 
@@ -180,7 +185,7 @@ try {
   });
 
   await scenario('5 Flatten (own guard), same tool', async (keep) => {
-    const page = keep(await startJob(true, '/flatten', 'Lock the answers and save'));
+    const page = keep(await startJob(true, '/flatten', 'Flatten PDF'));
     const before = await screenId(page);
     await page.evaluate(() => window.__handOver('/flatten', 'second-5', true));
     const asked = await questionShown(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
@@ -207,7 +212,7 @@ try {
   });
 
   await scenario('7 Flatten job ends under the question', async (keep) => {
-    const page = keep(await startJob(true, '/flatten', 'Lock the answers and save'));
+    const page = keep(await startJob(true, '/flatten', 'Flatten PDF'));
     await page.evaluate(() => window.__handOver('/flatten', 'second-7', true));
     await questionShown(page).waitFor({ timeout: 5000 });
     const opened = await page.waitForFunction(() => history.state?.usr?.openedPdfId === 'second-7', null, { timeout: 120_000 }).then(() => true, () => false);

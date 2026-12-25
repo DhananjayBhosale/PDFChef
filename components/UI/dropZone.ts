@@ -33,7 +33,11 @@ export const getDropZoneError = () => handed;
  * mobile-06).
  */
 let picked: { path: string; file: File } | null = null;
+let pickedPath = '';
 export const rememberPickedFile = (path: string, files: File[]) => {
   picked = files.length === 1 ? { path, file: files[0] } : null;
+  if (files.length) pickedPath = path;
 };
+/** Whether a drop zone on this route has taken any file since the page loaded. */
+export const filePickedOn = (path: string) => pickedPath === path;
 export const pickedFileOn = (path: string) => (picked?.path === path ? picked.file : null);

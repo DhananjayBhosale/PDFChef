@@ -1,8 +1,10 @@
 import { t, formatNumber } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
+  ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   Download,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useShellOwnChrome } from '../Layout/AppShell';
 import { FileUpload } from '../UI/FileUpload';
+import { TurningPage } from '../UI/TurningPage';
 import { ZoomControls } from '../UI/ZoomControls';
 import { StatusToast } from '../UI/StatusToast';
 import { ErrorText } from '../UI/ErrorText';
@@ -25,6 +28,7 @@ import { getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { downloadBlob } from '../../services/pdfShared';
 import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { MAX_ZOOM, useZoom } from '../../hooks/useZoom';
+import { usePanZoom } from '../../hooks/usePanZoom';
 import { usePdfPinchZoom } from '../../hooks/usePdfPinchZoom';
 import type { ProcessingStatus } from '../../types';
 import { tools } from './toolCatalog';
@@ -48,22 +52,24 @@ import { READER_TOOL_PATHS } from '../../services/readerToolPaths';
 import { OFFICE_READ_ACCEPT, officeFileToPdf, officeKindOf } from '../../services/officeToPdf';
 import { pageBeingRead, readReaderBookmarks, type ReaderBookmark } from '../../services/readerBookmarks';
 import { readerPlaceKey, recallReaderPlace, rememberReaderPlace } from '../../services/readerPlace';
-import { ReaderGoTo } from './ReaderGoTo';
+import { readStored, writeStored } from '../../services/safeStorage';
+import { ReaderGoTo, type ReaderView } from './ReaderGoTo';
 
 // Word, Excel and PowerPoint files are read too (Play reviews, Nov–Dec 2026): each becomes a PDF
 // in memory on this device before the reader opens it.
 const READ_ACCEPT = `.pdf,application/pdf,${OFFICE_READ_ACCEPT}`;
 
-const VIEWER_TOOL_PATHS = READER_TOOL_PATHS;
 
 /** What a person does to scroll the pages themselves; it ends a jump that is still settling. */
 const USER_MOVES = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 /** Space left above a page the reader jumps to: the gap between two pages. */
 const JUMP_GAP = 12;
+/** How the pages are shown: one long scroll, or one page at a time that turns like paper. */
+const VIEW_KEY = 'pdfchef:reader-view';
 /** How long a jump keeps its page in place while the pages above it take their real height. */
 const JUMP_SETTLE_MS = 3000;
 
-const viewerTools = VIEWER_TOOL_PATHS
+const viewerTools = READER_TOOL_PATHS
   .map((path) => tools.find((tool) => tool.path === path))
   .filter((tool): tool is ToolCardData => Boolean(tool));
 
@@ -205,6 +211,21 @@ const ViewerPage: React.FC<{
   );
 };
 
+/**
+ * Every page of the file, behind one memo boundary. The reader re-renders for each page scrolled
+ * past, each letter typed in Find and each page searched; none of that changes a page, and a long
+ * file has a thousand of them.
+ */
+const ViewerPages = React.memo(function ViewerPages({ pdfDoc, zoom, onActivePage, gutter }: Omit<React.ComponentProps<typeof ViewerPage>, 'pageIndex'>) {
+  return (
+    <>
+      {Array.from({ length: pdfDoc.numPages || 0 }).map((_, index) => (
+        <ViewerPage key={index} pdfDoc={pdfDoc} pageIndex={index} zoom={zoom} onActivePage={onActivePage} gutter={gutter} />
+      ))}
+    </>
+  );
+});
+
 export const ViewPDF: React.FC = () => {
   useI18n();
   const platform = useWorkspacePlatform();
@@ -255,6 +276,14 @@ export const ViewPDF: React.FC = () => {
   activeOpenedPdfIdRef.current = openedPdf?.id;
   const { zoom, zoomIn, zoomOut, resetZoom, setExactZoom } = useZoom(1, 0.5, MAX_ZOOM, 0.25);
   const setPdfZoomViewport = usePdfPinchZoom({ zoom, setZoom: setExactZoom, max: MAX_ZOOM });
+  const [view, setView] = useState<ReaderView>(() => (readStored(VIEW_KEY) === 'pages' ? 'pages' : 'scroll'));
+  // A file of one page has nothing to turn.
+  const paged = view === 'pages' && (pdfDoc?.numPages ?? 0) > 1;
+  const pagedRef = useRef(paged);
+  pagedRef.current = paged;
+  const pageZoom = usePanZoom({ max: MAX_ZOOM });
+  /** The zoom buttons step aside from the page that is being turned; a tap on the page brings them back. */
+  const [clear, setClear] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const wide = useWide();
@@ -391,6 +420,11 @@ export const ViewPDF: React.FC = () => {
   const goToPage = useCallback((page: number) => {
     jumpRef.current?.cancel();
     jumpCountRef.current += 1;
+    if (pagedRef.current) {
+      setCurrentPage(page);
+      if (placeKeyRef.current) rememberReaderPlace(placeKeyRef.current, page);
+      return;
+    }
     const reader = readerRef.current;
     const scroller = reader?.querySelector<HTMLElement>('main') ?? null;
     const align = () => {
@@ -420,6 +454,25 @@ export const ViewPDF: React.FC = () => {
     timer = window.setTimeout(settle, JUMP_SETTLE_MS);
   }, []);
   useEffect(() => () => jumpRef.current?.cancel(), []);
+  // The other view opens on the page being read.
+  const changeView = (next: ReaderView) => {
+    if (next === view) return;
+    writeStored(VIEW_KEY, next);
+    jumpRef.current?.cancel();
+    bandPagesRef.current.clear();
+    setClear(false);
+    setView(next);
+  };
+  const shownPagedRef = useRef(paged);
+  useLayoutEffect(() => {
+    if (shownPagedRef.current === paged) return;
+    shownPagedRef.current = paged;
+    if (!paged && pdfDocRef.current) goToPage(currentPageRef.current);
+  }, [goToPage, paged]);
+  const turnTo = useCallback((index: number) => {
+    setClear(true);
+    goToPage(index + 1);
+  }, [goToPage]);
   const replacePdfDoc = useCallback((nextDocument: any | null) => {
     const previousDocument = pdfDocRef.current;
     pdfDocRef.current = nextDocument;
@@ -518,7 +571,7 @@ export const ViewPDF: React.FC = () => {
       placeKeyRef.current = key;
       // The person may have moved while the key was worked out: then their place is the one to keep.
       const scroller = readerRef.current?.querySelector<HTMLElement>('main');
-      if (jumpRef.current || (scroller?.scrollTop ?? 0) > 0) {
+      if (jumpRef.current || (pagedRef.current ? currentPageRef.current > 1 : (scroller?.scrollTop ?? 0) > 0)) {
         rememberReaderPlace(key, jumpRef.current?.page ?? currentPageRef.current);
         return;
       }
@@ -573,6 +626,8 @@ export const ViewPDF: React.FC = () => {
       setOpenedPdfFile(file);
       return;
     }
+    // Chosen on the "Couldn't open PDF" card: the start screen has the spinner and the error.
+    if (openedPdf) clearOpenedPdf();
     setOfficeBusy(true);
     setOfficeFailed(false);
     officeFileToPdf(file)
@@ -701,6 +756,9 @@ export const ViewPDF: React.FC = () => {
     const stale = () => pdfDocRef.current !== pdfDoc || searchRunRef.current !== run;
     setStatus({ isProcessing: true, progress: 5, message: t("view-pdf.searching.document.235a54") });
     const matches: number[] = [];
+    // Each progress line draws a frame, and a frame costs in proportion to the pages in the reader:
+    // ten a second read as live, one for every page of a long file took most of the search.
+    let shownAt = 0;
     try {
       for (let index = 0; index < pdfDoc.numPages; index += 1) {
         const page = await pdfDoc.getPage(index + 1);
@@ -708,7 +766,10 @@ export const ViewPDF: React.FC = () => {
         if (stale()) return;
         const text = content.items.map((item: any) => item.str || '').join(' ').toLocaleLowerCase();
         if (text.includes(query)) matches.push(index + 1);
-        setStatus({ isProcessing: true, progress: Math.round((index + 1) / pdfDoc.numPages * 95), message: t("view-pdf.searching.page.of.5a1f8e", { v0: index + 1, v1: pdfDoc.numPages }) });
+        if (performance.now() - shownAt >= 100) {
+          shownAt = performance.now();
+          setStatus({ isProcessing: true, progress: Math.round((index + 1) / pdfDoc.numPages * 95), message: t("view-pdf.searching.page.of.5a1f8e", { v0: index + 1, v1: pdfDoc.numPages }) });
+        }
       }
       if (stale()) return;
       setSearchResults(matches);
@@ -736,7 +797,7 @@ export const ViewPDF: React.FC = () => {
 
   // Zoom hides while the pages scroll down on a phone, and comes back on the way up.
   const { hidden: zoomHidden, show: showZoom } = useHideOnScroll(readerRef, floatRef, {
-    enabled: !wide && Boolean(openedPdf),
+    enabled: !wide && Boolean(openedPdf) && !paged,
     zoom,
     keepShown: searchOpen,
     ready: pdfDoc?.numPages ?? 0,
@@ -794,7 +855,17 @@ export const ViewPDF: React.FC = () => {
   const unreadable = Boolean(status.error && !pdfDoc && !needsPassword);
   // Zoom has nothing to act on until there are pages: not for an unreadable file, nor behind the password prompt.
   const noPages = unreadable || (needsPassword && !pdfDoc);
-  const zoomCluster = <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={MAX_ZOOM} bare dense className="tk-rzoom" />;
+  const zoomCluster = paged ? (
+    <div className="tk-rzoom" data-page-steps="">
+      <button type="button" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label={t('pdfpreview-modal.previous.page.1208ec')} className="tk-rstep chef-pressable chef-hit-y">
+        <ArrowLeft aria-hidden size={18} className="rtl:rotate-180" />
+      </button>
+      <ZoomControls zoom={pageZoom.zoom} onZoomIn={pageZoom.zoomIn} onZoomOut={pageZoom.zoomOut} onReset={pageZoom.reset} min={pageZoom.min} max={pageZoom.max} bare dense compact />
+      <button type="button" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= pageCount} aria-label={t('pdfpreview-modal.next.page.c08ac7')} className="tk-rstep chef-pressable chef-hit-y">
+        <ArrowRight aria-hidden size={18} className="rtl:rotate-180" />
+      </button>
+    </div>
+  ) : <ZoomControls zoom={zoom} onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={resetZoom} max={MAX_ZOOM} bare dense className="tk-rzoom" />;
   const gutter = wide ? 64 : 24;
   // One page and no bookmarks: there is nowhere to go, so the line stays plain text.
   const canGoTo = Boolean(pdfDoc) && (pdfDoc.numPages > 1 || Boolean(bookmarks?.length));
@@ -1026,15 +1097,18 @@ export const ViewPDF: React.FC = () => {
           top={goTo.top}
           wide={wide}
           opener={goToRef}
+          view={view}
+          onView={changeView}
           onGo={goFromCard}
           onClose={() => setGoTo(null)}
         />
       )}
 
       <main
-        ref={setPdfZoomViewport}
+        ref={paged ? undefined : setPdfZoomViewport}
         data-testid="pdf-zoom-viewport"
-        data-pdf-zoom={zoom.toFixed(3)}
+        data-pdf-zoom={(paged ? pageZoom.zoom : zoom).toFixed(3)}
+        data-paged={paged ? '' : undefined}
         // A click on the pages focuses the scroller itself, so Page Down, Space, the arrows, Home and
         // End scroll the document (round 5, desktop-05). Not a Tab stop: no extra stop before the pages.
         tabIndex={-1}
@@ -1072,10 +1146,21 @@ export const ViewPDF: React.FC = () => {
           <div className="flex h-full items-center justify-center text-[var(--text-secondary)]">
             <Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("view-pdf.opening.pdf.9ad4dc")}</div>
         ) : (
-          <div className="mx-auto flex w-max min-w-0 flex-col items-center">
-            {Array.from({ length: pdfDoc.numPages || 0 }).map((_, index) => (
-              <ViewerPage key={index} pdfDoc={pdfDoc} pageIndex={index} zoom={zoom} onActivePage={handleActivePage} gutter={gutter} />
-            ))}
+          paged ? (
+            <section aria-label={t('view-pdf.page.c140ba', { v0: currentPage })} data-page-room="" className="relative flex min-h-0 flex-1">
+              <TurningPage
+                pdfDoc={pdfDoc}
+                pageIndex={currentPage - 1}
+                totalPages={pageCount}
+                onPage={turnTo}
+                pan={pageZoom}
+                alt={t('view-pdf.page.of.477c22', { v0: currentPage, v1: pageCount })}
+                reads
+                onTap={() => setClear((now) => !now)}
+              />
+            </section>
+          ) : <div className="mx-auto flex w-max min-w-0 flex-col items-center">
+            <ViewerPages pdfDoc={pdfDoc} zoom={zoom} onActivePage={handleActivePage} gutter={gutter} />
           </div>
         )}
       </main>
@@ -1085,9 +1170,9 @@ export const ViewPDF: React.FC = () => {
         <div
           ref={floatRef}
           className="tk-rfloat"
-          data-hidden={zoomHidden ? '' : undefined}
+          data-hidden={(paged ? clear && pageZoom.zoom === 1 : zoomHidden) ? '' : undefined}
           data-zoom-float=""
-          onFocusCapture={showZoom}
+          onFocusCapture={() => { showZoom(); setClear(false); }}
         >
           {zoomCluster}
         </div>

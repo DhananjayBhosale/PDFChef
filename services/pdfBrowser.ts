@@ -23,12 +23,12 @@ import { positionedTextItemsToWordTargets, sortForReading } from './pdfTextLineG
 import { pageTextFromItems } from './pdfPageText.ts';
 import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
+import { nextFrame } from './yieldToBrowser.ts';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { RenderPause } from './renderPause.ts';
 
 export {
-  calculateTargetSize,
   getAdaptiveConfig,
   getInterpolatedConfig,
   type AdaptiveConfig,
@@ -96,8 +96,6 @@ const pdfDocumentCache = new WeakMap<File, Promise<any>>();
  * file in memory for as long as it stayed open.
  */
 const readPdfBytes = async (file: File) => new Uint8Array(await readFileAsArrayBuffer(file));
-
-const nextFrame = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
 
 const renderPageToBlob = async (
   page: any,
@@ -395,6 +393,9 @@ export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pa
 
 export interface PdfPreviewProgress { completed: number; total: number; }
 
+/** Thumbnails drawn at once. More would hold more decoded page pictures in memory together. */
+const PREVIEW_GROUP = 4;
+
 export const getPdfPagePreviews = async (
   file: File,
   options?: {
@@ -410,7 +411,7 @@ export const getPdfPagePreviews = async (
      * batch: they are the start of the array it resolves with, and are revoked if it is aborted or fails.
      */
     onDrawn?: (previews: readonly string[]) => void;
-    /** Drawing waits here between pages while a heavier job holds it (Split, speed item 11). */
+    /** Drawing waits here between groups of pages while a heavier job holds it (Split, speed item 11). */
     pause?: Pick<RenderPause, 'wait'>;
   },
 ): Promise<string[]> => {
@@ -429,25 +430,34 @@ export const getPdfPagePreviews = async (
     const pageLimit = options?.limit ? Math.min(pdf.numPages, options.limit) : pdf.numPages;
     const scale = options?.scale ?? 0.3;
     options?.onProgress?.({ completed: 0, total: pageLimit });
-    let nextDrawn = 1;
-    for (let index = 0; index < pageLimit; index += 1) {
-      options?.signal?.throwIfAborted();
-      await options?.pause?.wait(options.signal);
+    const drawPage = async (index: number) => {
       const page = await pdf.getPage(index + 1);
       // Never above the page canvas cap: an A0 or larger page asked for more canvas than a phone has (s4-04).
-      const { blob } = await renderPageToBlob(page, getPdfRenderScale(page, scale), 'image/jpeg', 0.7, options?.signal);
-      previews.push(URL.createObjectURL(blob));
-      // Progress only at the paints (the first page, every fourth, the last): each report
-      // re-renders the screen, and once pages are drawn that means the whole grid.
-      if (index === 0 || (index + 1) % 4 === 0 || index + 1 === pageLimit) {
-        options?.onProgress?.({ completed: index + 1, total: pageLimit });
+      return (await renderPageToBlob(page, getPdfRenderScale(page, scale), 'image/jpeg', 0.7, options?.signal)).blob;
+    };
+    let nextDrawn = 1;
+    // PDF.js draws one step of a page per screen frame, so one page at a time was one page per frame:
+    // over 16 seconds for 1,000 pages, however fast the device. Pages drawn together share the frame.
+    // The first page goes alone, so it shows as soon as it can; every group ends at a paint point
+    // (page 1, then every fourth page, then the last).
+    for (let start = 0; start < pageLimit;) {
+      options?.signal?.throwIfAborted();
+      await options?.pause?.wait(options.signal);
+      const end = Math.min(pageLimit, start === 0 ? 1 : start - (start % PREVIEW_GROUP) + PREVIEW_GROUP);
+      // All of a group is waited for, so a page that fails leaves no drawing running behind it.
+      const group = await Promise.allSettled(Array.from({ length: end - start }, (_, offset) => drawPage(start + offset)));
+      for (const drawn of group) {
+        if (drawn.status === 'rejected') throw drawn.reason;
+        previews.push(URL.createObjectURL(drawn.value));
       }
-      // Paint the first completed preview, then keep the existing four-page yield cadence.
+      // Progress only at the paint points: each report re-renders the screen, and once pages are
+      // drawn that means the whole grid.
+      options?.onProgress?.({ completed: end, total: pageLimit });
       if (previews.length === nextDrawn && previews.length < pageLimit) {
         options?.onDrawn?.(previews.slice());
         nextDrawn = previews.length < 4 ? 4 : previews.length * 2;
       }
-      if (index === 0 || (index + 1) % 4 === 0) await nextFrame();
+      start = end;
     }
     options?.signal?.throwIfAborted();
     return previews;
@@ -524,7 +534,6 @@ export interface EmbeddedPdfImageAsset {
 }
 
 export { getPdfFormFields } from './pdfFormFields';
-import { viewportRectFromPdfRect } from './pdfFormFields';
 export type {
   PdfFormFieldDefinition, PdfFormFieldKind, PdfFormFieldOption, PdfFormFieldValue,
 } from './pdfFormFields';
@@ -647,15 +656,6 @@ export const getPageSelectableTextLines = async (
       } : undefined,
     };
   });
-};
-
-export const pdfSpaceRectToViewportRect = async (
-  pdfDoc: any,
-  pageIndex: number,
-  pdfRect: [number, number, number, number],
-) => {
-  const page = await pdfDoc.getPage(pageIndex + 1);
-  return viewportRectFromPdfRect(page.getViewport({ scale: 1 }), pdfRect);
 };
 
 const textRenderingOperations = new Set<number>([
@@ -1014,19 +1014,6 @@ export const extractTextFromPDF = async (file: File): Promise<string> => {
   return fullText;
 };
 
-export const getFirstPageTextSignature = async (file: File, maxChars = 500): Promise<string> => {
-  const pdf = await loadPDFDocument(file);
-  if (pdf.numPages <= 0) return '';
-  const page = await pdf.getPage(1);
-  const textContent = await page.getTextContent();
-  const text = textContent.items
-    .map((item: any) => item.str)
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text.slice(0, maxChars);
-};
-
 export const getPageTextSignatures = async (
   file: File,
   options?: { maxPages?: number; maxCharsPerPage?: number },
@@ -1069,12 +1056,12 @@ const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   reader.readAsDataURL(blob);
 });
 
-/** The source of a keep-text preview, parsed once per file (pdf-lib copies pages out of it without changing it). */
+/** The source of a keep-text preview, opened as the export opens it and parsed once per file (pdf-lib copies pages out of it without changing it). */
 const keepTextSources = new WeakMap<File, Promise<PDFDocument>>();
 const keepTextSource = (file: File) => {
   let source = keepTextSources.get(file);
   if (!source) {
-    source = readFileAsArrayBuffer(file).then((buffer) => PDFDocument.load(buffer));
+    source = readFileAsArrayBuffer(file).then((buffer) => loadPdfLib(buffer));
     source.catch(() => keepTextSources.delete(file));
     keepTextSources.set(file, source);
   }

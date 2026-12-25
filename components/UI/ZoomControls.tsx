@@ -4,6 +4,7 @@ import { useI18n } from '../../services/i18n/react';
 
 import React from 'react';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { Rolling } from './Rolling';
 
 interface ZoomControlsProps {
   zoom: number;
@@ -21,8 +22,6 @@ interface ZoomControlsProps {
   bare?: boolean;
   /** 40 px-wide controls for a crowded phone bar. */
   dense?: boolean;
-  /** The zoom Reset returns to, when the view starts at another zoom than 100% (Sign on a phone). */
-  resetTo?: number;
   /** The reset button's name when it returns to a fitted view rather than 100% (Sign: "Fit page"). */
   resetLabel?: string;
 }
@@ -43,7 +42,7 @@ const controlClass =
 
 export const ZoomControls: React.FC<ZoomControlsProps> = ({
   zoom, onZoomIn, onZoomOut, onReset, min = 0.5, max = 2.0, compact = false, keepFocus = false, className = '',
-  bare = false, dense = false, resetTo = 1, resetLabel,
+  bare = false, dense = false, resetLabel,
 }) => {
   const buttonClass = dense ? controlClass.replace('w-touch', 'w-10') : controlClass;
   useI18n();
@@ -72,13 +71,13 @@ export const ZoomControls: React.FC<ZoomControlsProps> = ({
           onPointerDown={holdFocus}
           className="chef-pressable chef-hit-y tabular h-9 min-w-touch shrink-0 rounded-[var(--radius-control)] px-1 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-sunken)]"
         >
-          {percent}<span className="sr-only">{`, ${resetLabel ?? t("zoom-controls.reset.zoom.to.100.39cdc8")}`}</span>
+          <Rolling>{percent}</Rolling><span className="sr-only">{`, ${resetLabel ?? t("zoom-controls.reset.zoom.to.100.39cdc8")}`}</span>
         </button>
       ) : (
         // A minimum, not a fixed width: Android's large font size grows the text but not the box,
         // and "100%" ran under the zoom-in icon at font 2.0 (Android, 5 Dec 2026).
         <span className={`tabular ${dense ? 'min-w-10' : 'min-w-11'} shrink-0 whitespace-nowrap text-center text-xs font-semibold text-[var(--text-primary)] select-none`}>
-          {percent}
+          <Rolling>{percent}</Rolling>
         </span>
       )}
 
@@ -100,7 +99,7 @@ export const ZoomControls: React.FC<ZoomControlsProps> = ({
           <button
             type="button"
             onClick={onReset}
-            disabled={Math.abs(zoom - resetTo) < 0.001}
+            disabled={Math.abs(zoom - 1) < 0.001}
             className={buttonClass}
             aria-label={resetLabel ?? t("zoom-controls.reset.zoom.to.100.39cdc8")}
           >

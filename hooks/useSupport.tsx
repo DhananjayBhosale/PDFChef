@@ -14,14 +14,12 @@ export interface SupportContextValue {
   state: AndroidSupportState | null;
   busy: SupportPlan | null;
   support(plan: SupportPlan): Promise<SupportResult>;
-  manage(): Promise<void>;
 }
 
 const SupportContext = createContext<SupportContextValue>({
   state: null,
   busy: null,
   support: async () => 'unavailable',
-  manage: async () => undefined,
 });
 
 /** Optional Google Play support. It unlocks nothing; every tool stays free for everyone. */
@@ -67,11 +65,7 @@ export const SupportProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [client, refresh]);
 
-  const manage = useCallback(async () => {
-    if (client) await client.manageSupport();
-  }, [client]);
-
-  const value = useMemo(() => ({ state, busy, support, manage }), [state, busy, support, manage]);
+  const value = useMemo(() => ({ state, busy, support }), [state, busy, support]);
   return <SupportContext.Provider value={value}>{children}</SupportContext.Provider>;
 };
 

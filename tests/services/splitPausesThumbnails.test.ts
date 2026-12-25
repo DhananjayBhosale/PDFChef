@@ -124,13 +124,20 @@ test('500-page split: stand-in draw turns while it runs, without and with the pa
 
 test('the real preview loop and the Split screen use the pause', () => {
   const browser = read('services/pdfBrowser.ts');
-  // The batch waits before it opens the file, and between pages before it asks for the next one.
+  // The batch waits before it opens the file, and between groups of pages before it asks for the next.
   assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*\/\/[^\n]*\n\s*await options\?\.pause\?\.wait\(options\.signal\);\s*\/\/[^\n]*\n[^\n]*\n\s*const pdf = await loadDisposablePDFDocument\(file\);/);
-  assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*await options\?\.pause\?\.wait\(options\.signal\);\s*const page = await pdf\.getPage\(index \+ 1\);/);
+  assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*await options\?\.pause\?\.wait\(options\.signal\);\s*const end = /);
   const split = read('components/Tools/SplitPDF.tsx');
   assert.match(split, /const \[previewPause\] = useState\(createRenderPause\);/);
   // Both preview batches (the first one and the sharper redraw) wait on it.
   assert.equal(split.match(/pause: previewPause/g)?.length, 2);
   // Both kinds of split run inside it, so it lets go when the split is done, cancelled or failed.
   assert.match(split, /await withRenderPaused\(previewPause, \(\) => mode === 'pageCount'\s*\? splitPDFByPagesPerFile\([\s\S]*?: splitPDFByMaximumSize\([\s\S]*?keepParts,\s*\)\);/);
+});
+
+// PDF.js draws one step of a page per screen frame; pages drawn one at a time took one frame each.
+test('the preview loop draws a small group of pages at once and waits for all of them', () => {
+  const browser = read('services/pdfBrowser.ts');
+  assert.match(browser, /const PREVIEW_GROUP = 4;/);
+  assert.match(browser, /const group = await Promise\.allSettled\(Array\.from\(\{ length: end - start \}, \(_, offset\) => drawPage\(start \+ offset\)\)\);/);
 });

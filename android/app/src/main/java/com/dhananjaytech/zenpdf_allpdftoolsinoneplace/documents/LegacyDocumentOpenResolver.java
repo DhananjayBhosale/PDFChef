@@ -120,16 +120,10 @@ public final class LegacyDocumentOpenResolver {
                 }
                 aggregate += item.identity.size;
             }
-            if ((record.itemCount != null && record.itemCount != items.size())
-                    || record.sizeBytes != aggregate) throw corrupt();
             boolean images = items.stream().allMatch(item -> item.mimeType.startsWith("image/"));
             String common = commonMime(items);
             String actualMime = images ? (common.isEmpty() ? "image/*" : common) : common;
             if (actualMime.isEmpty()) throw corrupt();
-            if (record.mimeType != null
-                    && !"application/vnd.zenpdf.directory".equals(record.mimeType)
-                    && !record.mimeType.equals(actualMime)
-                    && !(images && "image/*".equals(record.mimeType))) throw corrupt();
             return new CollectionSource(directory, directoryIdentity, List.copyOf(items),
                     aggregate, actualMime);
         } catch (Failure failure) {
@@ -161,7 +155,6 @@ public final class LegacyDocumentOpenResolver {
             Path canonicalCandidate = candidate.toRealPath(LinkOption.NOFOLLOW_LINKS);
             if (!canonicalProcessed.equals(canonicalCandidate.getParent())) throw unsafe();
             BoundedDocumentReader.Identity identity = reader.identity(canonicalCandidate);
-            if (identity.size != record.sizeBytes) throw corrupt();
             return new Resolved(canonicalCandidate, identity, record.mimeType);
         } catch (Failure failure) {
             throw failure;
@@ -204,7 +197,6 @@ public final class LegacyDocumentOpenResolver {
         if (!lookup.record.hasCollection) {
             inferLegacyKind(root, lookup.record);
         }
-        if (!lookup.record.collection && lookup.record.mimeType == null) throw corrupt();
         return new RecordResolution(root, lookup.record);
     }
 
@@ -452,15 +444,11 @@ public final class LegacyDocumentOpenResolver {
             String inferred = mimeType(record.storedFileName);
             if (!inferred.isEmpty()) record.mimeType = inferred;
         }
+        // The same rules as LegacyHistoryInspector, which decides what Recent lists. Size, type
+        // and count are only what the old app wrote down; the file on disk is what opens.
         if (record.id == null || record.displayName == null || record.toolName == null
                 || record.sizeBytes == null || record.createdAt == null
                 || record.storedFileName == null
-                || (record.hasCollection && !record.collection && record.mimeType == null)
-                || (record.mimeType != null
-                    && !(AndroidDocumentIngressPolicy.isSupportedMimeType(record.mimeType)
-                        || (record.collection && ("image/*".equals(record.mimeType)
-                            || "application/vnd.zenpdf.directory".equals(record.mimeType)))))
-                || (!record.collection && record.itemCount != null && record.itemCount != 1)
                 || record.displayName.isBlank()
                 || ADDRESS.matcher(record.displayName).find()
                 || ADDRESS.matcher(record.toolName).find()

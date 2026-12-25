@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
+import { PDFDocument } from 'pdf-lib';
 import { getPdfPreviewFont, unsupportedPdfPreviewCharacter } from '../../services/pdfPreviewFont.ts';
+
+test('a font that failed to load is asked for again, not failed for good', async () => {
+  const create = mock.method(PDFDocument, 'create', async () => { throw new Error('offline'); });
+  await assert.rejects(getPdfPreviewFont(true), /offline/);
+  create.mock.restore();
+  assert.ok((await getPdfPreviewFont(true)).widthOfTextAtSize('A', 12) > 0);
+});
 
 test('preview coverage rejects unsupported text before measurement, including emoji code points', async () => {
   for (const bold of [false, true]) {

@@ -3,8 +3,11 @@ import { CornerUpLeft, X } from 'lucide-react';
 import { formatNumber, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
-import { Portal } from '../UI/Primitives';
+import { Portal, SegmentedControl } from '../UI/Primitives';
 import { currentBookmarkIndex, parsePageNumber, type ReaderBookmark } from '../../services/readerBookmarks';
+
+/** One long scroll, or one page at a time. */
+export type ReaderView = 'scroll' | 'pages';
 
 /**
  * The bookmarks. Kept apart and remembered, so typing in the number field does not draw up to
@@ -40,7 +43,7 @@ const BookmarkRows = React.memo<{
 
 /**
  * The reader's "Go to" card. It opens under the page line ("Page 3 of 36") that was pressed: a page
- * number to type, the way back after a jump, and the PDF's own bookmarks when it has them. A file
+ * number to type, how the pages are shown, the way back after a jump, and the PDF's own bookmarks when it has them. A file
  * without bookmarks gets one row. It opens at the top on a phone too, so the keyboard never covers
  * the number field. The number row and the way back stay in place; only the bookmarks scroll.
  */
@@ -55,9 +58,11 @@ export const ReaderGoTo: React.FC<{
   top: number;
   wide: boolean;
   opener: React.RefObject<HTMLButtonElement | null>;
+  view: ReaderView;
+  onView: (view: ReaderView) => void;
   onGo: (page: number) => void;
   onClose: () => void;
-}> = ({ pageCount, currentPage, bookmarks, backPage, top, wide, opener, onGo, onClose }) => {
+}> = ({ pageCount, currentPage, bookmarks, backPage, top, wide, opener, view, onView, onGo, onClose }) => {
   useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
@@ -133,6 +138,18 @@ export const ReaderGoTo: React.FC<{
               <p id="viewer-go-to-range" role="alert" className="tk-rgoto-error">{t('reader.goTo.range', { v0: formatNumber(pageCount) })}</p>
             )}
           </form>
+          {pageCount > 1 && (
+            // A press shows the pages the new way at once; the arrow keys, which pass over a choice, leave the card open.
+            <div className="tk-rgoto-view" onClick={(event) => { if (event.detail > 0 && (event.target as Element).closest('[data-value]')) onClose(); }}>
+              <SegmentedControl
+                fit
+                label={t('reader.view')}
+                value={view}
+                options={[{ value: 'scroll', label: t('reader.view.scroll') }, { value: 'pages', label: t('reader.view.pages') }]}
+                onChange={onView}
+              />
+            </div>
+          )}
           {backPage !== null && backPage !== currentPage && (
             <button type="button" className="tk-rgoto-row tk-rgoto-back chef-pressable" onClick={() => onGo(backPage)}>
               <CornerUpLeft aria-hidden size={16} />

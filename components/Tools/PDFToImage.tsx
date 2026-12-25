@@ -4,7 +4,6 @@ import { getPdfRenderScale } from '../../services/pdfPageGeometry';
 import { t, formatNumber } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
@@ -21,7 +20,8 @@ import { Link } from 'react-router-dom';
 import { ZoomControls } from '../UI/ZoomControls';
 import { PreviewFrame } from '../Tool/PreviewFrame';
 import { ChefSliderField } from '../UI/ChefSlider';
-import { usePanZoom } from '../../hooks/usePanZoom';
+import { usePanZoom, ZOOM_GLIDE } from '../../hooks/usePanZoom';
+import { lessMotion } from '../../lib/motion';
 import { MAX_ZOOM } from '../../hooks/useZoom';
 import { StatusToast } from '../UI/StatusToast';
 import { ToolScreen } from '../Tool/ToolScreen';
@@ -126,8 +126,6 @@ const PageImagePreview: React.FC<{
 
 
 
-/** Comma and range syntax, as in the app's `pages=1,3-5` option token. */
-
 // Fixed names: "WebP" is not upper-cased (PDF-F-228).
 const FORMAT_LABEL = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' } as const;
 
@@ -161,7 +159,8 @@ export const PDFToImage: React.FC = () => {
   });
   /** The app's `pages=` token; empty means every page. */
   const [pageSelection, setPageSelection] = useState('');
-  const [preview, setPreview] = useState<{ objectUrl: string; blob: Blob; width: number; height: number; sizeBytes: number } | null>(null);
+  /** The first page's export size; PageImagePreview draws the page itself. */
+  const [preview, setPreview] = useState<{ width: number; height: number; sizeBytes: number } | null>(null);
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
   const [isScanningImages, setIsScanningImages] = useState(false);
   const [embeddedImages, setEmbeddedImages] = useState<EmbeddedPdfImageAsset[]>([]);
@@ -169,13 +168,12 @@ export const PDFToImage: React.FC = () => {
   const [exportMode, setExportMode] = useState<ExportMode>('pages');
   const [largeJobConfirmed, setLargeJobConfirmed] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const previewUrlRef = useRef<string | null>(null);
   const embeddedImagesRef = useRef<EmbeddedPdfImageAsset[]>([]);
   const scanRunIdRef = useRef(0);
 
   // Two fingers, Ctrl+wheel, − and + (about the top of the page), and a drag that stops at the
   // page's edges: the shared page zoom (pass 5).
-  const { zoom, zoomIn, zoomOut, reset: resetZoom, movable, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
+  const { zoom, zoomIn, zoomOut, reset: resetZoom, movable, moving, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
 
   const replaceEmbeddedImages = useCallback((nextImages: EmbeddedPdfImageAsset[]) => {
     revokeObjectUrls(embeddedImagesRef.current.map((image) => image.objectUrl));
@@ -185,9 +183,6 @@ export const PDFToImage: React.FC = () => {
 
   useEffect(() => {
     return () => {
-      if (previewUrlRef.current && previewUrlRef.current.startsWith('blob:')) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
       revokeObjectUrls(embeddedImagesRef.current.map((image) => image.objectUrl));
       if (pdfDoc?.destroy) {
         void pdfDoc.destroy();
@@ -208,9 +203,6 @@ export const PDFToImage: React.FC = () => {
 
       replaceEmbeddedImages(images);
       setSelectedEmbeddedIds(images.map((image) => image.id));
-      if (images.length === 0 && exportMode === 'embedded-images') {
-        setExportMode('pages');
-      }
     } catch (error) {
       console.error(error);
       if (runId === scanRunIdRef.current) {
@@ -222,7 +214,7 @@ export const PDFToImage: React.FC = () => {
         setIsScanningImages(false);
       }
     }
-  }, [exportMode, replaceEmbeddedImages]);
+  }, [replaceEmbeddedImages]);
 
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -236,6 +228,8 @@ export const PDFToImage: React.FC = () => {
         return;
       }
       setExportCancelled(false);
+      // The reason an earlier file did not open is not this file's.
+      setStatus({ isProcessing: false, progress: 0, message: '' });
       setFile({
         id: uuidv4(),
         file: selectedFile,
@@ -266,26 +260,8 @@ export const PDFToImage: React.FC = () => {
       const result = grow > 1
         ? { ...rendered, width: Math.round(full.width), height: Math.round(full.height), sizeBytes: Math.round(rendered.sizeBytes * grow) }
         : rendered;
-      let previewResult = result;
-      if (Capacitor.isNativePlatform()) {
-        const reader = new FileReader();
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          reader.onerror = () => reject(new Error(t("pdfto-image.preview.image.could.not.be.opened.70d755")));
-          reader.onload = () => typeof reader.result === 'string'
-            ? resolve(reader.result)
-            : reject(new Error(t("pdfto-image.preview.image.could.not.be.opened.70d755")));
-          reader.readAsDataURL(result.blob);
-        });
-        URL.revokeObjectURL(result.objectUrl);
-        previewResult = { ...result, objectUrl: dataUrl };
-      }
-      setPreview((previous) => {
-        if (previous?.objectUrl && previous.objectUrl.startsWith('blob:')) {
-          URL.revokeObjectURL(previous.objectUrl);
-        }
-        previewUrlRef.current = previewResult.objectUrl;
-        return previewResult;
-      });
+      URL.revokeObjectURL(rendered.objectUrl);
+      setPreview({ width: result.width, height: result.height, sizeBytes: result.sizeBytes });
     } catch (error) {
       console.error(error);
     } finally {
@@ -480,24 +456,14 @@ export const PDFToImage: React.FC = () => {
     }
   };
 
-  const handleEmbeddedExport = async () => {
-    await downloadEmbeddedImages(selectedEmbeddedImages);
-  };
-
   const handleStartOver = () => {
     scanRunIdRef.current += 1;
     setExportCancelled(false);
     setIsScanningImages(false);
     setSelectedEmbeddedIds([]);
     setExportMode('pages');
-    if (previewUrlRef.current && previewUrlRef.current.startsWith('blob:')) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-    previewUrlRef.current = null;
+    setPageSelection('');
     replaceEmbeddedImages([]);
-    if (pdfDoc?.destroy) {
-      void pdfDoc.destroy();
-    }
     setFile(null);
     setPdfDoc(null);
     setPreview(null);
@@ -517,7 +483,7 @@ export const PDFToImage: React.FC = () => {
 
   const handlePrimaryAction = () => {
     if (exportMode === 'embedded-images') {
-      void handleEmbeddedExport();
+      void downloadEmbeddedImages(selectedEmbeddedImages);
       return;
     }
     void handlePageExport();
@@ -872,7 +838,7 @@ export const PDFToImage: React.FC = () => {
           // The zoom sits above the stage, so the page fills it (T-13).
           <div
             className="absolute inset-0"
-            style={zoom === 1 ? undefined : { transform }}
+            style={{ transform: zoom === 1 ? undefined : transform, transition: moving || lessMotion() ? undefined : ZOOM_GLIDE }}
           >
             <PageImagePreview pdfDoc={pdfDoc} scale={config.scale} zoom={zoom} transform={transform} />
           </div>

@@ -30,7 +30,9 @@ export const FilePreview: React.FC<{
   render?: (file: File) => Promise<string>;
   /** Shown instead of the file card when the first page cannot be drawn. */
   fallback?: React.ReactNode;
-}> = ({ file, name = file.name, meta, icon, onPages, onFailed, render, fallback }) => {
+  /** A mark over the page that says what was done to the file (Protect: a closed lock). */
+  seal?: React.ReactNode;
+}> = ({ file, name = file.name, meta, icon, onPages, onFailed, render, fallback, seal }) => {
   useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -116,6 +118,7 @@ export const FilePreview: React.FC<{
         >
           <img src={url} alt={t('file-preview.alt', { name })} draggable={false} />
           <span aria-hidden className="tk-peek-badge" style={badge ?? { visibility: 'hidden' }}><Eye size={14} /></span>
+          {seal && <span aria-hidden className="chef-lock-seal">{seal}</span>}
         </button>
       ) : (
         <div className="tk-filepreview-page" aria-busy>

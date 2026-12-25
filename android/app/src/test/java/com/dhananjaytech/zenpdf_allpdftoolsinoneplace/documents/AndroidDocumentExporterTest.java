@@ -144,32 +144,168 @@ public final class AndroidDocumentExporterTest {
                 "pdfchef_documents/export/pdfchef-abcdefghijklmnopqrstuv.snapshot")));
     }
 
-    @Test public void restartDeletesAgedPendingAllocationByPrivateJournal() throws Exception {
-        Path files = Files.createTempDirectory("export-recovery");
+    @Test public void aSaveKilledBeforePublicationIsCleanedUpByTheNextSaveAtOnce() throws Exception {
+        for (AndroidDocumentExporter.Checkpoint moment : List.of(
+                AndroidDocumentExporter.Checkpoint.AFTER_ALLOCATING_INTENT,
+                AndroidDocumentExporter.Checkpoint.AFTER_PENDING_ROW,
+                AndroidDocumentExporter.Checkpoint.AFTER_DESTINATION_FORCE)) {
+            Path files = Files.createTempDirectory("export-killed");
+            FakeDestination destination = new FakeDestination();
+            killDuringExport(files, destination, moment);
+
+            assertTrue(exporter(files, destination, () -> 101, tokens("zyxwvutsrqponmlkjihgfe"),
+                    ignored -> {}).export(source(PDF), "next.pdf",
+                    AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
+            assertEquals(List.of("next.pdf"), destination.publishedNames());
+            assertEquals(1, destination.rows.size());
+            assertEquals(List.of("pdfchef-zyxwvutsrqponmlkjihgfe.completed"), exportFiles(files));
+        }
+    }
+
+    @Test public void aSaveKilledAfterPublicationKeepsItsFileAndIsNotPublishedAgain()
+            throws Exception {
+        Path files = Files.createTempDirectory("export-killed-published");
+        FakeDestination destination = new FakeDestination();
+        killDuringExport(files, destination, AndroidDocumentExporter.Checkpoint.AFTER_PUBLICATION);
+
+        assertTrue(exporter(files, destination, () -> 101, tokens("zyxwvutsrqponmlkjihgfe"),
+                ignored -> {}).export(source(PDF), "next.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
+        assertEquals(List.of("killed.pdf", "next.pdf"), destination.publishedNames());
+        assertEquals(0, destination.deletedAddresses);
+        assertEquals(List.of("pdfchef-abcdefghijklmnopqrstuv.completed",
+                "pdfchef-zyxwvutsrqponmlkjihgfe.completed"), exportFiles(files));
+    }
+
+    @Test public void aKilledSaveWhoseMediaRowIsGoneDoesNotBlockLaterSaves() throws Exception {
+        Path files = Files.createTempDirectory("export-row-gone");
+        FakeDestination destination = new FakeDestination();
+        killDuringExport(files, destination, AndroidDocumentExporter.Checkpoint.AFTER_PENDING_ROW);
+        destination.rows.clear();
+
+        // Long after the kill, so that no waiting time can hide the result.
+        assertTrue(exporter(files, destination, () -> 100L + 365L * 24 * 60 * 60 * 1000,
+                tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {}).export(source(PDF), "next.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
+        assertEquals(List.of("next.pdf"), destination.publishedNames());
+        assertEquals(0, destination.deletedAddresses);
+        assertEquals(List.of("pdfchef-zyxwvutsrqponmlkjihgfe.completed"), exportFiles(files));
+    }
+
+    @Test public void aRowThatVanishesDuringASaveIsAFailureAndNotAMaybe() throws Exception {
+        Path files = Files.createTempDirectory("export-row-vanishes");
+        FakeDestination destination = new FakeDestination();
+        assertFailure("DOCUMENT_FAILED", () -> exporter(files, destination, () -> 100,
+                tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+                    if (checkpoint == AndroidDocumentExporter.Checkpoint.AFTER_DESTINATION_FORCE) {
+                        destination.rows.clear();
+                    }
+                }).export(source(PDF), "gone.pdf", AndroidDocumentIngressPolicy.MIME_PDF,
+                () -> false));
+        assertEquals(List.of(), exportFiles(files));
+    }
+
+    @Test public void aSaveThatIsStillRunningBlocksAnotherAndIsLeftAlone() throws Exception {
+        for (AndroidDocumentExporter.Checkpoint moment : AndroidDocumentExporter.Checkpoint.values()) {
+            Path files = Files.createTempDirectory("export-running");
+            FakeDestination destination = new FakeDestination();
+            AndroidDocumentExporter other = exporter(files, destination, () -> Long.MAX_VALUE / 2,
+                    tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
+            AndroidDocumentExporter running = exporter(files, destination, () -> 100,
+                    tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+                        if (checkpoint != moment) return;
+                        assertFailure("DOCUMENT_LIMIT_EXCEEDED", () -> other.export(source(PDF),
+                                "other.pdf", AndroidDocumentIngressPolicy.MIME_PDF, () -> false));
+                    });
+            assertTrue(running.export(source(PDF), "running.pdf",
+                    AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
+            assertEquals(List.of("running.pdf"), destination.publishedNames());
+            assertEquals(1, destination.rows.size());
+            assertEquals(0, destination.deletedAddresses);
+        }
+    }
+
+    @Test public void anUnreadableRowKeepsTheRecordAndDoesNotClaimTheNewFileMayBeSaved()
+            throws Exception {
+        Path files = Files.createTempDirectory("export-row-unreadable");
+        FakeDestination destination = new FakeDestination();
+        killDuringExport(files, destination, AndroidDocumentExporter.Checkpoint.AFTER_PENDING_ROW);
+        List<String> before = exportFiles(files);
+        destination.unknownProbe = true;
+        AndroidDocumentExporter restarted = exporter(files, destination, () -> 101,
+                tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
+        assertFailure("DOCUMENT_UNSAFE_STATE", () -> restarted.export(source(PDF), "next.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> false));
+        assertEquals(1, destination.rows.size());
+        assertEquals(before, exportFiles(files));
+
+        destination.unknownProbe = false;
+        assertTrue(restarted.export(source(PDF), "next.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
+        assertEquals(List.of("next.pdf"), destination.publishedNames());
+    }
+
+    @Test public void mediaStoreAnswersAreReadAsMissingOnlyWhenTheRowIsReallyGone() {
+        assertEquals(AndroidDocumentExporter.PublicationState.UNKNOWN,
+                AndroidDocumentExporter.MediaStoreDestination.stateOf(null));
+        assertEquals(AndroidDocumentExporter.PublicationState.MISSING,
+                AndroidDocumentExporter.MediaStoreDestination.stateOf(cursor(null)));
+        assertEquals(AndroidDocumentExporter.PublicationState.PENDING,
+                AndroidDocumentExporter.MediaStoreDestination.stateOf(cursor(1)));
+        assertEquals(AndroidDocumentExporter.PublicationState.PUBLISHED,
+                AndroidDocumentExporter.MediaStoreDestination.stateOf(cursor(0)));
+    }
+
+    @Test public void everyExpiredCompletedRecordIsRemovedAlsoBehindAFreshOrDamagedOne()
+            throws Exception {
+        Path files = Files.createTempDirectory("export-expired-records");
         FakeDestination destination = new FakeDestination();
         AtomicLong clock = new AtomicLong(100);
-        AndroidDocumentExporter crashing = exporter(files, destination, clock::get,
-                tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
-                    if (checkpoint == AndroidDocumentExporter.Checkpoint.AFTER_PENDING_ROW) {
-                        throw new AssertionError("simulated process death");
-                    }
-                });
-        try {
-            crashing.export(source(PDF), "lost.pdf", AndroidDocumentIngressPolicy.MIME_PDF,
-                    () -> false);
-            fail("Expected process death");
-        } catch (AssertionError expected) { }
-        assertEquals(1, destination.rows.size());
-        assertTrue(destination.rows.values().iterator().next().pending);
+        AndroidDocumentExporter exporter = exporter(files, destination, clock::get,
+                tokens("bbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccc",
+                        "aaaaaaaaaaaaaaaaaaaaaa", "dddddddddddddddddddddd"), ignored -> {});
+        for (int index = 0; index < 2; index++) {
+            exporter.export(source(PDF), "old.pdf", AndroidDocumentIngressPolicy.MIME_PDF, () -> false);
+        }
+        clock.set(100 + AndroidDocumentExporter.COMPLETED_EXPIRY_MILLIS - 1);
+        exporter.export(source(PDF), "fresh.pdf", AndroidDocumentIngressPolicy.MIME_PDF, () -> false);
+        Files.write(files.resolve("pdfchef_documents/export/a-damaged.completed"), new byte[] {1});
+        clock.set(100 + AndroidDocumentExporter.COMPLETED_EXPIRY_MILLIS);
+        exporter.export(source(PDF), "last.pdf", AndroidDocumentIngressPolicy.MIME_PDF, () -> false);
+        assertEquals(List.of("a-damaged.completed", "pdfchef-aaaaaaaaaaaaaaaaaaaaaa.completed",
+                "pdfchef-dddddddddddddddddddddd.completed"), exportFiles(files));
+        assertEquals(4, destination.rows.size());
+    }
 
-        clock.set(100 + AndroidDocumentExporter.INCOMPLETE_EXPIRY_MILLIS + 1);
-        AndroidDocumentExporter restarted = exporter(files, destination, clock::get,
-                tokens("zyxwvutsrqponmlkjihgfe"), ignored -> {});
-        assertTrue(restarted.export(source(PDF), "recovered.pdf",
-                AndroidDocumentIngressPolicy.MIME_PDF, () -> false).completedValue());
-        assertEquals(1, destination.rows.size());
-        assertFalse(destination.rows.values().iterator().next().pending);
-        assertEquals(1, destination.deletedAddresses);
+    /** An Error passes every handler in the exporter, so the files stay as a killed process leaves them. */
+    private static void killDuringExport(Path files, FakeDestination destination,
+            AndroidDocumentExporter.Checkpoint moment) throws Exception {
+        try {
+            exporter(files, destination, () -> 100, tokens("abcdefghijklmnopqrstuv"), checkpoint -> {
+                if (checkpoint == moment) throw new AssertionError("simulated process death");
+            }).export(source(PDF), "killed.pdf", AndroidDocumentIngressPolicy.MIME_PDF, () -> false);
+        } catch (AssertionError expected) {
+            assertEquals("simulated process death", expected.getMessage());
+            return;
+        }
+        fail("Expected process death");
+    }
+
+    private static List<String> exportFiles(Path files) throws IOException {
+        try (var stream = Files.list(files.resolve("pdfchef_documents/export"))) {
+            return stream.map(path -> path.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    /** A MediaStore answer with one IS_PENDING value, or with no row. */
+    private static android.database.Cursor cursor(Integer pending) {
+        return (android.database.Cursor) java.lang.reflect.Proxy.newProxyInstance(
+                AndroidDocumentExporterTest.class.getClassLoader(),
+                new Class<?>[] {android.database.Cursor.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("moveToFirst")) return pending != null;
+                    if (method.getName().equals("getInt")) return pending;
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     @Test public void invalidNamesMimeAndStorageFailBeforeAllocation() throws Exception {
@@ -331,6 +467,7 @@ public final class AndroidDocumentExporterTest {
         @Override public AndroidDocumentExporter.PublicationState publicationState(String address)
                 throws IOException {
             if (unknownProbe) return AndroidDocumentExporter.PublicationState.UNKNOWN;
+            if (!rows.containsKey(address)) return AndroidDocumentExporter.PublicationState.MISSING;
             return required(address).pending
                     ? AndroidDocumentExporter.PublicationState.PENDING
                     : AndroidDocumentExporter.PublicationState.PUBLISHED;
@@ -341,6 +478,10 @@ public final class AndroidDocumentExporterTest {
         @Override public void deletePendingToken(String token) {
             rows.entrySet().removeIf(entry -> entry.getValue().token.equals(token)
                     && entry.getValue().pending);
+        }
+        List<String> publishedNames() {
+            return rows.values().stream().filter(row -> !row.pending)
+                    .map(row -> row.displayName).sorted().toList();
         }
         private Row required(String address) throws IOException {
             Row row = rows.get(address);

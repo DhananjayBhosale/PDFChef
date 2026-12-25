@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Internal links the stock viewer does not report.
@@ -68,6 +69,7 @@ final class PdfReaderLinkIndex implements Closeable {
     @Nullable private PDDocument document;
     private boolean unavailable;
     @Nullable private List<Link>[] pages;
+    @Nullable private PdfReaderOutline.Pages numbers;
 
     PdfReaderLinkIndex(@NonNull Context context, @NonNull Path snapshot, @Nullable char[] password) {
         this.context = context.getApplicationContext();
@@ -92,7 +94,7 @@ final class PdfReaderLinkIndex implements Closeable {
         PDDocument opened = open();
         if (opened == null || page < 0 || page >= opened.getNumberOfPages()) return null;
         if (pages == null) pages = new List[opened.getNumberOfPages()];
-        if (pages[page] == null) pages[page] = read(opened, page);
+        if (pages[page] == null) pages[page] = read(opened, page, this::numbers);
         return pages[page];
     }
 
@@ -110,7 +112,14 @@ final class PdfReaderLinkIndex implements Closeable {
         return document;
     }
 
-    private static List<Link> read(@NonNull PDDocument document, int pageIndex) {
+    /** Read once for the document, and only when a link needs it. */
+    private PdfReaderOutline.Pages numbers() {
+        if (numbers == null) numbers = new PdfReaderOutline.Pages(document);
+        return numbers;
+    }
+
+    static List<Link> read(@NonNull PDDocument document, int pageIndex,
+            @NonNull Supplier<PdfReaderOutline.Pages> numbers) {
         ArrayList<Link> links = new ArrayList<>();
         try {
             PDPage page = document.getPage(pageIndex);
@@ -132,14 +141,14 @@ final class PdfReaderLinkIndex implements Closeable {
                 }
                 if (!(destination instanceof PDPageDestination)) continue;
                 PDPageDestination target = (PDPageDestination) destination;
-                int targetPage = target.retrievePageNumber();
+                int targetPage = numbers.get().numberOf(target) - 1;
                 if (targetPage < 0 || targetPage >= document.getNumberOfPages()) continue;
                 float targetTop = targetTop(document.getPage(targetPage), target);
                 float[] box = toTopLeft(crop, rect.getLowerLeftX(), rect.getLowerLeftY(),
                         rect.getUpperRightX(), rect.getUpperRightY());
                 links.add(new Link(box[0], box[1], box[2], box[3], targetPage, targetTop));
             }
-        } catch (Exception | LinkageError | OutOfMemoryError unreadable) {
+        } catch (Exception | LinkageError | StackOverflowError | OutOfMemoryError unreadable) {
             // A page whose links cannot be read simply has none.
         }
         return links;
@@ -171,6 +180,7 @@ final class PdfReaderLinkIndex implements Closeable {
             try { document.close(); }
             catch (Exception ignored) { }
             document = null;
+            numbers = null;
         }
         unavailable = true;
     }

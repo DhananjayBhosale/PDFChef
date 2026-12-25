@@ -230,7 +230,7 @@ try {
   console.log('Checking OCR');
   // The mode is beside the sentence on desktop (its value is plain text there, T-10); on a phone
   // it is the editor of the sentence's `mode` slot, which starts closed.
-  const scanned = page.getByRole('radio', { name: 'Scanned pages', exact: true });
+  const scanned = page.getByRole('radio', { name: 'Scanned PDF', exact: true });
   const modeSlot = page.getByRole('button', { name: /^How should we read this PDF/ });
   // The route is loaded lazily: wait for one of the two before deciding which this is.
   await scanned.or(modeSlot).first().waitFor({ timeout: 60000 });
@@ -240,7 +240,7 @@ try {
   await page.locator('input[type=file]').setInputFiles({
     name: 'synthetic-scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(result.outputs.imageLayout.bytes),
   });
-  await page.getByRole('button', { name: 'Download .txt', exact: true }).waitFor({ timeout: 60000 });
+  await page.getByRole('button', { name: 'Save as text', exact: true }).waitFor({ timeout: 60000 });
   assert.match(await page.locator('body').innerText(), /PDF CHEF TEST 12345/);
   checks.push('Extract Text: local OCR reads a synthetic image-only PDF');
   console.log(JSON.stringify({ status: 'PASS', checks }, null, 2));

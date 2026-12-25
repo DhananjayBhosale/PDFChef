@@ -21,6 +21,7 @@ public final class PdfReaderActions implements AutoCloseable {
     private boolean busy;
     private boolean closed;
     private boolean chooserLaunched;
+    private boolean saving;
     private long generation;
     private Object preparedHandle;
 
@@ -78,11 +79,11 @@ public final class PdfReaderActions implements AutoCloseable {
      *
      * Sharing hands the file to another app; someone who opened a PDF from a
      * browser wants to keep it. Same off-main discipline as {@link #share}: a
-     * save that fails leaves the open document exactly as it was.
+     * save that fails leaves the open document exactly as it was. A save goes on
+     * when the reader closes, and its callback then runs after the close.
      */
     public void save(String ref, String displayName, Callback callback) {
         Objects.requireNonNull(callback);
-        long operation;
         synchronized (stateLock) {
             if (closed) return;
             if (busy) {
@@ -98,13 +99,10 @@ public final class PdfReaderActions implements AutoCloseable {
                 return;
             }
             busy = true;
-            operation = ++generation;
+            saving = true;
         }
         try {
             executor.execute(() -> {
-                synchronized (stateLock) {
-                    if (closed || generation != operation) return;
-                }
                 Result result;
                 try {
                     result = backend.export(ref, displayName)
@@ -113,10 +111,10 @@ public final class PdfReaderActions implements AutoCloseable {
                 } catch (Exception failure) {
                     result = Result.failed("DOCUMENT_UNAVAILABLE");
                 }
-                finish(operation, callback, result);
+                finishSave(callback, result);
             });
         } catch (RejectedExecutionException failure) {
-            finish(operation, callback, Result.failed("DOCUMENT_UNAVAILABLE"));
+            finishSave(callback, Result.failed("DOCUMENT_UNAVAILABLE"));
         }
     }
 
@@ -203,6 +201,14 @@ public final class PdfReaderActions implements AutoCloseable {
         completeIfOpen(callback, result);
     }
 
+    private void finishSave(Callback callback, Result result) {
+        synchronized (stateLock) {
+            saving = false;
+            busy = false;
+        }
+        main.post(() -> callback.onComplete(result));
+    }
+
     private void completeIfOpen(Callback callback, Result result) {
         main.post(() -> {
             synchronized (stateLock) { if (closed) return; }
@@ -212,6 +218,7 @@ public final class PdfReaderActions implements AutoCloseable {
 
     @Override public void close() {
         Object handleToCancel;
+        boolean finishSaving;
         synchronized (stateLock) {
             if (closed) return;
             closed = true;
@@ -220,8 +227,10 @@ public final class PdfReaderActions implements AutoCloseable {
             handleToCancel = chooserLaunched ? null : preparedHandle;
             preparedHandle = null;
             chooserLaunched = false;
+            finishSaving = saving;
         }
-        executor.shutdownNow();
+        if (finishSaving) executor.shutdown();
+        else executor.shutdownNow();
         cancel(handleToCancel);
     }
 

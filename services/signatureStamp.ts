@@ -24,18 +24,24 @@ const loadImage = (url: string) => new Promise<HTMLImageElement>((resolve, rejec
 /** Room left around the ink, as a share of its larger side: enough that a stroke is never clipped. */
 const PAD_SHARE = 0.03;
 
-/**
- * The canvas cut to what is drawn on it. Null when nothing is (an empty pad, a blank picture).
- * The canvas itself is left as it was.
- */
-export const trimCanvasToInk = (canvas: HTMLCanvasElement): SignatureStamp | null => {
+/** Where the drawing is on the canvas, with its small margin. Null when nothing is drawn. */
+export const inkBoxOf = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context || canvas.width === 0 || canvas.height === 0) return null;
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   const rough = inkBounds(pixels.data, canvas.width, canvas.height, 24, 0);
   if (!rough) return null;
   const pad = Math.max(2, Math.round(Math.max(rough.width, rough.height) * PAD_SHARE));
-  const box = inkBounds(pixels.data, canvas.width, canvas.height, 24, pad) ?? rough;
+  return inkBounds(pixels.data, canvas.width, canvas.height, 24, pad) ?? rough;
+};
+
+/**
+ * The canvas cut to what is drawn on it. Null when nothing is (an empty pad, a blank picture).
+ * The canvas itself is left as it was.
+ */
+export const trimCanvasToInk = (canvas: HTMLCanvasElement): SignatureStamp | null => {
+  const box = inkBoxOf(canvas);
+  if (!box) return null;
   const out = document.createElement('canvas');
   out.width = box.width;
   out.height = box.height;

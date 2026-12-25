@@ -152,7 +152,7 @@ await check('2 Split shows its two settings in its sentence on a phone', phone, 
 const mergeFiles = [qaPdf, fixtureFiles.fillable];
 await check('3 the result strip has its own Download; the sheet keeps all its buttons', phone, {}, async (page) => {
   await loadFixture(page, '/merge', mergeFiles, { origin });
-  await page.getByRole('button', { name: /^Save the combined PDF$/ }).click();
+  await page.getByRole('button', { name: /^Merge PDFs$/ }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Download', exact: true }).waitFor({ timeout: 60_000 });
   for (const name of ['Download', 'Rename', 'Use in another tool', 'Keep in Recent']) {
@@ -170,7 +170,7 @@ await check('3 "Download automatically" still saves with no click (no save picke
   await loadFixture(page, '/merge', mergeFiles, { origin });
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 60_000 }),
-    page.getByRole('button', { name: /^Save the combined PDF$/ }).click(),
+    page.getByRole('button', { name: /^Merge PDFs$/ }).click(),
   ]);
   assert.match(download.suggestedFilename(), /\.pdf$/);
 });

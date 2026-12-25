@@ -2,6 +2,7 @@ import {
   PDFDocument,
   PDFRef,
   PDFHexString,
+  PDFImage,
   PDFName,
   PDFOperator,
   PDFPage,
@@ -136,6 +137,22 @@ const actualText = (page: PDFPage, text: string) => PDFOperator.of('BDC' as neve
 ]);
 
 /**
+ * A watermark, header or footer is the same line on every page. Embedding its picture is what takes
+ * the time and the room, so a page whose drawing comes out the same as the last one shares it. Every
+ * page is still drawn: the browser can draw the first few before the font is in.
+ */
+const lastDrawing = new WeakMap<PDFDocument, Map<string, { png: Uint8Array; image: Promise<PDFImage> }>>();
+const embedOnce = (pdfDoc: PDFDocument, line: string, png: Uint8Array) => {
+  let lines = lastDrawing.get(pdfDoc);
+  if (!lines) lastDrawing.set(pdfDoc, lines = new Map());
+  let last = lines.get(line);
+  if (last?.png.length !== png.length || last.png.some((byte, index) => byte !== png[index])) {
+    lines.set(line, last = { png, image: pdfDoc.embedPng(png) });
+  }
+  return last.image;
+};
+
+/**
  * Draw `text` with its baseline starting at (x, y), turned `rotation` degrees counter-clockwise
  * about that point, as `page.drawText` would place it.
  */
@@ -147,7 +164,7 @@ export const drawTextAsImage = async (
 ): Promise<void> => {
   if (!text.trim()) return;
   const drawn = await renderDrawnText(text, at.size, at.color, style);
-  const image = await page.doc.embedPng(drawn.png);
+  const image = await embedOnce(page.doc, text, drawn.png);
   const rotation = ((at.rotation ?? 0) * Math.PI) / 180;
   // The picture's corner sits the descent below the baseline, turned with the line.
   const x = at.x + drawn.descent * Math.sin(rotation);
@@ -178,11 +195,14 @@ export const fontCanEncode = (font: PDFFont, text: string): boolean => {
   return true;
 };
 
+/** The blue behind a list box's chosen rows, as pdf-lib draws it. */
+const CHOSEN_ROW_COLOR = '0.6 0.757 0.855';
+
 /** Embed the drawn line's picture inside a Form XObject of `width` × `height` points (form fields). */
 export const drawnTextAppearance = async (
   pdfDoc: PDFDocument,
   lines: readonly string[],
-  box: { width: number; height: number; size: number; color: Color; align: 0 | 1 | 2; multiline: boolean; padding?: number },
+  box: { width: number; height: number; size: number; color: Color; align: 0 | 1 | 2; multiline: boolean; padding?: number; highlighted?: readonly number[] },
   style: DrawnTextStyle = {},
 ) => {
   const padding = box.padding ?? 2;
@@ -193,6 +213,9 @@ export const drawnTextAppearance = async (
     ? box.height - padding - box.size
     : (box.height - box.size) / 2 + box.size * 0.22;
   for (const [index, line] of lines.entries()) {
+    if (box.highlighted?.includes(index)) {
+      content += `q ${CHOSEN_ROW_COLOR} rg 0 ${(baseline - box.size * 0.25).toFixed(3)} ${box.width.toFixed(3)} ${lineHeight.toFixed(3)} re f Q\n`;
+    }
     if (line.trim()) {
       const drawn = await renderDrawnText(line, box.size, box.color, style);
       const image = await pdfDoc.embedPng(drawn.png);

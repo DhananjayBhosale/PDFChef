@@ -105,7 +105,7 @@ try {
       assert.equal(result.error, undefined, scenario.name);
       const loadingTask = pdfjs.getDocument({
         data: new Uint8Array(result.bytes),
-        standardFontDataUrl: `${path.resolve('node_modules/pdfjs-dist/standard_fonts')}${path.sep}`,
+        standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/',
       });
       try {
         const document = await loadingTask.promise;

@@ -34,7 +34,9 @@ export const ProPaywall: React.FC = () => {
   const [view, setView] = useState<PaywallView>('offer');
   const top = useRef<HTMLDivElement>(null);
 
+  // Each opening starts fresh: "Purchase cancelled" was about the last one.
   useEffect(() => {
+    setMessage(null);
     if (!paywallOpen) setView('offer');
   }, [paywallOpen]);
 

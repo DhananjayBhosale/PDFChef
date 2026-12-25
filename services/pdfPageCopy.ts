@@ -72,6 +72,69 @@ export const readNamedDestinations = (source: PDFDocument): Map<string, PDFObjec
   return namedDestinations;
 };
 
+/** Read once per source: Split copies from one document once for every part. */
+const namedDestinationsOf = new WeakMap<PDFDocument, Map<string, PDFObject>>();
+const cachedNamedDestinations = (source: PDFDocument) => {
+  let destinations = namedDestinationsOf.get(source);
+  if (!destinations) namedDestinationsOf.set(source, destinations = readNamedDestinations(source));
+  return destinations;
+};
+
+/** The page references of a source and the form widgets on its pages, read once per source. */
+const referencesOf = new WeakMap<PDFDocument, { pages: Set<PDFObject>; widgets: Set<PDFObject> }>();
+const annotationsOn = (page: PDFPage) => {
+  const annotations = page.node.lookup(name('Annots'));
+  return annotations instanceof PDFArray ? annotations.asArray() : [];
+};
+const pageAndWidgetReferences = (source: PDFDocument) => {
+  let references = referencesOf.get(source);
+  if (!references) {
+    const pages = source.getPages();
+    references = {
+      pages: new Set(pages.map(page => page.ref)),
+      widgets: new Set(pages.flatMap(annotationsOn).filter(reference => {
+        const annotation = reference instanceof PDFRef ? source.context.lookup(reference) : undefined;
+        // One with /Kids is a field too, and may lead to widgets on the selected pages.
+        return annotation instanceof PDFDict && annotation.lookup(name('Subtype')) === name('Widget') && !annotation.has(name('Kids'));
+      })),
+    };
+    referencesOf.set(source, references);
+  }
+  return references;
+};
+
+/**
+ * Put a stand-in where the copier would otherwise follow a reference out of the selection. A link to
+ * a left-out page, or (through /AcroForm) a field's widget on one, made the copier bring that whole
+ * page with its pictures and fonts, only for it to be removed again: splitting a linked PDF or a
+ * form copied the whole file once per part. A stand-in is removed exactly as the copy was.
+ */
+const skipLeftOutPages = (copier: PDFObjectCopier, destination: PDFDocument, source: PDFDocument, indices: number[]) => {
+  const pages = source.getPages();
+  const selected = new Set(indices.map(index => pages[index]));
+  if (selected.size === pages.length) return;
+  const outside = pageAndWidgetReferences(source);
+  const kept = new Set<PDFObject>();
+  selected.forEach(page => {
+    if (!page) return;
+    kept.add(page.ref);
+    annotationsOn(page).forEach(reference => kept.add(reference));
+  });
+  const otherPage = destination.context.register(destination.context.obj({ Type: 'Page' }));
+  const otherWidget = destination.context.register(destination.context.obj({ Subtype: 'Widget' }));
+  const standIn = (reference: PDFObject) => {
+    if (kept.has(reference)) return undefined;
+    if (outside.pages.has(reference)) return otherPage;
+    return outside.widgets.has(reference) ? otherWidget : undefined;
+  };
+  // pdf-lib's own map of already copied objects (PDFObjectCopier, pdf-lib 1.17.1).
+  const copied = (copier as unknown as { traversedObjects: Map<PDFObject, PDFObject> }).traversedObjects;
+  const has = copied.has.bind(copied);
+  const get = copied.get.bind(copied);
+  copied.has = reference => has(reference) || Boolean(standIn(reference));
+  copied.get = reference => get(reference) ?? standIn(reference);
+};
+
 /** Copy the page and its field tree with one reference map, including widget page pointers. */
 export const copyPagesWithForms = async (
   destination: PDFDocument, source: PDFDocument, indices: number[],
@@ -94,6 +157,7 @@ export const copyPagesWithForms = async (
 
   await source.flush();
   const copier = PDFObjectCopier.for(source.context, destination.context);
+  skipLeftOutPages(copier, destination, source, indices);
   const pages = indices.map(index => {
     const reference = copier.copy(source.getPage(index).ref);
     const node = destination.context.lookup(reference);
@@ -101,7 +165,6 @@ export const copyPagesWithForms = async (
     return PDFPage.of(node, reference, destination);
   });
   const retainedPageRefs = new Set(pages.map(page => page.ref));
-  const namedDestinations = readNamedDestinations(source);
 
   // PDFObjectCopier follows links and annotation page pointers. Use the same page
   // reference map for every donor, then cut references to pages outside this copy.
@@ -110,7 +173,7 @@ export const copyPagesWithForms = async (
     const resolveDestination = (value: PDFObject): PDFArray | undefined => {
       let target = destination.context.lookup(value);
       if (target instanceof PDFName || target instanceof PDFString || target instanceof PDFHexString) {
-        const sourceTarget = namedDestinations.get(target.decodeText());
+        const sourceTarget = cachedNamedDestinations(source).get(target.decodeText());
         if (!sourceTarget) return;
         target = destination.context.lookup(copier.copy(sourceTarget));
       }

@@ -117,10 +117,14 @@ try {
       // first while a job runs (path to 9, item 7), and leaving discards the job as the question
       // says: once the worker is free, no result arrives (path to 9, part 2). A late result
       // reaching an open Recent is checked above.
+      // As on a slow phone: Recent is pressed while the tool is still on its way out (Dec 2026, that press was lost).
+      const slow = await page.context().newCDPSession(page);
+      await slow.send('Emulation.setCPUThrottlingRate', { rate: 8 });
       await page.getByRole('link', { name: 'Tools', exact: true }).first().click();
       await page.getByRole('dialog', { name: 'Leave this tool and discard your files?' }).getByRole('button', { name: 'Discard', exact: true }).click();
       await page.getByRole('link', { name: 'Recent', exact: true }).first().click();
       await page.waitForURL('**/recent');
+      await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 });
       await page.getByText('No files yet', { exact: true }).waitFor();
       releaseWorker();
       await page.waitForTimeout(4000);

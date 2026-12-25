@@ -1,5 +1,5 @@
 import type { PDFPage } from 'pdf-lib';
-import { normalizePageRotation, type PdfPageVisualGeometry } from './pdfEditorGeometry.ts';
+import { shownPageRotation, type PdfPageVisualGeometry } from './pdfEditorGeometry.ts';
 
 /** PDF.js displays the intersection of CropBox and MediaBox, in the page's rotation. */
 export const getPdfPageVisualGeometry = (page: PDFPage): PdfPageVisualGeometry => {
@@ -15,7 +15,7 @@ export const getPdfPageVisualGeometry = (page: PDFPage): PdfPageVisualGeometry =
     cropY: visible.y,
     cropWidth: visible.width,
     cropHeight: visible.height,
-    rotation: normalizePageRotation(page.getRotation().angle),
+    rotation: shownPageRotation(page.getRotation().angle),
   };
 };
 

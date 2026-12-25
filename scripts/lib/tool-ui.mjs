@@ -282,7 +282,9 @@ const interactive = new Set([
 /** Adds the interactive lines of an aria snapshot to `found`, one record per (role, name). */
 function readSnapshot(yaml, found) {
   for (const line of yaml.split('\n')) {
-    const match = line.match(/^\s*- ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?((?: \[[^\]]+\])*)/);
+    // A line whose name holds ": " (or another YAML mark) is quoted as a whole: - 'button "Change: …"'.
+    const plain = line.replace(/^(\s*- )'((?:[^']|'')*)'/, (_, dash, body) => dash + body.replace(/''/g, "'"));
+    const match = plain.match(/^\s*- ([a-z]+)(?: "((?:[^"\\]|\\.)*)")?((?: \[[^\]]+\])*)/);
     if (!match || !interactive.has(match[1])) continue;
     const [, role, rawName = '', flagText] = match;
     const name = rawName.replace(/\\(.)/g, '$1');
@@ -397,6 +399,8 @@ export async function collectControls(page, { editors = true } = {}) {
       return `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/).slice(0, 2).join('.')}` : ''} "${name}"`;
     };
     const smallList = [...document.querySelectorAll('button, a[href], [role="button"], [role="tab"], [role="link"], input:not([type=hidden]):not([type=file])')]
+      // The picture of a card that has just closed (lib/ghost.ts) takes no touch.
+      .filter(el => !el.closest('[data-ghost]'))
       // A visually hidden element (sr-only, 1x1 and clipped) is not a touch target until focus shows it.
       .filter(el => visible(el) && !(el.getBoundingClientRect().width <= 1 && el.getBoundingClientRect().height <= 1))
       .map(el => ({ el, size: measure(el) }))

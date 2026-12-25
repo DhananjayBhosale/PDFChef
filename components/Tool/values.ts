@@ -146,9 +146,6 @@ export const quoted = (text: string, max?: number) => t('sentence.quoted', { tex
 /** Phone 14, desktop 28 characters of user text in a slot. */
 export const clipLength = (wide: boolean) => (wide ? 28 : 14);
 
-/** A switch's value in a sentence: "on" / "off". */
-export const onOff = (value: boolean) => (value ? t('switch.on') : t('switch.off'));
-
 export type TurnDirection = 'right' | 'left' | 'flip' | 'mixed';
 
 /**

@@ -1,4 +1,4 @@
-// Extract Text in Normal PDF mode on a scan stamped with page numbers offers "Use OCR on this PDF"
+// Extract Text in Normal PDF mode on a scan stamped with page numbers offers "Read it as a scan"
 // (12 Dec review, item 6). A text PDF does not get the offer.
 //
 //   npm run build && npm run preview -- --port 4173 --strictPort --host 127.0.0.1
@@ -64,7 +64,7 @@ const read = async (file) => {
 try {
   const stampedResult = await read(files.stamped);
   console.log(`scan with page numbers: Use OCR offered ${stampedResult.offer}, its words kept (Copy all) ${stampedResult.words}`);
-  if (!stampedResult.offer) failures.push('a scan with page numbers read as Normal PDF does not offer "Use OCR on this PDF"');
+  if (!stampedResult.offer) failures.push('a scan with page numbers read as Normal PDF does not offer "Read it as a scan"');
   const textResult = await read(files.text);
   console.log(`text PDF: Use OCR offered ${textResult.offer}`);
   if (textResult.offer) failures.push('a text PDF offers OCR');

@@ -336,3 +336,56 @@ test('a real static XFA form (IRS W-9) keeps every field and its value and loses
   assert.deepEqual(saved.getForm().getFields().map(field => field.getName()).sort(), listed.map(field => field.getName()).sort());
   assert.equal(saved.getForm().getTextField(name).getText(), 'Asha Patil');
 });
+
+test('copying part of a linked form brings no left-out page along', async () => {
+  const source = await PDFDocument.create();
+  const pages = Array.from({ length: 30 }, () => source.addPage());
+  const form = source.getForm();
+  const { context } = source;
+  pages.forEach((page, index) => {
+    page.drawText(`page ${index}`, { x: 40, y: 700 });
+    form.createTextField(`field${index}`).addToPage(page, { x: 40, y: 600, width: 100, height: 20 });
+    const link = (target: number) => page.node.addAnnot(context.register(context.obj({
+      Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 20, 20], Dest: [pages[target].ref, 'Fit'],
+    })));
+    link(0);
+    link((index + 1) % pages.length);
+  });
+  const loaded = await PDFDocument.load(await source.save());
+
+  const destination = await PDFDocument.create();
+  const [first, second] = await copyPagesWithForms(destination, loaded, [0, 1]);
+  destination.addPage(first);
+  destination.addPage(second);
+
+  // Before any pruning: two pages' worth of objects, not the thirty the links and the form lead to.
+  assert.ok(destination.context.enumerateIndirectObjects().length < 70);
+  const targets = destination.getPages().flatMap((page) => page.node.Annots()!.asArray()
+    .map((reference) => destination.context.lookup(reference, PDFDict))
+    .filter((annotation) => annotation.lookup(PDFName.of('Subtype')) === PDFName.of('Link'))
+    .map((annotation) => annotation.lookupMaybe(PDFName.of('Dest'), PDFArray)?.get(0)));
+  // Page 1 links to page 1 and 2; page 2 to page 1, and its link to page 3 lost its target.
+  assert.deepEqual(targets, [first.ref, second.ref, first.ref, undefined]);
+  const reopened = await PDFDocument.load(await destination.save());
+  assert.deepEqual(reopened.getForm().getFields().map((field) => field.getName()), ['field0', 'field1']);
+});
+
+test('a field that is also a widget on a left-out page keeps its other widgets', async () => {
+  const source = await PDFDocument.create();
+  const pages = [source.addPage(), source.addPage()];
+  const { context } = source;
+  const parent = context.nextRef();
+  const kids = pages.map((page) => context.register(context.obj({
+    Type: 'Annot', Subtype: 'Widget', Parent: parent, Rect: [0, 0, 80, 20], P: page.ref,
+  })));
+  context.assign(parent, context.obj({ FT: 'Tx', T: PDFString.of('name'), V: PDFString.of('Asha'), Subtype: 'Widget', Rect: [0, 0, 0, 0], Kids: kids }));
+  pages.forEach((page, index) => page.node.addAnnot(kids[index]));
+  pages[1].node.addAnnot(parent);
+  source.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [parent] }));
+  const loaded = await PDFDocument.load(await source.save());
+
+  const destination = await PDFDocument.create();
+  destination.addPage((await copyPagesWithForms(destination, loaded, [0]))[0]);
+  const form = (await PDFDocument.load(await destination.save())).getForm();
+  assert.equal(form.getTextField('name').getText(), 'Asha');
+});

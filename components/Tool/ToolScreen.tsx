@@ -57,8 +57,6 @@ export interface ToolScreenProps {
   bodyLabel?: string;
   /** Desktop right column of a file or form screen; on phones it is drawn under the body. */
   side?: React.ReactNode;
-  /** Above the sentence. */
-  lead?: React.ReactNode;
   sentence?: React.ReactNode;
   chips?: React.ReactNode;
   notice?: React.ReactNode;
@@ -240,6 +238,9 @@ const useScreenLeaveGuard = (holdsWork: boolean | undefined, running: boolean) =
   const { key: locationKey } = useLocation();
   useEffect(() => { leaving.current = false; }, [locationKey]);
   const askLeave = useCallback((go: () => void) => {
+    // Already told to leave: on a slow phone this screen is still there for a moment, and a link
+    // pressed then asked in a sheet that went away with the screen, so the press did nothing.
+    if (leaving.current) return false;
     if (leaveGuarded()) return false;
     if (!wouldLose()) return false;
     askDiscard(() => { leaving.current = true; go(); });
@@ -321,7 +322,7 @@ export const ToolLeaveGuard: React.FC<{ holdsWork?: boolean; running?: boolean; 
 };
 
 export const ToolScreen: React.FC<ToolScreenProps> = ({
-  title, beta, file, change, leading, homeLabel, kind, body, bodyLabelledBy, bodyLabel, side, lead, sentence, chips, notice,
+  title, beta, file, change, leading, homeLabel, kind, body, bodyLabelledBy, bodyLabel, side, sentence, chips, notice,
   action: ownAction, onRun, runLabel, runDisabled, runDescribedBy, secondary, endControl, progress, toast, extra, className, holdsWork, heavyJob, running,
 }) => {
   useI18n();
@@ -419,7 +420,7 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
   // The page's notice line: an open editor repeats it, and while it does, the copy is the alert (verify V-06).
   const noticeLine = notice ? <PageNoticeContext.Provider value><div id={reasonIds.notice} className="tk-notice">{notice}</div></PageNoticeContext.Provider> : null;
   const chipRow = chips ? <div className="tk-chips">{chips}</div> : null;
-  const hasControls = Boolean(sentence || actionRow || lead || noticeLine);
+  const hasControls = Boolean(sentence || actionRow || noticeLine);
   // Where keyboard focus starts in this tool (research r2, desktop-01 to -03): the sentence and
   // its settings once a file is loaded, otherwise the body (the picker). "Skip to content" lands
   // here, and so does a route change on a tablet or desktop.
@@ -515,7 +516,6 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
     <div className="tk-sheet" {...startProps(startOnControls && !startOnFields)}>
       <div ref={resultRef} className="tk-result" />
       {alertSlot}
-      {lead}
       {sentence}
       {chipRow}
       {noticeLine}
@@ -543,7 +543,6 @@ export const ToolScreen: React.FC<ToolScreenProps> = ({
       {wide && !editor && hasControls && (
         <div className="tk-band" {...startProps(startOnControls)}>
           <div className="tk-band-main">
-            {lead}
             {sentence}
             {chipRow}
             {noticeLine}

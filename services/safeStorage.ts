@@ -39,12 +39,3 @@ export const writeStored = (key: string, value: string): boolean => {
     return false;
   }
 };
-
-export const removeStored = (key: string): void => {
-  memory.delete(key);
-  try {
-    store()?.removeItem(key);
-  } catch {
-    // Nothing kept that could be removed.
-  }
-};

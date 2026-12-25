@@ -41,6 +41,7 @@ import { createLocalWorkspaceRepositories } from '../local/localWorkspaceReposit
 import {
   IndexedDbLegacyWorkspaceSource,
   LocalStorageLegacyWorkspaceMigrationJournal,
+  isUnfinishedLegacyImport,
   migrateLegacyWorkspace,
   type LegacyWorkspaceMigrationJournal,
   type LegacyWorkspaceMigrationJournalEntry,
@@ -183,12 +184,19 @@ export const createIOSWorkspacePlatform = (
   const legacyJournal = options.legacyWorkspaceJournal ?? new LocalStorageLegacyWorkspaceMigrationJournal();
   // Results migrated from the browser workspace still have their original in its
   // `outputs` store. Deleting the result must delete that copy too (PRODUCT.md:
-  // individual or full deletion), so only completed imports are listed here.
+  // individual or full deletion). An import that stopped after its Recent row was
+  // written is still pending, but the person sees the row: left out here, the next
+  // launch would bring the deleted result back.
   const migratedLegacyIds = async (
     matches: (entry: LegacyWorkspaceMigrationJournalEntry) => boolean,
-  ): Promise<string[]> => (await legacyJournal.list())
-    .filter(entry => entry.status === 'complete' && matches(entry))
-    .map(entry => entry.legacyId);
+  ): Promise<string[]> => {
+    const shown = await recent.list();
+    const isShown = (entry: LegacyWorkspaceMigrationJournalEntry) => shown.some(row => row.id === entry.legacyId
+      || (entry.documentRef !== null && row.documentRef === entry.documentRef));
+    return (await legacyJournal.list())
+      .filter(entry => (entry.status === 'complete' || isShown(entry)) && matches(entry))
+      .map(entry => entry.legacyId);
+  };
   const now = options.now ?? Date.now;
   const transientRefs = new Set<DurableDocumentRef>();
   const reopenedDocuments = new WeakMap<File, StoredDocument>();
@@ -251,6 +259,8 @@ export const createIOSWorkspacePlatform = (
       // hiding durable work. Pending inbox items stay owned by peek/ack delivery.
       for (const retained of listed) {
         if (retained.pending || transientRefs.has(retained.document.ref) || referenced.has(retained.document.ref)) continue;
+        // The next launch finishes this import and gives it its row and its name.
+        if (isUnfinishedLegacyImport(retained.document)) continue;
         const recovered = freshEntry(
           retained.document,
           `recovered-${retained.document.ref}`,
@@ -320,10 +330,19 @@ export const createIOSWorkspacePlatform = (
   };
 
   const documentImport: DocumentImportService = {
-    importDocuments: options => bridge.pickDocuments(
-      options?.acceptedMimeTypes ?? IOS_PICKER_MIME_TYPES,
-      options?.maximumItems ?? 100,
-    ),
+    importDocuments: async options => {
+      const picked = await bridge.pickDocuments(
+        options?.acceptedMimeTypes ?? IOS_PICKER_MIME_TYPES,
+        options?.maximumItems ?? 100,
+      );
+      // A file the app already keeps comes back as that document: its Recent row moves to the top.
+      const rows = await recent.list();
+      for (const { document } of picked) {
+        const kept = rows.find(row => row.documentRef === document.ref);
+        if (kept) await recent.save({ ...kept, createdAt: now() });
+      }
+      return picked;
+    },
     // Peek only. Acknowledgement belongs to pendingImports.start after its consumer succeeds.
     takePendingImports: () => bridge.takePendingImports(),
   };
@@ -440,11 +459,14 @@ export const createIOSWorkspacePlatform = (
     if (pendingImportFailure) throw pendingImportFailure.error;
   });
 
+  // The save or share is already decided: a copy that will not go away must not turn it into
+  // an error. It stays out of Recent, and iOS removes it at the next launch.
   const deleteTransient = async (document: StoredDocument): Promise<void> => {
     try {
       if (await bridge.exists(document.ref)) await bridge.delete(document.ref);
-    } finally {
       transientRefs.delete(document.ref);
+    } catch {
+      // Still in transientRefs, so it is never listed.
     }
   };
 

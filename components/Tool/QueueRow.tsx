@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, FileText, GripVertical, X } from 'lucide-react';
 import { formatNumber, t } from '../../services/i18n/core.ts';
 import { useToolAnnounce } from './parts';
@@ -90,6 +89,8 @@ export interface QueueRowLabels {
 export const QueueRow: React.FC<{
   file: File;
   name: string;
+  /** Names the row to MoveInPlace, which slides it to its new place. */
+  moveKey: string;
   index: number;
   total: number;
   meta: React.ReactNode;
@@ -97,6 +98,8 @@ export const QueueRow: React.FC<{
   dragging: boolean;
   rowRef: (node: HTMLElement | null) => void;
   onGrab: (event: React.PointerEvent<HTMLButtonElement>) => void;
+  /** The row held anywhere that is not one of its buttons. */
+  onHold: (event: React.PointerEvent<HTMLLIElement>) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
   onPages?: (count: number) => void;
@@ -104,7 +107,7 @@ export const QueueRow: React.FC<{
   /** A short queue (three files or fewer): the first page is drawn large enough to read (pass 3). */
   roomy?: boolean;
   children?: React.ReactNode;
-}> = ({ file, name, index, total, meta, busy, dragging, rowRef, onGrab, onMove, onRemove, onPages, labels, roomy = false, children }) => {
+}> = ({ file, name, moveKey, index, total, meta, busy, dragging, rowRef, onGrab, onHold, onMove, onRemove, onPages, labels, roomy = false, children }) => {
   // A name too long for two lines beside the buttons takes the row's whole width (research r2, mobile-04);
   // so does a meta line that does not fit there on one line (review 2, item 9).
   const mainRef = useLongName<HTMLDivElement>('.tk-qrow-name', name, nameOrMetaTooLong);
@@ -143,7 +146,7 @@ export const QueueRow: React.FC<{
   }, [mainRef, pinchRef]);
   return (
   // The files and their order are inputs of the result (workSignature.ts).
-  <li ref={rowRef} className="tk-qrow" data-roomy={roomy ? '' : undefined} data-dragging={dragging || undefined} data-work-item={`${name}:${file.size}`}>
+  <li ref={rowRef} onPointerDown={onHold} data-move-key={moveKey} className="tk-qrow" data-roomy={roomy ? '' : undefined} data-dragging={dragging || undefined} data-work-item={`${name}:${file.size}`}>
     <div ref={attachMain} className="tk-qrow-main" data-peek-page="0">
       <div className="tk-qrow-handle">
         <button
@@ -205,15 +208,3 @@ export const QueueRow: React.FC<{
   </li>
   );
 };
-
-/** The row that follows the finger while a queue row is dragged. */
-export const QueueGhost: React.FC<{ name: string; style: { top: number; left: number; width: number; height: number } }> = ({ name, style }) => createPortal(
-  <div
-    className="tk-qghost"
-    style={{ top: style.top, left: style.left, width: style.width, height: style.height }}
-  >
-    <GripVertical aria-hidden size={16} />
-    <span className="truncate">{name}</span>
-  </div>,
-  document.body,
-);

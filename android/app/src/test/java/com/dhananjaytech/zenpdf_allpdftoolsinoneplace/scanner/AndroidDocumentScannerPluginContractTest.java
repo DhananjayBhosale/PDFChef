@@ -47,7 +47,7 @@ public final class AndroidDocumentScannerPluginContractTest {
         int scannerAt = source.indexOf(scanner);
         int bridgeStartupAt = source.indexOf("super.onCreate(savedInstanceState)");
 
-        assertEquals(9, occurrences(source, "registerPlugin("));
+        assertEquals(10, occurrences(source, "registerPlugin("));
         assertEquals(1, occurrences(source, scanner));
         assertTrue(inspectorAt >= 0);
         assertTrue(inspectorAt < writerAt);

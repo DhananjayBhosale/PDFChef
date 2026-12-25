@@ -477,13 +477,15 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func signalHaptic(_ call: CAPPluginCall) {
         do {
             let signal = try Self.requiredString("signal", from: call)
-            guard ["selection", "commit", "warning", "error"].contains(signal) else {
+            guard ["selection", "lift", "commit", "warning", "error"].contains(signal) else {
                 throw PluginInputError(message: "signal is not supported")
             }
             DispatchQueue.main.async {
                 switch signal {
                 case "selection":
                     UISelectionFeedbackGenerator().selectionChanged()
+                case "lift":
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                 case "commit":
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 case "warning":
@@ -522,12 +524,21 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 let store = try PdfChefDocumentStore.sharedResult.get()
                 var documents: [PdfChefStoredDocument] = []
+                var added: [PdfChefStoredDocument] = []
                 do {
                     for (url, _) in scoped {
-                        documents.append(try Self.copyCoordinated(url: url, acceptedTypes: acceptedTypes, into: store))
+                        let copied = try Self.copyCoordinated(url: url, acceptedTypes: acceptedTypes, into: store)
+                        // A file the app already keeps is not kept twice, as with Open In.
+                        if let kept = try? store.keptCopy(of: copied) {
+                            try? store.delete(ref: copied.ref)
+                            documents.append(kept)
+                        } else {
+                            added.append(copied)
+                            documents.append(copied)
+                        }
                     }
                 } catch {
-                    for document in documents { try? store.delete(ref: document.ref) }
+                    for document in added { try? store.delete(ref: document.ref) }
                     throw error
                 }
                 call.resolve(["imports": documents.map { ["document": Self.documentObject($0)] }])
@@ -627,14 +638,12 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                             DispatchQueue.main.async { self.offerReview(from: presenter) }
                         }
                         self.workQueue.async {
-                            do {
-                                try store.removePresentationCopy(at: copyURL)
-                                switch result {
-                                case .success(let completed): call.resolve(["completed": completed])
-                                case .failure(let error): self.reject(call, error: error)
-                                }
-                            } catch {
-                                self.reject(call, error: error)
+                            // The save or share is already decided. A copy that will not go away
+                            // is removed at the next launch and must not turn it into an error.
+                            try? store.removePresentationCopy(at: copyURL)
+                            switch result {
+                            case .success(let completed): call.resolve(["completed": completed])
+                            case .failure(let error): self.reject(call, error: error)
                             }
                         }
                     }

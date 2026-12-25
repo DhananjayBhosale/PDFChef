@@ -20,7 +20,7 @@ const fixture = async (samePage, otherPage) => {
   return document.save();
 };
 const textPages = async (bytes) => {
-  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url)) });
+  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' });
   const pdf = await task.promise;
   try {
     const result = [];

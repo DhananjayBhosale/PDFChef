@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">انتقال</string>
     <string name="pdf_reader_go_to_range">أدخل صفحة من 1 إلى %1$d.</string>
     <string name="pdf_reader_go_to_back">العودة إلى الصفحة %1$d</string>
+    <string name="pdf_reader_view_scroll">تمرير</string>
+    <string name="pdf_reader_view_pages">صفحة بصفحة</string>
     <string name="pdf_reader_bookmarks">الإشارات المرجعية</string>
     <string name="pdf_reader_bookmark">%1$s، الصفحة %2$d</string>
 </resources>

@@ -34,7 +34,7 @@ try {
     await page.goto(`${origin}/ocr`, { waitUntil: 'domcontentloaded' });
 
     // "Scanned pages", so the text PDF is read by OCR rather than from its text layer.
-    const scanned = page.getByRole('radio', { name: 'Scanned pages', exact: true });
+    const scanned = page.getByRole('radio', { name: 'Scanned PDF', exact: true });
     const modeSlot = page.getByRole('button', { name: /^How should we read this PDF/ });
     await scanned.or(modeSlot).first().waitFor();
     if (!(await scanned.isVisible())) await openSlot(page, /^How should we read this PDF/);

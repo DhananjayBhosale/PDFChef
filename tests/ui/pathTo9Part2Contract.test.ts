@@ -84,8 +84,7 @@ test('item 4: Home shows recently used tools from local history, and nothing whe
 
 test('item 5: Sign resets zoom to its starting view', () => {
   const zoom = read('components/UI/ZoomControls.tsx');
-  assert.match(zoom, /resetTo = 1/);
-  assert.match(zoom, /Math\.abs\(zoom - resetTo\) < 0\.001/);
+  assert.match(zoom, /Math\.abs\(zoom - 1\) < 0\.001/);
   const sign = read('components/Tools/SignPDF.tsx');
   // Fable-2 item 15: the fitted view is 100%, so Reset returns to 1 and both zoom clusters show it.
   assert.equal(sign.match(/zoom=\{view\}/g)?.length, 2);

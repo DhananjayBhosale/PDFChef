@@ -605,6 +605,22 @@ test('startup pending failure is not converted into an empty Recent list', async
   await assert.rejects(platform.records.list(), error => error === failure);
 });
 
+test('Recent opens again after a failed start instead of failing for the whole session', async () => {
+  const plugin = native();
+  let looks = 0;
+  const peek = plugin.takePendingImports;
+  plugin.takePendingImports = async options => {
+    looks += 1;
+    if (looks === 1) throw Object.assign(new Error('pending unavailable'), { code: 'DOCUMENT_UNAVAILABLE' });
+    return peek(options);
+  };
+  const platform = createAndroidWorkspacePlatform(base(), new AndroidDocumentsClient(plugin), true);
+  await assert.rejects(platform.records.list(), /pending unavailable/);
+  await platform.records.list();
+  await platform.records.list();
+  assert.equal(looks, 2, 'started once more, then kept');
+});
+
 test('consumer failure leaves a durable pending batch unacknowledged', async () => {
   let acknowledged = false;
   const plugin = native();
@@ -866,6 +882,15 @@ test('fresh Android delivery preserves native failures and cleans up incomplete 
   second.plugin.exportItem = async () => { throw failure; };
   await assert.rejects(second.platform.saveFresh({ blob: new Blob(['output']), name: 'result.pdf', mimeType: 'application/pdf' }), error => error === failure);
   assert.deepEqual(second.calls, ['begin', 'finish', 'delete']);
+});
+
+test('a finished Android save or share stays finished when its temporary copy cannot be removed', async () => {
+  const { plugin, platform } = outputHarness();
+  plugin.deleteOwned = async () => { throw new Error('busy'); };
+  const result = { blob: new Blob(['output']), name: 'result.pdf', mimeType: 'application/pdf' };
+  await platform.saveFresh(result);
+  await platform.shareFresh!(result);
+  assert.deepEqual(await platform.records.list(), [], 'the copy left behind is not shown');
 });
 
 test('Android writes read bounded Blob slices and preserve exact bytes', async () => {

@@ -268,14 +268,14 @@ text.
 - One switch shape in the product: 51x31 with a 25px knob, reaching the floor
   through `chef-hit`. A tool that draws its own larger toggle is wrong even when
   it works.
-- The phone tab bar is a glass island 60px tall, inset 12px from each side and
+- The phone tab bar is a glass island 54px tall, inset 12px from each side and
   floating 10px above the bottom edge (or 10px down into a home-indicator inset),
-  with 24px icons and 13px labels; the current tab sits on a tinted chip. It
+  with 22px icons and 11px labels; the current tab sits on a tinted chip. It
   grows with the readable-text size rather than clipping its labels. `--size-tab-bar-readable` is that measured height. The bottom
   content inset and every surface that floats above the bar — progress strip,
   result strip, and any tool's own export action that has not yet moved into
   flow — derive their offset from it and from nothing else. Reading the flat
-  60px token instead is how a floating control ends up parked behind the chrome
+  54px token instead is how a floating control ends up parked behind the chrome
   at a large text size.
 
 ### Active-tool rhythm
@@ -546,10 +546,32 @@ island also at the large readable-text sizes.
 
 ## Motion
 
-Critically damped: 220ms for state, 320ms for a sheet, ease `cubic-bezier(0.22,
-1, 0.36, 1)`. Feedback on pointer-down. Nothing loops or drifts. Overshoot only
-after a gesture that carried momentum. Under `prefers-reduced-motion`, travel and
-scale are removed and opacity is kept.
+Critically damped: 220ms for state, 320ms for a sheet, 240ms for a list item or
+page that changes place, 180ms for one that is lifted, ease `cubic-bezier(0.22, 1, 0.36, 1)`.
+What leaves takes about two thirds of the time it took to arrive. Script-driven motion reads the
+same tokens (`lib/motion.ts`). Feedback on pointer-down. Nothing loops or drifts. Overshoot only
+after a gesture that carried momentum. The next press ends or takes over what still moves; no
+motion makes a person wait. Under `prefers-reduced-motion`, travel and scale are removed and
+opacity is kept.
+
+Motion shows where a thing comes from and where it goes:
+
+- **Hold to move** (`hooks/useDragReorder.ts`): a page or a file held for 300ms lifts off, follows
+  the finger and drops into its place while the others make room; a mouse picks it up at once. A
+  swipe still scrolls and a tap still taps. The handle and the arrow buttons stay for keyboards and
+  screen readers. Where a drag on the picture already means something else, only the handle moves it
+  (Image to PDF).
+- **A page turns like paper** in the large preview (`components/UI/pageCurl.ts`, 620ms): by button,
+  key, or pulled by a finger, which may also let it fall back. Where the graphics chip cannot draw
+  it, the page turns flat in 320ms (`--ease-turn`). Zoomed pages and pages of another shape fade.
+- **A small page grows into the large preview** and goes back to its place; a tool's mark travels
+  from its row on Home to the tool's head; a signature travels from its dialog to the page.
+- **The main action becomes its progress and then its result**; a merge gathers its files into one
+  pile first. A finished job draws its tick once, a protected file closes its lock, an unlocked one
+  opens it.
+- **Sheets and setting cards leave the way they came**, and on a phone can be pulled down to close.
+- **Numbers roll** (`components/UI/Rolling.tsx`): page, zoom and percentage. The text itself is
+  whole and new at once, for assistive technology and for tests.
 
 ## Platform integration
 

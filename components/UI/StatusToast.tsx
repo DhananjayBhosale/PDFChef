@@ -243,10 +243,10 @@ export const StatusToast: React.FC<{ status: ProcessingStatus }> = ({ status }) 
               aria-hidden
               className={
                 determinate
-                  ? 'block h-full bg-[var(--accent-rest)] transition-[width] duration-transition ease-settle'
+                  ? 'chef-fill block'
                   : 'chef-progress-indeterminate block h-full w-1/2 bg-[var(--accent-rest)]'
               }
-              style={determinate ? { width: `${progress}%` } : undefined}
+              style={determinate ? ({ '--fill': `${progress}%` } as React.CSSProperties) : undefined}
             />
           </div>
         </div>

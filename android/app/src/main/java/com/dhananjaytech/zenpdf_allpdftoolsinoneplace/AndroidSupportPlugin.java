@@ -47,7 +47,31 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
     private ProductDetails subscription;
     private ProductDetails lifetime;
     private PluginCall purchaseCall;
+    private final Owned<Purchase> ownedOnce = new Owned<>();
+    private final Owned<Purchase> ownedSubscriptions = new Owned<>();
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    /** What Google Play last said this person owns of one kind of product. */
+    static final class Owned<T> {
+        private List<T> items;
+
+        /** A failed query says nothing about what is owned, so the answer before it still counts. */
+        synchronized void answered(boolean succeeded, List<T> purchases) {
+            if (succeeded) items = List.copyOf(purchases);
+        }
+
+        /** A purchase Google Play has just reported, in case the next query fails. */
+        synchronized void bought(T purchase) {
+            List<T> all = new ArrayList<>(items());
+            all.add(purchase);
+            items = all;
+        }
+
+        synchronized List<T> items() { return items == null ? List.of() : items; }
+
+        /** False until Google Play has answered once. */
+        synchronized boolean isKnown() { return items != null; }
+    }
 
     private static final class Waiting {
         final PluginCall call;
@@ -66,9 +90,11 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
             call.reject("The support request is invalid.", "SUPPORT_INVALID_ARGUMENT");
             return;
         }
-        connect(call, () -> loadProducts(() -> queryOwned(BillingClient.ProductType.INAPP,
-                once -> queryOwned(BillingClient.ProductType.SUBS,
-                        subscriptions -> call.resolve(state(once, subscriptions))))));
+        connect(call, () -> loadProducts(() -> queryOwned(BillingClient.ProductType.INAPP, ownedOnce,
+                () -> queryOwned(BillingClient.ProductType.SUBS, ownedSubscriptions,
+                        () -> call.resolve(state(lifetimePrice(),
+                                subscriptionPrice(MONTHLY_BASE_PLAN_ID),
+                                subscriptionPrice(YEARLY_BASE_PLAN_ID)))))));
     }
 
     @PluginMethod
@@ -212,26 +238,25 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
                 });
     }
 
-    private void queryOwned(String type, Consumer<List<Purchase>> done) {
+    private void queryOwned(String type, Owned<Purchase> owned, Runnable done) {
         BillingClient client = billing;
         if (client == null) {
-            done.accept(List.of());
+            done.run();
             return;
         }
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build(),
-                (result, purchases) -> done.accept(
-                        result.getResponseCode() == BillingClient.BillingResponseCode.OK
-                                ? purchases : List.of()));
+                (result, purchases) -> {
+                    owned.answered(result.getResponseCode() == BillingClient.BillingResponseCode.OK,
+                            purchases);
+                    done.run();
+                });
     }
 
-    private JSObject state(List<Purchase> once, List<Purchase> subscriptions) {
-        String lifetimePrice = lifetimePrice();
-        String monthlyPrice = subscriptionPrice(MONTHLY_BASE_PLAN_ID);
-        String yearlyPrice = subscriptionPrice(YEARLY_BASE_PLAN_ID);
+    private JSObject state(String lifetimePrice, String monthlyPrice, String yearlyPrice) {
         String supporter = "none";
         boolean pending = false;
-        List<Purchase> all = new ArrayList<>(subscriptions);
-        all.addAll(once);
+        List<Purchase> all = new ArrayList<>(ownedSubscriptions.items());
+        all.addAll(ownedOnce.items());
         for (Purchase purchase : all) {
             boolean ours = purchase.getProducts().contains(LIFETIME_PRODUCT_ID)
                     || purchase.getProducts().contains(SUBSCRIPTION_PRODUCT_ID);
@@ -243,8 +268,10 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
             else if (!"lifetime".equals(supporter)) supporter = "subscriber";
         }
         JSObject output = new JSObject();
-        output.put("status", lifetimePrice != null || monthlyPrice != null || yearlyPrice != null
-                ? "ready" : "unavailable");
+        // Without an answer about past purchases, the app must not offer to pay for them again.
+        boolean ready = ownedOnce.isKnown() && ownedSubscriptions.isKnown()
+                && (lifetimePrice != null || monthlyPrice != null || yearlyPrice != null);
+        output.put("status", ready ? "ready" : "unavailable");
         output.put("monthlyPrice", monthlyPrice == null ? JSONObject.NULL : monthlyPrice);
         output.put("yearlyPrice", yearlyPrice == null ? JSONObject.NULL : yearlyPrice);
         output.put("lifetimePrice", lifetimePrice == null ? JSONObject.NULL : lifetimePrice);
@@ -324,6 +351,8 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
         }
         String status = "unavailable";
         for (Purchase purchase : purchases) {
+            (purchase.getProducts().contains(LIFETIME_PRODUCT_ID) ? ownedOnce : ownedSubscriptions)
+                    .bought(purchase);
             if (purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                 acknowledge(purchase);
                 status = "supported";
@@ -362,13 +391,6 @@ public final class AndroidSupportPlugin extends Plugin implements PurchasesUpdat
                 return;
             }
         }
-        JSObject output = new JSObject();
-        output.put("status", "unavailable");
-        output.put("monthlyPrice", JSONObject.NULL);
-        output.put("yearlyPrice", JSONObject.NULL);
-        output.put("lifetimePrice", JSONObject.NULL);
-        output.put("supporter", "none");
-        output.put("pending", false);
-        call.resolve(output);
+        call.resolve(state(null, null, null));
     }
 }

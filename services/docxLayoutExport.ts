@@ -6,15 +6,15 @@ import { escapeXml } from './xmlText.ts';
 import { loadDisposablePDFDocument, loadPDFDocument } from './pdfBrowser';
 import { loadPdfLib } from './pdfPageTree';
 import { bytesOf, latin1, withoutShownText } from './pdfTextStrip';
-import { Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { OPS, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageCanvasContext } from './pageCanvas';
 
 /**
  * PDF to Word that keeps the look (review, 10 Nov 2026: "this app turned a formatted colored
  * graphics pdf into black and white text-only word document"). Each page becomes:
  *
- * - its picture with the text taken out (boxes, tables, colours, logos and photos stay), placed
- *   behind the text and filling the page; and
+ * - its picture with the text taken out (boxes, tables, colours, logos, photos and turned text
+ *   stay), placed behind the text and filling the page; and
  * - every line of text as editable Word text at its place on the page, in its size, colour and
  *   weight.
  *
@@ -67,7 +67,42 @@ interface Run { text: string; size: number; color: string; bold: boolean; italic
 interface Line { top: number; baseline: number; x: number; right: number; size: number; runs: Run[] }
 interface LaidPage { width: number; height: number; image: Uint8Array | null; lines: Line[] }
 
-const renderCanvas = async (page: any, scale: number) => {
+const SHOW_TEXT = new Set([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText]);
+
+/** Text that does not run level from left to right cannot be laid as Word text. `size` is the font's own, which can be negative. */
+const isTurned = ([a, b]: number[], size = 1) => a * size <= 0 || Math.abs(b) > 0.01 * Math.abs(a);
+
+/**
+ * For a list of drawing steps: does this step stay when the level text is left out? PDF.js asks for
+ * the steps in order, so the matrices are followed on the way. A form field's own text stays too.
+ */
+const keepsStep = (viewport: number[]) => {
+  let page = viewport;
+  let text = [1, 0, 0, 1, 0, 0];
+  let size = 1;
+  let field = false;
+  let at = 0;
+  const saved: number[][] = [];
+  return ({ fnArray, argsArray }: { fnArray: number[]; argsArray: any[] }, index: number) => {
+    for (; at <= index; at += 1) {
+      const args = argsArray[at];
+      switch (fnArray[at]) {
+        case OPS.save: saved.push(page); break;
+        case OPS.restore: case OPS.paintFormXObjectEnd: page = saved.pop() ?? page; break;
+        case OPS.transform: page = Util.transform(page, args); break;
+        case OPS.paintFormXObjectBegin: saved.push(page); if (args[0]) page = Util.transform(page, args[0]); break;
+        case OPS.beginText: text = [1, 0, 0, 1, 0, 0]; break;
+        case OPS.setTextMatrix: text = args[0]; break;
+        case OPS.setFont: size = args[1]; break;
+        case OPS.beginAnnotation: field = true; break;
+        case OPS.endAnnotation: field = false; page = viewport; saved.length = 0; break;
+      }
+    }
+    return field || !SHOW_TEXT.has(fnArray[index]) || isTurned(Util.transform(page, text), size);
+  };
+};
+
+const renderCanvas = async (page: any, scale: number, skipText = false) => {
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(viewport.width));
@@ -75,7 +110,15 @@ const renderCanvas = async (page: any, scale: number) => {
   const context = pageCanvasContext(canvas) ?? canvas.getContext('2d')!;
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  await page.render({ canvasContext: context, viewport }).promise;
+  const keeps = keepsStep(viewport.transform);
+  const task = page.render({
+    canvasContext: context,
+    viewport,
+    // The filter is given only a position in the list being drawn. `getOperatorList` can number its
+    // own list differently (PDF.js joins small pictures when it draws), so the task's list is read.
+    ...(skipText && { operationsFilter: (index: number) => keeps(task._internalRenderTask.operatorList, index) }),
+  });
+  await task.promise;
   return { canvas, context, viewport };
 };
 
@@ -113,20 +156,25 @@ const familyOf = (name: string, generic: string | undefined) => {
 
 const RENDER_SCALE = 2; // 144 dpi: sharp lines and logos, about 150–300 kB a page as JPEG.
 
-const layPage = async (page: any, stripped: any): Promise<LaidPage> => {
+/** `stripped` is the page without its text, or null when that could not be made: PDF.js then leaves the text out as it draws. */
+const layPage = async (page: any, stripped: any | null): Promise<LaidPage> => {
   const viewport = page.getViewport({ scale: 1 });
+  const content = await page.getTextContent();
+  const place = (item: any) => Util.transform(viewport.transform, item.transform) as number[];
+  // The page without its text has lost its turned text too: then PDF.js leaves out only the level text.
+  const drawn = (content.items as any[]).some((item) => item.str?.trim() && item.transform && isTurned(place(item))) ? null : stripped;
   const original = await renderCanvas(page, RENDER_SCALE);
-  const textless = await renderCanvas(stripped, RENDER_SCALE);
+  const textless = await renderCanvas(drawn ?? page, RENDER_SCALE, drawn === null);
   const withText = original.context.getImageData(0, 0, original.canvas.width, original.canvas.height);
   const withoutText = textless.context.getImageData(0, 0, textless.canvas.width, textless.canvas.height);
-  const content = await page.getTextContent();
   const lines: Line[] = [];
   for (const item of content.items as any[]) {
     if (!item.str || !item.str.trim() || !item.transform) continue;
     // The run's matrix on the page as it is shown (a turned page included), y downwards.
-    const [a, b, c, d, x, baseline] = Util.transform(viewport.transform, item.transform) as number[];
+    const matrix = place(item);
     // Turned text stays in the picture rather than being laid flat.
-    if (Math.abs(b) > 0.01 * Math.abs(a) || Math.abs(c) > 0.01 * Math.abs(d) || a <= 0) continue;
+    if (isTurned(matrix)) continue;
+    const [, , slant, d, x, baseline] = matrix;
     const size = Math.max(1, Math.abs(d));
     const width = Math.max(item.width * viewport.scale, 1);
     const style = content.styles?.[item.fontName] ?? {};
@@ -138,7 +186,7 @@ const layPage = async (page: any, stripped: any): Promise<LaidPage> => {
       text: item.str, size, x, width,
       color: inkColour(withText, withoutText, original.canvas.width, box),
       bold: /bold|black|heavy|semibold|demi/i.test(fontName),
-      italic: /italic|oblique/i.test(fontName),
+      italic: /italic|oblique/i.test(fontName) || Math.abs(slant) > 0.1 * Math.abs(d),
       family: familyOf(fontName, style.fontFamily),
     };
     // Every run on the same baseline is one line; a wide gap becomes a tab to the run's own place,
@@ -237,19 +285,19 @@ export const convertPDFToLayoutDocx = async (
   if (source.numPages === 0) throw new LocalizedError('docx-export.selected.pdf.has.no.pages.3882f9');
   if (source.numPages > MAX_LAYOUT_PAGES) throw new LocalizedError('pdfto-word.layoutTooLong');
   const pdf = await loadPdfLib(new Uint8Array(await file.arrayBuffer()));
-  stripText(pdf);
-  const strippedFile = new File([await pdf.save()], 'textless.pdf', { type: 'application/pdf' });
-  const stripped = await loadDisposablePDFDocument(strippedFile);
+  const stripped = stripText(pdf)
+    ? await loadDisposablePDFDocument(new File([await pdf.save()], 'textless.pdf', { type: 'application/pdf' }))
+    : null;
   try {
     const pages: LaidPage[] = [];
     for (let number = 1; number <= source.numPages; number += 1) {
-      pages.push(await layPage(await source.getPage(number), await stripped.getPage(number)));
+      pages.push(await layPage(await source.getPage(number), stripped && await stripped.getPage(number)));
       onProgress?.(number, source.numPages);
     }
     // A scan or a file of pictures has no words to make editable: the same refusal as text only.
     if (pages.every((page) => page.lines.length === 0)) throw await (await import('./docxExport')).noWordsError(file);
     return await buildLayoutDocx(pages);
   } finally {
-    await stripped.destroy();
+    await stripped?.destroy();
   }
 };

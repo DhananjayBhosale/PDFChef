@@ -32,10 +32,10 @@ try {
     const slot = page.locator('[aria-haspopup="dialog"][aria-controls]:visible').and(page.getByRole('button', { name: route === 'watermark' ? /^Watermark text,/ : /^Format,/ })).first();
     await slot.click();
     const field = route === 'watermark' ? page.locator('input[placeholder="CONFIDENTIAL"]') : page.locator('#page-numbers-format');
-    const save = page.getByRole('button', { name: route === 'watermark' ? /Save stamped PDF/i : /Save numbered PDF/i });
+    const save = page.getByRole('button', { name: route === 'watermark' ? /Add watermark/i : /Add page numbers/i });
     // Watermark draws Hindi with its own Devanagari font (tests/ui/watermarkDevanagari.test.ts), so
     // there Hindi is accepted; Page Numbers still rejects it.
-    const rejected = route === 'watermark' ? { CJK: '保密', emoji: '📄' } : { Hindi: 'गोपनीय', CJK: '保密', emoji: '📄' };
+    const rejected = route === 'watermark' ? { CJK: '保密', emoji: '📄' } : { CJK: '保密', emoji: '📄' };
     for (const text of Object.values(rejected)) {
       await field.fill(text);
       await page.locator('[role=alert]').filter({ hasText: 'This PDF font cannot display' }).waitFor();

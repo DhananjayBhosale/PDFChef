@@ -9,6 +9,8 @@ const dist = process.env.PDF_CHEF_DIST_DIR
   : resolve(root, 'dist');
 const serviceWorkerPath = resolve(dist, 'sw.js');
 const DEPLOYMENT_CONTROL_FILES = new Set(['_headers', '_redirects', '_routes.json']);
+// For search engines and link previews. The app never loads them, so no visitor's offline copy needs them.
+const SITE_ONLY_FILES = new Set(['og-image.png', 'pdf-chef-logo-exact.png', 'robots.txt', 'sitemap.xml']);
 const IGNORED_METADATA_FILES = new Set(['.DS_Store']);
 
 const walk = async (directory) => {
@@ -27,6 +29,7 @@ const walk = async (directory) => {
 const assets = [...new Set((await walk(dist))
   .filter((file) => !['index.html', 'sw.js'].includes(relative(dist, file)))
   .filter((file) => !DEPLOYMENT_CONTROL_FILES.has(relative(dist, file)))
+  .filter((file) => !SITE_ONLY_FILES.has(relative(dist, file)))
   .map((file) => `/${relative(dist, file).split(sep).join('/')}`)
 )].sort();
 

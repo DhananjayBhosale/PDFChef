@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import {
-  DETECTOR_DOWNLOAD_BYTES, MODEL_FILE, RUNTIME_FILE, SUGGESTION_CAP, decodeDetections, modelInput, pageTurn, rotatePixels,
+  DETECTOR_DOWNLOAD_BYTES, MODEL_FILE, RUNTIME_FILE, SUGGESTION_CAP, automaticFieldName, decodeDetections, modelInput, pageTurn, rotatePixels,
   suggestionKind, unturnRect, uprightTurn, type ModelBox, type Turn,
 } from '../../services/formFieldModel.ts';
 import { detectFields, uniqueFieldName, type DetectionPage } from '../../services/formFieldDetection.ts';
@@ -106,6 +106,14 @@ test('field names from labels are made valid and unique', () => {
   assert.equal(uniqueFieldName('name', 'text_1', taken), 'name_2');
   assert.equal(uniqueFieldName('1_date_of_birth_', 'text_2', taken), 'date_of_birth');
   assert.equal(uniqueFieldName('_', 'text_3', taken), 'text_3');
+});
+
+test('an automatic field name is never one another field has', () => {
+  assert.equal(automaticFieldName('text', []), 'text_1');
+  assert.equal(automaticFieldName('checkbox', ['text_1']), 'checkbox_2');
+  // Three fields, then the first removed: the count alone would give text_3 a second time.
+  assert.equal(automaticFieldName('text', ['text_2', 'text_3']), 'text_4');
+  assert.equal(automaticFieldName('text', ['Text_2']), 'text_3');
 });
 
 test('the detector cache survives service-worker updates and native shell releases', () => {

@@ -45,24 +45,6 @@ import type { LucideIcon } from 'lucide-react';
  */
 export type ToolCategory = 'Create' | 'Edit' | 'Convert' | 'Secure' | 'Optimize';
 
-export type ToolColor =
-  | 'orange'
-  | 'teal'
-  | 'purple'
-  | 'blue'
-  | 'red'
-  | 'rose'
-  | 'sky'
-  | 'cyan'
-  | 'green'
-  | 'yellow'
-  | 'indigo'
-  | 'violet'
-  | 'amber'
-  | 'emerald'
-  | 'lime'
-  | 'slate';
-
 /**
  * `web` runs entirely in this browser build.
  * `native-only` has no browser-side implementation; the route stays live and says so.
@@ -78,15 +60,12 @@ export interface ToolCardData {
   category: ToolCategory;
   /** What *this* browser build does. Not always the Android subtitle — see `androidSubtitle`. */
   description: string;
-  color: ToolColor;
   path: string;
   /**
    * Matching `PdfTool` enum constant in the Android app, or `READER` for the Android
    * reader surface. Omitted for tools that exist only on the web.
    */
   androidTool?: string;
-  /** `PdfTool.title` in the Android app, when it differs from `name` (BETA suffix). */
-  androidTitle?: string;
   /**
    * `PdfTool.subtitle` in the Android app, verbatim.
    *
@@ -164,7 +143,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_read_pdf.svg',
     category: 'Edit',
     get description() { return t("tool-catalog.open.a.pdf.and.send.it.to.68b302"); },
-    color: 'blue',
     path: '/view',
     androidTool: 'READER',
     availability: 'web',
@@ -178,7 +156,6 @@ export const tools: ToolCardData[] = [
     category: 'Convert',
     // Android drives the ML Kit document scanner; the browser has camera capture and file pick.
     get description() { return t("tool-catalog.capture.or.import.photos.into.a.clean.495ae8"); },
-    color: 'red',
     path: '/make-pdf',
     androidTool: 'MAKE_PDF',
     get androidSubtitle() { return t("tool-catalog.scan.paper.documents.into.a.clean.pdf.16f23c"); },
@@ -198,7 +175,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_compress_pdf.png',
     category: 'Optimize',
     get description() { return t("tool-catalog.make.the.file.smaller.and.see.how.3eb6d6"); },
-    color: 'slate',
     path: '/compress',
     androidTool: 'COMPRESS',
     availability: 'web',
@@ -216,7 +192,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_merge_pdf.png',
     category: 'Edit',
     get description() { return t("tool-catalog.combine.multiple.pdfs.into.one.7e66b8"); },
-    color: 'red',
     path: '/merge',
     androidTool: 'MERGE',
     availability: 'web',
@@ -233,7 +208,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_split_pdf.png',
     category: 'Edit',
     get description() { return t("tool-catalog.split.one.pdf.into.separate.files.78fa0c"); },
-    color: 'orange',
     path: '/split',
     androidTool: 'SPLIT',
     availability: 'web',
@@ -250,10 +224,8 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_edit_pdf.png',
     category: 'Edit',
     get description() { return t("tool-catalog.retype.text.add.shapes.and.images.39d7b7"); },
-    color: 'rose',
     path: '/edit',
     androidTool: 'EDIT_PDF',
-    get androidTitle() { return t("tool-catalog.edit.pdf.beta.7928fb"); },
     get androidSubtitle() { return t("tool-catalog.edit.existing.text.shapes.images.or.add.b3931f"); },
     availability: 'web',
     beta: true,
@@ -271,7 +243,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_make_fillable.svg',
     category: 'Edit',
     get description() { return t("tool-catalog.add.boxes.people.can.type.into.71b464"); },
-    color: 'teal',
     path: '/make-fillable',
     androidTool: 'MAKE_FILLABLE',
     get androidSubtitle() { return t("tool-catalog.find.and.check.the.boxes.people.type.7b1a7b"); },
@@ -288,7 +259,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_sign_pdf.png',
     category: 'Edit',
     get description() { return t("tool-catalog.draw.your.signature.and.place.it.on.892842"); },
-    color: 'rose',
     path: '/sign',
     androidTool: 'SIGN_PDF',
     get androidSubtitle() { return t("tool-catalog.add.a.handwritten.visible.signature.501a56"); },
@@ -306,7 +276,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_verify_signatures.svg',
     category: 'Secure',
     description: '',
-    color: 'green',
     path: '/verify-signatures',
     availability: 'native-only',
     keywords: [
@@ -322,7 +291,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_watermark_pdf.png',
     category: 'Edit',
     get description() { return t("tool-catalog.stamp.words.like.draft.across.every.page.827475"); },
-    color: 'red',
     path: '/watermark',
     androidTool: 'WATERMARK',
     availability: 'web',
@@ -339,7 +307,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_protect_pdf.png',
     category: 'Secure',
     get description() { return t("tool-catalog.add.a.password.so.it.cannot.be.7e696a"); },
-    color: 'slate',
     path: '/protect',
     androidTool: 'PROTECT',
     availability: 'web',
@@ -356,7 +323,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_unlock_pdf.png',
     category: 'Secure',
     get description() { return t("tool-catalog.remove.a.password.you.already.know.cfff3b"); },
-    color: 'amber',
     path: '/unlock',
     androidTool: 'UNLOCK',
     get androidSubtitle() { return t("tool-catalog.remove.known.password.6017fb"); },
@@ -374,7 +340,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_delete_pages.png',
     category: 'Edit',
     get description() { return t("tool-catalog.remove.the.pages.you.select.b3a8f0"); },
-    color: 'red',
     path: '/delete-pages',
     androidTool: 'DELETE_PAGES',
     availability: 'web',
@@ -390,7 +355,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_page_numbers.png',
     category: 'Edit',
     get description() { return t("tool-catalog.add.page.numbers.in.the.corner.you.0fdd6f"); },
-    color: 'slate',
     path: '/page-numbers',
     androidTool: 'PAGE_NUMBERS',
     availability: 'web',
@@ -407,7 +371,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_reorder_pages.png',
     category: 'Edit',
     get description() { return t("tool-catalog.drag.pages.into.a.new.order.a00891"); },
-    color: 'slate',
     path: '/reorder',
     androidTool: 'REORDER_PAGES',
     availability: 'web',
@@ -424,7 +387,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_rotate_pages.png',
     category: 'Edit',
     get description() { return t("tool-catalog.turn.sideways.or.upside.down.pages.the.9fc937"); },
-    color: 'amber',
     path: '/rotate',
     androidTool: 'ROTATE_PAGES',
     availability: 'web',
@@ -440,7 +402,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_flatten_pdf.png',
     category: 'Optimize',
     get description() { return t("tool-catalog.lock.filled.answers.so.they.cannot.be.939eee"); },
-    color: 'slate',
     path: '/flatten',
     androidTool: 'FLATTEN_PDF',
     get androidSubtitle() { return t("tool-catalog.lock.filled.answers.so.they.cannot.be.939eee"); },
@@ -458,7 +419,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_extract_pages.png',
     category: 'Edit',
     get description() { return t("tool-catalog.save.the.pages.you.pick.as.a.7b7f45"); },
-    color: 'amber',
     path: '/extract',
     androidTool: 'EXTRACT_PAGES',
     availability: 'web',
@@ -476,7 +436,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_image_to_pdf.png',
     category: 'Convert',
     get description() { return t("tool-catalog.build.a.pdf.from.photos.and.images.edb5e1"); },
-    color: 'teal',
     path: '/image-to-pdf',
     androidTool: 'JPG_TO_PDF',
     availability: 'web',
@@ -499,7 +458,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_id_card.svg',
     category: 'Create',
     get description() { return t("tool-catalog.idCard.description"); },
-    color: 'indigo',
     path: '/id-card',
     availability: 'web',
     keywords: [
@@ -515,7 +473,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_pdf_to_image.png',
     category: 'Convert',
     get description() { return t("tool-catalog.save.each.page.as.a.picture.you.ef3b53"); },
-    color: 'emerald',
     path: '/pdf-to-jpg',
     androidTool: 'PDF_TO_JPG',
     availability: 'web',
@@ -534,7 +491,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_convert_image.svg',
     category: 'Convert',
     get description() { return t("tool-catalog.convertImage.description"); },
-    color: 'sky',
     path: '/convert-image',
     availability: 'web',
     keywords: [
@@ -551,10 +507,8 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_pdf_to_word.png',
     category: 'Convert',
     get description() { return t("tool-catalog.turn.the.text.into.an.editable.word.002e78"); },
-    color: 'teal',
     path: '/pdf-to-word',
     androidTool: 'PDF_TO_DOC',
-    get androidTitle() { return t("tool-catalog.pdf.to.word.beta.251e21"); },
     get androidSubtitle() { return t("tool-catalog.turn.the.text.into.an.editable.word.002e78"); },
     availability: 'web',
     beta: true,
@@ -571,10 +525,8 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_word_to_pdf.png',
     category: 'Convert',
     get description() { return t("tool-catalog.turn.a.word.file.into.a.pdf.b17bc1"); },
-    color: 'blue',
     path: '/word-to-pdf',
     androidTool: 'DOC_TO_PDF',
-    get androidTitle() { return t("tool-catalog.word.to.pdf.beta.841d23"); },
     get androidSubtitle() { return t("tool-catalog.text.only.and.docx.files.only.3f3c4e"); },
     availability: 'web',
     beta: true,
@@ -587,10 +539,8 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_powerpoint_to_pdf.png',
     category: 'Convert',
     get description() { return t("tool-catalog.turn.slides.into.a.pdf.same.shape.ec019b"); },
-    color: 'orange',
     path: '/powerpoint-to-pdf',
     androidTool: 'PPTX_TO_PDF',
-    get androidTitle() { return t("tool-catalog.powerpoint.to.pdf.beta.09b5e3"); },
     get androidSubtitle() { return t("tool-catalog.pptx.slides.only.review.font.substitutions.87078d"); },
     availability: 'web',
     beta: true,
@@ -603,7 +553,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_excel_to_pdf.svg',
     category: 'Convert',
     get description() { return t('tool-catalog.excelToPdf.description'); },
-    color: 'emerald',
     path: '/excel-to-pdf',
     availability: 'web',
     beta: true,
@@ -620,7 +569,6 @@ export const tools: ToolCardData[] = [
     category: 'Convert',
     // Android exports the embedded text layer only; this build adds Tesseract OCR for scans.
     get description() { return t("tool-catalog.copy.out.the.words.even.from.a.9a5be6"); },
-    color: 'teal',
     path: '/ocr',
     androidTool: 'OCR_TEXT',
     get androidSubtitle() { return t("tool-catalog.copy.out.the.words.this.pdf.already.aabe38"); },
@@ -639,7 +587,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_metadata.png',
     category: 'Secure',
     get description() { return t("tool-catalog.see.and.change.the.title.author.and.39922b"); },
-    color: 'slate',
     path: '/metadata',
     androidTool: 'METADATA',
     availability: 'web',
@@ -657,7 +604,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_repair_pdf.png',
     category: 'Optimize',
     get description() { return t("tool-catalog.re.save.a.pdf.that.will.not.033a59"); },
-    color: 'orange',
     path: '/repair',
     androidTool: 'REPAIR_PDF',
     get androidSubtitle() { return t("tool-catalog.re.save.readable.pdfs.to.fix.minor.bf8013"); },
@@ -675,7 +621,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_compare_summary.png',
     category: 'Optimize',
     get description() { return t("tool-catalog.see.which.pages.have.different.wording.febd15"); },
-    color: 'lime',
     path: '/compare',
     androidTool: 'COMPARE_PDF',
     get androidSubtitle() { return t("tool-catalog.compare.two.pdfs.and.export.a.basic.6ebe40"); },
@@ -693,7 +638,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_crop.svg',
     category: 'Edit',
     get description() { return t("tool-catalog.trim.the.white.space.around.the.edges.06278e"); },
-    color: 'cyan',
     path: '/crop',
     availability: 'web',
     keywords: ['crop', 'crop pdf', 'trim margins', 'trim page', 'margins', 'crop box'],
@@ -705,7 +649,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_header_footer.svg',
     category: 'Edit',
     get description() { return t("tool-catalog.put.the.same.line.at.the.top.d4b98f"); },
-    color: 'blue',
     path: '/header-footer',
     availability: 'web',
     keywords: ['header', 'footer', 'header and footer', 'running head', 'repeated text', 'label pages'],
@@ -717,7 +660,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_extract_images.svg',
     category: 'Convert',
     get description() { return t("tool-catalog.save.the.pictures.stored.inside.a.pdf.abff4c"); },
-    color: 'cyan',
     path: '/extract-images',
     availability: 'web',
     keywords: ['extract images', 'embedded images', 'save images', 'pull images', 'images from pdf'],
@@ -729,7 +671,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_remove_metadata.svg',
     category: 'Secure',
     get description() { return t("tool-catalog.clear.the.author.dates.and.app.names.841e6b"); },
-    color: 'emerald',
     path: '/remove-metadata',
     availability: 'web',
     keywords: ['remove metadata', 'clear metadata', 'strip metadata', 'hidden info', 'remove hidden info', 'anonymize pdf'],
@@ -741,7 +682,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_remove_annotations.svg',
     category: 'Secure',
     get description() { return t("tool-catalog.remove.comments.notes.and.highlights.7f35fe"); },
-    color: 'red',
     path: '/remove-annotations',
     availability: 'web',
     keywords: ['remove annotations', 'remove comments', 'annotations', 'strip markup', 'clear highlights', 'delete notes'],
@@ -753,7 +693,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_sanitize.svg',
     category: 'Secure',
     get description() { return t("tool-catalog.remove.hidden.info.and.comments.together.228b0b"); },
-    color: 'violet',
     path: '/sanitize',
     availability: 'web',
     keywords: ['sanitize', 'clean up', 'clean pdf', 'scrub pdf', 'hidden data', 'redact metadata'],
@@ -765,7 +704,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_remove_blank_pages.svg',
     category: 'Optimize',
     get description() { return t("tool-catalog.find.and.remove.pages.with.nothing.on.b3a678"); },
-    color: 'purple',
     path: '/remove-blank-pages',
     availability: 'web',
     keywords: ['blank pages', 'remove blank pages', 'empty pages', 'delete blank', 'clean pages'],
@@ -777,7 +715,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_batch.svg',
     category: 'Optimize',
     get description() { return t("tool-catalog.do.the.same.job.to.several.pdfs.57b240"); },
-    color: 'violet',
     path: '/batch',
     availability: 'web',
     keywords: ['batch', 'bulk', 'multiple pdfs', 'process many files', 'batch processing', 'bulk pdf tools'],
@@ -789,7 +726,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_invoice.svg',
     category: 'Create',
     get description() { return t("tool-catalog.make.an.invoice.and.get.paid.245983"); },
-    color: 'emerald',
     path: '/invoice',
     availability: 'web',
     keywords: [
@@ -805,7 +741,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_receipt.svg',
     category: 'Create',
     get description() { return t("tool-catalog.give.someone.proof.they.paid.3c2589"); },
-    color: 'blue',
     path: '/receipt',
     availability: 'web',
     keywords: [
@@ -821,7 +756,6 @@ export const tools: ToolCardData[] = [
     iconAsset: '/tool-icons/tool_icon_quote.svg',
     category: 'Create',
     get description() { return t("tool-catalog.tell.someone.what.a.job.will.cost.12adae"); },
-    color: 'amber',
     path: '/quote',
     availability: 'web',
     keywords: [

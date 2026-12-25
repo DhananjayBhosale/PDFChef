@@ -4,6 +4,8 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import { useWide } from '../../hooks/useMediaQuery';
 import { Portal } from '../UI/Primitives';
+import { cardLeaves, pullToClose } from '../UI/sheetMotion';
+import { leaveGhost } from '../../lib/ghost';
 import { EditorNoticeContext, holdNoticeCopy } from './parts';
 
 /**
@@ -19,7 +21,6 @@ export interface PopState {
   open: boolean;
   openerKey: string | null;
   anchor: DOMRect | null;
-  show: (opener: HTMLElement, key?: string) => void;
   hide: () => void;
   toggle: (opener: HTMLElement, key?: string) => void;
   openerRef: React.MutableRefObject<HTMLElement | null>;
@@ -30,12 +31,6 @@ export const usePop = (): PopState => {
   const [openerKey, setOpenerKey] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const show = useCallback((opener: HTMLElement, key = 'main') => {
-    openerRef.current = opener;
-    setAnchor(opener.getBoundingClientRect());
-    setOpenerKey(key);
-    setOpen(true);
-  }, []);
   const hide = useCallback(() => setOpen(false), []);
   const toggle = useCallback((opener: HTMLElement, key = 'main') => {
     setOpen((current) => {
@@ -46,7 +41,7 @@ export const usePop = (): PopState => {
       return true;
     });
   }, []);
-  return { open, openerKey, anchor, show, hide, toggle, openerRef };
+  return { open, openerKey, anchor, hide, toggle, openerRef };
 };
 
 /** Props for any element that opens an editor. */
@@ -120,8 +115,6 @@ const SLIDER = '[role="slider"]:not([aria-disabled="true"])';
 const STEP = '.tk-step:not([disabled])';
 /** One option of a choice: a radio, a pressed-or-not button, or a slider's tap choice. */
 const CHOICE = '[role="radio"], input[type="radio"], button[aria-pressed], [data-tk-preset]';
-/** The share of the screen a live preview keeps while a card is open on a phone (item 4). */
-export const PREVIEW_SHARE = 0.4;
 /**
  * A card whose controls need more room (fine position sliders, Crop's four edges, a custom format)
  * may grow past that line until the preview keeps this share; beyond it the card's body scrolls
@@ -189,8 +182,8 @@ export const Pop: React.FC<{
   // above it; the page shrinks into the room above the card (`quiet`).
   const inFootBand = open && !wide && Boolean(openerRef.current?.closest('.tk-band-foot'));
   const quiet = quietProp || inFootBand;
-  // Phone, live-preview tool: the card never takes the preview below 40% of the screen (owner
-  // decision 2026-11-15, item 4). Its height is capped; what does not fit scrolls inside it.
+  // Phone, live-preview tool: the card never takes the preview below `previewFloor` of the screen
+  // (owner decision 2026-11-15, item 4). Its height is capped; what does not fit scrolls inside it.
   const [cardCap, setCardCap] = useState<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   // When the last pointer press inside the card happened (a native radio's pick, item 1).
@@ -202,6 +195,21 @@ export const Pop: React.FC<{
   // Phone: the editor ends above the tool's main action, which stays in view and tappable
   // (owner decision 1: an editor never covers the main action).
   const [actionInset, setActionInset] = useState<number | null>(null);
+
+  // The card steps back instead of switching off. React has hidden it by now: it is shown again for
+  // as long as it takes to copy it, with its scroll position, and nothing is drawn in between.
+  useLayoutEffect(() => {
+    const card = panel.current;
+    const room = card?.parentElement;
+    if (!open || !card || !room) return undefined;
+    return () => {
+      const { hidden } = room;
+      room.hidden = false;
+      leaveGhost(room, cardLeaves);
+      room.hidden = hidden;
+      Object.assign(card.style, { transform: '', animation: '' });
+    };
+  }, [open]);
 
   // While this editor shows its copy of the tool's notice line, the copy is the live one and
   // the line behind it goes quiet (verify V-06). Held before paint, so no frame has two alerts.
@@ -463,7 +471,7 @@ export const Pop: React.FC<{
           // keyboard, and a taller card spilled up under the clock (Android 2.5.0 review, 3 Dec).
           style={cardCap !== null ? { ...style, maxHeight: `min(${cardCap}px, 100%)` } : style}
         >
-          <div className="tk-pop-head" data-hidden-title={showTitle ? undefined : ''}>
+          <div className="tk-pop-head" data-hidden-title={showTitle ? undefined : ''} onPointerDown={(event) => pullToClose(event, panel.current, hide)}>
             <h2 id={titleId} className={showTitle ? undefined : 'sr-only'}>{title}</h2>
             {/* The one close control, the same on every card (item 5). */}
             <button type="button" onClick={hide} aria-label={t('primitives.close.7d9eb7')} className="tk-pop-close chef-pressable">

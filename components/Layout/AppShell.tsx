@@ -619,10 +619,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
  */
 export const TabHeader: React.FC<{
   title: string;
-  subtitle?: string;
   trailing?: React.ReactNode;
   leading?: React.ReactNode;
-}> = ({ title, subtitle, trailing, leading }) => { useI18n(); return (
+}> = ({ title, trailing, leading }) => { useI18n(); return (
   <div className="chef-safe-top px-4 pb-3 md:px-8 md:pb-2">
     {/* `.chef-safe-top` owns padding-top, so the header's own 14px lives on the
         inner row; otherwise the inset rule wins and the title sits on the edge. */}
@@ -639,7 +638,6 @@ export const TabHeader: React.FC<{
           >
             {title}
           </h1>
-          {subtitle && <p className="type-footnote mt-1 max-w-measure text-[var(--text-secondary)]">{subtitle}</p>}
         </div>
       </div>
       {trailing}

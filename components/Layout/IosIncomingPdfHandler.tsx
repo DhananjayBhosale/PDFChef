@@ -6,6 +6,7 @@ import { t } from '../../services/i18n/core';
 import { useI18n } from '../../services/i18n/react';
 import { beginIncomingFile } from '../../services/incomingFileFlow';
 import { handOverOpenedPdf, OPENED_IN_READER } from '../../services/toolScreenKey';
+import { IncomingPdfNotice, type IncomingNotice } from './IncomingPdfNotice';
 
 /** Continues an iOS Open-In document only when the native reader chose a web tool. */
 export const IosIncomingPdfHandler = () => {
@@ -14,6 +15,7 @@ export const IosIncomingPdfHandler = () => {
   const { setOpenedPdfFile } = useOpenedPdf();
   const navigate = useNavigate();
   const [continuing, setContinuing] = useState(false);
+  const [notice, setNotice] = useState<IncomingNotice | null>(null);
 
   useEffect(() => {
     const handoffs = platform.pdfOpenHandoffs;
@@ -26,6 +28,7 @@ export const IosIncomingPdfHandler = () => {
       // "Before you start" waits until this file is open in its tool.
       const done = beginIncomingFile();
       setContinuing(true);
+      setNotice(null);
       try {
         const file = await platform.reopen(record);
         if (stopped) return;
@@ -35,6 +38,10 @@ export const IosIncomingPdfHandler = () => {
         } else {
           navigate(toolPath, handOverOpenedPdf(window.location.pathname, toolPath, opened.id));
         }
+      } catch {
+        // Said once and not thrown again: the file is in Recent, and a thrown one would come
+        // back by itself at a later moment.
+        if (!stopped) setNotice('failed');
       } finally {
         done();
         if (!stopped) setContinuing(false);
@@ -52,7 +59,7 @@ export const IosIncomingPdfHandler = () => {
     };
   }, [navigate, platform, setOpenedPdfFile]);
 
-  if (!continuing) return null;
+  if (!continuing) return <IncomingPdfNotice notice={notice} onDismiss={() => setNotice(null)} />;
   return (
     <div
       role="status"

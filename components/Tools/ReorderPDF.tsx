@@ -14,11 +14,11 @@ import { useToolScreen } from '../../hooks/useToolScreen';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Save, Undo2, Redo2, GripVertical, Eye, RotateCcw } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
-import { createPortal } from 'react-dom';
 import { PDFPreviewModal } from '../UI/PDFPreviewModal';
 import { StatusToast } from '../UI/StatusToast';
 import { formatBytes, toolOutputName } from '../UI/format';
 import { useDragReorder } from '../../hooks/useDragReorder';
+import { useHaptics } from '../../hooks/useWorkspaceRuntime';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
@@ -27,6 +27,8 @@ import { PageGrid, usePageGridFit } from '../Tool/PageGrid';
 import { useSharpPreviews, PREVIEW_SCALES } from '../Tool/useSharpPreviews';
 import { useCanvasScroller } from '../Tool/useCanvasScroller';
 import { usePinchToOpen } from '../Tool/PagePeek';
+import { LIFT, LiftedCopy } from '../Tool/LiftedCopy';
+import { MoveInPlace } from '../UI/MoveInPlace';
 
 /**
  * The preview progress, read by the progress card alone. A report re-rendered the whole screen,
@@ -74,7 +76,7 @@ export const ReorderPDF: React.FC = () => {
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
 
   // Preview State (Isolated)
-  const [previewTarget, setPreviewTarget] = useState<{ index: number; label: string } | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<number | null>(null);
 
   // --- INITIALIZATION ---
 
@@ -84,6 +86,8 @@ export const ReorderPDF: React.FC = () => {
     publishProgress(null);
     setPreviewTotal(0);
     setDrawnSoFar([]);
+    // A message about the last file does not stay for the next one.
+    setStatus({ isProcessing: false, progress: 0, message: '' });
 
     if (file) {
       setLoadingPreviews(true);
@@ -240,13 +244,19 @@ export const ReorderPDF: React.FC = () => {
 
   // The shared hook scrolls the page while the finger is near an edge, so a page
   // can be carried past the rows on screen in one drag, as in Merge. One drag is
-  // one undo step.
-  const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<PageItem>({
+  // one undo step. The handle drags at once; the page itself is held with a finger, or moved with a
+  // mouse, anywhere that is not a button.
+  const haptic = useHaptics();
+  const { activeId, dragHandlers, holdHandlers, registerItem, overlayStyle, overlayRef, dragged } = useDragReorder<PageItem>({
     scrollContainerRef: scroller.ref,
     items,
     onReorder: setItems,
     keyExtractor: (item) => item.id,
     onDragEnd: commitToHistory,
+    onLift: () => haptic('lift'),
+    // The page moved by hand stays marked where it lands, as one moved by its handle does.
+    onHoldEnd: setSelectedId,
+    disabled: locked,
   });
 
   // Two fingers spread on a page open it large, as on the other page grids (fable-2 item 7). It
@@ -257,7 +267,7 @@ export const ReorderPDF: React.FC = () => {
   const pinchRef = usePinchToOpen((target) => {
     if (draggingRef.current) return;
     const index = Number(target?.closest('[data-peek-page]')?.getAttribute('data-peek-page'));
-    if (Number.isInteger(index) && index >= 0) setPreviewTarget({ index, label: t("reorder-pdf.page.c140ba", { v0: index + 1 }) });
+    if (Number.isInteger(index) && index >= 0) setPreviewTarget(index);
   });
   const attachBody = useCallback((node: HTMLDivElement | null) => {
     scroller.attach(node);
@@ -289,7 +299,6 @@ export const ReorderPDF: React.FC = () => {
     }
   };
 
-  const activeItem = items.find(i => i.id === activeId);
   const hasOrderChanges = items.some((item, index) => item.originalIndex !== index);
   const shown: PageItem[] = loadingPreviews
     ? drawnSoFar.map((_, index) => ({ id: `page-${index}`, index, originalIndex: index }))
@@ -377,11 +386,13 @@ export const ReorderPDF: React.FC = () => {
     </button>
   );
 
-  const previewButton = (item: PageItem, className: string, children: React.ReactNode) => (
+  // `held`: the picture is the button and the page as well (desktop), so a drag may start on it. A
+  // press that does not move is still its click.
+  const previewButton = (item: PageItem, className: string, children: React.ReactNode, held = false) => (
     <button
       type="button"
-      onPointerDown={(e) => e.stopPropagation()} // CRITICAL: Prevent Drag
-      onClick={() => setPreviewTarget({ index: item.originalIndex, label: t("reorder-pdf.page.c140ba", { v0: item.originalIndex + 1 }) })}
+      data-hold={held ? '' : undefined}
+      onClick={() => setPreviewTarget(item.originalIndex)}
       disabled={loadingPreviews}
       aria-label={t("reorder-pdf.preview.page.ffb7e0", { v0: item.originalIndex + 1 })}
       className={className}
@@ -452,15 +463,17 @@ export const ReorderPDF: React.FC = () => {
             role="listitem"
             className={tileClass}
             data-page-item={item.id}
+            data-move-key={item.id}
             data-peek-page={item.originalIndex}
             data-dragging={activeId === item.id ? '' : undefined}
+            onPointerDown={(e) => holdHandlers.onPointerDown(e, item.id)}
             style={{ touchAction: 'pan-y' }}
           >
             <div className="tk-rtile-page">
               {previewButton(item, 'tk-rtile-open', <>
                 <img src={urlOf(item)} alt="" draggable={false} />
                 <span aria-hidden className="tk-rtile-eye"><Eye size={14} /></span>
-              </>)}
+              </>, true)}
               {gripButton(item, i)}
             </div>
             <div className="tk-rtile-foot">
@@ -495,9 +508,11 @@ export const ReorderPDF: React.FC = () => {
             role="listitem"
             className={tileClass}
             data-page-item={item.id}
+            data-move-key={item.id}
             data-peek-page={item.originalIndex}
             data-selected={selected ? '' : undefined}
             data-dragging={activeId === item.id ? '' : undefined}
+            onPointerDown={(e) => holdHandlers.onPointerDown(e, item.id)}
             style={{ touchAction: 'pan-y' }}
           >
             <div className="tk-rtile-page" onClick={() => { if (!loadingPreviews) setSelectedId(selected ? null : item.id); }}>
@@ -521,6 +536,15 @@ export const ReorderPDF: React.FC = () => {
       {/* A long file shows its pages as they are drawn, dimmed and locked until all are ready,
           under the progress card, which stays in view for the whole wait (as Rotate). */}
       {loadingPreviews && <FedLoadingProgress feed={progressFeed} />}
+      {/* Moves, drags, Undo, Redo and Reset: the pages travel to their new places. */}
+      <MoveInPlace
+        within={scroller.ref}
+        order={items.map((item) => item.id).join()}
+        lead={selectedId}
+        dragged={dragged}
+        lift={LIFT.tile}
+        still={String(loadingPreviews)}
+      />
       {previewError && !loadingPreviews ? pageError : (!loadingPreviews || drawnSoFar.length > 0) ? list : null}
     </div>
   );
@@ -544,44 +568,15 @@ export const ReorderPDF: React.FC = () => {
         toast={toast}
       />
 
-      {/* Drag Overlay Portal */}
-      {activeId && activeItem && createPortal(
-        <div
-          className="fixed z-50 pointer-events-none"
-          style={{
-            top: overlayStyle.top,
-            left: overlayStyle.left,
-            width: overlayStyle.width,
-          }}
-        >
-          {/* One tile overlay on every size now that phones use tiles too (T-03). */}
-          {true ? (
-            <div className="tk-rtile-overlay" style={{ height: overlayStyle.height }}>
-              <img src={urlOf(activeItem)} alt="" draggable={false} />
-              <span className="tk-rtile-label tabular">{t("reorder-pdf.message.c140ba4857", { v0: activeItem.originalIndex + 1 })}</span>
-            </div>
-          ) : (
-            <div className="flex transform items-center gap-2 rounded-[var(--radius-row)] border-2 border-[var(--accent-rest)] bg-[var(--surface-raised)] p-1.5 opacity-95 shadow-[var(--elevation-sheet)] scale-[1.02]">
-              <div className="text-[var(--accent-text)]"><GripVertical aria-hidden size={18} /></div>
-              <div className="h-14 w-11 shrink-0 overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--surface-sunken)]">
-                <img src={urlOf(activeItem)} alt="" className="w-full h-full object-contain" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[var(--text-primary)]">{t("reorder-pdf.message.c140ba4857", { v0: activeItem.originalIndex + 1 })}</div>
-              </div>
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
+      {dragged && <LiftedCopy item={dragged.node} size="tile" style={overlayStyle} overlayRef={overlayRef} />}
 
       {/* Preview Modal Portal */}
       <AnimatePresence>
-        {previewTarget && file && (
+        {previewTarget !== null && file && (
           <PDFPreviewModal
             file={file.file}
-            pageIndex={previewTarget.index}
-            pageLabel={previewTarget.label}
+            pageIndex={previewTarget}
+            pageLabel={file.name}
             onClose={() => setPreviewTarget(null)}
           />
         )}

@@ -42,9 +42,9 @@ Node 24 / npm 11 were used to check these. Run from the repo root.
 | Build | `npm run build` | Writes `dist/` (or `$PDF_CHEF_DIST_DIR`) and injects the service-worker manifest. Checked, ~3 s |
 | Preview | `npm run preview -- --port 4173 --strictPort --host 127.0.0.1` | Serves `dist/` (or `$PDF_CHEF_DIST_DIR`). Checked: 200 |
 | Lint | `npm run lint` | `tsc --noEmit`. Checked: pass |
-| Unit tests | `npm run test:unit` | 1013 tests. Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier). With no Android sync in the checkout, "Android package verifier accepts the synced assets" is skipped ("no Android sync in this checkout (run npm run android:sync)"); after a sync it fails until Android has the same `dist/`. Checked 2026-12-10 on the Mac Studio: 1013 pass |
+| Unit tests | `npm run test:unit` | 1547 tests (2 skip themselves). Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier). With no Android sync in the checkout, "Android package verifier accepts the synced assets" is skipped ("no Android sync in this checkout (run npm run android:sync)"); after a sync it fails until Android has the same `dist/`. Checked 2026-12-25 after a sync: 1545 pass, 2 skipped |
 | Tool catalog | `npm run test:catalog` | Routes, sitemap, Android mapping. Checked: pass |
-| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-05: pass, 2252 keys, 22 languages, 0 missing, 0 pending translation (`--no-pending` passes) |
+| Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-25: pass, 2424 keys, 22 languages, 0 missing, 0 pending translation (`--no-pending` passes) |
 | English-first sync | `node scripts/sync-locale-fallbacks.mjs` | Writes the English text of every key in `pending.ts` into the other 21 locale files and drafts. `--check` fails if a file would change; `--prune` removes keys no longer in `en-US.ts`. Checked: pass |
 | Token contrast | `node scripts/check-token-contrast.mjs` | WCAG ratios for every text, accent, status and border token in light and dark, and the JSON mirror. `--markdown` prints the table for `design-system/MASTER.md`. Checked: 30 pairs pass |
 | Browser verify | `PDF_CHEF_URL=http://127.0.0.1:4173 npm run test:browser:<name>` | See below. Names are the `test:browser:*` scripts in package.json |
@@ -68,7 +68,10 @@ The new tool kit's scripts, besides the older `test:browser:*` ones:
 | `test:browser:save-separately` | Split result: "Save N files separately" on the strip and in the sheet, downloads and status lines |
 | `test:browser:rotate-sentence` | Rotate's two-line sentence and outcome wording |
 | `test:browser:crop-frame` | Crop frame drag, keyboard and field sync |
+| `test:browser:hold-to-move` | Hold a page or a file to move it (Reorder, Merge, Batch) with real touches and a mouse: swipe scrolls, tap taps, edges scroll, the saved PDF has the order on the screen |
+| `test:browser:motion` | Paper page turn and pull, preview that grows and shrinks, sheets that are pulled shut, signature, tool mark, Help, theme: each ends where it should, with nothing left over, also with less motion |
 | `test:browser:reader-zoom` | Read PDF zoom pill hides on scroll (phone) and never hides (desktop) |
+| `test:browser:reader-pages` | Read PDF "Page by page": the switch, turning by swipe, tap, wheel and keys, right to left, Reduce Motion |
 
 **All at once.** `npm run test:browser:all` (`scripts/run-browser-checks.mjs`) builds into its own folder (never `dist/`), starts the dev and preview servers, runs every browser check on the right one, one at a time with one log each, prints a table and stops both servers.
 

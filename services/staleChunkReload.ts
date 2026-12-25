@@ -5,6 +5,7 @@
  */
 const RELOAD_KEY = 'pdf-chef-stale-chunk-reload';
 const RELOAD_WINDOW_MS = 60_000;
+const FILE_LOST_KEY = 'pdf-chef-reload-lost-file';
 
 export const looksLikeStaleChunk = (error: unknown): boolean => {
   const message = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '');
@@ -27,4 +28,15 @@ export const reloadOnceForStaleChunk = (
   if (!storage) return false;
   reload();
   return true;
+};
+
+/** The reload drops a file that was already chosen, so the drop zone says so once. */
+export const noteFileLostToReload = () => {
+  try { window.sessionStorage.setItem(FILE_LOST_KEY, window.location.pathname); } catch { /* no reload without storage either */ }
+};
+export const fileLostToReload = (): boolean => {
+  try { return window.sessionStorage.getItem(FILE_LOST_KEY) === window.location.pathname; } catch { return false; }
+};
+export const forgetFileLostToReload = () => {
+  try { window.sessionStorage.removeItem(FILE_LOST_KEY); } catch { /* nothing was noted */ }
 };

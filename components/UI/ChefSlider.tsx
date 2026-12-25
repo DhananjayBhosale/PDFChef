@@ -22,7 +22,6 @@ interface ChefSliderProps {
   keyStep?: number;
   pageStep?: number;
   onChange: (value: number) => void;
-  onChangeEnd?: (value: number) => void;
   ariaLabel: string;
   disabled?: boolean;
   className?: string;
@@ -55,7 +54,6 @@ export const ChefSlider: React.FC<ChefSliderProps> = ({
   keyStep,
   pageStep,
   onChange,
-  onChangeEnd,
   ariaLabel,
   disabled = false,
   className,
@@ -151,9 +149,6 @@ export const ChefSlider: React.FC<ChefSliderProps> = ({
       lastEmittedValueRef.current = next;
       onChange(next);
     }
-    if (onChangeEnd) {
-      onChangeEnd(next);
-    }
   };
   finishDragRef.current = finishDrag;
 
@@ -222,9 +217,6 @@ export const ChefSlider: React.FC<ChefSliderProps> = ({
     event.preventDefault();
     const normalized = normalize(next);
     onChange(normalized);
-    if (onChangeEnd) {
-      onChangeEnd(normalized);
-    }
   };
 
   return (
@@ -261,7 +253,6 @@ export const ChefSliderField: React.FC<ChefSliderFieldProps> = ({
   keyStep,
   pageStep,
   onChange,
-  onChangeEnd,
   ariaLabel,
   disabled = false,
   className,
@@ -300,7 +291,6 @@ export const ChefSliderField: React.FC<ChefSliderFieldProps> = ({
     const next = typedValue === null ? value : Math.min(max, Math.max(min, Number(typedValue.toFixed(decimals))));
     setDraft(format(next));
     onChange(next);
-    onChangeEnd?.(next);
   };
 
   const slide = (next: number) => {
@@ -359,7 +349,6 @@ export const ChefSliderField: React.FC<ChefSliderFieldProps> = ({
         pageStep={pageStep}
         value={value}
         onChange={slide}
-        onChangeEnd={onChangeEnd}
         ariaLabel={ariaLabel}
         disabled={disabled}
         className={`is-compact chef-hit-y ${className ?? ''}`.trim()}
@@ -374,7 +363,6 @@ export const ChefSliderField: React.FC<ChefSliderFieldProps> = ({
             typed.current = false;
             setDraft(format(next));
             onChange(next);
-            onChangeEnd?.(next);
           }}
           disabled={disabled}
         />

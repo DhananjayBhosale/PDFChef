@@ -9,6 +9,7 @@ import type {
   DocumentScannerService,
   DocumentShareService,
   DocumentStorageService,
+  HapticSignal,
   HapticsService,
   PdfSignatureVerificationService,
   PdfReaderService,
@@ -44,17 +45,12 @@ import { triggerBrowserDownload } from '../services/pdfShared';
 /**
  * The seam between the interface and the platform.
  *
- * Every port below is one of the typed contracts Codex owns. None of them are
- * assumed to exist: a port that has not been injected is simply absent, and the
- * interface renders an unavailable state that says so rather than pretending the
- * action succeeded. When Codex injects a real implementation the same components
- * light up with no visual change required.
+ * None of the ports below are assumed to exist: a port that has not been injected
+ * is simply absent, and the interface renders an unavailable state that says so
+ * rather than pretending the action succeeded.
  *
- * `records` is the one port the interface needs that
- * `services/platform/contracts.ts` does not declare yet — reading the retained
- * documents and recent entries back out of the store. It is typed here against
- * Codex's own domain models so adopting it later is a move, not a rewrite. See
- * docs/brand-guidelines.md and the handover notes for the exact request.
+ * `records` (reading retained documents and recent entries back out of the store)
+ * is declared here, not in `services/platform/contracts.ts`.
  */
 
 export interface RecentRecord {
@@ -398,7 +394,7 @@ export const useApplicationMetadata = () => {
 export const useHaptics = () => {
   const platform = useWorkspacePlatform();
   return useCallback(
-    (signal: 'selection' | 'commit' | 'warning' | 'error') => {
+    (signal: HapticSignal) => {
       void platform.haptics?.signal(signal).catch(() => {
         /* A missing haptic is never worth interrupting the task for. */
       });

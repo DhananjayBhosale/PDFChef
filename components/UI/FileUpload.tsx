@@ -2,7 +2,7 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, FileText, FolderOpen, Upload } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getDropZoneError, registerDropZone, rememberPickedFile, subscribeDropZoneError } from './dropZone';
 import { ErrorText } from './ErrorText';
 import { useOpenedPdf, type OpenedPdfRouteState } from '../../hooks/useOpenedPdf';
@@ -11,6 +11,7 @@ import { Button, cx } from './Primitives';
 import { useHaptics } from '../../hooks/useWorkspaceRuntime';
 import { takeHandedDrop, useFileDrop } from '../../hooks/useFileDrop';
 import { preloadPdfEngine } from '../../services/pdfLazy';
+import { fileLostToReload, forgetFileLostToReload } from '../../services/staleChunkReload';
 
 interface FileUploadProps {
   onFilesSelected: (files: File[]) => void;
@@ -46,16 +47,20 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   useI18n();
   // An empty file is refused at the door (T-09): it can only fail later, after a main action looked ready.
   const [emptyError, setEmptyError] = useState('');
+  // The page had to load itself again, which dropped the chosen file (staleChunkReload.ts).
+  const [fileLost, setFileLost] = useState(fileLostToReload);
+  useEffect(() => forgetFileLostToReload(), []);
   const handedError = useSyncExternalStore(subscribeDropZoneError, getDropZoneError, () => '');
   useEffect(() => registerDropZone(accept), [accept]);
   const intake = (files: File[]) => {
     const empty = files.filter((file) => file.size === 0);
     setEmptyError(empty.length ? t('file-upload.empty.file', { v0: empty[0].name }) : '');
     const usable = files.filter((file) => file.size > 0);
+    setFileLost(false);
     rememberPickedFile(window.location.pathname, usable);
     if (usable.length) onFilesSelected(usable);
   };
-  const shownError = emptyError || error || handedError;
+  const shownError = emptyError || error || handedError || (fileLost ? t('file-upload.reloaded') : '');
   const [isDragging, setIsDragging] = useState(false);
   const usedOpenedPdf = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -134,7 +139,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({
         setIsDragging(false);
       }}
       className={cx(
-        'rounded-[var(--radius-panel)] border border-dashed p-4 text-center transition-colors duration-transition ease-settle sm:p-6',
+        'rounded-[var(--radius-panel)] border border-dashed px-[16px] py-4 text-center transition-colors duration-transition ease-settle sm:px-6 sm:py-6',
         isDragging
           ? 'border-[var(--accent-rest)] bg-[var(--accent-quiet)]'
           : 'border-[var(--border-strong)] bg-[var(--surface-raised)]',

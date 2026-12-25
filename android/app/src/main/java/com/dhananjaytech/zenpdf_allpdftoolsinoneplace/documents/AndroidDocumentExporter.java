@@ -31,15 +31,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Inactive MediaStore exporter. Provider rows are private recovery data and never returned. */
 final class AndroidDocumentExporter {
-    static final long INCOMPLETE_EXPIRY_MILLIS = 30L * 60L * 1000L;
     static final long COMPLETED_EXPIRY_MILLIS = 24L * 60L * 60L * 1000L;
     private static final int MAGIC = 0x50444531; // PDE1
     private static final int VERSION = 1;
     private static final int MAXIMUM_RECORD_BYTES = 1024;
     private static final String RECORD_NAME = "current.export";
+    /**
+     * Exports this process is running now. Exports run only in the app's main process, so a
+     * record whose token is not here was left by a process that is gone.
+     */
+    private static final Set<String> RUNNING = ConcurrentHashMap.newKeySet();
 
     private final Path filesDir;
     private final Destination destination;
@@ -129,6 +135,7 @@ final class AndroidDocumentExporter {
         } catch (IOException failure) { throw unsafe(); }
         if (Files.exists(recordPath, LinkOption.NOFOLLOW_LINKS)) throw busy();
         String address = null;
+        RUNNING.add(token);
         try {
             long required = source.sizeBytes() + OwnedDocumentWriter.STORAGE_RESERVE_BYTES;
             if (source.sizeBytes() <= 0 || source.sizeBytes() > OwnedDocumentWriter.MAXIMUM_FILE_BYTES) {
@@ -160,6 +167,8 @@ final class AndroidDocumentExporter {
         } catch (IOException | RuntimeException failure) {
             rollbackIfPositivelyPending(token, address, snapshot, recordPath);
             throw failed();
+        } finally {
+            RUNNING.remove(token);
         }
     }
 
@@ -204,7 +213,7 @@ final class AndroidDocumentExporter {
     }
 
     private void recoverOne(Layout layout) throws Failure {
-        cleanupOneCompleted(layout);
+        cleanupCompleted(layout);
         Path recordPath;
         try { recordPath = layout.record(); }
         catch (IOException failure) { throw unsafe(); }
@@ -212,12 +221,12 @@ final class AndroidDocumentExporter {
         ExportRecord record;
         try {
             record = decode(readRecord(recordPath));
-            long age = now() - record.createdAt;
             if (record.completed) {
                 archiveCompleted(layout, record);
                 deleteExact(layout.snapshot(record.token));
                 return;
             }
+            if (RUNNING.contains(record.token)) return;
             if (record.address != null) {
                 PublicationState state = probe(record.address);
                 if (state == PublicationState.PUBLISHED) {
@@ -228,36 +237,37 @@ final class AndroidDocumentExporter {
                     deleteExact(layout.snapshot(record.token));
                     return;
                 }
-                if (state == PublicationState.UNKNOWN) throw durabilityUncertain();
+                if (state == PublicationState.UNKNOWN) throw unsafe();
             }
-            if (age < INCOMPLETE_EXPIRY_MILLIS) return;
             rollbackPositivelyPending(record.token, record.address);
             deleteExact(layout.snapshot(record.token));
             deleteExact(recordPath);
             fsyncDirectory(layout.root);
-        } catch (Failure failure) {
-            throw failure;
-        } catch (IOException | RuntimeException failure) {
+        } catch (Failure | IOException | RuntimeException failure) {
+            // Never "may already be saved": the export that asks for this has not started.
             throw unsafe();
         }
     }
 
-    private void cleanupOneCompleted(Layout layout) throws Failure {
+    private void cleanupCompleted(Layout layout) throws Failure {
+        long current = now();
         try {
-            Path candidate = null;
+            ArrayList<Path> records = new ArrayList<>();
             try (var stream = Files.list(layout.root)) {
-                candidate = stream.filter(path -> path.getFileName().toString().endsWith(".completed"))
-                        .sorted().findFirst().orElse(null);
+                stream.filter(path -> path.getFileName().toString().endsWith(".completed"))
+                        .forEach(records::add);
             }
-            if (candidate == null) return;
-            ExportRecord record = decode(readRecord(candidate));
-            if (!record.completed) throw unsafe();
-            if (now() - record.createdAt >= COMPLETED_EXPIRY_MILLIS) {
-                deleteExact(candidate);
-                fsyncDirectory(layout.root);
+            boolean removed = false;
+            for (Path path : records) {
+                ExportRecord record;
+                try { record = decode(readRecord(path)); }
+                catch (IOException damaged) { continue; } // It only serves a later rename.
+                if (current - record.createdAt < COMPLETED_EXPIRY_MILLIS) continue;
+                deleteExact(path);
+                removed = true;
             }
-        } catch (Failure failure) { throw failure; }
-        catch (IOException | RuntimeException failure) { throw unsafe(); }
+            if (removed) fsyncDirectory(layout.root);
+        } catch (IOException | RuntimeException failure) { throw unsafe(); }
     }
 
     private static void archiveCompleted(Layout layout, ExportRecord record) throws IOException {
@@ -330,9 +340,6 @@ final class AndroidDocumentExporter {
 
     private void rollbackIfPositivelyPending(String token, String address, Path snapshot,
             Path recordPath) throws Failure {
-        if (address != null && probe(address) != PublicationState.PENDING) {
-            throw durabilityUncertain();
-        }
         rollbackPositivelyPending(token, address);
         deleteExact(snapshot);
         deleteExact(recordPath);
@@ -350,9 +357,9 @@ final class AndroidDocumentExporter {
     private void rollbackPositivelyPending(String token, String address) throws Failure {
         try {
             if (address != null) {
-                if (destination.publicationState(address) != PublicationState.PENDING) {
-                    throw durabilityUncertain();
-                }
+                PublicationState state = probe(address);
+                if (state == PublicationState.MISSING) return;
+                if (state != PublicationState.PENDING) throw durabilityUncertain();
                 destination.deleteAddress(address);
             } else {
                 destination.deletePendingToken(token);
@@ -565,7 +572,7 @@ final class AndroidDocumentExporter {
         }
     }
 
-    enum PublicationState { PENDING, PUBLISHED, UNKNOWN }
+    enum PublicationState { PENDING, PUBLISHED, MISSING, UNKNOWN }
     enum MediaTarget { DOWNLOADS, PICTURES }
 
     static final class MediaStoreDestination implements Destination {
@@ -643,12 +650,16 @@ final class AndroidDocumentExporter {
         @Override public PublicationState publicationState(String address) throws IOException {
             try (Cursor cursor = resolver.query(Uri.parse(address),
                     new String[] {MediaStore.Downloads.IS_PENDING}, null, null, null)) {
-                if (cursor == null || !cursor.moveToFirst()) return PublicationState.UNKNOWN;
-                int value = cursor.getInt(0);
-                if (value == 1) return PublicationState.PENDING;
-                if (value == 0) return PublicationState.PUBLISHED;
-                return PublicationState.UNKNOWN;
+                return stateOf(cursor);
             }
+        }
+        static PublicationState stateOf(Cursor cursor) {
+            if (cursor == null) return PublicationState.UNKNOWN;
+            if (!cursor.moveToFirst()) return PublicationState.MISSING;
+            int value = cursor.getInt(0);
+            if (value == 1) return PublicationState.PENDING;
+            if (value == 0) return PublicationState.PUBLISHED;
+            return PublicationState.UNKNOWN;
         }
         @Override public void deleteAddress(String address) throws IOException {
             if (resolver.delete(Uri.parse(address), null, null) != 1) {

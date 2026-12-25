@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">移動</string>
     <string name="pdf_reader_go_to_range">1〜%1$dのページ番号を入力してください。</string>
     <string name="pdf_reader_go_to_back">ページ %1$d に戻る</string>
+    <string name="pdf_reader_view_scroll">スクロール</string>
+    <string name="pdf_reader_view_pages">1ページずつ</string>
     <string name="pdf_reader_bookmarks">しおり</string>
     <string name="pdf_reader_bookmark">%1$s、ページ %2$d</string>
 </resources>

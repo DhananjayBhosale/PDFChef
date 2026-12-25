@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { READER_TOOL_PATHS as SHARED_READER_TOOL_PATHS, type ReaderToolPath } from '../../readerToolPaths.ts';
+import { bytesToBase64, canonicalBase64ToBytes } from '../base64.ts';
 
 export const ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES = 512 * 1024;
 /** OwnedDocumentWriter.MAXIMUM_FILE_BYTES: the largest file Android can keep or save. */
@@ -111,7 +112,6 @@ export const ANDROID_PICKER_MIME_TYPES = Object.freeze<readonly SupportedPickerM
 ]);
 const PICKER_MIMES = new Set<SupportedPickerMime>(ANDROID_PICKER_MIME_TYPES);
 const READER_TOOL_PATHS = new Set<AndroidReaderToolPath>(SHARED_READER_TOOL_PATHS);
-const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const OUTPUT_KEYS = ['data', 'done', 'nextOffset'] as const;
 
 const invalidRequest = (): TypeError => new TypeError('Android document request is invalid.');
@@ -133,37 +133,15 @@ const isExactInteger = (value: unknown, minimum: number, maximum: number): value
   && value >= minimum
   && value <= maximum;
 
-export const encodeBase64 = (bytes: Uint8Array): string => {
-  let binary = '';
-  const blockSize = 0x8000;
-  for (let offset = 0; offset < bytes.length; offset += blockSize) {
-    binary += String.fromCharCode(
-      ...bytes.subarray(offset, Math.min(offset + blockSize, bytes.length)),
-    );
-  }
-  return btoa(binary);
-};
+export const encodeBase64 = bytesToBase64;
 
 export const decodeBase64 = (value: unknown, requestedLength: number): Uint8Array => {
   const maximumEncodedLength = Math.ceil(ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES / 3) * 4;
-  if (typeof value !== 'string'
-      || value.length > maximumEncodedLength
-      || !CANONICAL_BASE64.test(value)) {
+  if (typeof value !== 'string' || value.length > maximumEncodedLength) throw invalidResponse();
+  const bytes = canonicalBase64ToBytes(value);
+  if (!bytes || bytes.length > requestedLength || bytes.length > ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES) {
     throw invalidResponse();
   }
-
-  let binary: string;
-  try {
-    binary = atob(value);
-  } catch {
-    throw invalidResponse();
-  }
-  if (binary.length > requestedLength || binary.length > ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES) {
-    throw invalidResponse();
-  }
-
-  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-  if (encodeBase64(bytes) !== value) throw invalidResponse();
   return bytes;
 };
 

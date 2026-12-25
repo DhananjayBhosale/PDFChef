@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "Go to" card: a page number to type, the way back after a jump, and the PDF's bookmarks.
+<!-- The "Go to" card: a page number to type, how the PDF is shown, the way back after a jump, and
+     the PDF's bookmarks.
      This view fills the screen, so the card can be kept above the keyboard and a tap beside the
      card closes it. The number row stays in place; everything under it scrolls. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -95,6 +96,50 @@
             android:textColor="@color/pdf_reader_accent"
             android:textSize="14sp"
             android:visibility="gone" />
+
+        <!-- How the PDF is shown. AppCompatRadioButton for the same reason as the button above. -->
+        <RadioGroup
+            android:id="@+id/pdf_reader_view_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/pdf_reader_view_track"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatRadioButton
+                android:id="@+id/pdf_reader_view_scroll"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/pdf_reader_view_choice"
+                android:button="@null"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/pdf_reader_view_scroll"
+                android:textColor="@color/pdf_reader_view_choice_text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatRadioButton
+                android:id="@+id/pdf_reader_view_pages"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/pdf_reader_view_choice"
+                android:button="@null"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/pdf_reader_view_pages"
+                android:textColor="@color/pdf_reader_view_choice_text"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </RadioGroup>
 
         <ListView
             android:id="@+id/pdf_reader_go_to_list"

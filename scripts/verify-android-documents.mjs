@@ -84,7 +84,7 @@ assert(provider.includes('extends FileProvider') && provider.includes('if (!"r".
   && count(provider, /throw new SecurityException\("Read-only document provider"\)/g) === 4,
   'provider is not fail-closed read-only');
 assert(hash('android/app/src/main/res/xml/file_paths.xml') ===
-  'ef9f6c8b2cdd1e50d964eae3057e9d33aa404939e4ababdd72499bf50a4326f5',
+  'de5cb195015052e7c70f687dde9b1ed1805fd7fabaab43d5650ea642c09c79ad',
   'narrow provider XML drift');
 assert(testManifest.includes('DocumentRecipientProbeService')
   && testManifest.includes('android:exported="true"')

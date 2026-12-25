@@ -12,6 +12,10 @@ export class LocalizedError extends Error {
     this.translatedValues = translatedValues;
   }
 }
+/** Whether this is one of these known failures: told by its key, never by its words, which are translated. */
+export const isKnownError = (error: unknown, keys: readonly TranslationKey[]): boolean =>
+  error instanceof LocalizedError && keys.includes(error.translationKey);
+
 export function localizeError(error: Error): string {
   if (!(error instanceof LocalizedError)) {
     const native = nativeDocumentMessage(error);
@@ -35,6 +39,7 @@ const nativeDocumentKeys: Partial<Record<string, TranslationKey>> = {
   DOCUMENT_STORAGE_FULL: 'native-document.storage-full',
   // DOCUMENT_LIMIT_EXCEEDED is not mapped: Android also sends it for a share already in
   // progress and for count limits, where "too large" would be wrong advice.
+  DOCUMENT_DURABILITY_UNCERTAIN: 'native-document.maybe-saved',
   DOCUMENT_NOT_FOUND: 'use-workspace-runtime.that.file.is.no.longer.stored.on.a99d6c',
 };
 

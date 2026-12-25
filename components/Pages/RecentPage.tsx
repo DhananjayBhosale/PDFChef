@@ -25,6 +25,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { TabHeader } from '../Layout/AppShell';
+import { MoveInPlace } from '../UI/MoveInPlace';
 import { returnToTools } from '../Layout/navigationHistory';
 import {
   Button,
@@ -601,6 +602,7 @@ export const RecentPage: React.FC = () => {
       : records;
     return sortRecentRecords(matching, sortOrder);
   }, [records, searchQuery, sortOrder]);
+  const listRef = useRef<HTMLDivElement>(null);
   const visibleIdKey = visibleRecords.map((record) => String(record.entry.id)).join('\u0000');
   /** Legacy rows cannot be deleted, so they are never part of a selection. */
   const selectableRecords = useMemo(
@@ -678,7 +680,7 @@ export const RecentPage: React.FC = () => {
           if (toolPath === null) navigate('/view');
           else navigate(toolPath, { state: { useOpenedPdf: true, openedPdfId: opened.id } });
         },
-        `Opened ${displayName(record.entry.name)}.`,
+        t('view-pdf.pdf.opened.43755c'),
         t("recent-page.that.file.could.not.be.reopened.1525d4"),
       ),
     [navigate, platform, run, setOpenedPdfFile],
@@ -1094,7 +1096,9 @@ export const RecentPage: React.FC = () => {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)]">
+        {/* Delete closes the gap and Undo opens it again. A search or another sort order only redraws. */}
+        <MoveInPlace within={listRef} order={visibleIdKey} still={`${sortOrder}:${searchQuery}`} />
+        <div ref={listRef} className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)]">
           {state.status === 'loading' ? (
             <div aria-busy="true" aria-label={t("recent-page.loading.recent.results.989937")}>
               <SkeletonRow />
@@ -1127,7 +1131,7 @@ export const RecentPage: React.FC = () => {
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
               {visibleRecords.map((record) => (
-                <li key={record.entry.id}>
+                <li key={record.entry.id} data-move-key={String(record.entry.id)}>
                   <RecentRow
                     record={record}
                     onOpenActions={setActive}

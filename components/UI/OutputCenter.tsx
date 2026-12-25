@@ -14,7 +14,6 @@ import type { SavedCopy } from '../../services/platform/contracts';
 import { useDiscardPrompt } from '../../hooks/useConfirmDiscard';
 import { isSettingsPage } from '../Layout/AppShell';
 import {
-  FALLBACK_DOCUMENT_NAME,
   FALLBACK_MIME_TYPE,
   useHaptics,
   useWorkspacePlatform,
@@ -23,7 +22,9 @@ import { useMonetization } from '../../hooks/useMonetization';
 import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useResultSlotTarget } from './resultSlot';
 import { SeparateAction, useSeparateSave } from './SaveSeparately';
-import { OUTPUT_NOTE_EVENT, setStripInSlot, setStripNote, setStripSaved, takeOutputDetail } from './outputNote';
+import { OUTPUT_NOTE_EVENT, setStripInSlot, setStripNote, setStripSaved, takeOutputDetail, type OutputDetail } from './outputNote';
+import { useResultPart } from './jobMorph';
+import { ResultSize, ResultTick } from './ResultMoment';
 import { SOURCE_PART, sameWork, subscribeWork, workPart, workSignature, type WorkSnapshot } from './workSignature';
 import { tools } from '../Tools/toolCatalog';
 import { MiddleName } from './MiddleName';
@@ -32,13 +33,7 @@ import { placeFinishedResult, replacedOnItsTool, shownToolScreen } from '../../s
 // The result's pages over the tool (Open PDF on a tool screen), loaded only when asked for.
 const PDFPreviewModal = React.lazy(() => import('./PDFPreviewModal').then((module) => ({ default: module.PDFPreviewModal })));
 
-/**
- * What happens after a job finishes.
- *
- * Every generated output opens the same actions, including automatic exports.
- * Closing the sheet leaves the result strip available for another action.
- */
-
+/** What happens after a job finishes: the result strip, and the sheet with every action. */
 export const OutputCenter: React.FC = () => {
   useI18n();
   const platform = useWorkspacePlatform();
@@ -74,7 +69,7 @@ export const OutputCenter: React.FC = () => {
   // The tool's own success message for this result (owner decision 2).
   const [note, setNote] = useState('');
   // A tool's own figure for the size line (Compress's "3.0 MB → 728 kB, −77%").
-  const [detail, setDetail] = useState('');
+  const [figure, setFigure] = useState<OutputDetail | null>(null);
   const [busy, setBusy] = useState(false);
   // Open PDF on a tool screen: the result's pages shown over the tool, which keeps its files.
   const [previewFile, setPreviewFile] = useState<File | null>(null);
@@ -93,6 +88,7 @@ export const OutputCenter: React.FC = () => {
   // The tool's settings or file changed after this result was made (final fix, item 3).
   const [stale, setStale] = useState(false);
   const stripVisible = Boolean(record?.blob || record?.recentRecord);
+  useResultPart(stripRef, stripVisible ? record!.id : '');
   // A tool screen draws the strip in its action area (resultSlot.ts); elsewhere it floats.
   const slotTarget = useResultSlotTarget();
   // A result carried over from another tool ("Use in another tool") is not this tool's
@@ -167,7 +163,7 @@ export const OutputCenter: React.FC = () => {
     setRenameOpen(false);
     setError('');
     setNote('');
-    setDetail('');
+    setFigure(null);
   }, [abandonPendingSave]);
 
   // A result whose save finished after a new file was handed to its tool (Android writes a large
@@ -202,7 +198,7 @@ export const OutputCenter: React.FC = () => {
       // Now, not at the next render: a second result in the same moment sees this one held.
       recordRef.current = next;
       setNote('');
-      setDetail(takeOutputDetail(next.filename));
+      setFigure(takeOutputDetail(next.blob));
       setSaved(next.savedCopy ?? null);
       setShared(false);
       // Downloads adds " (1)" to a name that is taken; show the name the file really has.
@@ -309,7 +305,7 @@ export const OutputCenter: React.FC = () => {
 
   // Leaving the tool asks nothing while its result is saved and still current (final fix, item 6).
   const savedHere = inSlot && !stale && !record?.deliveryIssue && !(record?.accessLocked && !access?.unlocked)
-    && Boolean(record?.recentRecord || retained || exported || shared);
+    && Boolean(record?.recentRecord || retained || exported || shared || separate.done);
   useEffect(() => { setStripSaved(savedHere); }, [savedHere]);
   useEffect(() => () => setStripSaved(false), []);
 
@@ -421,10 +417,14 @@ export const OutputCenter: React.FC = () => {
   const draftName = nameDraft.trim() && !saved && !exported ? renameKeepingExtension(nameDraft, originalExtension, safeName) : null;
   const downloadResult = async () => {
     let copy: SavedCopy | void = undefined;
+    let keptRenamed = false;
+    let keptNameFailed = false;
     const saveAs = draftName ?? downloadName;
     const download = async () => {
       copy = await (recent ? platform.save(recent, saveAs) : platform.saveFresh({ ...result!, name: saveAs }));
-      if (draftName && recent && platform.rename) await platform.rename(recent, draftName).catch(() => undefined);
+      if (draftName && recent && platform.rename) {
+        await platform.rename(recent, draftName).then(() => { keptRenamed = true; }, () => { keptNameFailed = true; });
+      }
     };
     if (accessLocked) {
       // The preview's operation ID is its metering key: saving it records that job against
@@ -436,6 +436,10 @@ export const OutputCenter: React.FC = () => {
     }
     if (recordRef.current?.id !== record.id) return true;
     const kept = copy as SavedCopy | void;
+    // The download has the new name, but the copy in Recent does not: that is said.
+    if (keptNameFailed) setError(t('output-center.recentKeptName'));
+    // The kept record and a tool that still shows this result take the name too (onRenamed).
+    if (keptRenamed && draftName) announceOutputRenamed(record.id, draftName);
     if (draftName) {
       setRecord((current) => current?.id === record.id ? { ...current, filename: draftName } : current);
       setName(draftName);
@@ -521,6 +525,8 @@ export const OutputCenter: React.FC = () => {
   const primary: 'save' | 'share' | 'open' = !savedOnDevice ? 'save'
     : canShare ? 'share' : isPdf ? 'open' : 'save';
   const savedIn = savedOnDevice && folder ? t("output-center.in.6ca2da", { v0: folder }) : '';
+  const quiet = Boolean(record.deliveryIssue || accessLocked);
+  const detail = figure?.text ?? '';
   const sizeLine = detail || formatBytes(record.size ?? null);
   // In the sheet's line a size never breaks between its number and unit ("3.2 / kB", round 5, mobile-09).
   const sheetSize = detail ? sizeLine : sizeLine.replace(/ /g, '\u00a0');
@@ -595,7 +601,7 @@ export const OutputCenter: React.FC = () => {
         <div className="chef-result-row">
           {stale
             ? <Clock aria-hidden size={17} className="chef-result-tick shrink-0 text-[var(--text-secondary)]" />
-            : <CheckCircle2 aria-hidden size={17} className="chef-result-tick shrink-0 text-[var(--status-success-text)]" />}
+            : <ResultTick key={record.id} id={record.id} quiet={quiet} className="chef-result-tick shrink-0 text-[var(--status-success-text)]" />}
           {fromTool ? (
             <p className="chef-result-from min-w-0 text-sm font-medium text-[var(--text-primary)]">
               <span className="chef-filename block truncate">
@@ -612,7 +618,7 @@ export const OutputCenter: React.FC = () => {
               {/* The name is the way to rename: one tap from the strip, before or after saving. */}
               <button
                 type="button"
-                className="block w-full min-w-0 text-start"
+                className="chef-hit-y z-[1] block w-full min-w-0 text-start"
                 aria-label={t('output-center.renameNamed', { v0: safeName })}
                 onClick={() => {
                   setRenameValue(originalExtension ? safeName.slice(0, -originalExtension.length) : safeName);
@@ -624,7 +630,7 @@ export const OutputCenter: React.FC = () => {
               </button>
             </p>
             <p className="chef-result-detail type-footnote tabular min-w-0 text-[var(--text-secondary)]">
-              {stale ? `${t('output-center.earlier')} · ${sizeLine}` : sizeLine}
+              {stale ? `${t('output-center.earlier')} · ${sizeLine}` : <ResultSize key={record.id} id={record.id} quiet={quiet} text={sizeLine} at={figure?.at} />}
             </p>
             {accessLocked && (
               <p className="chef-result-lock type-footnote min-w-0 text-[var(--status-caution-text)]">{t("output-center.preview.only.unlock.to.save.share.or.1b46c3")}</p>

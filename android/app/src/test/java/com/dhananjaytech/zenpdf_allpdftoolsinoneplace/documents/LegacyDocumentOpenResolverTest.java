@@ -6,6 +6,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.LegacyHistoryInspector;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -316,6 +318,74 @@ public final class LegacyDocumentOpenResolverTest {
             assertEquals("application/pdf", source.mimeType());
         }
         assertEquals(before, manifest(item.outer));
+    }
+
+    /** Recent offers what the history inspector lists, so all of it must open. */
+    @Test public void everyFileRecentListsAsAvailableCanBeRead() throws Exception {
+        CaseRoot item = fresh("recent-agrees");
+        byte[] bytes = "old file".getBytes(StandardCharsets.UTF_8);
+        ArrayList<String> records = new ArrayList<>();
+        String[] mimeTypes = {"application/pdf", "application/zip", "text/plain", "image/webp",
+                "image/*", "application/octet-stream", "", null};
+        long id = 0;
+        for (String mimeType : mimeTypes) {
+            for (Integer itemCount : new Integer[] {null, 1, 3}) {
+                for (boolean explicitKind : new boolean[] {true, false}) {
+                    for (long size : new long[] {bytes.length, bytes.length + 5}) {
+                        id++;
+                        Files.write(item.processed.resolve("old-" + id), bytes);
+                        JsonObject value = new JsonObject();
+                        value.addProperty("id", id);
+                        value.addProperty("displayName", "Old " + id);
+                        value.addProperty("toolName", "SPLIT");
+                        value.addProperty("sizeBytes", size);
+                        value.addProperty("createdAtMillis", id);
+                        value.addProperty("storedFileName", "old-" + id);
+                        if (mimeType != null) value.addProperty("mimeType", mimeType);
+                        if (explicitKind) value.addProperty("isDirectory", false);
+                        if (itemCount != null) value.addProperty("itemCount", itemCount);
+                        records.add(value.toString());
+                    }
+                }
+            }
+        }
+        writeIndex(item, "[" + String.join(",", records) + "]");
+        List<String> before = manifest(item.outer);
+
+        JsonObject history = new LegacyHistoryInspector(item.files.toFile()).read();
+        assertEquals(id, history.get("returnedCount").getAsLong());
+        LegacyDocumentOpenResolver resolver = new LegacyDocumentOpenResolver(item.files.toFile());
+        ArrayList<String> refused = new ArrayList<>();
+        for (JsonElement entry : history.getAsJsonArray("entries")) {
+            assertTrue(entry.getAsJsonObject().get("available").getAsBoolean());
+            String ref = entry.getAsJsonObject().get("ref").getAsString();
+            try { assertArrayEquals(bytes, resolver.readChunk(ref, 0, 100).bytes()); }
+            catch (LegacyDocumentOpenResolver.Failure failure) {
+                refused.add(records.get(Integer.parseInt(ref.substring(3)) - 1));
+            }
+        }
+        assertEquals(List.of(), refused);
+        assertEquals(before, manifest(item.outer));
+    }
+
+    /** The files on disk are checked one by one, so an outdated label in the index cannot hide them. */
+    @Test public void collectionsOpenAlsoWhenTheIndexDescribesThemWrongly() throws Exception {
+        byte[] jpeg = new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 1};
+        for (String[] label : new String[][] {{"image/jpeg", "4", "1"}, {"application/pdf", "4", "1"},
+                {"application/zip", "4", "1"}, {"image/jpeg", "9", "1"}, {"image/jpeg", "4", "2"}}) {
+            CaseRoot item = fresh("collection-label");
+            Files.write(Files.createDirectory(item.processed.resolve("album")).resolve("1.jpg"), jpeg);
+            writeIndex(item, "[" + collectionRecord(5, "Album", Long.parseLong(label[1]), "album",
+                    label[0], Integer.parseInt(label[2])) + "]");
+            try (LegacyDocumentOpenResolver.CollectionSource source =
+                         new LegacyDocumentOpenResolver(item.files.toFile()).openCollection("a1_5")) {
+                assertEquals(1, source.itemCount());
+                assertEquals(jpeg.length, source.totalBytes());
+                assertEquals("image/jpeg", source.mimeType());
+            } catch (LegacyDocumentOpenResolver.Failure failure) {
+                throw new AssertionError(String.join(" ", label), failure);
+            }
+        }
     }
 
     private CaseRoot fresh(String name) throws Exception {

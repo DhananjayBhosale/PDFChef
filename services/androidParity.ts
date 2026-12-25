@@ -47,7 +47,6 @@ export const resolvePageSelection = (
     }
     if (!resolved.includes(page - 1)) resolved.push(page - 1);
   }
-  if (resolved.length === 0) throw new LocalizedError("android-parity.must.include.at.least.one.page.7d294c", { v0: label });
   return resolved;
 };
 
@@ -416,7 +415,6 @@ export const resolvePageNumberRange = (
 
 export const MIN_PAGE_ROTATION_DEGREES = -180;
 export const MAX_PAGE_ROTATION_DEGREES = 180;
-export const FINE_PAGE_ROTATION_STEP_DEGREES = 0.5;
 const ROTATION_ZERO_EPSILON = 0.05;
 const QUARTER_TURN_EPSILON = 0.05;
 
@@ -433,12 +431,6 @@ export const sanitizePageRotationDegrees = (rawDegrees: number): number => {
   return Math.abs(snapped) <= ROTATION_ZERO_EPSILON ? 0 : snapped;
 };
 
-export const formatPageRotationDegrees = (rawDegrees: number): string => {
-  const degrees = sanitizePageRotationDegrees(rawDegrees);
-  const whole = Math.round(degrees);
-  return Math.abs(degrees - whole) <= ROTATION_ZERO_EPSILON ? `${whole}°` : `${degrees.toFixed(1)}°`;
-};
-
 /**
  * `pageRotationMetadataDegreesOrNull`: a quarter turn can be expressed as `/Rotate` and keeps the
  * page's own content intact. Anything else has to be redrawn, so it returns null.
@@ -450,139 +442,16 @@ export const pageRotationMetadataDegreesOrNull = (rawDegrees: number): number | 
   return ((roundedQuarterTurn % 360) + 360) % 360;
 };
 
-/** `pageRotationFitScale`: shrinks a freely rotated page so its corners stay inside the sheet. */
-export const pageRotationFitScale = (width: number, height: number, rawDegrees: number): number => {
-  if (width <= 0 || height <= 0) return 1;
-  const degrees = sanitizePageRotationDegrees(rawDegrees);
-  if (degrees === 0) return 1;
-  const radians = (degrees * Math.PI) / 180;
-  const absCos = Math.abs(Math.cos(radians));
-  const absSin = Math.abs(Math.sin(radians));
-  return clamp(
-    Math.min(width / (width * absCos + height * absSin), height / (width * absSin + height * absCos)),
-    0.01,
-    1,
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Compression — `data/model/CompressionProfile.kt`
-// ---------------------------------------------------------------------------
-
-export interface CompressionProfile {
-  quality: number;
-  estimateRatio: number;
-  previewScale: number;
-  previewJpegQuality: number;
-  minScale: number;
-  maxScale: number;
-  maxPageDimension: number;
-  jpegQuality: number;
-}
-
-const LOW_COMPRESSION_ANCHOR: CompressionProfile = {
-  quality: 0,
-  estimateRatio: 0.22,
-  previewScale: 0.45,
-  previewJpegQuality: 35,
-  minScale: 0.5,
-  maxScale: 1.0,
-  maxPageDimension: 900,
-  jpegQuality: 0.35,
-};
-
-const MEDIUM_COMPRESSION_ANCHOR: CompressionProfile = {
-  quality: 0.5,
-  estimateRatio: 0.58,
-  previewScale: 0.78,
-  previewJpegQuality: 72,
-  minScale: 0.75,
-  maxScale: 1.35,
-  maxPageDimension: 1_600,
-  jpegQuality: 0.72,
-};
-
-const HIGH_COMPRESSION_ANCHOR: CompressionProfile = {
-  quality: 1,
-  estimateRatio: 0.82,
-  previewScale: 1,
-  previewJpegQuality: 88,
-  minScale: 0.85,
-  maxScale: 1.45,
-  maxPageDimension: 1_900,
-  jpegQuality: 0.88,
-};
-
-const lerp = (start: number, end: number, progress: number) => start + (end - start) * progress;
-
-/** `CompressionProfile.fromQuality`: the slider interpolates between three tuned anchors. */
-export const compressionProfileFromQuality = (rawQuality: number): CompressionProfile => {
-  const quality = clamp(finiteOr(rawQuality, 0.5), 0, 1);
-  const [start, end, progress] =
-    quality <= MEDIUM_COMPRESSION_ANCHOR.quality
-      ? ([LOW_COMPRESSION_ANCHOR, MEDIUM_COMPRESSION_ANCHOR, quality / 0.5] as const)
-      : ([MEDIUM_COMPRESSION_ANCHOR, HIGH_COMPRESSION_ANCHOR, (quality - 0.5) / 0.5] as const);
-
-  return {
-    quality,
-    estimateRatio: lerp(start.estimateRatio, end.estimateRatio, progress),
-    previewScale: lerp(start.previewScale, end.previewScale, progress),
-    previewJpegQuality: Math.round(lerp(start.previewJpegQuality, end.previewJpegQuality, progress)),
-    minScale: lerp(start.minScale, end.minScale, progress),
-    maxScale: lerp(start.maxScale, end.maxScale, progress),
-    maxPageDimension: lerp(start.maxPageDimension, end.maxPageDimension, progress),
-    jpegQuality: lerp(start.jpegQuality, end.jpegQuality, progress),
-  };
-};
-
-/** `CompressionProfile.estimatedOutputBytes`. */
-export const estimatedCompressedBytes = (profile: CompressionProfile, originalSizeBytes: number): number => {
-  const estimate = Math.trunc(originalSizeBytes * profile.estimateRatio);
-  return Math.max(estimate, Math.min(originalSizeBytes, 180_000));
-};
-
-/** `parseCompressionQuality`: the app's level words map onto the same 0-1 slider. */
-export const compressionQualityForLevel = (level: 'extreme' | 'recommended' | 'less'): number => {
-  if (level === 'extreme') return 0;
-  if (level === 'less') return 1;
-  return 0.5;
-};
-
-/** `compressionQualityPercent`. */
-export const compressionQualityPercent = (quality: number): number => Math.round(clamp(quality, 0, 1) * 100);
-
-/**
- * `calculateCompressScale` in `CompressionEngine.kt`: how far a page has to be scaled for its
- * longest side to land on the profile's target dimension, bounded by the profile's own limits.
- */
-export const calculateCompressScale = (
-  pageWidth: number,
-  pageHeight: number,
-  profile: CompressionProfile,
-): number => {
-  const longestSide = Math.max(1, Math.max(pageWidth, pageHeight));
-  return clamp(profile.maxPageDimension / longestSide, profile.minScale, profile.maxScale);
-};
-
-/** Shared with `CompressionEngine.kt`, so a skipped image is skipped for the same reason. */
-export const MIN_IMAGE_STREAM_BYTES = 8_000;
-export const MIN_IMAGE_SAVINGS_BYTES = 8_192;
-export const MIN_IMAGE_SAVINGS_RATIO = 0.08;
-
 // ---------------------------------------------------------------------------
 // Image export — `parseImageExportOptions` in `processors/OfflinePdfToolOptions.kt`
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_IMAGE_EXPORT_FORMAT = 'jpg';
 export const DEFAULT_IMAGE_EXPORT_QUALITY = 85;
 export const DEFAULT_IMAGE_EXPORT_SCALE = 1.2;
 export const MIN_IMAGE_EXPORT_QUALITY = 1;
 export const MAX_IMAGE_EXPORT_QUALITY = 100;
 export const MIN_IMAGE_EXPORT_SCALE = 0.75;
 export const MAX_IMAGE_EXPORT_SCALE = 3;
-
-export const sanitizeImageExportQuality = (raw: number): number =>
-  clamp(Math.round(finiteOr(raw, DEFAULT_IMAGE_EXPORT_QUALITY)), MIN_IMAGE_EXPORT_QUALITY, MAX_IMAGE_EXPORT_QUALITY);
 
 export const sanitizeImageExportScale = (raw: number): number =>
   clamp(finiteOr(raw, DEFAULT_IMAGE_EXPORT_SCALE), MIN_IMAGE_EXPORT_SCALE, MAX_IMAGE_EXPORT_SCALE);
@@ -602,14 +471,15 @@ export const imageExportPageFileName = (
 
 /**
  * `PdfToJpgToolProcessor.writePageBitmap`: the requested scale rides on top of the adaptive scale
- * for a medium-quality profile, then the product is bounded again at render time.
+ * for the app's medium profile (the longest side aims for 1600, between 0.75x and 1.35x), then the
+ * product is bounded again at render time.
  */
 export const imageExportRenderScale = (
   pageWidth: number,
   pageHeight: number,
   requestedScale: number,
 ): number => {
-  const adaptive = calculateCompressScale(pageWidth, pageHeight, compressionProfileFromQuality(0.5));
+  const adaptive = clamp(1600 / Math.max(1, pageWidth, pageHeight), 0.75, 1.35);
   return clamp(adaptive * sanitizeImageExportScale(requestedScale), 0.75, 4);
 };
 

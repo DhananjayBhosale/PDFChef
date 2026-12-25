@@ -11,7 +11,8 @@ import {
 import { startAndroidOnboardingContinuity } from './services/platform/android/androidOnboardingContinuity';
 import { createAndroidWorkspacePlatform } from './services/platform/android/androidWorkspacePlatform';
 import { browserPlatform } from './hooks/useWorkspaceRuntime';
-import { reloadOnceForStaleChunk } from './services/staleChunkReload';
+import { noteFileLostToReload, reloadOnceForStaleChunk } from './services/staleChunkReload';
+import { filePickedOn } from './components/UI/dropZone';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/manrope';
 import '@fontsource/cormorant-garamond/600.css';
@@ -150,7 +151,9 @@ if (readCapacitorPlatform() === 'ios') document.documentElement.setAttribute('da
 // A new release removed a file this open page still asks for: reload once for the new files instead
 // of showing an error (review C-6). A repeat within a minute falls through to the error screen.
 window.addEventListener('vite:preloadError', (event) => {
-  if (reloadOnceForStaleChunk()) event.preventDefault();
+  if (!reloadOnceForStaleChunk()) return;
+  event.preventDefault();
+  if (filePickedOn(window.location.pathname)) noteFileLostToReload();
 });
 
 const rootElement = document.getElementById('root');

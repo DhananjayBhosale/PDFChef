@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Lompat</string>
     <string name="pdf_reader_go_to_range">Masukkan halaman dari 1 sampai %1$d.</string>
     <string name="pdf_reader_go_to_back">Kembali ke halaman %1$d</string>
+    <string name="pdf_reader_view_scroll">Gulir</string>
+    <string name="pdf_reader_view_pages">Per halaman</string>
     <string name="pdf_reader_bookmarks">Bookmark</string>
     <string name="pdf_reader_bookmark">%1$s, halaman %2$d</string>
 </resources>

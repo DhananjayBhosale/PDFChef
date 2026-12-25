@@ -36,19 +36,27 @@ export const getStripNote = () => stripNote;
 /*
  * A tool's own figure for the strip's second line, in place of the bare size (Compress's
  * "3.0 MB → 728 kB, −77%", T-01). Set just before the result is announced and taken by
- * the announcement whose file name matches, so it never lands on another tool's result.
+ * the announcement of that very file, so it never lands on another result: two results of one job
+ * can have the same name, and can be ready in either order.
  */
-let nextDetail: { filename: string; text: string } | null = null;
+export interface OutputDetail {
+  text: string;
+  /**
+   * The same line part of the way from the old figure to the new one (0 to 1), for the count the
+   * strip shows once when the result arrives. Uses the line's own translation, so the word order
+   * and the units are right in every language.
+   */
+  at?: (progress: number) => string;
+}
 
-export const setNextOutputDetail = (filename: string, text: string) => {
-  nextDetail = { filename, text };
-};
+const details = new WeakMap<Blob, OutputDetail>();
 
-export const takeOutputDetail = (filename: string | undefined): string => {
-  const pending = nextDetail;
-  if (!pending || pending.filename !== filename) return '';
-  nextDetail = null;
-  return pending.text;
+export const setOutputDetail = (output: Blob, detail: OutputDetail) => { details.set(output, detail); };
+
+export const takeOutputDetail = (output: Blob | null | undefined): OutputDetail | null => {
+  const detail = output ? details.get(output) : undefined;
+  if (output) details.delete(output);
+  return detail ?? null;
 };
 
 /*

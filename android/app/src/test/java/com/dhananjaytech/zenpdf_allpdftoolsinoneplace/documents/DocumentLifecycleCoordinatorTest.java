@@ -210,6 +210,33 @@ public final class DocumentLifecycleCoordinatorTest {
                 () -> coordinator.readChunk("content://private/legacy.pdf", 0, 1));
     }
 
+    @Test public void aFailedLegacySaveOrShareNamesTheRealReason() throws Exception {
+        Path files = Files.createTempDirectory("coordinator-legacy-reasons");
+        Path processed = Files.createDirectory(files.resolve("processed"));
+        Files.createDirectory(processed.resolve("folder"));
+        StringBuilder index = new StringBuilder("[");
+        for (int id = 1; id <= 3; id++) {
+            index.append(id == 1 ? "" : ",").append("{\"id\":").append(id)
+                    .append(",\"displayName\":\"Old\",\"toolName\":\"VIEW\",\"sizeBytes\":4,")
+                    .append("\"createdAtMillis\":1,\"storedFileName\":\"")
+                    .append(id == 1 ? "gone.pdf" : id == 2 ? "../out.pdf" : "folder")
+                    .append("\",\"mimeType\":\"application/pdf\",\"isDirectory\":false}");
+        }
+        Files.writeString(files.resolve("processed_index.json"), index.append("]"));
+        Components components = components(files);
+        DocumentLifecycleCoordinator coordinator = new DocumentLifecycleCoordinator(files,
+                components.pending, components.picker, components.writer, components.exporter,
+                components.sharer, components.legacy);
+        String[] codes = {"DOCUMENT_NOT_FOUND", "DOCUMENT_CORRUPT", "DOCUMENT_UNAVAILABLE"};
+        for (int id = 1; id <= 3; id++) {
+            String ref = "a1_" + id;
+            assertFailure(codes[id - 1], () -> coordinator.exportDocument(ref, "Old.pdf",
+                    AndroidDocumentIngressPolicy.MIME_PDF, () -> false));
+            assertFailure(codes[id - 1], () -> coordinator.prepareShare(ref,
+                    AndroidDocumentIngressPolicy.MIME_PDF, () -> false));
+        }
+    }
+
     @Test public void rawRefsAreRejectedWhileLegacyCollectionsExportAndShareInternally()
             throws Exception {
         Path files = Files.createTempDirectory("coordinator-refs");

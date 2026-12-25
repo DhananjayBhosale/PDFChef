@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { LocalizedError } from './i18n/errors.ts';
+import { decimalOf, roundedUnits } from './decimalRounding.ts';
 
 /**
  * Excel and CSV files read on the device (reviews, Aug–Dec 2026: "add excel option", "Excel ka bhi
@@ -66,45 +67,73 @@ const BUILTIN_FORMATS: Record<number, string> = {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** The format code without quoted text, escapes and [colour]/[$-locale] blocks, for deciding its kind. */
-const bareCode = (code: string) => code.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(/\[[^\]]*\]/g, '');
+/** Elapsed time, which counts on past a day, an hour or a minute: [h], [mm], [ss]. */
+const ELAPSED = /\[(?:h+|m+|s+)\]/i;
+
+/** The format code without quoted text, escapes and [colour]/[$-locale] blocks, for deciding its kind. Elapsed time stays. */
+const bareCode = (code: string) => code.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(/\[(?!(?:h+|m+|s+)\])[^\]]*\]/gi, '');
 
 export const isDateFormat = (code: string) => /[dmyhs]/i.test(bareCode(code).replace(/E[+-]/gi, '')) && !/^[#0.,%\s]*$/.test(bareCode(code));
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
+const EPOCH = Date.UTC(1899, 11, 30);
+
 /** An Excel serial day (1900 system) as a date, in UTC. */
 const serialDate = (serial: number, date1904: boolean) => {
   const days = date1904 ? serial + 1462 : serial;
-  // Excel counts 29 Feb 1900, which did not exist.
-  const epoch = Date.UTC(1899, 11, 30);
-  return new Date(epoch + Math.round(days * 86400000));
+  return new Date(EPOCH + Math.round(days * 86400000));
+};
+
+/**
+ * The day a date shows. Excel counts 29 Feb 1900, which did not exist: up to there its days are one
+ * later than the calendar's (day 1 is 1 Jan 1900), and a time alone is on day 0 of January.
+ */
+const calendarDay = (date: Date) => {
+  const serial = Math.floor((date.getTime() - EPOCH) / 86400000);
+  if (serial < 0 || serial > 60) return { year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate(), weekday: date.getUTCDay() };
+  const month = serial > 31 ? 1 : 0;
+  return { year: 1900, month, day: serial - month * 31, weekday: (serial + 6) % 7 };
 };
 
 const formatDate = (value: number, code: string, date1904: boolean) => {
-  const date = serialDate(value, date1904);
-  const tokens = bareCode(code).match(/yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P|[^ymdhsA]+|./gi) ?? [];
+  const bare = bareCode(code);
+  // Excel rounds a time to the seconds, or the part of a second, that it shows before it splits it.
+  const parts = 10 ** Math.min(3, /s\]?\.(0+)/i.exec(bare)?.[1].length ?? 0);
+  const elapsed = Math.round(Number((value * 86400 * parts).toPrecision(15))) / parts;
+  const elapsedSeconds = Math.floor(elapsed);
+  const date = serialDate(ELAPSED.test(bare) || /s/i.test(bare.replace(/\[[^\]]*\]/g, '')) ? elapsed / 86400 : value, date1904);
+  const { year, month, day, weekday } = calendarDay(date);
+  const tokens = bare.match(/\[(?:h+|m+|s+)\]|\.0+|yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P|[^ymdhsA[]+|./gi) ?? [];
   const twelve = /AM\/PM|A\/P/i.test(code);
   let out = '';
   tokens.forEach((token, index) => {
     const lower = token.toLowerCase();
+    if (lower[0] === '[') {
+      out += pad(Math.floor(elapsedSeconds / { h: 3600, m: 60, s: 1 }[lower[1] as 'h' | 'm' | 's']), lower.length - 2);
+      return;
+    }
+    if (/^\.0/.test(token) && /s\]?$/i.test(tokens[index - 1] ?? '')) {
+      out += (date.getUTCMilliseconds() / 1000).toFixed(token.length - 1).slice(1);
+      return;
+    }
     // "m" after an hour or before seconds is minutes.
     const previous = tokens.slice(0, index).reverse().find((candidate) => /[a-z]/i.test(candidate))?.toLowerCase() ?? '';
     const next = tokens.slice(index + 1).find((candidate) => /[a-z]/i.test(candidate))?.toLowerCase() ?? '';
-    const minutes = (lower === 'm' || lower === 'mm') && (previous.startsWith('h') || next.startsWith('s'));
+    const minutes = (lower === 'm' || lower === 'mm') && (/^\[?h/.test(previous) || /^\[?s/.test(next));
     const hours = date.getUTCHours();
     switch (lower) {
-      case 'yyyy': out += date.getUTCFullYear(); break;
-      case 'yy': out += pad(date.getUTCFullYear() % 100); break;
-      case 'mmmmm': out += MONTHS[date.getUTCMonth()][0]; break;
-      case 'mmmm': out += MONTHS[date.getUTCMonth()]; break;
-      case 'mmm': out += MONTHS[date.getUTCMonth()].slice(0, 3); break;
-      case 'mm': out += minutes ? pad(date.getUTCMinutes()) : pad(date.getUTCMonth() + 1); break;
-      case 'm': out += minutes ? date.getUTCMinutes() : date.getUTCMonth() + 1; break;
-      case 'dddd': out += DAYS[date.getUTCDay()]; break;
-      case 'ddd': out += DAYS[date.getUTCDay()].slice(0, 3); break;
-      case 'dd': out += pad(date.getUTCDate()); break;
-      case 'd': out += date.getUTCDate(); break;
+      case 'yyyy': out += year; break;
+      case 'yy': out += pad(year % 100); break;
+      case 'mmmmm': out += MONTHS[month][0]; break;
+      case 'mmmm': out += MONTHS[month]; break;
+      case 'mmm': out += MONTHS[month].slice(0, 3); break;
+      case 'mm': out += minutes ? pad(date.getUTCMinutes()) : pad(month + 1); break;
+      case 'm': out += minutes ? date.getUTCMinutes() : month + 1; break;
+      case 'dddd': out += DAYS[weekday]; break;
+      case 'ddd': out += DAYS[weekday].slice(0, 3); break;
+      case 'dd': out += pad(day); break;
+      case 'd': out += day; break;
       case 'hh': out += pad(twelve ? (hours % 12 || 12) : hours); break;
       case 'h': out += twelve ? (hours % 12 || 12) : hours; break;
       case 'ss': out += pad(date.getUTCSeconds()); break;
@@ -126,45 +155,153 @@ const general = (value: number) => {
 
 const groupThousands = (integer: string) => integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
+/** With `decimals` places, rounded as Excel does: on the 15 digits it keeps, half away from zero. */
+const fixedDecimals = (magnitude: number, decimals: number): [string, string] => {
+  const digits = roundedUnits(decimalOf(Number(magnitude.toPrecision(15))), decimals).toString().padStart(decimals + 1, '0');
+  return [digits.slice(0, digits.length - decimals), digits.slice(digits.length - decimals)];
+};
+
+/** The last fraction with a denominator up to `most` on the way to `value` (its continued fraction), as Excel picks it. */
+const nearestFraction = (value: number, most: number): [number, number] => {
+  let [lastTop, top, lastBottom, bottom] = [0, 1, 1, 0];
+  for (let rest = value; ;) {
+    const whole = Math.floor(rest);
+    if (whole * bottom + lastBottom > most) break;
+    [lastTop, top, lastBottom, bottom] = [top, whole * top + lastTop, bottom, whole * bottom + lastBottom];
+    if (rest - whole < 1e-9) break;
+    rest = 1 / (rest - whole);
+  }
+  return [top, bottom];
+};
+
+/** "# ?/?", "# ??/??", "?/?", "# ?/8": the whole part's code, the numerator's and the denominator's. */
+const FRACTION = /(?:([#0?,]*[#0?])\s+)?([#0?]+)\s*\/\s*([#0?]+|[1-9]\d*)/;
+
+const formatFraction = (magnitude: number, [, wholeCode, topCode, bottomCode]: RegExpExecArray) => {
+  const fixed = Number(bottomCode) || 0;
+  const [top, bottom] = fixed
+    ? [Number(fixedDecimals(magnitude * fixed, 0)[0]), fixed]
+    : nearestFraction(magnitude, 10 ** bottomCode.length - 1);
+  if (wholeCode === undefined) return `${top}/${bottom}`;
+  const whole = Math.floor(top / bottom);
+  const rest = top - whole * bottom;
+  const shown = /,/.test(wholeCode) ? groupThousands(String(whole)) : String(whole);
+  if (!rest) return shown;
+  return `${whole || wholeCode.includes('0') ? `${shown} ` : ''}${String(rest).padStart(topCode.length, ' ')}/${bottom}`;
+};
+
+/** "[>=1000]" at the start of a section: the numbers the section is for. */
+const CONDITION = /^(?:\[[^\]]*\])*?\[(<=|>=|<>|=|<|>)(-?[\d.]+)\]/;
+
+const meets = (value: number, [, sign, limit]: RegExpExecArray) => {
+  const difference = value - Number(limit);
+  return sign === '=' ? difference === 0 : sign === '<>' ? difference !== 0
+    : (sign.includes('=') && difference === 0) || (sign[0] === '<' ? difference < 0 : difference > 0);
+};
+
+/** The section of a format code that a number uses, and the minus sign that Excel adds itself. */
+const sectionFor = (value: number, sections: string[]): [string, string] => {
+  const minus = value < 0 ? '-' : '';
+  const conditions = sections.slice(0, 2).map((section) => CONDITION.exec(section));
+  if (conditions.some(Boolean)) {
+    const chosen = conditions.findIndex((condition) => condition && meets(value, condition));
+    return [sections[chosen >= 0 ? chosen : Math.min(2, sections.length - 1)], minus];
+  }
+  if (value < 0 && sections[1] !== undefined) return [sections[1], ''];
+  return [(value === 0 ? sections[2] : undefined) ?? sections[0], minus];
+};
+
+type Piece = { kind: 'text' | 'digit' | 'point' | 'exponent' | 'general'; text: string };
+
+/** A section as its digit places, its point and the text between them. */
+const piecesOf = (section: string): Piece[] => {
+  const pieces: Piece[] = [];
+  const put = (kind: Piece['kind'], text: string) => pieces.push({ kind, text });
+  for (const [token] of section.matchAll(/"[^"]*"|\\.|[_*].|\[[^\]]*\]|General|E[+-][0#?]+|[\s\S]/gi)) {
+    if (token[0] === '"') put('text', token.slice(1).replace(/"$/, ''));
+    else if (token[0] === '\\') put('text', token.slice(1));
+    // "[$₹-4009]" is a currency sign; other blocks are colours and conditions.
+    else if (token[0] === '[' && token.length > 1) put('text', /^\[\$([^\]-]*)/.exec(token)?.[1] ?? '');
+    // "_x" is a space as wide as x and "*x" fills the cell.
+    else if (/^[_*]./.test(token)) continue;
+    else if (/^general$/i.test(token)) put('general', token);
+    else if (/^E[+-]./i.test(token)) put('exponent', token);
+    else if (/^[0#?]$/.test(token)) put('digit', token);
+    else if (token === '.' && !pieces.some(({ kind }) => kind === 'point')) put('point', token);
+    else if (token !== ',' || !pieces.some(({ kind }) => kind === 'digit')) put('text', token);
+  }
+  return pieces;
+};
+
+/** Fills the digit places: "0" always shows a digit, "#" and "?" only one that counts. */
+const fillPlaces = (pieces: Piece[], whole: string, fraction: string, exponent: string, thousands: boolean) => {
+  const point = pieces.findIndex(({ kind }) => kind === 'point');
+  const out = pieces.map(({ kind, text }) => (kind === 'text' || kind === 'point' ? text : ''));
+  const digits = whole === '0' ? '' : whole;
+  const isPlace = (index: number) => pieces[index].kind === 'digit';
+  const places = pieces.map((_, index) => index).filter(isPlace);
+  const before = places.filter((index) => point < 0 || index < point);
+  before.reverse().forEach((index, fromRight) => {
+    const end = digits.length - fromRight;
+    // The first place takes every digit that is left.
+    const own = fromRight === before.length - 1 ? digits.slice(0, Math.max(0, end)) : digits.slice(Math.max(0, end - 1), Math.max(0, end));
+    const shown = own || (pieces[index].text === '0' ? '0' : '');
+    out[index] = !thousands ? shown : [...shown].map((digit, at) => {
+      const right = fromRight + shown.length - 1 - at;
+      return right > 0 && right % 3 === 0 ? `${digit},` : digit;
+    }).join('');
+  });
+  // Digits with no place before the point (".00") still show.
+  if (!before.length && point >= 0) out[point] = `${digits}.`;
+  places.filter((index) => point >= 0 && index > point).forEach((index, at) => {
+    out[index] = /[1-9]/.test(fraction.slice(at)) || pieces[index].text === '0' ? fraction[at] : '';
+  });
+  return out.map((text, index) => (pieces[index].kind === 'exponent' ? exponent : text)).join('');
+};
+
 /** A number the way its format code shows it. */
 export const formatNumber = (value: number, code: string, date1904 = false): string => {
   if (!Number.isFinite(value)) return '';
   const sections = code.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/);
-  let section = sections[0] ?? 'General';
-  let sign = value < 0 ? '-' : '';
-  if (value < 0 && sections[1] !== undefined) { section = sections[1]; sign = ''; }
-  else if (value === 0 && sections[2] !== undefined) section = sections[2];
-  if (/^General$/i.test(bareCode(section).trim()) || !section.trim()) return sign ? `-${general(-value)}` : general(value);
-  if (isDateFormat(section)) return formatDate(value, section, date1904);
+  const [section, sign] = sectionFor(value, sections);
+  // An empty section hides its numbers: "0;-0;;@" shows no zeros.
+  if (!section.trim()) return sections.length > 1 ? '' : general(value);
   const bare = bareCode(section);
-  const literal = (text: string) => text.replace(/\[\$([^\]-]*)[^\]]*\]/g, '$1').replace(/\[[^\]]*\]/g, '').replace(/"([^"]*)"/g, '$1').replace(/\\(.)/g, '$1').replace(/[_*]./g, '');
-  const percent = bare.includes('%');
-  const scientific = /E[+-]/i.test(bare);
-  const numberPart = /[#0?,.]+/.exec(bare)?.[0] ?? '0';
-  const decimals = (/\.([0#?]*)/.exec(numberPart)?.[1] ?? '').length;
+  if (ELAPSED.test(bare)) return sign + formatDate(Math.abs(value), section, date1904);
+  const pieces = piecesOf(section);
+  const isGeneral = pieces.some(({ kind }) => kind === 'general');
+  if (!isGeneral && isDateFormat(section)) return formatDate(value, section, date1904);
+  const textOf = (some: Piece[], number = '') => some.map(({ kind, text }) => (kind === 'text' ? text : kind === 'general' ? number : '')).join('');
+  if (isGeneral) return `${sign}${textOf(pieces, general(Math.abs(value)))}`.trim();
+  // Words alone, such as the "-" that accounts show for zero, have no number and no minus sign of their own.
+  if (!pieces.some(({ kind }) => kind === 'digit')) return `${sign}${textOf(pieces)}`.trim();
+  const numberPart = /[#0?][#0?,.]*|\.[#0?]+/.exec(bare)?.[0] ?? '';
   const thousands = /[#0?],[#0?]/.test(numberPart);
-  let magnitude = Math.abs(value) * (percent ? 100 : 1);
   // Trailing commas scale by thousands ("#,##0," shows 12,345,678 as 12,346).
   const scaling = /,+(?=[^#0?]*$)/.exec(numberPart)?.[0].length ?? 0;
-  magnitude /= 1000 ** scaling;
-  let digits: string;
-  if (scientific) digits = magnitude.toExponential(decimals).toUpperCase().replace(/E([+-])(\d)$/, 'E$10$2');
-  else {
-    const [integer, fraction] = magnitude.toFixed(decimals).split('.');
-    digits = (thousands ? groupThousands(integer) : integer) + (fraction ? `.${fraction}` : '');
+  const magnitude = Math.abs(value) * 100 ** (bare.match(/%/g)?.length ?? 0) / 1000 ** scaling;
+  // Excel writes the space of "# ?/?" as "\\ "; a slash in quoted text is not a fraction.
+  const spaced = section.replace(/\\ /g, ' ');
+  const parts = FRACTION.test(bare) ? FRACTION.exec(spaced) : null;
+  if (parts) {
+    return `${sign}${textOf(piecesOf(spaced.slice(0, parts.index)))}${formatFraction(magnitude, parts)}${textOf(piecesOf(spaced.slice(parts.index + parts[0].length)))}`.trim();
   }
-  // Currency blocks become quoted text and colour blocks go, so their digits are not the number's.
-  const raw = section.replace(/\[\$([^\]-]*)[^\]]*\]/g, (_, symbol: string) => `"${symbol}"`).replace(/\[[^\]]*\]/g, '');
-  let index = -1;
-  for (let at = 0, quoted = false; at < raw.length; at += 1) {
-    if (raw[at] === '"') quoted = !quoted;
-    else if (raw[at] === '\\') at += 1;
-    else if (!quoted && /[#0?]/.test(raw[at])) { index = at; break; }
+  const point = pieces.findIndex(({ kind }) => kind === 'point');
+  const count = (some: Piece[]) => some.filter(({ kind }) => kind === 'digit').length;
+  const decimals = point < 0 ? 0 : count(pieces.slice(point));
+  const power = pieces.find(({ kind }) => kind === 'exponent')?.text;
+  if (!power) return `${sign}${fillPlaces(pieces, ...fixedDecimals(magnitude, decimals), '', thousands)}`.trim();
+  // The exponent goes up in steps of the places before the point: "##0.0E+0" shows 12345 as 12.3E+3.
+  const step = Math.max(1, count(point < 0 ? pieces : pieces.slice(0, point)));
+  const [mantissa, tens] = magnitude.toExponential(14).split('e').map(Number);
+  let exponent = magnitude ? Math.floor(tens / step) * step : 0;
+  let digits = fixedDecimals(Number(`${mantissa}e${tens - exponent}`), decimals);
+  if (digits[0].length > step) {
+    exponent += step;
+    digits = fixedDecimals(Number(`${mantissa}e${tens - exponent}`), decimals);
   }
-  const end = index < 0 ? raw.length : index + (/[#0?,.%Ee+-]+/.exec(raw.slice(index))?.[0].length ?? 0);
-  const before = literal(index < 0 ? raw : raw.slice(0, index));
-  const after = literal(raw.slice(end)).replace('%', '');
-  return `${sign}${before}${digits}${percent ? '%' : ''}${after}`.trim();
+  const shownPower = `E${exponent < 0 ? '-' : power[1] === '+' ? '+' : ''}${pad(Math.abs(exponent), power.replace(/[^0]/g, '').length)}`;
+  return `${sign}${fillPlaces(pieces, ...digits, shownPower, false)}`.trim();
 };
 
 /* ---------------------------------------------------------------- xlsx --- */

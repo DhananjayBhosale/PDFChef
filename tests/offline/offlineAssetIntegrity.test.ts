@@ -9,6 +9,7 @@ import test from 'node:test';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = resolve(root, 'dist');
 const DEPLOYMENT_CONTROL_URLS = new Set(['/_headers', '/_redirects', '/_routes.json']);
+const SITE_ONLY_URLS = new Set(['/og-image.png', '/pdf-chef-logo-exact.png', '/robots.txt', '/sitemap.xml']);
 const walk = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
   if (entry.name === '.DS_Store') return [];
   const path = resolve(directory, entry.name);
@@ -26,6 +27,7 @@ test('offline cache identity covers each unique sorted URL and its exact bytes',
     .map(urlFor)
     .filter((url) => url !== '/index.html' && url !== '/sw.js')
     .filter((url) => !DEPLOYMENT_CONTROL_URLS.has(url))
+    .filter((url) => !SITE_ONLY_URLS.has(url))
     .sort();
   assert.deepEqual(urls, [...new Set(urls)]);
   const identity = [

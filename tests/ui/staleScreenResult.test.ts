@@ -44,7 +44,8 @@ const installBrowser = (pathname: string, settings = { keepLocalHistory: false, 
         if (event.type === OUTPUT_EVENT) results.push(event.detail);
         return true;
       },
-      setTimeout,
+      // A download link is released 45 s later. Do not keep the test process open for it.
+      setTimeout: (callback: () => void, delay: number) => setTimeout(callback, delay).unref(),
     },
   });
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => link } });

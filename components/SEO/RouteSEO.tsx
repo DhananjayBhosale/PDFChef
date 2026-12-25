@@ -263,9 +263,7 @@ export const RouteSEO: React.FC = () => {
   }, [normalizedPath]);
 
   useEffect(() => {
-    const origin = typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://pdfchef.dhananjaytech.app';
+    const origin = window.location.origin;
     const canonicalPath = meta.canonical ?? (normalizedPath === '/' ? '/' : normalizedPath);
     const canonicalUrl = `${origin}${canonicalPath}`;
 

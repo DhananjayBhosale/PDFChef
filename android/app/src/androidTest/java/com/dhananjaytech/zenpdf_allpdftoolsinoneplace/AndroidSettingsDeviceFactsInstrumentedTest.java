@@ -97,11 +97,11 @@ public final class AndroidSettingsDeviceFactsInstrumentedTest {
                     + " (" + expectedBuild + ")";
             waitFor(scenario, "document.body.innerText.includes("
                     + JSONObject.quote(expectedVersionLabel) + ")");
-            waitFor(scenario, "document.body.innerText.includes('0 bytes used')");
+            waitFor(scenario, "document.body.innerText.includes('0 bytes · ')");
             String body = javascriptString(scenario, "document.body.innerText");
-            assertTrue(body.contains("Settings stay on this device and do not sync."));
+            assertTrue(body.contains("Storage used"));
             assertTrue(body.contains(expectedVersionLabel));
-            assertTrue(body.contains("0 bytes used"));
+            assertTrue(body.contains("0 bytes · "));
             assertFalse(body.contains("Reading version…"));
             assertFalse(body.contains("Version information is unavailable."));
             assertFalse(body.contains("Storage usage could not be read."));

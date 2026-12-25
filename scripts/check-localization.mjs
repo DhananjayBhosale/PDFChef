@@ -71,7 +71,9 @@ const validateCatalog = ({ catalog, locale, label, reports, draft = false }) => 
       const text = to[rule];
       if (typeof text !== 'string') { failures.push(`${label}:${key}:${rule}: changed plural message type`); continue; }
       if (!text.trim()) failures.push(`${label}:${key}:${rule}: empty plural message`);
-      if (vars(text) !== vars(from[rule] ?? from.other)) failures.push(`${label}:${key}:${rule}: variables differ`);
+      // English may write "1 picture"; a language whose "one" is also said for 21 or 0 (Russian,
+      // French) needs the number there, so the variables of the general form are right as well.
+      if (![from[rule] ?? from.other, from.other].some(source => vars(source) === vars(text))) failures.push(`${label}:${key}:${rule}: variables differ`);
       checkProtectedText(from[rule] ?? from.other, text, `${label}:${key}:${rule}`);
     }
     for (const rule of Object.keys(to)) if (!pluralCategories.includes(rule)) {

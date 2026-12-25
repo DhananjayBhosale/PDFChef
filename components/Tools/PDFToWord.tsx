@@ -31,9 +31,6 @@ export const PDFToWord: React.FC = () => {
    */
   const [mode, setMode] = useRemembered<'layout' | 'text'>('mode', 'layout', (value) => value === 'layout' || value === 'text');
   const activeRun = useRef(0);
-  // A file with no PDF header is refused when chosen: one line, and Choose another file in place of
-  // Convert, rather than "That did not work" and Try again after a run.
-  const [notPdf, setNotPdf] = useState(false);
   const intake = useRef(0);
 
   useEffect(() => () => {
@@ -53,7 +50,6 @@ export const PDFToWord: React.FC = () => {
     setStatus(idleStatus());
     const read = intake.current + 1;
     intake.current = read;
-    setNotPdf(false);
     // Not a PDF: back to the drop zone with one line in it, as Extract Pages does (ui14 PDF-F-236).
     fileHasPdfHeader(selected).then((ok) => {
       if (ok || intake.current !== read) return;
@@ -100,7 +96,6 @@ export const PDFToWord: React.FC = () => {
   const chooseAnother = () => {
     activeRun.current += 1;
     intake.current += 1;
-    setNotPdf(false);
     setFile(null);
     setStatus(idleStatus());
   };
@@ -117,7 +112,7 @@ export const PDFToWord: React.FC = () => {
       file={file?.file ?? null}
       drawable
       icon={<FileType2 aria-hidden size={18} />}
-      status={notPdf ? { ...idleStatus(), error: t('error.pdfNotPdf') } : status}
+      status={status}
       // The fidelity limits are stated once, at the button: a beta text export.
       sentence={(
         <Sentence
@@ -147,8 +142,7 @@ export const PDFToWord: React.FC = () => {
       )}
       // Text only drops the look: said where the choice is made.
       caution={mode === 'text' ? t("pdfto-word.text.is.exported.fonts.images.tables.and.6094ba") : undefined}
-      errorTitle={notPdf ? '' : refusal ? t("pdfto-word.there.are.no.words.to.convert.689a27") : t("pdfto-word.that.did.not.work.93a203")}
-      refused={notPdf}
+      errorTitle={refusal ? t("pdfto-word.there.are.no.words.to.convert.689a27") : t("pdfto-word.that.did.not.work.93a203")}
       actionLabel={t("pdfto-word.save.word.file.document.c3f319")}
       tryAgainLabel={t("pdfto-word.try.again.d8b839")}
       cancelLabel={t("pdfto-word.cancel.19766e")}

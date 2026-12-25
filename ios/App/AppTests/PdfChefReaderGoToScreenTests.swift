@@ -36,10 +36,12 @@ final class PdfChefReaderGoToScreenTests: XCTestCase {
         folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("PdfChefReaderGoToScreenTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        UserDefaults.standard.removeObject(forKey: PdfChefReaderViewController.pageByPageKey)
     }
 
     override func tearDownWithError() throws {
         MainActor.assumeIsolated { dismissReader() }
+        UserDefaults.standard.removeObject(forKey: PdfChefReaderViewController.pageByPageKey)
         if folder != nil { try? FileManager.default.removeItem(at: folder) }
         folder = nil
     }
@@ -159,6 +161,177 @@ final class PdfChefReaderGoToScreenTests: XCTestCase {
         pill.sendActions(for: .touchUpInside)
         spin(0.5)
         XCTAssertNil(reader.presentedViewController)
+    }
+
+    // MARK: Page by page
+
+    @MainActor
+    func testPageByPageTurnsWholePagesAndKeepsThePlace() throws {
+        let url = try makeLongPDF()
+        let contentHash = UUID().uuidString
+        let reader = try openReader(url, contentHash: contentHash, pageCount: Self.pageCount, page: 1)
+        XCTAssertNil(paged(in: reader), "A PDF opens as one long scroll")
+
+        var sheet = try openSheet(from: reader)
+        enter("3", into: try XCTUnwrap(views(UITextField.self, in: sheet.view).first))
+        try tapButton(localized("Go"), in: sheet)
+        try waitUntilClosed(sheet, reader: reader)
+        try waitForPage(3, of: Self.pageCount, in: reader)
+
+        sheet = try openSheet(from: reader)
+        saveScreenshot("10-sheet-view")
+        try chooseView(1, in: sheet)
+        try waitUntilClosed(sheet, reader: reader)
+        try waitForPage(3, of: Self.pageCount, in: reader)
+        XCTAssertNotNil(paged(in: reader))
+        saveScreenshot("11-page-by-page")
+
+        try tapToolbarButton(localized("Next page"), in: reader)
+        spin(0.35)
+        saveScreenshot("12-turning", settle: 0)
+        try waitForPage(4, of: Self.pageCount, in: reader)
+        // Pressed faster than the sheets turn, every press still counts.
+        for _ in 0..<3 {
+            try tapToolbarButton(localized("Next page"), in: reader)
+            spin(0.05)
+        }
+        try waitForPage(7, of: Self.pageCount, in: reader)
+        try tapToolbarButton(localized("Previous page"), in: reader)
+        try waitForPage(6, of: Self.pageCount, in: reader)
+
+        sheet = try openSheet(from: reader)
+        enter("24", into: try XCTUnwrap(views(UITextField.self, in: sheet.view).first))
+        try tapButton(localized("Go"), in: sheet)
+        try waitUntilClosed(sheet, reader: reader)
+        try waitForPage(24, of: Self.pageCount, in: reader)
+        XCTAssertFalse(try toolbarButton(localized("Next page"), in: reader).isEnabled, "The last page has no next one")
+        XCTAssertTrue(try toolbarButton(localized("Previous page"), in: reader).isEnabled)
+        try tapToolbarButton(localized("Previous page"), in: reader)
+        try waitForPage(23, of: Self.pageCount, in: reader)
+        try closeWithTheCloseButton(reader)
+
+        // The view and the page are kept for the next time.
+        let second = try openReader(url, contentHash: contentHash, pageCount: Self.pageCount, page: 23)
+        XCTAssertNotNil(paged(in: second))
+        sheet = try openSheet(from: second)
+        try chooseView(0, in: sheet)
+        try waitUntilClosed(sheet, reader: second)
+        XCTAssertNil(paged(in: second))
+        try waitForPage(23, of: Self.pageCount, in: second)
+        saveScreenshot("13-back-to-scroll")
+    }
+
+    @MainActor
+    func testASearchTurnsToItsPageAndColoursTheMatch() throws {
+        UserDefaults.standard.set(true, forKey: PdfChefReaderViewController.pageByPageKey)
+        let reader = try openReader(try makeLongPDF(), contentHash: UUID().uuidString, pageCount: Self.pageCount, page: 1)
+        let search = try XCTUnwrap(reader.navigationItem.searchController)
+        search.isActive = true
+        spin(0.6)
+        search.searchBar.text = "page 17"
+        reader.updateSearchResults(for: search)
+        try waitForPage(17, of: Self.pageCount, in: reader)
+        saveScreenshot("14-search")
+    }
+
+    @MainActor
+    func testARightToLeftLanguageHangsThePagesOnTheRight() throws {
+        PdfChefLocalization.setLanguage("ar-SA")
+        defer { PdfChefLocalization.setLanguage("system") }
+        UserDefaults.standard.set(true, forKey: PdfChefReaderViewController.pageByPageKey)
+        let reader = try openReader(try makeLongPDF(), contentHash: UUID().uuidString, pageCount: Self.pageCount, page: 1)
+        saveScreenshot("15-right-to-left")
+        try tapToolbarButton(localized("Next page"), in: reader)
+        spin(0.3)
+        saveScreenshot("16-right-to-left-turning", settle: 0)
+        try waitForPage(2, of: Self.pageCount, in: reader)
+    }
+
+    /// The pictures of the pages against the ones PDFKit makes itself, for every rotation and a crop box
+    /// that does not start at zero; and a place on the page against its place in the picture.
+    @MainActor
+    func testPagePicturesAreTurnedAndCroppedAsPDFKitDoes() throws {
+        for rotation in [0, 90, 180, 270] {
+            let document = try XCTUnwrap(PDFDocument(data: makePDFData(pages: 1)))
+            let page = try XCTUnwrap(document.page(at: 0))
+            page.setBounds(CGRect(x: 40, y: 500, width: 520, height: 380), for: .cropBox)
+            page.rotation = rotation
+            let space = PdfChefPageSpace(page)
+            XCTAssertEqual(space.size, rotation % 180 == 0 ? CGSize(width: 520, height: 380) : CGSize(width: 380, height: 520))
+            let size = space.fitted(in: CGSize(width: 260, height: 260))
+            let mine = PdfChefPagePictures.draw(page, size: size, region: CGRect(origin: .zero, size: size), scale: 1)
+            let theirs = page.thumbnail(of: size, for: .cropBox)
+            XCTAssertLessThan(try difference(mine, theirs), 0.03, "rotation \(rotation)")
+
+            // Around the words the picture is dark, elsewhere it is not.
+            let words = try XCTUnwrap(page.selection(for: page.bounds(for: .cropBox)))
+            let shown = space.shown(words.bounds(for: page), width: size.width)
+            XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: -1, dy: -1).contains(shown), "rotation \(rotation): \(shown)")
+            let part = PdfChefPagePictures.draw(page, size: size, region: shown, scale: 1)
+            XCTAssertGreaterThan(try ink(part), 0.1, "rotation \(rotation)")
+            let middle = CGPoint(x: words.bounds(for: page).midX, y: words.bounds(for: page).midY)
+            let back = space.onPage(CGPoint(x: shown.midX, y: shown.midY), width: size.width)
+            XCTAssertEqual(back.x, middle.x, accuracy: 0.01)
+            XCTAssertEqual(back.y, middle.y, accuracy: 0.01)
+        }
+    }
+
+    @MainActor
+    private func paged(in reader: PdfChefReaderViewController) -> PdfChefReaderPagedViewController? {
+        reader.children.compactMap { $0 as? PdfChefReaderPagedViewController }.first
+    }
+
+    @MainActor
+    private func chooseView(_ segment: Int, in sheet: PdfChefReaderGoToViewController) throws {
+        let control = try XCTUnwrap(views(UISegmentedControl.self, in: sheet.view).first, "The sheet has no choice of view")
+        XCTAssertEqual(control.selectedSegmentIndex, 1 - segment)
+        control.selectedSegmentIndex = segment
+        control.sendActions(for: .valueChanged)
+    }
+
+    @MainActor
+    private func toolbarButton(_ label: String, in reader: PdfChefReaderViewController) throws -> UIButton {
+        try XCTUnwrap(
+            (reader.toolbarItems ?? []).compactMap { $0.customView as? UIButton }.first { $0.accessibilityLabel == label },
+            "The bottom bar has no button \(label)"
+        )
+    }
+
+    @MainActor
+    private func tapToolbarButton(_ label: String, in reader: PdfChefReaderViewController) throws {
+        let button = try toolbarButton(label, in: reader)
+        XCTAssertTrue(button.isEnabled, label)
+        button.sendActions(for: .touchUpInside)
+    }
+
+    /// The grey of each pixel, 0 to 255, drawn on white.
+    private func greys(_ image: UIImage) throws -> [UInt8] {
+        let source = try XCTUnwrap(image.cgImage)
+        var bytes = [UInt8](repeating: 255, count: source.width * source.height)
+        let context = try XCTUnwrap(CGContext(
+            data: &bytes, width: source.width, height: source.height, bitsPerComponent: 8, bytesPerRow: source.width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.draw(source, in: CGRect(x: 0, y: 0, width: source.width, height: source.height))
+        return bytes
+    }
+
+    /// The share of black in a picture.
+    private func ink(_ image: UIImage) throws -> Double {
+        let all = try greys(image)
+        return all.reduce(0) { $0 + Double(255 - $1) } / 255 / Double(all.count)
+    }
+
+    /// How far two pictures of one size are apart, from 0 to 1.
+    private func difference(_ one: UIImage, _ other: UIImage) throws -> Double {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let same = UIGraphicsImageRenderer(size: one.size, format: format).image { _ in
+            other.draw(in: CGRect(origin: .zero, size: one.size))
+        }
+        let (a, b) = (try greys(one), try greys(same))
+        XCTAssertEqual(a.count, b.count)
+        return zip(a, b).reduce(0) { $0 + abs(Double($1.0) - Double($1.1)) } / 255 / Double(max(1, a.count))
     }
 
     // MARK: Test files
@@ -349,6 +522,11 @@ final class PdfChefReaderGoToScreenTests: XCTestCase {
         let expected = localized("%lld of %lld", page, pageCount)
         func shownText() -> String? { views(UILabel.self, in: pill).first?.text }
         func shownPage() -> Int? {
+            if let paged = paged(in: reader) {
+                // The page asked for, once its sheet lies flat.
+                let screen = paged.children.compactMap { $0 as? UIPageViewController }.first?.viewControllers?.first
+                return screen?.viewIfLoaded?.window == nil ? nil : paged.page + 1
+            }
             guard let document = pdfView.document, let current = pdfView.currentPage else { return nil }
             return document.index(for: current) + 1
         }
@@ -501,9 +679,9 @@ final class PdfChefReaderGoToScreenTests: XCTestCase {
 
     /// For a person to look at. A picture that cannot be made or saved never fails the test.
     @MainActor
-    private func saveScreenshot(_ name: String) {
+    private func saveScreenshot(_ name: String, settle: TimeInterval = 0.7) {
         // PDFKit draws its pages a moment after they come on the screen.
-        spin(0.7)
+        spin(settle)
         guard let window = keyWindow() else {
             print("GOTO-SHOT not taken, no window: \(name)")
             return

@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Gå</string>
     <string name="pdf_reader_go_to_range">Ange en sida från 1 till %1$d.</string>
     <string name="pdf_reader_go_to_back">Tillbaka till sidan %1$d</string>
+    <string name="pdf_reader_view_scroll">Rulla</string>
+    <string name="pdf_reader_view_pages">Sida för sida</string>
     <string name="pdf_reader_bookmarks">Bokmärken</string>
     <string name="pdf_reader_bookmark">%1$s, sida %2$d</string>
 </resources>

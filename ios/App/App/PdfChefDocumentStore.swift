@@ -384,13 +384,8 @@ final class PdfChefDocumentStore {
     func listDocuments() throws -> [PdfChefListedDocument] {
         try queue.sync {
             let pendingRefs = Set(try readPendingUnlocked().map(\.document.ref))
-            return try metadataReferencesUnlocked().sorted().map { ref in
-                let metadataFile = metadataFileURL(for: ref)
-                let document = try JSONDecoder().decode(
-                    PdfChefStoredDocument.self,
-                    from: Data(contentsOf: metadataFile)
-                )
-                guard document.ref == ref else { throw PdfChefDocumentStoreError.invalidReference }
+            return try metadataReferencesUnlocked().sorted().compactMap { ref in
+                guard let document = try readDetailsUnlocked(ref: ref) else { return nil }
                 return PdfChefListedDocument(
                     document: document,
                     available: (try? statUnlocked(ref: ref)) != nil,
@@ -569,8 +564,7 @@ final class PdfChefDocumentStore {
               fileManager.fileExists(atPath: metadataFileURL(for: ref).path) else {
             throw PdfChefDocumentStoreError.documentMissing
         }
-        let document = try JSONDecoder().decode(PdfChefStoredDocument.self, from: Data(contentsOf: metadataFileURL(for: ref)))
-        guard document.ref == ref else { throw PdfChefDocumentStoreError.invalidReference }
+        guard let document = try readDetailsUnlocked(ref: ref) else { throw PdfChefDocumentStoreError.documentMissing }
         let contentValues = try contentURL(for: ref).resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey])
         let metadataValues = try metadataFileURL(for: ref).resourceValues(forKeys: [.isSymbolicLinkKey])
         guard contentValues.isSymbolicLink != true,
@@ -578,6 +572,32 @@ final class PdfChefDocumentStore {
               Int64(contentValues.fileSize ?? -1) == document.sizeBytes else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        return document
+    }
+
+    /// The details kept beside a document. When that small file is damaged they are made again
+    /// from the document itself (its name is lost, Recent still knows it), so one bad file
+    /// neither hides the other documents nor stops the store from opening. Nil when the
+    /// document is gone too. A file that cannot be read at all still throws.
+    private func readDetailsUnlocked(ref: String) throws -> PdfChefStoredDocument? {
+        let details = try Data(contentsOf: metadataFileURL(for: ref))
+        if let document = try? JSONDecoder().decode(PdfChefStoredDocument.self, from: details), document.ref == ref {
+            return document
+        }
+        let content = contentURL(for: ref)
+        guard fileManager.fileExists(atPath: content.path) else { return nil }
+        let values = try content.resourceValues(forKeys: [.isRegularFileKey, .creationDateKey])
+        guard values.isRegularFile == true else { return nil }
+        let (hash, size) = try hashAndSize(url: content)
+        let document = PdfChefStoredDocument(
+            ref: ref,
+            name: nil,
+            mimeType: Self.hasPDFHeader(content) ? "application/pdf" : nil,
+            sizeBytes: size,
+            contentHash: hash,
+            retainedAt: Int64((values.creationDate ?? Date()).timeIntervalSince1970 * 1_000)
+        )
+        try writeMetadata(document)
         return document
     }
 
@@ -591,7 +611,10 @@ final class PdfChefDocumentStore {
 
     private func readPendingUnlocked() throws -> [PdfChefPendingImport] {
         guard fileManager.fileExists(atPath: pendingURL.path) else { return [] }
-        return try JSONDecoder().decode([PdfChefPendingImport].self, from: Data(contentsOf: pendingURL))
+        let queued = try Data(contentsOf: pendingURL)
+        // A damaged queue only forgets which files still had to open by themselves: the files
+        // are kept and shown in Recent.
+        return (try? JSONDecoder().decode([PdfChefPendingImport].self, from: queued)) ?? []
     }
 
     private func writePendingUnlocked(_ pending: [PdfChefPendingImport]) throws {
@@ -679,14 +702,13 @@ final class PdfChefDocumentStore {
 
     private func removeAbandonedTransientDocuments() throws {
         for ref in try metadataReferencesUnlocked() {
-            let metadata = metadataFileURL(for: ref)
-            let document = try JSONDecoder().decode(PdfChefStoredDocument.self, from: Data(contentsOf: metadata))
-            guard document.ref == ref else { throw PdfChefDocumentStoreError.invalidReference }
-            guard document.transient == true else { continue }
+            // One copy that cannot be read or removed must not keep every other document from
+            // opening. The next launch tries it again.
+            guard let document = try? readDetailsUnlocked(ref: ref), document.transient == true else { continue }
             // Delete bytes first: a crash between removals leaves a marked metadata
             // entry that the next launch safely retries, never a recovered result.
-            try removeIfPresent(contentURL(for: ref))
-            try removeIfPresent(metadata)
+            guard (try? removeIfPresent(contentURL(for: ref))) != nil else { continue }
+            try? removeIfPresent(metadataFileURL(for: ref))
         }
     }
 
@@ -707,7 +729,12 @@ final class PdfChefDocumentStore {
 
     private func recoverMutation() throws {
         guard fileManager.fileExists(atPath: mutationURL.path) else { return }
-        let mutation = try JSONDecoder().decode(MutationJournal.self, from: Data(contentsOf: mutationURL))
+        let journal = try Data(contentsOf: mutationURL)
+        guard let mutation = try? JSONDecoder().decode(MutationJournal.self, from: journal) else {
+            // A damaged journal cannot be finished; kept, it would stop the store from opening
+            // at every launch.
+            return try removeIfPresent(mutationURL)
+        }
         switch mutation.kind {
         case .delete, .clear:
             try replayClearUnlocked(refs: mutation.refs)

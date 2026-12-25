@@ -77,8 +77,12 @@ export const ConvertImage: React.FC = () => {
   const screen = useToolScreen();
   const announce = useToolAnnounce();
   const [pictures, setPictures] = useState<Picked[]>([]);
-  const [done, setDone] = useState<Picked[] | null>(null);
-  const discardSheet = useConfirmDiscard(pictures.length > 0 && pictures !== done);
+  // Read between pictures by a running conversion: one dropped meanwhile joins it.
+  const latestPictures = useRef(pictures);
+  latestPictures.current = pictures;
+  /** The pictures of the last saved result; any other picture on the list is unsaved work. */
+  const [done, setDone] = useState<Picked[]>([]);
+  const discardSheet = useConfirmDiscard(pictures.some((item) => !done.includes(item)));
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
   const [skippedNotice, setSkippedNotice] = useState('');
   const formats = useMemo(() => IMAGE_FORMATS.filter(canEncodeImage), []);
@@ -93,17 +97,21 @@ export const ConvertImage: React.FC = () => {
   const add = (files: File[]) => {
     const fresh = files.filter(isPicture);
     const refused: SkippedImage[] = files.filter((file) => !isPicture(file)).map((file) => ({ name: file.name, problem: 'unreadable' }));
-    setSkippedNotice(refused.length ? skippedImagesMessage(refused) : '');
-    if (!fresh.length) return false;
+    const joining = fresh.slice(0, Math.max(0, MAX_PICTURES - pictures.length));
+    setSkippedNotice([
+      refused.length ? skippedImagesMessage(refused) : '',
+      joining.length < fresh.length ? t('image-to-pdf.added.images.the.image.limit.has.been.83b23e', { count: joining.length, v1: MAX_PICTURES }) : '',
+    ].filter(Boolean).join(' '));
+    if (!joining.length) return;
     setPictures((current) => [
       ...current.map(({ id, file }) => ({ id, file })),
-      ...fresh.slice(0, Math.max(0, MAX_PICTURES - current.length)).map((file) => ({ id: uuidv4(), file })),
+      ...joining.slice(0, Math.max(0, MAX_PICTURES - current.length)).map((file) => ({ id: uuidv4(), file })),
     ]);
-    setStatus({ isProcessing: false, progress: 0, message: '' });
-    return true;
+    // A running conversion keeps its progress line and its Cancel.
+    if (!busy) setStatus({ isProcessing: false, progress: 0, message: '' });
   };
 
-  useFileDrop({ accept: PICTURE_ACCEPT, onFiles: (files: File[]) => { add(files); } });
+  useFileDrop({ accept: PICTURE_ACCEPT, onFiles: add });
 
   // A changed setting makes the last sizes stale: they go, and the files are ready to convert again.
   const changeSetting = <T,>(set: (value: T) => void) => (value: T) => {
@@ -125,10 +133,12 @@ export const ConvertImage: React.FC = () => {
     const finished: Picked[] = [];
     const skipped: SkippedImage[] = [];
     let unsupported = false;
-    for (let index = 0; index < pictures.length; index += 1) {
+    setSkippedNotice('');
+    for (let index = 0; index < latestPictures.current.length; index += 1) {
       if (cancelRef.current) break;
-      const item = pictures[index];
-      setStatus({ isProcessing: true, progress: (index / pictures.length) * 100, message: t('convert-image.working', { v0: index + 1, v1: pictures.length }) });
+      const { current } = latestPictures;
+      const item = current[index];
+      setStatus({ isProcessing: true, progress: (index / current.length) * 100, message: t('convert-image.working', { v0: index + 1, v1: current.length }) });
       try {
         const converted = await convertImage(item.file, { format, quality, size });
         const type = converted.kept ? item.file.type as ImageFormat : format;
@@ -144,8 +154,9 @@ export const ConvertImage: React.FC = () => {
       setStatus({ isProcessing: false, progress: 0, message: '' });
       return;
     }
-    setPictures(finished);
-    setSkippedNotice(skipped.length ? skippedImagesMessage(skipped) : '');
+    // A picture dropped after the last one was read stays on the list, ready for the next run.
+    setPictures((current) => current.map((item) => finished.find(({ id }) => id === item.id) ?? item));
+    if (skipped.length) setSkippedNotice((notice) => [notice, skippedImagesMessage(skipped)].filter(Boolean).join(' '));
     if (!outputs.length) {
       setStatus({ isProcessing: false, progress: 0, message: '', error: unsupported ? t('convert-image.formatUnsupported') : t('convert-image.failed') });
       return;
@@ -176,7 +187,7 @@ export const ConvertImage: React.FC = () => {
         kind="file"
         body={(
           <div className="tk-empty">
-            <FileUpload onFilesSelected={(files) => { add(files); }} accept={PICTURE_ACCEPT} multiple allowOpenedPdf={false} label={t('convert-image.choose')} error={skippedNotice || status.error} />
+            <FileUpload onFilesSelected={add} accept={PICTURE_ACCEPT} multiple allowOpenedPdf={false} label={t('convert-image.choose')} error={skippedNotice || status.error} />
           </div>
         )}
         toast={<StatusToast status={status} />}

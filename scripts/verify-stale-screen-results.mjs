@@ -54,9 +54,9 @@ const convertPages = async (page) => {
 const pagesForZip = { name: 'first-file.pdf', mimeType: 'application/pdf', buffer: await makePdf(Number(process.env.PDF_CHEF_JPG_PAGES || 200), 'First') };
 
 const tools = [
-  { path: '/delete-pages', start: async (page) => { await page.getByRole('button', { name: 'Mark page 1', exact: true }).click(); return 'Save without those pages'; } },
-  { path: '/reorder', start: async (page) => { await page.getByRole('button', { name: 'Move page 1 down', exact: true }).click(); return 'Save reordered PDF'; } },
-  { path: '/rotate', start: async (page) => { await page.getByRole('button', { name: /^Right 90°/ }).click(); return 'Save turned PDF'; } },
+  { path: '/delete-pages', start: async (page) => { await page.getByRole('button', { name: 'Mark page 1', exact: true }).click(); return 'Delete marked pages'; } },
+  { path: '/reorder', start: async (page) => { await page.getByRole('button', { name: 'Move page 1 down', exact: true }).click(); return 'Save new order'; } },
+  { path: '/rotate', start: async (page) => { await page.getByRole('button', { name: /^Right 90°/ }).click(); return 'Rotate pages'; } },
   {
     path: '/protect',
     start: async (page) => {
@@ -66,11 +66,11 @@ const tools = [
     },
   },
   { path: '/unlock', locked: true, start: async (page) => { await page.locator('#unlock-password').fill(PASSWORD); return 'Unlock PDF'; } },
-  { path: '/flatten', start: async () => 'Lock the answers and save' },
+  { path: '/flatten', start: async () => 'Flatten PDF' },
   { path: '/metadata', start: async (page) => { await page.locator('#metadata-title').fill('Stale check'); return 'Save changes'; } },
-  { path: '/page-numbers', start: async () => 'Save numbered PDF' },
+  { path: '/page-numbers', start: async () => 'Add page numbers' },
   { path: '/repair', start: async () => 'Save repaired PDF' },
-  { path: '/watermark', start: async () => 'Save stamped PDF' },
+  { path: '/watermark', start: async () => 'Add watermark' },
   { path: '/pdf-to-jpg', firstFile: pagesForZip, swapOn: 'Putting the pictures into one zip file', start: convertPages },
 ];
 

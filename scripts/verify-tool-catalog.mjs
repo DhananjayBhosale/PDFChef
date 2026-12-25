@@ -9,7 +9,7 @@ const read = (path) => readFileSync(resolve(root, path), 'utf8');
 const englishSource = read('services/i18n/en-US.ts');
 const english = JSON.parse(englishSource.slice(englishSource.indexOf('{'), englishSource.lastIndexOf('}') + 1));
 const resolveEnglishGetters = (source) => source.replace(
-  /get (name|title|description|androidTitle|androidSubtitle)\(\) \{ return t\("([^"]+)"\); \}/g,
+  /get (name|title|description|androidSubtitle)\(\) \{ return t\("([^"]+)"\); \}/g,
   (_, property, key) => {
     if (typeof english[key] !== 'string') throw new Error(`Missing English catalog string: ${key}`);
     return `${property}: '${english[key].replaceAll("'", "\\'")}'`;

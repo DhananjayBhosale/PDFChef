@@ -12,7 +12,7 @@ import { Notice, ProgressLine } from '../Tool/parts';
 import { FilePreview } from '../Tool/FilePreview';
 import { useWide } from '../../hooks/useMediaQuery';
 import { PDFFile, PDFMetadata, ProcessingStatus } from '../../types';
-import { getPDFMetadata, loadPDFDocument, setPDFMetadata } from '../../services/pdfLazy';
+import { getPDFMetadata, loadDisposablePDFDocument, setPDFMetadata } from '../../services/pdfLazy';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -55,7 +55,8 @@ export const MetadataPDF: React.FC = () => {
 
     setStatus({ isProcessing: true, progress: 10, message: t("metadata-pdf.reading.this.pdf.s.details.on.your.3b0103") });
     try {
-      const probe = await loadPDFDocument(selected);
+      // Its own copy: closing the shared one would close it for a preview that still draws from it.
+      const probe = await loadDisposablePDFDocument(selected);
       const pageCount = Number(probe?.numPages) || 0;
       if (probe?.destroy) void probe.destroy();
       if (pageCount < 1) throw new Error(t("metadata-pdf.no.readable.pages.c37281"));

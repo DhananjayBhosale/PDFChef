@@ -13,13 +13,13 @@ const requireText = (condition, message) => {
 const count = (source, pattern) => [...source.matchAll(pattern)].length;
 
 const frozen = new Map([
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStore.java', '2a880d7090315dc2adae26feeb5adea6f815a8d0b6edd7fe77d1f9532e6338f6'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStore.java', '77a48d3e2640ef296359a5a14d44a94704852c58f06fdbe9483e1385bddf8991'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportBatch.java', '363b55b5feb5f53dc785d549984d52409e395f1f744ceacace2ee38c7398ad16'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportRecord.java', '78739adf5462f6899ca39f0efa4038db2d51268487f7e38ee27beee8050ce0a1'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerController.java', 'c3f41330e2e262f8074dae6c3c5d17b2ed5b4873cccccc535ac668bc9b7ce91d'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicy.java', '3a8ae90c005fff0c702ca05b9c4c4a06d7bae19a82f3fafa1d47c07582c87a52'],
   ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReader.java', 'a17bc32bbb030994fc2e6468a045bd23053b0e5060340f59fd8a25948da3a1e4'],
-  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStoreTest.java', 'b2ec483873ea45a3903cace6297ac8217c532d42a102828a76033d9ff68cf185'],
+  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStoreTest.java', 'dd855000234d954e046bc4ffc7d9e8ebde0583d0888a11b6fdc7726d593daf8b'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerTest.java', '1b0ce66c73f0e6c1dd4a8b717662bf27733c662018cdf022d817d5fdb95b31a4'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicyTest.java', 'c7af51502fc20906a5c51207063bbb1622914a6e00f76daeb2f9abb064e01ac5'],
   ['android/app/src/androidTest/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerInstrumentedTest.java', 'c5be2fa0f1b27f8292f7e1949c7bf9d535b70e0936e76156f555ece8a69aef8c'],
@@ -49,7 +49,6 @@ for (const [literal, expected] of [
   ['INACTIVITY_EXPIRY_MILLIS = 30L * 60L * 1000L', writer],
   ['ABSOLUTE_EXPIRY_MILLIS = 2L * 60L * 60L * 1000L', writer],
   ['STORAGE_RESERVE_BYTES = 1024L * 1024L', writer],
-  ['INCOMPLETE_EXPIRY_MILLIS = 30L * 60L * 1000L', exporter],
   ['COMPLETED_EXPIRY_MILLIS = 24L * 60L * 60L * 1000L', exporter],
   ['MAXIMUM_RETAINED_STAGES = 8', sharer],
   ['MAXIMUM_RETAINED_BYTES = 256L * 1024L * 1024L', sharer],

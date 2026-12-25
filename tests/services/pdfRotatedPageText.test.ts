@@ -142,7 +142,7 @@ test('text that runs another way than most of the page is read in its own direct
 
 test('Extract Text gets its words from the shared builder that sets the reading turn', () => {
   const source = readFileSync(resolve(root, 'services/pdfBrowser.ts'), 'utf8');
-  const builder = source.slice(source.indexOf('export const getPageSelectableTextLines'), source.indexOf('export const pdfSpaceRectToViewportRect'));
+  const builder = source.slice(source.indexOf('export const getPageSelectableTextLines'), source.indexOf('const textRenderingOperations'));
   assert.match(builder, /quad: \{\s*x: tx\[4\],\s*y: tx\[5\],\s*advanceX,\s*advanceY,/);
   assert.match(builder, /return positionedTextItemsToWordTargets\(sortForReading\(positionedItems\)\)\.map\(\(word\) => \{\s*const corners/);
   // The items are put in reading order once, by the shared sort, and nowhere else.

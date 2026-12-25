@@ -68,6 +68,113 @@ test('number formats: thousands, decimals, percent, dates, times and negatives',
   assert.equal(formatNumber(1500, '[$₹-4009] #,##0'), '₹ 1,500');
 });
 
+// Audit, 25 Dec 2026, findings 5 and 20. Expected texts are what Excel shows.
+test('elapsed time counts past a day, an hour or a minute', () => {
+  assert.equal(formatNumber(1.5, '[h]:mm:ss'), '36:00:00');
+  assert.equal(formatNumber(1.5, '[h]:mm'), '36:00');
+  assert.equal(formatNumber(1.5, '[$-409][h]:mm:ss;@'), '36:00:00');
+  assert.equal(formatNumber(0.5 / 24, '[h]:mm'), '0:30');
+  assert.equal(formatNumber(2 / 24, '[hh]:mm'), '02:00');
+  assert.equal(formatNumber(90.5 / 1440, '[mm]:ss'), '90:30');
+  assert.equal(formatNumber(90.5 / 1440, '[m]:ss'), '90:30');
+  assert.equal(formatNumber(1 / 24, '[ss]'), '3600');
+  assert.equal(formatNumber(1.5, '[h]'), '36');
+  assert.equal(formatNumber(0, '[h]:mm:ss'), '0:00:00');
+  assert.equal(formatNumber(59.6 / 86400, '[h]:mm:ss'), '0:01:00', 'the last second is rounded, not cut');
+  assert.equal(formatNumber(1.5, '[h]:mm', true), '36:00', 'the 1904 date system does not add its days');
+  assert.equal(formatNumber(-1.5, '[h]:mm', true), '-36:00');
+  assert.equal(formatNumber(1.5, '[Red][h]:mm'), '36:00');
+});
+
+test('numbers round half away from zero on their 15 digits, as Excel does', () => {
+  assert.equal(formatNumber(10.075, '#,##0.00'), '10.08');
+  assert.equal(formatNumber(-10.075, '#,##0.00'), '-10.08');
+  assert.equal(formatNumber(1.005, '0.00'), '1.01');
+  assert.equal(formatNumber(1234.565, '#,##0.00'), '1,234.57');
+  assert.equal(formatNumber(1.005, '0%'), '101%');
+  assert.equal(formatNumber(0.10075, '0.00%'), '10.08%');
+  assert.equal(formatNumber(1.1 * 1.1, '0.0000'), '1.2100');
+  assert.equal(formatNumber(2.5, '0'), '3');
+  assert.equal(formatNumber(999.995, '#,##0.00'), '1,000.00');
+  assert.equal(formatNumber(1e-7, '0.00'), '0.00');
+  assert.equal(formatNumber(12345678, '#,##0,'), '12,346');
+});
+
+test('fractions: whole part, nearest fraction, fixed denominators', () => {
+  assert.equal(formatNumber(2.5, '# ?/?'), '2 1/2');
+  // Microsoft's own table ("Display numbers as fractions") for 123.456.
+  assert.equal(formatNumber(123.456, '# ?/?'), '123 1/2');
+  assert.equal(formatNumber(123.456, '# ??/??'), '123 26/57');
+  assert.equal(formatNumber(123.456, '# ???/???'), '123  57/125');
+  assert.equal(formatNumber(123.456, '#\\ ?/2'), '123 1/2');
+  assert.equal(formatNumber(123.456, '# ?/4'), '123 2/4');
+  assert.equal(formatNumber(123.456, '# ?/8'), '123 4/8');
+  assert.equal(formatNumber(123.456, '# ??/16'), '123  7/16');
+  assert.equal(formatNumber(123.456, '# ?/10'), '123 5/10');
+  assert.equal(formatNumber(123.456, '# ??/100'), '123 46/100');
+  assert.equal(formatNumber(-2.5, '# ?/?'), '-2 1/2');
+  assert.equal(formatNumber(0.5, '# ?/?'), '1/2');
+  assert.equal(formatNumber(3, '# ?/?'), '3');
+  assert.equal(formatNumber(0, '# ?/?'), '0');
+  assert.equal(formatNumber(0.99, '# ?/?'), '1');
+  assert.equal(formatNumber(2.999, '# ?/8'), '3');
+  assert.equal(formatNumber(2.5, '?/?'), '5/2');
+  assert.equal(formatNumber(1234.25, '#,##0 ?/?'), '1,234 1/4');
+  assert.equal(formatNumber(2.5, '# ?/?" in"'), '2 1/2 in');
+});
+
+test('the first 60 days of 1900, with Excel\'s own 29 February', () => {
+  assert.equal(formatNumber(1, 'dd-mm-yyyy'), '01-01-1900');
+  assert.equal(formatNumber(31, 'd-mmm-yy'), '31-Jan-00');
+  assert.equal(formatNumber(32, 'dd-mm-yyyy'), '01-02-1900');
+  assert.equal(formatNumber(59, 'dd-mm-yyyy'), '28-02-1900');
+  assert.equal(formatNumber(60, 'dd-mm-yyyy'), '29-02-1900');
+  assert.equal(formatNumber(61, 'dd-mm-yyyy'), '01-03-1900');
+  assert.equal(formatNumber(0.5, 'dd-mm-yyyy h:mm'), '00-01-1900 12:00');
+  assert.equal(formatNumber(1, 'dddd'), 'Sunday');
+  assert.equal(formatNumber(60, 'ddd'), 'Wed');
+  assert.equal(formatNumber(61, 'ddd'), 'Thu');
+  assert.equal(formatNumber(0, 'dd-mm-yyyy', true), '01-01-1904');
+  assert.equal(formatNumber(59, 'dd-mm-yyyy', true), '29-02-1904');
+});
+
+test('formats that were right stay as they were', () => {
+  const cases: Array<[number, string, string]> = [
+    [46376.75, 'dd-mm-yyyy h:mm', '20-12-2026 18:00'], [46376, 'mmm-yy', 'Dec-26'], [46376, 'd-mmm', '20-Dec'],
+    [46376, 'dddd, d mmmm yyyy', 'Sunday, 20 December 2026'], [0.75, 'h:mm:ss AM/PM', '6:00:00 PM'], [0.0625, 'mm:ss', '30:00'],
+    [0.5, 'h:mm', '12:00'], [1234.5, '#,##0 ;(#,##0)', '1,235'], [-1234.5, '#,##0.00;[Red](#,##0.00)', '(1,234.50)'],
+    [12345, '0.00E+00', '1.23E+04'], [0.075, '0.00%', '7.50%'], [1500, '"₹"#,##0.00', '₹1,500.00'], [5, '0" kg"', '5 kg'],
+    [1234567.891, 'General', '1234567.891'], [0.1, 'General', '0.1'],
+  ];
+  for (const [value, code, text] of cases) assert.equal(formatNumber(value, code), text, `${value} as ${code}`);
+});
+
+test('zeros, hidden numbers, optional digits and text between digits', () => {
+  const accounting = '_-* #,##0.00_-;-* #,##0.00_-;_-* "-"??_-;_-@_-';
+  const cases: Array<[number, string, string]> = [
+    [0, accounting, '-'], [1234.5, accounting, '1,234.50'], [-1234.5, accounting, '-1,234.50'],
+    [0, '#,##0;-#,##0;"-"', '-'], [0, '0;-0;;@', ''], [5, ';;;', ''], [-5, '0;"minus "0', 'minus 5'], [0, '0;0;"n/a"', 'n/a'],
+    [0.5, '#.##', '.5'], [5, '0.0#', '5.0'], [5.25, '0.0#', '5.25'], [0, '#,###', ''], [1234567, '#,###', '1,234,567'],
+    [7, '000', '007'], [411014 / 10, '00000', '41101'], [7, '0,000', '0,007'], [0.5, '.00', '.50'],
+    [123456789, '000-00-0000', '123-45-6789'], [5551234, '[<=9999999]###-####;(###) ###-####', '555-1234'],
+    [2065551234, '[<=9999999]###-####;(###) ###-####', '(206) 555-1234'],
+    [150, '[Red][>100]0;[Blue]0.0', '150'], [50, '[Red][>100]0;[Blue]0.0', '50.0'],
+    [5, 'General" kg"', '5 kg'], [-2.5, 'General', '-2.5'], [1500000, '0.0,,"M"', '1.5M'],
+  ];
+  for (const [value, code, text] of cases) assert.equal(formatNumber(value, code), text, `${value} as ${code}`);
+});
+
+test('parts of a second and powers in steps of three', () => {
+  const cases: Array<[number, string, string]> = [
+    [83.46 / 86400, 'mm:ss.0', '01:23.5'], [83.456 / 86400, 'mm:ss.000', '01:23.456'], [83.46 / 86400, 'mmss.0', '0123.5'],
+    [59.97 / 86400, 'mm:ss.0', '01:00.0'], [90061.25 / 86400, '[h]:mm:ss.00', '25:01:01.25'], [0.6 / 86400, 'h:mm:ss', '0:00:01'],
+    [10 / 24, 'h:mm:ss', '10:00:00'], [46376.5, 'dd.mm.yyyy', '20.12.2026'],
+    [12345, '##0.0E+0', '12.3E+3'], [123456, '##0.0E+0', '123.5E+3'], [999960, '##0.0E+0', '1.0E+6'], [0.00012, '##0.0E+0', '120.0E-6'],
+    [0, '##0.0E+0', '0.0E+0'], [0.00012, '0.00E+00', '1.20E-04'], [12345, '0.0E-0', '1.2E4'], [-12345, '0.00E+00', '-1.23E+04'],
+  ];
+  for (const [value, code, text] of cases) assert.equal(formatNumber(value, code), text, `${value} as ${code}`);
+});
+
 test('CSV: quotes, embedded commas and new lines, and semicolon files', () => {
   assert.deepEqual(parseCsv('a,"b, c","say ""hi"""\n1,2,3\r\n'), [['a', 'b, c', 'say "hi"'], ['1', '2', '3']]);
   assert.deepEqual(parseCsv('name;city\n"Line\nbreak";Pune'), [['name', 'city'], ['Line\nbreak', 'Pune']]);

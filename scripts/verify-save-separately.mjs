@@ -10,7 +10,7 @@
 //    each a PDF, with "Saving n of 3" while it runs and the status line after;
 //  - a split that gives one PDF has no such button, and no save choice;
 //  - the save choice (owner decision 2026-11-17): "Saves 3 separate PDFs." by default, and with
-//    automatic saving on "Save the split files" gives three PDF downloads and no ZIP; switched to
+//    automatic saving on "Split PDF" gives three PDF downloads and no ZIP; switched to
 //    "Saves one ZIP with 3 PDFs." it gives one ZIP; the choice is remembered after a reload;
 //  - the untouched choice (overnight A10, 'auto'): 12 parts read "Saves one ZIP with 12 PDFs." and
 //    save one ZIP; once the person picks "Separate PDFs" it stays so at 12 parts (after a reload)
@@ -37,7 +37,7 @@ async function openSplit(page, file = qaPdf) {
   await page.locator('input[type=file]').first().setInputFiles(file);
   // The page grid is drawn once the file is read ("Pages to include" is a slot button on a
   // phone and plain text beside the grid on desktop since T-10, so wait for a page instead).
-  await page.getByRole('button', { name: 'Save the split files', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).waitFor();
   await page.locator('.tk-pagegrid [role="button"], .tk-pagegrid button').first().waitFor();
   await settle(page, 600);
 }
@@ -61,7 +61,7 @@ async function choose(page, key, option) {
 }
 
 // One file out reads "Save the PDF" (review 2, item 4).
-async function splitResult(key, perFile = '1', settings = {}, main = 'Save the split files') {
+async function splitResult(key, perFile = '1', settings = {}, main = 'Split PDF') {
   const context = await newContext(browser, size(key), settings);
   await context.addInitScript(() => { delete window.showDirectoryPicker; delete window.showSaveFilePicker; });
   const page = await context.newPage();
@@ -175,7 +175,7 @@ for (const key of ['390x844', '1440x900']) {
   page.on('download', (download) => downloads.push(download));
   await openSplit(page);
   assert.equal((await lineText(page)), 'Saves 3 separate PDFs.', 'the default names the exact count');
-  await page.getByRole('button', { name: 'Save the split files', exact: true }).click();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   await waitFor(downloads, 3, 15_000);
@@ -204,7 +204,7 @@ for (const key of ['390x844', '1440x900']) {
   await openSplit(page);
   await choose(page, key, 'One ZIP');
   assert.equal((await lineText(page)), 'Saves one ZIP with 3 PDFs.');
-  await page.getByRole('button', { name: 'Save the split files', exact: true }).click();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
   await page.getByRole('dialog').waitFor();
   await waitFor(downloads, 1, 15_000);
   await page.waitForTimeout(1_000);
@@ -249,7 +249,7 @@ for (const key of ['390x844', '1440x900']) {
   await openSplit(page, twelvePages);
   assert.equal(await lineText(page), 'Saves one ZIP with 12 PDFs.', 'untouched, 12 parts: one ZIP');
   assert.equal(await page.getByRole('radio', { name: 'One ZIP', exact: true }).isChecked(), true, 'the One ZIP radio is checked');
-  await page.getByRole('button', { name: 'Save the split files', exact: true }).click();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
   await page.getByRole('dialog').waitFor();
   await waitFor(downloads, 1, 15_000);
   await page.waitForTimeout(1_500);
@@ -278,13 +278,18 @@ for (const key of ['390x844', '1440x900']) {
   page.on('pageerror', (error) => errors.push(error.message));
   // Above 10 downloads the app's own sheet asks (owner, 22 Dec 2026), never the browser's.
   const browserDialogs = [];
-  page.on('dialog', (dialog) => { browserDialogs.push(dialog.message()); void dialog.dismiss(); });
+  page.on('dialog', (dialog) => {
+    // Leaving with a PDF open asks "Leave site?"; that one is not what this step is about.
+    if (dialog.type() === 'beforeunload') { void dialog.accept(); return; }
+    browserDialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
   const downloads = [];
   page.on('download', (download) => downloads.push(download));
   await openSplit(page, twelvePages);
   await choose(page, key, 'Separate PDFs');
   assert.equal(await lineText(page), 'Saves 12 separate PDFs.', 'picked: separate at 12');
-  await page.getByRole('button', { name: 'Save the split files', exact: true }).click();
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
   const question = page.getByRole('dialog', { name: 'Download 12 files one by one?' });
   await question.waitFor();
   assert.equal(downloads.length, 0, 'nothing downloads before the answer');

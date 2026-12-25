@@ -3,6 +3,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { lessMotion, motionEase, motionMs } from '../../lib/motion';
 
 // Android saves to a known folder and has a fixed file limit, so its answers say so.
 const isAndroid = () => Capacitor.getPlatform() === 'android';
@@ -105,7 +106,34 @@ const SECTIONS: HelpSection[] = [
 const HelpRow: React.FC<{ entry: HelpEntry }> = ({ entry }) => {
   useI18n();
   const [open, setOpen] = React.useState(false);
+  // Still on the page while it closes.
+  const [drawn, setDrawn] = React.useState(false);
   const id = React.useId();
+  const answer = React.useRef<HTMLDivElement>(null);
+  const moving = React.useRef<Animation | null>(null);
+
+  React.useLayoutEffect(() => {
+    const node = answer.current;
+    if (!node) return;
+    const from = moving.current
+      ? { height: `${node.offsetHeight}px`, opacity: getComputedStyle(node).opacity }
+      : { height: `${open ? 0 : node.scrollHeight}px`, opacity: open ? 0 : 1 };
+    moving.current?.cancel();
+    moving.current = null;
+    if (lessMotion() || !node.animate) {
+      if (!open) setDrawn(false);
+      return;
+    }
+    const animation = node.animate(
+      [from, { height: `${open ? node.scrollHeight : 0}px`, opacity: open ? 1 : 0 }],
+      { duration: motionMs(open ? 'move' : 'lift'), easing: motionEase('settle'), fill: open ? 'none' : 'forwards' },
+    );
+    moving.current = animation;
+    animation.onfinish = () => {
+      moving.current = null;
+      if (!open) setDrawn(false);
+    };
+  }, [open]);
 
   return (
     <div>
@@ -113,7 +141,7 @@ const HelpRow: React.FC<{ entry: HelpEntry }> = ({ entry }) => {
         type="button"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => { setOpen(!open); setDrawn(true); }}
         className="chef-target chef-pressable-row flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start"
       >
         <span className="min-w-0 font-semibold text-[var(--text-primary)]">{entry.question}</span>
@@ -123,10 +151,12 @@ const HelpRow: React.FC<{ entry: HelpEntry }> = ({ entry }) => {
           className={`shrink-0 text-[var(--text-secondary)] transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
-      {open && (
-        <p id={id} className="max-w-measure px-4 pb-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-          {entry.answer}
-        </p>
+      {(open || drawn) && (
+        <div ref={answer} aria-hidden={!open || undefined} className="overflow-hidden">
+          <p id={id} className="max-w-measure px-4 pb-3 text-sm leading-relaxed text-[var(--text-secondary)]">
+            {entry.answer}
+          </p>
+        </div>
       )}
     </div>
   );

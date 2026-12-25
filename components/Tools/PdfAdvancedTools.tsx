@@ -16,6 +16,7 @@ import { formatBytes, formatTimestampLong, toolOutputName } from '../UI/format';
 import type { HiddenInfoItem, HiddenInfoKey } from '../../services/pdfDocument';
 import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
 import { useReleasePdfDocument } from '../../hooks/useReleasePdfDocument';
+import { notePress } from '../../lib/motion';
 import { StatusToast } from '../UI/StatusToast';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
@@ -1264,6 +1265,8 @@ export const RemoveBlankPagesPDF: React.FC = () => {
   const totalPages = previews.length;
   const toggle = (index: number) => {
     setCaution('');
+    // A new choice: "Removed" was about the PDF already saved, not about the next one.
+    setRemovedPages([]);
     setMarked((current) => {
       if (current.includes(index)) return current.filter((item) => item !== index);
       if (totalPages > 0 && current.length >= totalPages - 1) {
@@ -1350,17 +1353,17 @@ export const RemoveBlankPagesPDF: React.FC = () => {
               <div key={index} className="tk-peekbox" data-peek-page={index}>
               <button
                 type="button"
-                onClick={() => toggle(index)}
+                onClick={(event) => { notePress(event.currentTarget); toggle(index); }}
                 disabled={status.isProcessing || scanning}
                 aria-pressed={isMarked}
-                aria-label={t('delete-pages.page.893387', { v0: isMarked ? t('delete-pages.restore.a76e13') : t('delete-pages.mark.d7cda0'), v1: index + 1 })}
+                aria-label={t('delete-pages.page.893387', { v0: marked.includes(index) ? t('delete-pages.restore.a76e13') : t('delete-pages.mark.d7cda0'), v1: index + 1 })}
                 data-marked={isMarked ? '' : undefined}
                 data-removed={isRemoved ? '' : undefined}
                 className="tk-tile chef-pressable"
               >
                 <span className="tk-tile-page">
                   <img src={url} alt={t('delete-pages.page.preview.7f7e5e', { v0: index + 1 })} loading="lazy" decoding="async" draggable={false} />
-                  {isMarked && <span aria-hidden className="tk-tile-mark"><Trash2 size={22} /></span>}
+                  {isMarked && <span aria-hidden className="tk-tile-mark chef-mark-tint"><Trash2 size={22} className="chef-mark" /></span>}
                 </span>
                 <span className="tk-tile-label tabular">{t('delete-pages.message.c140ba4857', { v0: index + 1 })}{isRemoved && <> · {t('hiddenInfo.removed')}</>}</span>
               </button>

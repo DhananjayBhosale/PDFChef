@@ -209,7 +209,7 @@ final class PdfReaderOutline {
      * retrievePageNumber() walks it again for every bookmark, and never ends on a page whose
      * parents form a loop.
      */
-    private static final class Pages {
+    static final class Pages {
         private final PDDocument document;
         private final Map<COSDictionary, Integer> numbers = new IdentityHashMap<>();
         /** Many entries often share one named destination. */

@@ -862,7 +862,8 @@ public final class AndroidDocumentsPlugin extends Plugin {
                 || "DOCUMENT_UNAVAILABLE".equals(code)
                 || "DOCUMENT_UNSAFE_STATE".equals(code)
                 || "DOCUMENT_COLLECTION_UNSUPPORTED".equals(code)
-                || "DOCUMENT_BUSY".equals(code)
+                || "DOCUMENT_BUSY".equals(code) || "DOCUMENT_FAILED".equals(code)
+                || "DOCUMENT_DURABILITY_UNCERTAIN".equals(code)
                 || "DOCUMENT_LIMIT_EXCEEDED".equals(code) || "DOCUMENT_STORAGE_FULL".equals(code)
                 || "DOCUMENT_INTERRUPTED".equals(code) || "DOCUMENT_CANCELLED".equals(code)) return code;
         return "DOCUMENT_INVALID_ARGUMENT";
@@ -881,6 +882,8 @@ public final class AndroidDocumentsPlugin extends Plugin {
         if ("DOCUMENT_STORAGE_FULL".equals(code)) return "There is not enough storage.";
         if ("DOCUMENT_INTERRUPTED".equals(code)) return "The document operation was interrupted.";
         if ("DOCUMENT_CANCELLED".equals(code)) return "The document operation was cancelled.";
+        if ("DOCUMENT_DURABILITY_UNCERTAIN".equals(code)) return "The document may already be saved.";
+        if ("DOCUMENT_FAILED".equals(code)) return "The document operation failed.";
         return "The document request is invalid.";
     }
 

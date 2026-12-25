@@ -5,9 +5,9 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   getVisualPageSize,
-  normalizePageRotation,
   rotatePointAroundCenter,
   rotatedBoxOrigin,
+  shownPageRotation,
   visualPointToPdf,
   visualRectangleToPdf,
 } from '../../services/pdfEditorGeometry.ts';
@@ -41,7 +41,7 @@ test('viewport coordinates map through crop offsets and page rotation', () => {
   assert.deepEqual(visualPointToPdf({ ...base, rotation: 180 }, 10, 15), { x: 610, y: 45 });
   assert.deepEqual(visualPointToPdf({ ...base, rotation: 270 }, 10, 15), { x: 605, y: 820 });
   assert.deepEqual(getVisualPageSize({ ...base, rotation: 90 }), { width: 800, height: 600 });
-  assert.equal(normalizePageRotation(-90), 270);
+  assert.equal(shownPageRotation(-90), 270);
 });
 
 test('viewport rectangles become positive PDF-space bounds', () => {

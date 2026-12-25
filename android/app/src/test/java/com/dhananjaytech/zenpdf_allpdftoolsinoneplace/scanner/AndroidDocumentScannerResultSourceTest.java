@@ -7,10 +7,12 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import org.junit.Test;
 
@@ -90,6 +92,52 @@ public final class AndroidDocumentScannerResultSourceTest {
                         pdf.toUri().toString(), List.of(outside.toUri().toString())));
         assertFalse(Files.exists(pdf));
         assertTrue(Files.exists(outside));
+    }
+
+    @Test public void aScanThatWasImportedStaysImportedWhenTheCleanUpAfterItFails()
+            throws Exception {
+        assertEquals("imported", AndroidDocumentScannerPlugin.importAndClean(contentBatch(),
+                () -> new ByteArrayInputStream(pdf()) {
+                    @Override public void close() throws IOException { throw new IOException("close"); }
+                }, input -> "imported"));
+
+        Path cache = Files.createTempDirectory("scanner-stuck-cleanup");
+        Path staging = Files.createDirectory(cache.resolve("mlkit_docscan_ui_client"));
+        Path pdf = Files.write(staging.resolve("scan.pdf"), pdf());
+        AndroidDocumentScannerResultSource.Batch stuck = AndroidDocumentScannerResultSource.resolve(
+                cache, pdf.toUri().toString(), List.of(pdf.toUri().toString()));
+        Files.setPosixFilePermissions(staging, PosixFilePermissions.fromString("r-x------"));
+        try {
+            assertEquals("imported", AndroidDocumentScannerPlugin.importAndClean(stuck,
+                    () -> { throw new AssertionError("content opener must not be used"); },
+                    input -> "imported"));
+        } finally {
+            Files.setPosixFilePermissions(staging, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test public void aScanThatWasNotImportedKeepsItsOwnReasonAndIsStillCleanedUp()
+            throws Exception {
+        Path cache = Files.createTempDirectory("scanner-import-failed");
+        Path staging = Files.createDirectory(cache.resolve("mlkit_docscan_ui_client"));
+        Path pdf = Files.write(staging.resolve("scan.pdf"), pdf());
+        AndroidDocumentScannerResultSource.Batch batch = AndroidDocumentScannerResultSource.resolve(
+                cache, pdf.toUri().toString(), List.of(pdf.toUri().toString()));
+        try {
+            AndroidDocumentScannerPlugin.importAndClean(batch, () -> null,
+                    input -> { throw new IOException("no room"); });
+            fail("Expected the import failure");
+        } catch (IOException failure) {
+            assertEquals("no room", failure.getMessage());
+        }
+        assertFalse(Files.exists(pdf));
+    }
+
+    private static AndroidDocumentScannerResultSource.Batch contentBatch() throws Exception {
+        return AndroidDocumentScannerResultSource.resolve(
+                Files.createTempDirectory("scanner-content-close"),
+                "content://scanner.private/result.pdf",
+                List.of("content://scanner.private/page-1.jpg"));
     }
 
     private static byte[] pdf() {

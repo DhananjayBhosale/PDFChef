@@ -68,6 +68,8 @@ export const IdCardPDF: React.FC = () => {
   const [loading, setLoading] = useState<Side | null>(null);
   const [editing, setEditing] = useState<Side | null>(null);
   const [saved, setSaved] = useState<Partial<Record<Side, SidePhoto>> | null>(null);
+  /** The second photo of a pair dropped together: cropped when the first one is done. */
+  const cropNextRef = useRef<Side | null>(null);
   const inputs = { front: useRef<HTMLInputElement>(null), back: useRef<HTMLInputElement>(null) };
   const urls = useRef(new Set<string>());
   const hasWork = Boolean(photos.front || photos.back);
@@ -90,19 +92,19 @@ export const IdCardPDF: React.FC = () => {
     });
   };
 
-  const pick = async (side: Side, file: File | undefined) => {
-    if (!file) return;
+  /** True when the photo was taken in. */
+  const pick = async (side: Side, file: File | undefined): Promise<boolean> => {
+    if (!file) return false;
     if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
       setStatus({ isProcessing: false, progress: 0, message: '', error: t('image-to-pdf.that.file.is.not.a.picture.choose.a.f92482') });
-      return;
+      return false;
     }
     setLoading(side);
     setStatus({ isProcessing: false, progress: 0, message: '' });
     try {
       const source = await normalizeImageFile(file);
       replacePhoto(side, { source, file: source, url: URL.createObjectURL(source) });
-      // The photo is cropped right away: a card is a small part of most photos.
-      setEditing(side);
+      return true;
     } catch (error) {
       setStatus({
         isProcessing: false,
@@ -112,26 +114,46 @@ export const IdCardPDF: React.FC = () => {
           ? t('image-intake.this.picture.is.too.large.to.open.c199e6')
           : t('image-browser.image.could.not.be.decoded.7984a8'),
       });
+      return false;
     } finally {
       setLoading(null);
     }
   };
 
+  /** The photo is cropped right away: a card is a small part of most photos. */
+  const pickAndCrop = async (side: Side, file: File | undefined) => {
+    if (await pick(side, file)) setEditing(side);
+  };
+
+  const closeEditor = () => {
+    setEditing(cropNextRef.current);
+    cropNextRef.current = null;
+  };
+
   const applyEdit = (result: PhotoEditorResult) => {
     const side = editing;
-    setEditing(null);
+    closeEditor();
     const current = side ? photos[side] : undefined;
     if (!side || !current) return;
     replacePhoto(side, { source: current.source, edit: result.edit, file: result.file, url: URL.createObjectURL(result.file) });
     announce(t('id-card.edited', { v0: sideName(side) }));
   };
 
-  // A picture dropped on the screen fills the first empty side.
+  // Pictures dropped on the screen fill the empty sides, the front first. With none empty a drop
+  // changes nothing and says so: the photo there, and its crop, go only when Replace is pressed.
   useFileDrop({
     accept: 'image/*',
     onFiles: async (files: File[]) => {
-      const side: Side = !photos.front ? 'front' : 'back';
-      await pick(side, files[0]);
+      if (busy || loading || editing) return;
+      const [side, other] = (['front', 'back'] as const).filter((name) => !photos[name]);
+      if (!side) {
+        setStatus({ isProcessing: false, progress: 0, message: '', error: t('id-card.bothFilled') });
+        return;
+      }
+      const first = await pick(side, files[0]);
+      const second = other !== undefined && files.length > 1 && await pick(other, files[1]);
+      cropNextRef.current = first && second ? other : null;
+      setEditing(first ? side : second ? other : null);
     },
   });
 
@@ -187,7 +209,7 @@ export const IdCardPDF: React.FC = () => {
           tabIndex={-1}
           aria-hidden
           data-id-card-input={side}
-          onChange={(event) => { void pick(side, event.target.files?.[0]); event.target.value = ''; }}
+          onChange={(event) => { void pickAndCrop(side, event.target.files?.[0]); event.target.value = ''; }}
         />
         {photo ? (
           <>
@@ -274,7 +296,7 @@ export const IdCardPDF: React.FC = () => {
             edit={editing ? photos[editing]?.edit : undefined}
             title={editing === 'back' ? t('id-card.cropBack') : t('id-card.cropFront')}
             onApply={applyEdit}
-            onClose={() => setEditing(null)}
+            onClose={closeEditor}
           />
         </>
       )}

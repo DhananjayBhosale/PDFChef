@@ -22,7 +22,13 @@ export interface PdfFormFieldDefinition {
   required: boolean;
   value: PdfFormFieldValue;
   options?: PdfFormFieldOption[];
+  /**
+   * What this one button stands for. Check boxes have it only where several boxes share a name and
+   * stand for different answers ("Yes [ ] No [ ]"); the field's value is then one of those, or ''.
+   */
   radioValue?: string;
+  /** The most characters a text field takes, when the PDF sets a limit. */
+  maxLength?: number;
 }
 
 const prettifyFieldName = (fieldName: string) =>
@@ -86,6 +92,7 @@ export const viewportRectFromPdfRect = (
 
 export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinition[]> => {
   const fields: PdfFormFieldDefinition[] = [];
+  const checkBoxes = new Map<string, Array<{ field: PdfFormFieldDefinition; exportValue: string }>>();
 
   for (let pageIndex = 0; pageIndex < (pdfDoc?.numPages || 0); pageIndex += 1) {
     const page = await pdfDoc.getPage(pageIndex + 1);
@@ -131,7 +138,7 @@ export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinit
             .filter((option: PdfFormFieldOption | null): option is PdfFormFieldOption => Boolean(option))
         : undefined;
 
-      fields.push({
+      const field: PdfFormFieldDefinition = {
         id: String(annotation.id || `${annotation.fieldName}-${pageIndex}-${fields.length}`),
         fieldName: annotation.fieldName,
         label: annotation.alternativeText || prettifyFieldName(annotation.fieldName),
@@ -147,8 +154,23 @@ export const getPdfFormFields = async (pdfDoc: any): Promise<PdfFormFieldDefinit
         options,
         // PDF.js puts a radio widget's own value in buttonValue; exportValue is the checkbox's.
         radioValue: typeof annotation.buttonValue === 'string' ? annotation.buttonValue : undefined,
-      });
+        // PDF.js gives 0 for a field without a limit.
+        maxLength: annotation.maxLen || undefined,
+      };
+      fields.push(field);
+      if (kind === 'checkbox' && typeof annotation.exportValue === 'string') {
+        const boxes = checkBoxes.get(field.fieldName) ?? [];
+        checkBoxes.set(field.fieldName, [...boxes, { field, exportValue: annotation.exportValue }]);
+      }
     });
+  }
+
+  for (const boxes of checkBoxes.values()) {
+    if (new Set(boxes.map((box) => box.exportValue)).size < 2) continue;
+    for (const { field, exportValue } of boxes) {
+      field.radioValue = exportValue;
+      field.value = field.value ? exportValue : '';
+    }
   }
 
   return fields;

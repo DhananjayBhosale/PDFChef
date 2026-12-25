@@ -414,6 +414,7 @@ test('Clear Recent deletes completed legacy originals and keeps pending imports'
     // An import interrupted before it finished is not in Recent yet; it must survive.
     const secondEntry = state.journal.entries.get(second.id)!;
     state.journal.entries.set(second.id, { ...secondEntry, status: 'pending' });
+    state.recent.entries.delete(second.id);
 
     await state.platform.records.clearRecords();
 
@@ -431,6 +432,7 @@ test('Delete files deletes completed legacy originals, keeps the list and pendin
   try {
     const secondEntry = state.journal.entries.get(second.id)!;
     state.journal.entries.set(second.id, { ...secondEntry, status: 'pending' });
+    state.recent.entries.delete(second.id);
     const listed = state.recent.entries.size;
 
     await state.platform.records.clearDocuments();
@@ -462,4 +464,62 @@ test('a deleted legacy original is not imported again on the next launch', async
   } finally {
     await relaunched.dispose();
   }
+});
+
+test('one old result that cannot be imported does not hold back the others', async () => {
+  const damaged: LegacyWorkspaceOutput = {
+    ...legacyOutput(),
+    id: 'damaged',
+    blob: { type: 'application/pdf', stream: () => { throw new Error('The object can not be found here.'); } } as unknown as Blob,
+  };
+  const state = harness();
+  state.source.outputs = [damaged, secondLegacyOutput()];
+
+  await assert.rejects(migrateLegacyWorkspace(state), /can not be found/);
+
+  assert.equal(state.recent.entries.get('legacy-second')?.name, 'second.pdf');
+  assert.equal(state.journal.entries.get('legacy-second')?.status, 'complete');
+  assert.equal(state.journal.entries.get('damaged')?.status, 'pending', 'tried again at the next launch');
+  assert.equal(state.source.outputs.length, 2, 'nothing old is deleted');
+});
+
+test('deleting a result whose import never finished does not bring it back', async () => {
+  const state = harness();
+  // The app was ended after the Recent row was written, before the file had its name.
+  state.bridge.rename = async () => { throw new Error('ended'); };
+  const open = () => createIOSWorkspacePlatform({
+    bridge: state.bridge,
+    recent: state.recent,
+    settings: { async load() { return null; }, async save() {}, async clear() {} },
+    legacyWorkspaceSource: state.source,
+    legacyWorkspaceJournal: state.journal,
+  });
+  const first = open();
+  await first.ready.catch(() => undefined);
+  assert.equal(state.journal.entries.get(state.output.id)?.status, 'pending');
+  state.bridge.allowDeletes = true;
+  await first.records.delete(state.output.id);
+  await first.dispose();
+
+  const second = open();
+  await second.ready.catch(() => undefined);
+  assert.deepEqual(await second.records.list(), []);
+  assert.deepEqual(state.source.outputs, []);
+  await second.dispose();
+});
+
+test('a file whose import has not reached Recent is not listed under its working name', async () => {
+  const state = harness();
+  state.recent.failNextSave = true;
+  const platform = createIOSWorkspacePlatform({
+    bridge: state.bridge,
+    recent: state.recent,
+    settings: { async load() { return null; }, async save() {}, async clear() {} },
+    legacyWorkspaceSource: state.source,
+    legacyWorkspaceJournal: state.journal,
+  });
+  await platform.ready.catch(() => undefined);
+  assert.equal(state.bridge.documents.size, 1);
+  assert.deepEqual(await platform.records.list(), []);
+  await platform.dispose();
 });

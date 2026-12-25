@@ -217,6 +217,22 @@ export const ExtractPages: React.FC = () => {
   const title = t("extract-pages.extract.pages.1ea574");
   const toast = <StatusToast status={status} />;
 
+  // Every thumbnail that starts or finishes loading updates the progress line above the grid. The
+  // tiles depend on none of that, and a long file has a thousand of them. `togglePage` reads
+  // `status.isProcessing` and `preview.peek` opens through a stable callback.
+  const tiles = useMemo(() => Array.from({ length: totalPages }, (_, index) => (
+    <div key={index} className="tk-peekbox" data-peek-page={index}>
+      <PageThumbnail
+        pageIndex={index}
+        loadPreview={pagePreviewLoaders[index]}
+        isSelected={selectedPageSet.has(index)}
+        onToggle={() => togglePage(index)}
+        disabled={status.isProcessing}
+      />
+      {preview.peek(index)}
+    </div>
+  )), [totalPages, pagePreviewLoaders, selectedPageSet, status.isProcessing]);
+
   if (!file) {
     return (
       <ToolScreen
@@ -321,22 +337,9 @@ export const ExtractPages: React.FC = () => {
         <PDFLoadingProgress />
       ) : previewError ? (
         <div role="alert" className="tk-grid-state tk-grid-error"><ErrorText text={previewError} file={file?.file} /></div>
-      ) : totalPages === 0 ? (
-        <p className="tk-grid-state">{t("extract-pages.this.pdf.has.no.pages.in.it.8c754b")}</p>
       ) : (
         <PageGrid count={totalPages} onFit={onGridFit} gestureRef={preview.pinchRef}>
-          {Array.from({ length: totalPages }, (_, index) => (
-            <div key={index} className="tk-peekbox" data-peek-page={index}>
-              <PageThumbnail
-                pageIndex={index}
-                loadPreview={pagePreviewLoaders[index]}
-                isSelected={selectedPageSet.has(index)}
-                onToggle={() => togglePage(index)}
-                disabled={status.isProcessing}
-              />
-              {preview.peek(index)}
-            </div>
-          ))}
+          {tiles}
         </PageGrid>
       )}
     </>

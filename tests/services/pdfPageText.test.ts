@@ -92,7 +92,7 @@ test('page text skips non-text items and trims spaces at line ends', () => {
 
 test('Batch Extract text (extractTextFromPDF) builds each page with pageTextFromItems', () => {
   const source = readFileSync(resolve(root, 'services/pdfBrowser.ts'), 'utf8');
-  const extractor = source.slice(source.indexOf('export const extractTextFromPDF'), source.indexOf('export const getFirstPageTextSignature'));
+  const extractor = source.slice(source.indexOf('export const extractTextFromPDF'), source.indexOf('export const getPageTextSignatures'));
   assert.match(extractor, /const pageText = pageTextFromItems\(textContent\.items\);/);
   assert.doesNotMatch(extractor, /\.join\(' '\)/);
   assert.match(extractor, /fullText \+= `--- Page \$\{i\} ---\\n\$\{pageText\}\\n\\n`;/);

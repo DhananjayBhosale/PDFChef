@@ -23,7 +23,8 @@ import { useStatusNotice } from '../Tool/parts';
 import { useWide } from '../../hooks/useMediaQuery';
 import { ZoomControls } from '../UI/ZoomControls';
 import { PreviewFrame } from '../Tool/PreviewFrame';
-import { usePanZoom } from '../../hooks/usePanZoom';
+import { usePanZoom, ZOOM_GLIDE } from '../../hooks/usePanZoom';
+import { lessMotion } from '../../lib/motion';
 import { MAX_ZOOM } from '../../hooks/useZoom';
 import { PeekButton, usePagePreview } from '../Tool/PagePeek';
 import { getPageTextSignatures, loadDisposablePDFDocument, renderPageAsImage } from '../../services/pdfLazy';
@@ -31,7 +32,7 @@ import { downloadBlob } from '../../services/pdfShared';
 import { ProcessingStatus } from '../../types';
 import { compareExtractedPageText } from '../../services/pdfToolResults';
 import { createComparisonReport } from '../../services/comparisonReport.ts';
-import { useMonetization, type JobAccessGrant } from '../../hooks/useMonetization';
+import { useMonetization } from '../../hooks/useMonetization';
 import { datedOutputName } from '../UI/format';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';
 
@@ -80,12 +81,11 @@ export const ComparePDF: React.FC = () => {
   // under both boxes, and choosing the other document would wipe it.
   const [openErrors, setOpenErrors] = useState<{ left?: string; right?: string }>({});
   const comparisonOperationIdRef = useRef<string | null>(null);
-  const comparisonGrantRef = useRef<JobAccessGrant | null>(null);
   const { completeJob, runWithExportAccess } = useMonetization();
 
   // Both pages zoom and move together: two fingers on either, Ctrl+wheel, or − and + (about the
   // top of the page), with the shared page zoom (pass 5), up to 400% like the other viewers.
-  const { zoom, zoomIn, zoomOut, reset: resetZoom, panning: isPanning, movable, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
+  const { zoom, zoomIn, zoomOut, reset: resetZoom, panning: isPanning, movable, moving, gestureRef, onPointerDown: handlePointerDown, transform, touchAction } = usePanZoom({ max: MAX_ZOOM });
   // Each pane's eye opens its own document large, at the page shown (fable-2 item 3).
   const previewA = usePagePreview(file1, file1?.name);
   const previewB = usePagePreview(file2, file2?.name);
@@ -93,6 +93,8 @@ export const ComparePDF: React.FC = () => {
   const previewRef = useRef<PreviewState | null>(null);
   // One counter per slot: choosing Document B must not drop Document A still opening.
   const openRequestRef = useRef({ left: 0, right: 0 });
+  // Which documents are open now: two files dropped together finish inside one render's functions.
+  const openRef = useRef({ left: false, right: false });
 
   // The pager runs through the longer file; the shorter side says it has no such page (owner, 2 Dec 2026).
   const maxPageCount = Math.max(pdf1?.numPages ?? 0, pdf2?.numPages ?? 0);
@@ -186,14 +188,15 @@ export const ComparePDF: React.FC = () => {
         setFile2(file);
         setPdf2(nextDocument);
       }
+      openRef.current[slot] = true;
       setPageIndex(0);
       resetZoom();
       setStatus({
         isProcessing: false,
         progress: 100,
-        message: slot === 'left' && !file2 || slot === 'right' && !file1
-          ? t("compare-pdf.ready.0f18e7", { v0: label })
-          : t("compare-pdf.both.pdfs.are.ready.to.compare.83c589"),
+        message: openRef.current.left && openRef.current.right
+          ? t("compare-pdf.both.pdfs.are.ready.to.compare.83c589")
+          : t("compare-pdf.ready.0f18e7", { v0: label }),
       });
     } catch (error) {
       if (openRequestRef.current[slot] !== request) return;
@@ -211,6 +214,7 @@ export const ComparePDF: React.FC = () => {
   const reset = () => {
     openRequestRef.current.left += 1;
     openRequestRef.current.right += 1;
+    openRef.current = { left: false, right: false };
     setSelectingSlot(null);
     revokePreview(previewRef.current?.left);
     revokePreview(previewRef.current?.right);
@@ -224,7 +228,6 @@ export const ComparePDF: React.FC = () => {
     setPreviewError(null);
     setResult(null);
     comparisonOperationIdRef.current = null;
-    comparisonGrantRef.current = null;
     setStatus(emptyStatus());
     setOpenErrors({});
     resetZoom();
@@ -234,7 +237,6 @@ export const ComparePDF: React.FC = () => {
     if (!file1 || !file2 || !pdf1 || !pdf2) return;
     const operationId = uuidv4();
     comparisonOperationIdRef.current = operationId;
-    comparisonGrantRef.current = null;
     setReportLoading(true);
     setResult(null);
     setStatus({ isProcessing: true, progress: 10, message: t("compare-pdf.comparing.the.wording.on.your.device.4debd9") });
@@ -293,7 +295,6 @@ export const ComparePDF: React.FC = () => {
       const reportName = datedOutputName(t("tool-catalog.compare.summary.62ec42"), 'txt');
       const grant = await completeJob(operationId).catch(() => 'preview-only' as const);
       if (comparisonOperationIdRef.current !== operationId) return;
-      comparisonGrantRef.current = grant;
       setResult({
         reportName,
         pagesCompared: maxPagesCompared,
@@ -506,7 +507,7 @@ export const ComparePDF: React.FC = () => {
               )}
               {entry.src && (
                 // The page and its sharp layer move together, about the frame's centre.
-                <div className="absolute inset-0 flex items-center justify-center will-change-transform" style={{ transform }}>
+                <div className="absolute inset-0 flex items-center justify-center will-change-transform" style={{ transform, transition: moving || lessMotion() ? 'none' : ZOOM_GLIDE }}>
                   <img
                     src={entry.src}
                     alt={t("compare-pdf.page.of.477c22", { v0: pageIndex + 1, v1: entry.name })}

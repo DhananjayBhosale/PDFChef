@@ -69,6 +69,42 @@ test('a line someone half-typed counts as nothing rather than breaking the sum',
   assert.equal(totals.total, 20);
 });
 
+// Audit, 25 Dec 2026, finding 4: a half cent was rounded on the binary number, one cent low.
+test('a half cent rounds away from zero on the decimal someone typed', () => {
+  const line = (quantity: number, unitPrice: number) => lineAmountOf({ description: '', quantity, unitPrice });
+  assert.equal(line(3, 3.335), 10.01);
+  assert.equal(line(1, 1.005), 1.01);
+  assert.equal(line(-3, 3.335), -10.01);
+  assert.equal(line(1, -1.005), -1.01);
+  assert.equal(line(1.1, 1.1), 1.21);
+  assert.equal(line(0.5, 1e-7), 0);
+  assert.equal(line(3, 3.33), 9.99);
+  assert.equal(line(1, 90071992547409.91), 90071992547409.91);
+  assert.equal(formatMoney(1.005, '$'), '$1.01');
+  assert.equal(formatMoney(-1.005, '$'), '-$1.01');
+});
+
+test('tax takes its half cent up, on a credit and after a discount line too', () => {
+  const one = (unitPrice: number, taxRate: number) => totalsOf(document({ items: [{ description: '', quantity: 1, unitPrice }], taxRate }));
+  assert.deepEqual(one(201.5, 5), { subtotal: 201.5, tax: 10.08, total: 211.58 });
+  assert.deepEqual(one(-201.5, 5), { subtotal: -201.5, tax: -10.08, total: -211.58 });
+  assert.deepEqual(totalsOf(document({
+    items: [{ description: 'Work', quantity: 3, unitPrice: 3.335 }, { description: 'Discount', quantity: 1, unitPrice: -1.005 }],
+    taxRate: 8.25,
+  })), { subtotal: 9, tax: 0.74, total: 9.74 });
+});
+
+test('every tax on the page is the exact decimal answer, and the page adds up', () => {
+  for (const rate of [2.5, 5, 7.25, 8.875, 12, 18, 20]) {
+    for (let cents = 0; cents <= 30000; cents += 7) {
+      const { subtotal, tax, total } = totalsOf(document({ items: [{ description: '', quantity: 1, unitPrice: cents / 100 }], taxRate: rate }));
+      const exact = Math.floor((cents * rate * 1000 + 50000) / 100000);
+      assert.equal(Math.round(tax * 100), exact, `${rate}% of ${cents / 100}`);
+      assert.equal(Math.round(total * 100), Math.round(subtotal * 100) + exact);
+    }
+  }
+});
+
 /* -------------------------------------------------------------- money --- */
 
 test('money reads the way it is written down', () => {

@@ -16,6 +16,7 @@ import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { Notice, ProgressLine } from '../Tool/parts';
 import { FilePreview } from '../Tool/FilePreview';
+import { LockMark } from '../UI/LockMark';
 import { isConfirmEnter } from '../UI/keys';
 
 const EMPTY_STATUS: ProcessingStatus = { isProcessing: false, progress: 0, message: '' };
@@ -30,8 +31,6 @@ export const SecurityPDF: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [status, setStatus] = useState<ProcessingStatus>(EMPTY_STATUS);
-  // A file with no PDF header is named as such when chosen, and Protect is off.
-  const [notPdf, setNotPdf] = useState(false);
   const intakeRef = useRef(0);
 
   // Match Android's isNotBlank check without normalizing the credential itself.
@@ -57,7 +56,6 @@ export const SecurityPDF: React.FC = () => {
 
   const reset = () => {
     intakeRef.current += 1;
-    setNotPdf(false);
     setFile(null);
     setPassword('');
     setConfirmPassword('');
@@ -75,7 +73,6 @@ export const SecurityPDF: React.FC = () => {
 
     const read = intakeRef.current + 1;
     intakeRef.current = read;
-    setNotPdf(false);
     setFile({
       id: uuidv4(),
       file: selected,
@@ -143,10 +140,8 @@ export const SecurityPDF: React.FC = () => {
   }
 
   const validationId = 'protect-password-validation';
-  // First that applies: not a PDF, the failure, today's validation line, then the limit of a PDF password.
-  const notice = notPdf
-    ? <Notice tone="error" role="alert">{t('error.pdfNotPdf')}</Notice>
-    : status.error
+  // First that applies: the failure, today's validation line, then the limit of a PDF password.
+  const notice = status.error
     // The next tool it names (Unlock PDF, Repair PDF) is a link that takes the file along (r4 desktop-11).
     ? <Notice tone="error" role="alert"><ErrorText text={status.error} file={file?.file ?? null} /></Notice>
     : validationMessage
@@ -239,7 +234,7 @@ export const SecurityPDF: React.FC = () => {
       change={<ChangeFile label={t('tool.chooseAnotherFile')} onClick={reset} disabled={status.isProcessing} />}
       kind="form"
       bodyLabel={title}
-      body={<FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} icon={<ShieldCheck aria-hidden size={18} />} />}
+      body={<FilePreview file={file.file} name={file.name} meta={formatBytes(file.size)} icon={<ShieldCheck aria-hidden size={18} />} seal={!status.isProcessing && status.progress === 100 && <LockMark open={false} />} />}
       side={form}
       // Kept: there is no recovery path for a lost PDF password. The password itself is never shown in a sentence.
       sentence={(
@@ -251,7 +246,7 @@ export const SecurityPDF: React.FC = () => {
       )}
       notice={notice}
       onRun={() => void handleProtect()}
-      runDisabled={!canProtect || status.isProcessing || notPdf}
+      runDisabled={!canProtect || status.isProcessing}
       runDescribedBy={validationMessage ? validationId : undefined}
       runLabel={(
         <>

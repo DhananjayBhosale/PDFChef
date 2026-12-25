@@ -19,7 +19,7 @@ const input = await document.save();
 const right = 50 + font.widthOfTextAtSize('Hello world', 12) + 1;
 
 const textOf = async (bytes) => {
-  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url)) });
+  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' });
   try {
     const items = (await (await (await task.promise).getPage(1)).getTextContent()).items;
     return items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();

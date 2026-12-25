@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">이동</string>
     <string name="pdf_reader_go_to_range">1부터 %1$d까지의 페이지를 입력하세요.</string>
     <string name="pdf_reader_go_to_back">%1$d페이지로 돌아가기</string>
+    <string name="pdf_reader_view_scroll">스크롤</string>
+    <string name="pdf_reader_view_pages">한 페이지씩</string>
     <string name="pdf_reader_bookmarks">책갈피</string>
     <string name="pdf_reader_bookmark">%1$s, %2$d페이지</string>
 </resources>

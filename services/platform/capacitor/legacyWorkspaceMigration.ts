@@ -188,6 +188,10 @@ const markerFor = async (legacyId: string): Promise<string> => {
   return `.pdfchef-legacy-${hash}.pending`;
 };
 
+/** A file whose import has not finished: it has no Recent row and no real name yet. */
+export const isUnfinishedLegacyImport = (document: Pick<StoredDocument, 'name'>): boolean =>
+  /^\.pdfchef-legacy-[0-9a-f]{64}\.pending$/.test(document.name ?? '');
+
 const recentEntry = (legacy: LegacyWorkspaceOutput, document: StoredDocument): RecentEntry => ({
   id: legacy.id,
   documentRef: document.ref,
@@ -211,57 +215,72 @@ const sameRecentEntry = (left: RecentEntry | null, right: RecentEntry): boolean 
   && left.outputSizeBytes === right.outputSizeBytes
   && left.spaceSavedBytes === right.spaceSavedBytes;
 
+const migrateLegacyOutput = async (
+  legacy: LegacyWorkspaceOutput,
+  { journal, bridge, recent }: LegacyWorkspaceMigrationDependencies,
+): Promise<void> => {
+  let journalEntry = await journal.get(legacy.id);
+  // A completed import belongs to the native workspace now. Replaying its
+  // legacy snapshot would undo later renames, deletions, or a deliberate clear.
+  // Only interrupted imports are repaired here; records.list recovers native
+  // files whose Recent metadata is missing without replaying legacy state.
+  if (journalEntry?.status === 'complete') return;
+
+  const marker = await markerFor(legacy.id);
+  let document: StoredDocument | null = null;
+
+  if (journalEntry?.documentRef && await bridge.exists(journalEntry.documentRef)) {
+    document = await bridge.stat(journalEntry.documentRef);
+  }
+
+  if (!document) {
+    const marked = (await bridge.listDocuments()).find(value => value.document.name === marker && value.available);
+    if (marked) document = marked.document;
+  }
+
+  if (!journalEntry || journalEntry.status !== 'pending' || journalEntry.documentRef !== document?.ref) {
+    journalEntry = { legacyId: legacy.id, status: 'pending', documentRef: document?.ref ?? null };
+    await journal.save(journalEntry);
+  }
+
+  if (!document) {
+    document = await bridge.retain(legacy.blob.stream(), {
+      name: marker,
+      mimeType: nullableText(legacy.mimeType) ?? (legacy.blob.type || null),
+    });
+    journalEntry = { legacyId: legacy.id, status: 'pending', documentRef: document.ref };
+    await journal.save(journalEntry);
+  }
+
+  const expected = recentEntry(legacy, document);
+  if (!sameRecentEntry(await recent.get(legacy.id), expected)) {
+    // The journal stays pending when this write fails, so restart can repair Recent.
+    await recent.save(expected);
+  }
+
+  const originalName = nullableText(legacy.filename);
+  if (originalName && document.name !== originalName) {
+    document = await bridge.rename(document.ref, originalName);
+  }
+
+  await journal.save({ legacyId: legacy.id, status: 'complete', documentRef: document.ref });
+};
+
+/**
+ * Imports every old result. One that cannot be imported (a damaged record, a file iOS
+ * refuses) stays pending for the next launch and does not hold back the others; the
+ * first failure is reported once all of them have had their turn.
+ */
 export const migrateLegacyWorkspace = async (
   dependencies: LegacyWorkspaceMigrationDependencies,
 ): Promise<void> => {
-  const { source, journal, bridge, recent } = dependencies;
-  const legacyOutputs = await source.list();
-
-  for (const legacy of legacyOutputs) {
-    let journalEntry = await journal.get(legacy.id);
-    // A completed import belongs to the native workspace now. Replaying its
-    // legacy snapshot would undo later renames, deletions, or a deliberate clear.
-    // Only interrupted imports are repaired here; records.list recovers native
-    // files whose Recent metadata is missing without replaying legacy state.
-    if (journalEntry?.status === 'complete') continue;
-
-    const marker = await markerFor(legacy.id);
-    let document: StoredDocument | null = null;
-
-    if (journalEntry?.documentRef && await bridge.exists(journalEntry.documentRef)) {
-      document = await bridge.stat(journalEntry.documentRef);
+  let failure: { readonly error: unknown } | null = null;
+  for (const legacy of await dependencies.source.list()) {
+    try {
+      await migrateLegacyOutput(legacy, dependencies);
+    } catch (error) {
+      failure ??= { error };
     }
-
-    if (!document) {
-      const marked = (await bridge.listDocuments()).find(value => value.document.name === marker && value.available);
-      if (marked) document = marked.document;
-    }
-
-    if (!journalEntry || journalEntry.status !== 'pending' || journalEntry.documentRef !== document?.ref) {
-      journalEntry = { legacyId: legacy.id, status: 'pending', documentRef: document?.ref ?? null };
-      await journal.save(journalEntry);
-    }
-
-    if (!document) {
-      document = await bridge.retain(legacy.blob.stream(), {
-        name: marker,
-        mimeType: nullableText(legacy.mimeType) ?? (legacy.blob.type || null),
-      });
-      journalEntry = { legacyId: legacy.id, status: 'pending', documentRef: document.ref };
-      await journal.save(journalEntry);
-    }
-
-    const expected = recentEntry(legacy, document);
-    if (!sameRecentEntry(await recent.get(legacy.id), expected)) {
-      // The journal stays pending when this write fails, so restart can repair Recent.
-      await recent.save(expected);
-    }
-
-    const originalName = nullableText(legacy.filename);
-    if (originalName && document.name !== originalName) {
-      document = await bridge.rename(document.ref, originalName);
-    }
-
-    await journal.save({ legacyId: legacy.id, status: 'complete', documentRef: document.ref });
   }
+  if (failure) throw failure.error;
 };

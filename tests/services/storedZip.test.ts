@@ -46,6 +46,6 @@ test('Extract Images and PDF to JPG pack stored pictures with the stored ZIP, no
   }
   assert.doesNotMatch(read('components/Tools/PdfAdvancedTools.tsx'), /loadJSZip|generateAsync/);
   const toImage = read('components/Tools/PDFToImage.tsx');
-  const embedded = toImage.slice(toImage.indexOf('const downloadEmbeddedImages'), toImage.indexOf('const handleEmbeddedExport'));
+  const embedded = toImage.slice(toImage.indexOf('const downloadEmbeddedImages'), toImage.indexOf('const handleStartOver'));
   assert.doesNotMatch(embedded, /loadJSZip|generateAsync/);
 });

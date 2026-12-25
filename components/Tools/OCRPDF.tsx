@@ -931,7 +931,7 @@ export const OCRPDF: React.FC = () => {
                   >{t("ocrpdf.use.ocr.on.this.pdf.ae24db")}</button>
                 </div>
               ) : (
-                t("ocrpdf.ocr.did.not.detect.readable.english.text.03435f")
+                ocrLanguage === 'eng' ? t("ocrpdf.ocr.did.not.detect.readable.english.text.03435f") : t('ocrpdf.noTextRead')
               )}
             </div>
           )}

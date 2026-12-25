@@ -159,5 +159,4 @@ test('Extract Images and PDF to JPG give the file, name each picture by its kind
   // Review, Dec 2026: each stored picture's card said "lossless PNG", also for a kept JPEG.
   assert.match(toImage, /image\.extension === 'jpg' \? t\("pdfto-image\.originalJpeg"\) : t\("pdfto-image\.lossless\.png\.daae34"\)/);
   assert.match(read('services/i18n/en-US.ts'), /"pdfto-image\.originalJpeg": "original JPEG",/);
-  assert.match(read('services/i18n/pending.ts'), /'pdfto-image\.originalJpeg',/);
 });

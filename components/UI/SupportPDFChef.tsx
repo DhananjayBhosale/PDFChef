@@ -8,7 +8,7 @@ import { useApplicationMetadata } from '../../hooks/useWorkspaceRuntime';
 import type { SupportPlan, SupportResult } from '../../services/platform/android/androidSupport';
 import { markSupportPrompted, readFinishedJobs, readPromptedBuild, shouldOfferSupport } from '../../services/supportPrompt';
 import { getWorkspaceSettings } from '../../services/workspace';
-import { Badge, Button, Sheet, StatusLine } from './Primitives';
+import { Button, Sheet, StatusLine } from './Primitives';
 
 const resultMessage = (result: SupportResult): { tone: 'info' | 'success' | 'caution'; text: string } => {
   switch (result) {
@@ -24,20 +24,6 @@ const planName = (key: 'support.monthly.755a07' | 'support.yearly.67e003' | 'sup
   const mark = '\u2063';
   const [name] = t(key, { v0: mark }).split(mark);
   return name.replace(/[\u2066-\u2069]/gu, '').replace(/[\s·:：\-–—]+$/u, '').trim();
-};
-
-/** The Settings header badge. It names the person's support, never what they can use: every tool is free. */
-export const SupporterBadge: React.FC = () => {
-  useI18n();
-  const { state } = useSupport();
-  if (!state) return null;
-  if (state.supporter === 'lifetime') {
-    return <Badge tone="accent"><Crown aria-hidden size={13} />{t("support.lifetime.supporter.9645ff")}</Badge>;
-  }
-  if (state.supporter === 'subscriber') {
-    return <Badge tone="accent"><Heart aria-hidden size={13} />{t("support.proud.supporter.1ba564")}</Badge>;
-  }
-  return <Badge>{t("support.free.f411a1")}</Badge>;
 };
 
 /**

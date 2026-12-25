@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">जाएं</string>
     <string name="pdf_reader_go_to_range">1 से %1$d तक का कोई पेज दर्ज करें।</string>
     <string name="pdf_reader_go_to_back">पेज %1$d पर वापस जाएं</string>
+    <string name="pdf_reader_view_scroll">स्क्रॉल</string>
+    <string name="pdf_reader_view_pages">पेज दर पेज</string>
     <string name="pdf_reader_bookmarks">बुकमार्क</string>
     <string name="pdf_reader_bookmark">%1$s, पेज %2$d</string>
 </resources>

@@ -200,7 +200,7 @@
   },
   "size": {
     "touchTarget": "48px",
-    "tabBar": "60px",
+    "tabBar": "54px",
     "navBar": "44px",
     "readingMeasure": "68ch"
   },
@@ -222,12 +222,19 @@
       "instant": "80ms",
       "tap": "120ms",
       "transition": "220ms",
-      "sheet": "320ms"
+      "sheet": "320ms",
+      "move": "240ms",
+      "lift": "180ms",
+      "draw": "220ms",
+      "turn": "320ms",
+      "count": "400ms",
+      "page": "620ms"
     },
     "easing": {
       "settle": "cubic-bezier(0.22, 1, 0.36, 1)",
       "enter": "cubic-bezier(0.16, 1, 0.3, 1)",
-      "exit": "cubic-bezier(0.55, 0, 0.45, 1)"
+      "exit": "cubic-bezier(0.55, 0, 0.45, 1)",
+      "turn": "cubic-bezier(0.45, 0, 0.2, 1)"
     },
     "spring": {
       "default": { "damping": 1.0, "response": 0.35 },

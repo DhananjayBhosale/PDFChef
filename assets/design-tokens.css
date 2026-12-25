@@ -217,9 +217,16 @@
   --duration-tap: 120ms;
   --duration-transition: 220ms;
   --duration-sheet: 320ms;
+  --duration-move: 240ms;
+  --duration-lift: 180ms;
+  --duration-draw: 220ms;
+  --duration-turn: 320ms;
+  --duration-count: 400ms;
+  --duration-page: 620ms;
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.55, 0, 0.45, 1);
+  --ease-turn: cubic-bezier(0.45, 0, 0.2, 1);
 
   /* --- Readable text size preference --- */
   --text-scale: 1;

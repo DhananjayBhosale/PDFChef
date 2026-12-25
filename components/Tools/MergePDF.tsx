@@ -2,21 +2,24 @@ import { formatNumber, formatPercent } from '../../services/i18n/core.ts';
 import { classifyPdfError, fileHasPdfHeader, localizeError } from '../../services/i18n/errors.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { downloadBlob, isPdfFile } from '../../services/pdfShared';
 import { Plus, Download } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { useDragReorder } from '../../hooks/useDragReorder';
+import { useHaptics } from '../../hooks/useWorkspaceRuntime';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { StatusToast } from '../UI/StatusToast';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { Sentence } from '../Tool/Sentence';
 import { useCloseEditor } from '../Tool/Popover';
 import { Notice, ProgressLine } from '../Tool/parts';
-import { QueueGhost, QueueRow } from '../Tool/QueueRow';
+import { QueueRow } from '../Tool/QueueRow';
+import { LIFT, LiftedCopy } from '../Tool/LiftedCopy';
 import { useCanvasScroller } from '../Tool/useCanvasScroller';
+import { MoveInPlace } from '../UI/MoveInPlace';
 import { formatBytes, datedOutputName } from '../UI/format';
 import { isSortedByName, sortedByName } from '../../services/naturalFileOrder';
 import { getLocale } from '../../services/i18n/core.ts';
@@ -39,18 +42,27 @@ const MergeOrder: React.FC<{
   const listRef = useRef<HTMLOListElement>(null);
   // Three files or more that are not in name order already: with two, Up or Down does the same.
   const canSort = Boolean(onSort) && files.length >= 3 && !isSortedByName(files, getLocale());
-  // A move to the first or last place disables the button just pressed: focus goes to the other one.
+  const [lead, setLead] = useState<string | null>(null);
+  // A move to the first or last place disables the button just pressed: focus goes to the other one,
+  // before the row starts to slide, so the card scrolls to where the row really is.
+  const focusNext = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    focusNext.current?.focus();
+    focusNext.current = null;
+  }, [files]);
   const move = (event: React.MouseEvent<HTMLButtonElement>, index: number, direction: -1 | 1) => {
     const row = event.currentTarget.closest('li');
     const edge = direction < 0 ? index - 1 === 0 : index + 1 === files.length - 1;
+    setLead(files[index].id);
+    if (edge) focusNext.current = row?.querySelector<HTMLButtonElement>(`[data-move="${direction < 0 ? 'down' : 'up'}"]`) ?? null;
     onMove(index, direction);
-    if (edge) requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>(`[data-move="${direction < 0 ? 'down' : 'up'}"]`)?.focus());
   };
   return (
     <>
     <ol ref={listRef} className="tk-order" aria-label={t("merge-pdf.pdf.merge.order.a4787c")}>
+      <MoveInPlace within={listRef} order={files.map((file) => file.id).join()} lead={lead} />
       {files.map((file, index) => (
-        <li key={file.id} className="tk-order-row">
+        <li key={file.id} data-move-key={file.id} className="tk-order-row">
           <span aria-hidden className="tk-order-pos tabular">{formatNumber(index + 1)}</span>
           <bdi className="tk-order-name" title={file.name}>{file.name}</bdi>
           <span className="tk-order-btns">
@@ -98,6 +110,8 @@ export const MergePDF: React.FC = () => {
   const activeMergeRef = useRef<AbortController | null>(null);
   const preflightActiveRef = useRef(false);
   const preflightGenerationRef = useRef(0);
+  /** Files dropped while earlier ones were still checked: taken when that check ends. */
+  const waitingFilesRef = useRef<File[]>([]);
 
   useEffect(() => () => {
     activeMergeRef.current?.abort();
@@ -105,16 +119,25 @@ export const MergePDF: React.FC = () => {
   }, []);
 
   const scroller = useCanvasScroller();
+  /** The file whose Up or Down was pressed last: it passes over the row it changes places with. */
+  const [movedId, setMovedId] = useState<string | null>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
-  const { activeId, dragHandlers, registerItem, overlayStyle } = useDragReorder<MergeFile>({
+  const haptic = useHaptics();
+  const { activeId, dragHandlers, holdHandlers, registerItem, overlayStyle, overlayRef, dragged } = useDragReorder<MergeFile>({
     scrollContainerRef: scroller.ref,
     items: files,
     onReorder: setFiles,
     keyExtractor: (file) => file.id,
+    onLift: () => haptic('lift'),
+    disabled: status.isProcessing,
   });
 
   const handleFilesSelected = async (newFiles: File[]) => {
-    if (status.isProcessing || activeMergeRef.current || preflightActiveRef.current) return;
+    if (status.isProcessing || activeMergeRef.current) return;
+    if (preflightActiveRef.current) {
+      waitingFilesRef.current.push(...newFiles);
+      return;
+    }
     const pdfs = newFiles.filter(isPdfFile);
     if (pdfs.length === 0) {
       setStatus({ ...idleStatus(), error: t("merge-pdf.choose.one.or.more.pdf.files.69411e") });
@@ -166,16 +189,21 @@ export const MergePDF: React.FC = () => {
       preflightActiveRef.current = false;
       setIsPreflighting(false);
     }
+    const waiting = waitingFilesRef.current.splice(0);
+    if (waiting.length > 0) await handleFilesSelected(waiting);
   };
 
   const removeFile = (id: string) => {
     if (status.isProcessing) return;
     setFiles((current) => current.filter((file) => file.id !== id));
+    // The last merge's failure was about the list before this.
+    setStatus(idleStatus());
   };
 
   const clearFiles = () => {
     if (status.isProcessing) return;
     preflightGenerationRef.current += 1;
+    waitingFilesRef.current = [];
     setFiles([]);
     setStatus(idleStatus());
   };
@@ -187,6 +215,7 @@ export const MergePDF: React.FC = () => {
 
   const moveFile = (index: number, direction: -1 | 1) => {
     if (status.isProcessing) return;
+    setMovedId(files[index]?.id ?? null);
     setFiles((current) => {
       const target = index + direction;
       if (target < 0 || target >= current.length) return current;
@@ -263,7 +292,6 @@ export const MergePDF: React.FC = () => {
     }
   };
 
-  const activeItem = files.find((file) => file.id === activeId);
   const lockedFile = files.find((file) => file.locked);
   const notPdfFile = files.find((file) => file.notPdf);
   const title = t("merge-pdf.merge.pdf.566bfc");
@@ -399,10 +427,18 @@ export const MergePDF: React.FC = () => {
         </div>
       </div>
 
-      <ol className="tk-queue" aria-label={t("merge-pdf.pdf.merge.order.a4787c")}>
+      <MoveInPlace
+        within={scroller.ref}
+        order={files.map((file) => file.id).join()}
+        lead={movedId}
+        dragged={dragged}
+        lift={LIFT.row}
+      />
+      <ol className="tk-queue" data-gathers="" aria-label={t("merge-pdf.pdf.merge.order.a4787c")}>
         {files.map((file, index) => (
           <QueueRow
             key={file.id}
+            moveKey={file.id}
             roomy={files.length <= 3}
             file={file.file}
             name={file.name}
@@ -414,6 +450,7 @@ export const MergePDF: React.FC = () => {
             dragging={activeId === file.id}
             rowRef={(element) => registerItem(file.id, element)}
             onGrab={(event) => dragHandlers.onPointerDown(event, file.id)}
+            onHold={(event) => holdHandlers.onPointerDown(event, file.id)}
             onMove={(direction) => moveFile(index, direction)}
             onRemove={() => removeFile(file.id)}
             labels={{
@@ -454,7 +491,7 @@ export const MergePDF: React.FC = () => {
         toast={toast}
       />
 
-      {activeId && activeItem && <QueueGhost name={activeItem.name} style={overlayStyle} />}
+      {dragged && <LiftedCopy item={dragged.node} size="row" style={overlayStyle} overlayRef={overlayRef} />}
     </>
   );
 };

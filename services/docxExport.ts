@@ -113,5 +113,3 @@ export const convertPDFToDocx = async (
   return buildDocxBlob(pages);
 };
 
-export const docxFileNameFor = (pdfName: string): string => `${pdfName.replace(/\.pdf$/i, '')}.docx`;
-

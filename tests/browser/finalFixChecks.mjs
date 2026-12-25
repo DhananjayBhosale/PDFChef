@@ -102,7 +102,7 @@ for (const size of [phone, laptop]) {
     await page.waitForTimeout(300);
     await shot(page, `delete-invalid-${size.key}`);
     const sentence = await sentenceText(page);
-    const save = page.getByRole('button', { name: 'Save without those pages' });
+    const save = page.getByRole('button', { name: 'Delete marked pages' });
     assertThat(!sentence.includes('1,99'), `sentence shows the rejected text: "${sentence}"`);
     assertThat(/page 2/.test(sentence), `sentence lost the committed mark: "${sentence}"`);
     assertThat(await save.isDisabled(), 'Save is enabled while the submitted range is rejected');
@@ -118,7 +118,7 @@ for (const size of [phone, laptop]) {
 
 // 1b. Split and Extract: the same rejected range keeps the sentence on the committed selection.
 // Extract's main action reads "Choose pages to export" until pages are chosen, then names the export.
-for (const [route, saveName] of [['/split', 'Save the split files'], ['/extract', /export/i]]) {
+for (const [route, saveName] of [['/split', 'Split PDF'], ['/extract', /export|extract/i]]) {
   for (const size of [phone, laptop]) {
     await check(`range-invalid${route.replace('/', '-')}`, size, async (page) => {
       await loadFixture(page, route, [qaPdf], { origin });
@@ -145,7 +145,7 @@ for (const base of [phone, laptop]) {
       const hasPicker = await page.evaluate(() => 'showSaveFilePicker' in window);
       assertThat(hasPicker === !noPicker, `showSaveFilePicker present: ${hasPicker}`);
       const downloaded = page.waitForEvent('download', { timeout: 10_000 });
-      await press(page, page.getByRole('button', { name: 'Lock the answers and save' }), size);
+      await press(page, page.getByRole('button', { name: 'Flatten PDF' }), size);
       const download = await downloaded.catch(() => null);
       assertThat(download, 'no download within 10 s of the finished job');
       return download.suggestedFilename();
@@ -159,7 +159,7 @@ for (const size of [phone, laptop]) {
   await check('earlier-result', size, async (page) => {
     await loadFixture(page, '/delete-pages', [qaPdf], { origin });
     await press(page, page.getByRole('button', { name: 'Mark page 2' }), size);
-    await press(page, page.getByRole('button', { name: 'Save without those pages' }), size);
+    await press(page, page.getByRole('button', { name: 'Delete marked pages' }), size);
     await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -196,7 +196,7 @@ for (const size of [phone, laptop]) {
 // 5. Escape on a result sheet that opened by itself returns focus to the control that ran the job.
 await check('sheet-escape-focus', laptop, async (page) => {
   await loadFixture(page, '/merge', [qaPdf, fixtureFiles.fillable], { origin });
-  const save = page.getByRole('button', { name: 'Save the combined PDF' });
+  const save = page.getByRole('button', { name: 'Merge PDFs' });
   await save.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').waitFor();
@@ -209,7 +209,7 @@ await check('sheet-escape-focus', laptop, async (page) => {
     return active ? (active.getAttribute('aria-label') || active.textContent || active.tagName).trim() : '';
   });
   await shot(page, 'sheet-escape-focus-1440');
-  assertThat(/Save the combined PDF|More actions for/.test(focused), `focus went to "${focused}"`);
+  assertThat(/Merge PDFs|More actions for/.test(focused), `focus went to "${focused}"`);
   return focused;
 });
 
@@ -217,7 +217,7 @@ await check('sheet-escape-focus', laptop, async (page) => {
 for (const size of [phone, laptop]) {
   await check('leave-after-save', size, async (page) => {
     await loadFixture(page, '/merge', [qaPdf, fixtureFiles.fillable], { origin });
-    await press(page, page.getByRole('button', { name: 'Save the combined PDF' }), size);
+    await press(page, page.getByRole('button', { name: 'Merge PDFs' }), size);
     const sheet = page.getByRole('dialog');
     await sheet.waitFor();
     const downloaded = page.waitForEvent('download');
@@ -269,7 +269,7 @@ for (const size of [phone, laptop]) {
     await page.keyboard.press('Tab');
     await page.waitForTimeout(200);
     await shot(page, `split-typed-${size.key}`);
-    const save = page.getByRole('button', { name: 'Save the split files' });
+    const save = page.getByRole('button', { name: 'Split PDF' });
     assertThat(!(await save.isDisabled()), 'Save is disabled until Select');
     const sentence = await sentenceText(page);
     assertThat(/pages 1–2/.test(sentence), `sentence: "${sentence}"`);
@@ -582,7 +582,7 @@ await check('back-asks', laptop, async (page) => {
   await page.waitForTimeout(300);
   assertThat(new URL(page.url()).pathname === '/merge', `Cancel did not stay: ${page.url()}`);
   // Saved: Back leaves without a question.
-  await page.getByRole('button', { name: 'Save the combined PDF' }).click();
+  await page.getByRole('button', { name: 'Merge PDFs' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   const downloaded = page.waitForEvent('download');
@@ -648,7 +648,7 @@ await check('ctrl-enter-runs', laptop, async (page) => {
   await page.locator('.chef-result-face').first().waitFor({ timeout: 20_000 });
   return 'result';
 });
-for (const [route, name] of [['/delete-pages', 'Save without those pages'], ['/protect', /Protect/]]) {
+for (const [route, name] of [['/delete-pages', 'Delete marked pages'], ['/protect', /Protect/]]) {
   await check(`main-disabled-reachable${route.replace('/', '-')}`, laptop, async (page) => {
     await loadFixture(page, route, [qaPdf], { origin });
     await settle(page, 600);
@@ -937,7 +937,7 @@ await check('ctrl-enter-repeat', laptop, async (page) => {
 await check('open-pdf-stays', laptop, async (page) => {
   await ensureFixtures(chromium);
   await loadFixture(page, '/merge', [qaPdf, fixtureFiles.fillable], { origin });
-  await page.getByRole('button', { name: 'Save the combined PDF' }).click();
+  await page.getByRole('button', { name: 'Merge PDFs' }).click();
   const sheet = page.getByRole('dialog').filter({ has: page.locator('[data-result-sheet]') });
   await sheet.waitFor();
   await sheet.getByRole('button', { name: 'Open PDF', exact: true }).click();

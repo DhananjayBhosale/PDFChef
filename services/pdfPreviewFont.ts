@@ -10,6 +10,8 @@ export const getPdfPreviewFont = (bold = false): Promise<PDFFont> => {
     font = import('pdf-lib').then(async ({ PDFDocument, StandardFonts }) =>
       (await PDFDocument.create()).embedFont(bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica));
     fonts.set(bold, font);
+    // A load that failed (offline) is not kept, so the next request tries again.
+    font.catch(() => fonts.delete(bold));
   }
   return font;
 };

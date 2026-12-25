@@ -39,6 +39,12 @@ test('the missing-file code has its own line; every other plugin code gets one p
   }
 });
 
+test('a save that may have worked does not say that it failed', () => {
+  const shown = localizeError(rejection('The document may already be saved.', 'DOCUMENT_DURABILITY_UNCERTAIN'));
+  assert.equal(shown, 'This file may already be saved. Check your files before you try again.');
+  assert.notEqual(shown, t('native-document.failed'));
+});
+
 test('errors that are not native document rejections keep their own handling', () => {
   // The scanner has its own table on the Make PDF screen.
   assert.equal(nativeDocumentMessage(rejection('There is not enough free space.', 'SCANNER_STORAGE_FULL')), null);

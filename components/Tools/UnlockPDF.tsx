@@ -1,7 +1,7 @@
 import { t, formatPercent } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, Unlock, UnlockKeyhole } from 'lucide-react';
+import { Eye, EyeOff, Unlock } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { needsOpenPassword, unlockPDF } from '../../services/pdfLazy';
 import { fileHasPdfHeader, pdfFailureMessage } from '../../services/i18n/errors.ts';
@@ -14,6 +14,7 @@ import { ToolScreen, pressMainAction } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { FileStand, Notice, ProgressLine } from '../Tool/parts';
+import { LockMark } from '../UI/LockMark';
 import { isConfirmEnter } from '../UI/keys';
 
 const EMPTY_STATUS: ProcessingStatus = { isProcessing: false, progress: 0, message: '' };
@@ -175,7 +176,7 @@ export const UnlockPDF: React.FC = () => {
       kind="form"
       bodyLabel={title}
       // A locked file cannot be drawn: its card stands in for the preview.
-      body={<FileStand icon={<UnlockKeyhole aria-hidden />} />}
+      body={<FileStand icon={<LockMark open={!status.isProcessing && status.progress === 100} />} />}
       side={form}
       // Kept: the export loses permission restrictions too, which the button label does not say.
       sentence={(

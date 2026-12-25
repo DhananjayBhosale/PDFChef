@@ -57,12 +57,13 @@ async function setup(browser, options = {}, locale = 'en-US') {
   return { context, page };
 }
 
-const selector = page => page.locator('[data-page-range-selector]');
+// Not in the picture of a card that slides away (lib/ghost.ts).
+const selector = page => page.locator('[data-page-range-selector]:not([data-ghost] *)');
 const field = page => selector(page).locator('input');
-const selectedCount = page => page.locator('main [aria-pressed="true"]').count();
+const selectedCount = async page => { let last = -1; for (let turn = 0; turn < 200; turn += 1) { const now = await page.locator('main [aria-pressed="true"]').count(); if (now === last && now > 0) return now; last = now; await page.waitForTimeout(150); } return last; };
 const onePdf = page => page.getByRole('button', { name: /^Extract \d+ pages? as one PDF$/ });
 // Extract with no pages chosen says what to do (review 2, item 17).
-const primary = (page, tool) => page.getByRole('button', { name: tool === 'split' ? 'Save the split files' : /^(Export \d+ selected pages?|Choose pages to export)$/ });
+const primary = (page, tool) => page.getByRole('button', { name: tool === 'split' ? 'Split PDF' : /^(Extract \d+ pages?|Export \d+ selected pages?|Extract pages|Choose pages to export)$/ });
 // Split's settings sit behind two sentence slots (plan 2.5): the range field is in the
 // `pages` editor, the method and the count in the `size` editor. Other tools draw them inline.
 // Located by slot name, not by text, so the locale runs find them too.
@@ -267,10 +268,10 @@ try {
       await page.getByRole('radio', { name: 'Max file size', exact: true }).click();
       assert.equal(await page.getByLabel('Maximum file size (MB)', { exact: true }).inputValue(), '10');
       await inspectPdf((await download(page, primary(page, tool))).bytes, order);
-      await page.getByRole('button', { name: 'Choose another file', exact: true }).click();
+      await page.getByRole('button', { name: /^(Change: )?Choose another file$/ }).click();
     } else {
       await closeEditor(page);
-      await page.getByRole('button', { name: 'Choose another file', exact: true }).click();
+      await page.getByRole('button', { name: /^(Change: )?Choose another file$/ }).click();
     }
     await page.locator('input[type=file]').first().setInputFiles(shortFixture);
     await showRange(page);
@@ -298,7 +299,16 @@ try {
       else await route.abort('failed');
     });
     try {
-      await open(page, tool);
+      if (mode === 'failure') {
+        // An engine that does not load may be a file an old page asks for after a new release: the page
+        // loads itself again once and says that the file has to be chosen again. Only the second
+        // failure is shown as one.
+        await page.goto(`${origin}/${tool}`, { waitUntil: 'domcontentloaded' });
+        await page.locator('input[type=file]').first().setInputFiles(fixture);
+        await page.getByText("PDF Chef had to reload. Choose your file again.").waitFor();
+        await page.locator('input[type=file]').first().setInputFiles(fixture);
+        await showRange(page);
+      } else await open(page, tool);
       if (mode === 'delay') await page.getByRole('progressbar').waitFor();
       else await page.getByText(tool === 'split' ? 'Page previews are unavailable' : /Page previews are unavailable\./).waitFor();
       assert(requests > 0, 'Real PDF.js worker request was delayed/failed');
@@ -328,7 +338,7 @@ try {
     await page.goto(`${origin}/delete-pages`, { waitUntil: 'domcontentloaded' });
     await page.locator('input[type=file]').first().setInputFiles(shortFixture);
     await page.getByRole('button', { name: 'Mark page 1', exact: true }).click();
-    const save = page.getByRole('button', { name: 'Save without those pages', exact: true });
+    const save = page.getByRole('button', { name: 'Delete marked pages', exact: true });
     assert.equal(await save.isEnabled(), true, 'one marked page can be saved');
     const rangeField = page.locator('.tk-inline-field input');
     const openRange = async () => { if (phone && !(await rangeField.isVisible())) await page.locator('button[data-slot="pages"]').click(); await rangeField.waitFor(); };

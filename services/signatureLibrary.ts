@@ -5,7 +5,8 @@
  * Kept in this browser's (or app web view's) IndexedDB, in a database of its own, and nowhere
  * else: never uploaded, never in a backup the app makes, removed with the app's data. Each one is
  * the finished stamp: a trimmed PNG with a clear background, so placing it again needs no work.
- * Where IndexedDB is unavailable (some private windows) the list lives for this session only.
+ * Where IndexedDB is unavailable (some private windows) the list lives for this session only. Once
+ * it has opened, a failed save or delete is reported instead, and the stored ones stay in use.
  */
 
 export type SavedSignatureSource = 'draw' | 'type' | 'image';
@@ -35,9 +36,9 @@ export class SignatureLibraryFullError extends Error {
   }
 }
 
-/** This session's copy when the browser has no IndexedDB (or refuses it). */
+/** Signatures saved while the browser had no IndexedDB (or refused it). None of them is on the disk. */
 const memory = new Map<string, SavedSignature>();
-let useMemory = false;
+let diskOpened = false;
 
 const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
   if (typeof indexedDB === 'undefined') {
@@ -55,7 +56,7 @@ const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
     const db = request.result;
     if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
   };
-  request.onsuccess = () => resolve(request.result);
+  request.onsuccess = () => { diskOpened = true; resolve(request.result); };
   request.onerror = () => reject(request.error ?? new Error('indexeddb-open-failed'));
   request.onblocked = () => reject(new Error('indexeddb-blocked'));
 });
@@ -87,20 +88,15 @@ const tell = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SIGNATURES_CHANGED_EVENT));
 };
 
-/** Newest first. */
+/** Newest first. Throws when signatures that may be stored cannot be read. */
 export const listSavedSignatures = async (): Promise<SavedSignature[]> => {
-  let items: SavedSignature[];
-  if (useMemory) {
-    items = [...memory.values()];
-  } else {
-    try {
-      items = ((await withStore<unknown[]>('readonly', (store) => store.getAll())) ?? []).filter(isSaved);
-    } catch {
-      useMemory = true;
-      items = [...memory.values()];
-    }
+  let stored: SavedSignature[] = [];
+  try {
+    stored = ((await withStore<unknown[]>('readonly', (store) => store.getAll())) ?? []).filter(isSaved);
+  } catch (error) {
+    if (diskOpened) throw error;
   }
-  return items.sort((left, right) => right.createdAt - left.createdAt);
+  return [...stored, ...memory.values()].sort((left, right) => right.createdAt - left.createdAt);
 };
 
 const makeId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -109,7 +105,7 @@ const makeId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto
 
 /**
  * Keeps a finished stamp. The same picture saved twice is kept once (the earlier one comes back).
- * Throws SignatureLibraryFullError when the list is full.
+ * Throws SignatureLibraryFullError when the list is full, and any other error when it was not stored.
  */
 export const saveSignature = async (
   stamp: Pick<SavedSignature, 'dataUrl' | 'width' | 'height' | 'source'>,
@@ -119,28 +115,24 @@ export const saveSignature = async (
   if (same) return same;
   if (current.length >= MAX_SAVED_SIGNATURES) throw new SignatureLibraryFullError();
   const record: SavedSignature = { ...stamp, id: makeId(), createdAt: Date.now() };
-  if (useMemory) {
-    memory.set(record.id, record);
-  } else {
-    try {
-      await withStore('readwrite', (store) => { store.put(record); });
-    } catch {
-      useMemory = true;
-      memory.set(record.id, record);
-    }
-  }
+  if (diskOpened) await withStore('readwrite', (store) => { store.put(record); });
+  else memory.set(record.id, record);
   tell();
   return record;
 };
 
+/** Throws when the signature is still on the disk. */
 export const deleteSavedSignature = async (id: string): Promise<void> => {
-  memory.delete(id);
-  if (!useMemory) await withStore('readwrite', (store) => { store.delete(id); });
+  if (!memory.delete(id)) await withStore('readwrite', (store) => { store.delete(id); });
   tell();
 };
 
+/** Throws when signatures may still be on the disk. */
 export const clearSavedSignatures = async (): Promise<void> => {
   memory.clear();
-  if (!useMemory) await withStore('readwrite', (store) => { store.clear(); });
-  tell();
+  try {
+    if (typeof indexedDB !== 'undefined') await withStore('readwrite', (store) => { store.clear(); });
+  } finally {
+    tell();
+  }
 };

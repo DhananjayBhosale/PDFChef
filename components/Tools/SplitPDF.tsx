@@ -31,6 +31,7 @@ import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
 import { pickSeparateFolder, separatePartName, separatePath } from '../../services/saveSeparately';
 import { createRenderPause, withRenderPaused } from '../../services/renderPause.ts';
+import { splitGaps } from './splitGaps';
 import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, oversizedNeedsYes, oversizedSplitLine, oversizedZipParts, resolveSplitDelivery, saveOversizedSplitParts, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
 
 type SplitMode = 'pageCount' | 'maximumSize';
@@ -158,7 +159,7 @@ export const SplitPDF: React.FC = () => {
         if (cancelled) return;
         console.error('Failed to load previews', error);
         setDrawnSoFar([]);
-        setPreviewError(error instanceof Error && error.message ? localizeError(error) : t("split-pdf.the.pages.could.not.be.shown.you.33159a"));
+        setPreviewError(pdfFailureMessage(error, t("split-pdf.the.pages.could.not.be.shown.you.33159a")));
         setLoadingPreviews(false);
       });
 
@@ -521,9 +522,6 @@ export const SplitPDF: React.FC = () => {
 
   // Where parts cannot be saved one by one (the iOS app) the line keeps today's consequence:
   // more than one part arrives as a single ZIP, not as several PDFs.
-  const footerSummary = splitMode === 'pageCount' && estimatedPartCount > 1
-    ? t("split-pdf.pdfs.download.together.in.one.zip.795019", { v0: estimatedPartCount })
-    : '';
 
   // Sharper thumbnails when the grid draws tiles wider than the preview bitmap (plan 2.4).
   useEffect(() => {
@@ -536,7 +534,15 @@ export const SplitPDF: React.FC = () => {
     return () => { alive = false; };
   }, [previews]);
 
+  const [gridFit, setGridFit] = useState<GridFit | null>(null);
+  const gaps = useMemo(() => (
+    gridFit && splitMode === 'pageCount' && estimatedPartCount > 1 && !loadingPreviews
+      ? splitGaps(previews.length, effectiveSelectedPages, parsedPagesPerSplit, gridFit.columns, gridFit.gap)
+      : null
+  ), [gridFit, splitMode, estimatedPartCount, loadingPreviews, previews.length, effectiveSelectedPages, parsedPagesPerSplit]);
+
   const onGridFit = useCallback((fit: GridFit) => {
+    setGridFit(fit);
     if (totalPages > SHARP_PREVIEW_LIMIT || !pageWidthPoints) return;
     const needed = (fit.tile * (window.devicePixelRatio || 1)) / pageWidthPoints;
     const next = PREVIEW_SCALES.find((scale) => scale >= needed) ?? PREVIEW_SCALES[PREVIEW_SCALES.length - 1];
@@ -762,7 +768,7 @@ export const SplitPDF: React.FC = () => {
   );
 
   const outcome = splitMode === 'pageCount'
-    ? estimatedPartCount > 1 ? footerSummary : estimatedPartCount === 1 ? t('split.outcome.onePdf') : ''
+    ? estimatedPartCount > 1 ? t("split-pdf.pdfs.download.together.in.one.zip.795019", { v0: estimatedPartCount }) : estimatedPartCount === 1 ? t('split.outcome.onePdf') : ''
     : '';
   // Today's caution stays on the screen while Max file size is on (M-10), under the choice.
   const caution = <Notice tone="caution" id={deliveryChoice ? undefined : noticeId}>{t("split-pdf.if.one.page.is.larger.than.the.098718")}</Notice>;
@@ -857,7 +863,14 @@ export const SplitPDF: React.FC = () => {
               gestureRef={preview.pinchRef}
             >
               {(loadingPreviews ? drawnSoFar : previews).map((url, index) => (
-                <div key={index} className="tk-peekbox" data-peek-page={index}>
+                // The pages of one file stand together, and a gap opens where the next one starts.
+                <div
+                  key={index}
+                  className="tk-peekbox tk-gapbox"
+                  data-peek-page={index}
+                  data-joins={gaps?.[index] ? [gaps[index].prev && 'prev', gaps[index].next && 'next'].filter(Boolean).join(' ') || undefined : undefined}
+                  style={gaps?.[index]?.shift ? { '--gap-shift': `${gaps[index].shift}px` } as React.CSSProperties : undefined}
+                >
                   <PageThumbnail
                     pageIndex={index}
                     imageUrl={url}

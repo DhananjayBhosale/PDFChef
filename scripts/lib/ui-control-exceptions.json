@@ -1,5 +1,5 @@
 {
-  "note": "Allowed differences for scripts/verify-ui-controls.mjs. Do not add a rule without the owner seeing it. Rules are inactive until the new tool header ships (phase 3).",
+  "note": "Allowed differences for scripts/verify-ui-controls.mjs. Do not add a rule without the owner seeing it. `renamed` needs the new name on the screen; `moved` needs every control in `needs` (\"role|name\").",
   "rules": [
     {
       "type": "absent",
@@ -56,8 +56,8 @@
       ],
       "role": "radio",
       "from": "Keep A 16:9 slide stays a 16:9 PDF page.",
-      "to": "Keep",
-      "reason": "The two hint lines under the PowerPoint to PDF radios became each radio's aria-describedby text (plan 2.17, D8), so the name is the label alone."
+      "to": "Keep shape",
+      "reason": "Plan 2.17 (D8) made the hint line each radio's description; commit a2c74962 (14 Dec 2026, PDF-F-246) then named the choices \"Keep shape\" and \"Rotate 90°\"."
     },
     {
       "type": "renamed",
@@ -66,8 +66,8 @@
       ],
       "role": "radio",
       "from": "Rotate Turn pages without stretching or cropping.",
-      "to": "Rotate",
-      "reason": "The two hint lines under the PowerPoint to PDF radios became each radio's aria-describedby text (plan 2.17, D8), so the name is the label alone."
+      "to": "Rotate 90°",
+      "reason": "Plan 2.17 (D8) made the hint line each radio's description; commit a2c74962 (14 Dec 2026, PDF-F-246) then named the choices \"Keep shape\" and \"Rotate 90°\"."
     },
     {
       "type": "renamed",
@@ -285,6 +285,492 @@
       "from": "Back to tools",
       "to": "PDF to Image, Back to tools",
       "reason": "Owner-approved review fix F-21 (17 Dec 2026): the phone header link's name starts with the visible tool name (WCAG 2.5.3); the same link, same target."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "button",
+      "from": "All, 38 tools",
+      "to": "All, 41 tools",
+      "reason": "Count only: ID card, Convert image and Excel to PDF were added (Play review fixes, 20 Dec 2026)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "button",
+      "from": "Convert, 8 tools",
+      "to": "Convert, 10 tools",
+      "reason": "Count only: ID card, Convert image and Excel to PDF were added (Play review fixes, 20 Dec 2026)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "button",
+      "from": "Create, 3 tools",
+      "to": "Create, 4 tools",
+      "reason": "Count only: ID card, Convert image and Excel to PDF were added (Play review fixes, 20 Dec 2026)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "searchbox",
+      "from": "Search 38 tools",
+      "to": "Search 41 tools",
+      "reason": "Count only: three tools added (Play review fixes, 20 Dec 2026)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "link",
+      "from": "Extract images Save the pictures stored inside a PDF",
+      "to": "Extract Images Save the pictures stored inside a PDF",
+      "reason": "Commit 6ecf73f (14 Dec 2026, PDF-F-006): tool names use Title Case on Home."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "link",
+      "from": "Remove blank pages Find and remove pages with nothing on them",
+      "to": "Remove Blank Pages Find and remove pages with nothing on them",
+      "reason": "Commit 6ecf73f (14 Dec 2026, PDF-F-006): tool names use Title Case on Home."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "link",
+      "from": "Remove comments Remove comments, notes and highlights",
+      "to": "Remove Comments Remove comments, notes and highlights",
+      "reason": "Commit 6ecf73f (14 Dec 2026, PDF-F-006): tool names use Title Case on Home."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "link",
+      "from": "Remove hidden info Clear the author, dates and app names",
+      "to": "Remove Hidden Info Clear the author, dates and app names",
+      "reason": "Commit 6ecf73f (14 Dec 2026, PDF-F-006): tool names use Title Case on Home."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "home"
+      ],
+      "role": "link",
+      "from": "Verify PDF signatures Not available",
+      "to": "Verify PDF Signatures Not available",
+      "reason": "Commit 6ecf73f (14 Dec 2026, PDF-F-006): tool names use Title Case on Home."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "settings"
+      ],
+      "role": "link",
+      "from": "GitHub",
+      "to": "Source code",
+      "reason": "Commit 80c2f1d0 (14 Dec 2026, PDF-F-037): the link is the \"Source code\" row of the About card."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "settings"
+      ],
+      "role": "switch",
+      "from": "Download automatically when a job finishes",
+      "to": "Download when a job finishes",
+      "reason": "Commit 8ddab0f7 (14 Dec 2026, PDF-F-041)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "settings"
+      ],
+      "role": "switch",
+      "from": "Warn before a heavy job",
+      "to": "Warn before large files",
+      "reason": "Commit 95d3352 (14 Dec 2026, PDF-F-040): plain large-file labels."
+    },
+    {
+      "type": "moved",
+      "screens": [
+        "make-pdf"
+      ],
+      "role": "button",
+      "names": [
+        "Move page 1 up",
+        "Move page 1 down"
+      ],
+      "needs": [
+        "button|Export 1-page PDF"
+      ],
+      "reason": "Commit 99cc1c5 (14 Dec 2026, PDF-F-078): no move arrows while there is only one page."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "merge"
+      ],
+      "role": "button",
+      "from": "Save the combined PDF",
+      "to": "Merge PDFs",
+      "reason": "Commit 38568bc5 (14 Dec 2026, PDF-F-110)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "split"
+      ],
+      "role": "button",
+      "from": "Save the split files",
+      "to": "Split PDF",
+      "reason": "Commit 6b58400e (14 Dec 2026, PDF-F-118)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "make-fillable"
+      ],
+      "role": "button",
+      "from": "Create fillable PDF",
+      "to": "Make fillable",
+      "reason": "Commit e471b787 (14 Dec 2026, PDF-F-146)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "watermark"
+      ],
+      "role": "button",
+      "from": "Save stamped PDF",
+      "to": "Add watermark",
+      "reason": "Commit a6f2e8cf (14 Dec 2026, PDF-F-177): main buttons say verb and object."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "delete-pages"
+      ],
+      "role": "button",
+      "from": "Save without those pages",
+      "to": "Delete marked pages",
+      "reason": "Commit a6f2e8cf (14 Dec 2026, PDF-F-177)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "page-numbers"
+      ],
+      "role": "button",
+      "from": "Save numbered PDF",
+      "to": "Add page numbers",
+      "reason": "Commit a6f2e8cf (14 Dec 2026, PDF-F-177)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "reorder"
+      ],
+      "role": "button",
+      "from": "Save reordered PDF",
+      "to": "Save new order",
+      "reason": "Commit a6f2e8cf (14 Dec 2026, PDF-F-177)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "rotate"
+      ],
+      "role": "button",
+      "from": "Save turned PDF",
+      "to": "Rotate pages",
+      "reason": "Commit a6f2e8cf (14 Dec 2026, PDF-F-177)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "flatten"
+      ],
+      "role": "button",
+      "from": "Lock the answers and save",
+      "to": "Flatten PDF",
+      "reason": "Commit baf65c4d (14 Dec 2026, PDF-F-202): Flatten uses its own verb."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "pdf-to-word"
+      ],
+      "role": "button",
+      "from": "Save Word document",
+      "to": "Save as Word",
+      "reason": "Commit a3c4ee20 (14 Dec 2026, PDF-F-239)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "header-footer"
+      ],
+      "role": "button",
+      "from": "Add header/footer",
+      "to": "Add footer",
+      "reason": "Commit a1679ef7 (14 Dec 2026, PDF-F-292): the button names what will be added; the default has only a footer."
+    },
+    {
+      "type": "moved",
+      "screens": [
+        "sign"
+      ],
+      "role": "button",
+      "names": [
+        "Export"
+      ],
+      "needs": [
+        "button|Add signature",
+        "radio|Stamps (0)"
+      ],
+      "reason": "Commit f5c97945 (14 Dec 2026, PDF-F-147): Export appears after the first stamp; until then \"Add signature\" is the main button.",
+      "sizes": [
+        "390x844",
+        "360x780"
+      ]
+    },
+    {
+      "type": "moved",
+      "screens": [
+        "sign"
+      ],
+      "role": "button",
+      "names": [
+        "Export"
+      ],
+      "needs": [
+        "button|Add signature"
+      ],
+      "reason": "Commit f5c97945 (14 Dec 2026, PDF-F-147): Export appears after the first stamp; until then \"Add signature\" is the main button.",
+      "sizes": [
+        "1024x768",
+        "1440x900"
+      ]
+    },
+    {
+      "type": "moved",
+      "screens": [
+        "rotate"
+      ],
+      "role": "button",
+      "names": [
+        "Select all"
+      ],
+      "needs": [
+        "button|Page 1, selected",
+        "button|Page 2, selected",
+        "button|Page 3, selected"
+      ],
+      "reason": "Commit 7bd5575 (14 Dec 2026, PDF-F-201): Select all is hidden while every page is already selected."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "unlock"
+      ],
+      "role": "textbox",
+      "from": "Enter password",
+      "to": "Current password",
+      "reason": "Commit c0a5869 (14 Dec 2026, PDF-F-180)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "pdf-to-jpg"
+      ],
+      "role": "button",
+      "from": "WEBP",
+      "to": "WebP",
+      "reason": "Commit 72004a8 (14 Dec 2026, PDF-F-228): the format names are JPEG, PNG and WebP."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "ocr"
+      ],
+      "role": "radio",
+      "from": "Scanned pages",
+      "to": "Scanned PDF",
+      "reason": "Commit 6db1305f (14 Dec 2026, PDF-F-259)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "ocr"
+      ],
+      "role": "button",
+      "from": "Download .txt",
+      "to": "Save as text",
+      "reason": "Commit f161680 (14 Dec 2026, PDF-F-261)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "ocr"
+      ],
+      "role": "combobox",
+      "from": "Jump to page",
+      "to": "Show",
+      "reason": "Commit 88e1f681 (14 Dec 2026, PDF-F-255): the page picker is labelled \"Show\"."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "metadata"
+      ],
+      "role": "button",
+      "from": "Undo my changes",
+      "to": "Undo changes",
+      "reason": "Commit c746c70b (14 Dec 2026, PDF-F-266)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "metadata"
+      ],
+      "role": "button",
+      "from": "Empty all six boxes",
+      "to": "Clear all",
+      "reason": "Commit c746c70b (14 Dec 2026, PDF-F-266)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "crop"
+      ],
+      "role": "spinbutton",
+      "from": "top % of page",
+      "to": "Top %",
+      "reason": "Commit 768483b (14 Dec 2026, PDF-F-289): Crop's fields show the unit as % (each field beside its own slider)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "crop"
+      ],
+      "role": "spinbutton",
+      "from": "bottom % of page",
+      "to": "Bottom %",
+      "reason": "Commit 768483b (14 Dec 2026, PDF-F-289): Crop's fields show the unit as % (each field beside its own slider)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "crop"
+      ],
+      "role": "spinbutton",
+      "from": "left % of page",
+      "to": "Left %",
+      "reason": "Commit 768483b (14 Dec 2026, PDF-F-289): Crop's fields show the unit as % (each field beside its own slider)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "crop"
+      ],
+      "role": "spinbutton",
+      "from": "right % of page",
+      "to": "Right %",
+      "reason": "Commit 768483b (14 Dec 2026, PDF-F-289): Crop's fields show the unit as % (each field beside its own slider)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "batch"
+      ],
+      "role": "button",
+      "from": "Process 0 files",
+      "to": "Process files",
+      "reason": "Commit 35cedba (14 Dec 2026, PDF-F-326): the empty main button."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "batch"
+      ],
+      "role": "button",
+      "from": "Add PDFs to the batch",
+      "to": "Add PDFs",
+      "reason": "Commit 7cd9543 (14 Dec 2026, PDF-F-327)."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "invoice"
+      ],
+      "role": "button",
+      "from": "See it first",
+      "to": "Preview",
+      "reason": "Commit 86d53d0 (14 Dec 2026, PDF-F-339): the preview button is called Preview."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "receipt"
+      ],
+      "role": "button",
+      "from": "See it first",
+      "to": "Preview",
+      "reason": "Commit 86d53d0 (14 Dec 2026, PDF-F-339): the preview button is called Preview."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "quote"
+      ],
+      "role": "button",
+      "from": "See it first",
+      "to": "Preview",
+      "reason": "Commit 86d53d0 (14 Dec 2026, PDF-F-339): the preview button is called Preview."
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "image-to-pdf"
+      ],
+      "role": "link",
+      "from": "Back to dashboard",
+      "to": "Image to PDF, Back to tools",
+      "reason": "Commit 6881b7e (14 Dec 2026, PDF-F-251) renamed it \"Back to tools\"; on phones it is the tool name link (review F-21).",
+      "sizes": [
+        "390x844",
+        "360x780"
+      ]
+    },
+    {
+      "type": "renamed",
+      "screens": [
+        "image-to-pdf"
+      ],
+      "role": "link",
+      "from": "Back to dashboard",
+      "to": "Back to tools",
+      "reason": "Commit 6881b7e (14 Dec 2026, PDF-F-251) renamed it \"Back to tools\"; on phones it is the tool name link (review F-21).",
+      "sizes": [
+        "1024x768",
+        "1440x900"
+      ]
     }
   ]
 }

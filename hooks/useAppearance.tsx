@@ -99,9 +99,6 @@ export const parseThemeMarker = (raw: unknown): ThemeMarker | null => {
   return Object.freeze({ target: record.target, confirmed: record.confirmed });
 };
 
-export const serializeThemeMarker = (marker: ThemeMarker): string =>
-  JSON.stringify({ confirmed: marker.confirmed, target: marker.target });
-
 /** What a launch should do about a write that never reported back. */
 export type ThemeReconciliation =
   /** The device holds exactly what was asked for: the choice landed. */
@@ -433,15 +430,28 @@ export const AppearanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const resolvedTheme: 'light' | 'dark' =
     theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 
+  const shownTheme = useRef<'light' | 'dark' | null>(null);
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle('dark', resolvedTheme === 'dark');
-    // Keeps native form controls, scrollbars and the WKWebView background in step.
-    root.style.colorScheme = resolvedTheme;
-    const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) {
-      themeColor.setAttribute('content', resolvedTheme === 'dark' ? '#14120f' : '#faf7f2');
-    }
+    const show = () => {
+      root.classList.toggle('dark', resolvedTheme === 'dark');
+      // Keeps native form controls, scrollbars and the WKWebView background in step.
+      root.style.colorScheme = resolvedTheme;
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) {
+        themeColor.setAttribute('content', resolvedTheme === 'dark' ? '#14120f' : '#faf7f2');
+      }
+    };
+    // One theme fades into the other (index.css, "theme-fade"). The first one is simply there.
+    const changes = shownTheme.current !== null && shownTheme.current !== resolvedTheme;
+    shownTheme.current = resolvedTheme;
+    const page = document as Document & { startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> } };
+    if (changes && page.startViewTransition && document.visibilityState === 'visible') {
+      const fade = page.startViewTransition(show);
+      // Another change, or a hidden page, ends it early: the new theme is on all the same.
+      fade.ready.catch(() => undefined);
+      fade.finished.catch(() => undefined);
+    } else show();
     if (Capacitor.getPlatform() === 'android') {
       void StatusBar.setStyle({
         style: resolvedTheme === 'dark' ? StatusBarStyle.Dark : StatusBarStyle.Light,

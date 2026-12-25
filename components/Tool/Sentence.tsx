@@ -72,6 +72,16 @@ const SPLIT = /(\d+)/;
  */
 const TRAILING = /^[\u00a0\u202f\u2066-\u2069]*[\p{Pe}\p{Pf}\p{Po}]+/u;
 
+/**
+ * A word that can be longer than its line ("Kompatibilitätsprobleme;" at the largest text) breaks at
+ * any letter, also right before its punctuation. Its last two letters stay with the punctuation.
+ */
+const LONG_WORD_END = /([\p{Script=Latin}\p{Script=Cyrillic}]{16,})([\p{Script=Latin}\p{Script=Cyrillic}]{2}\p{P}+)(?=\s|$)/u;
+const withWordEnds = (text: string): React.ReactNode => {
+  const pieces = text.split(LONG_WORD_END);
+  return pieces.length === 1 ? text : pieces.map((piece, index) => (index % 3 === 2 ? <span key={index} className="tk-glue">{piece}</span> : piece));
+};
+
 type Values = Record<string, string | number>;
 
 /** More lines than this and the sentence is drawn as labelled rows (owner, 3 Dec 2026). */
@@ -338,7 +348,7 @@ export const Sentence: React.FC<{
             // The text after a value starts without the punctuation drawn with that value.
             if (index % 2 === 0) {
               const text = index > 0 ? part.slice(glueAt(index - 1).length) : part;
-              return text ? <React.Fragment key={index}>{text}</React.Fragment> : null;
+              return text ? <React.Fragment key={index}>{withWordEnds(text)}</React.Fragment> : null;
             }
             const glued = glueAt(index);
             return glued

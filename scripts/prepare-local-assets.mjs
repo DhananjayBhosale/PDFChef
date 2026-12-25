@@ -8,11 +8,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const assets = [
   ['node_modules/tesseract.js/dist/worker.min.js', 'worker.min.js'],
   ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js', 'core/tesseract-core-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-lstm.wasm', 'core/tesseract-core-lstm.wasm'],
   ['node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'core/tesseract-core-simd-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm', 'core/tesseract-core-simd-lstm.wasm'],
   ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js', 'core/tesseract-core-relaxedsimd-lstm.wasm.js'],
-  ['node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm', 'core/tesseract-core-relaxedsimd-lstm.wasm'],
 ];
 
 /**
@@ -45,6 +42,8 @@ export const prepareLocalAssets = async (targetRoot = resolve(root, 'public/vend
     const target = resolve(targetRoot, destination);
     await mkdir(dirname(target), { recursive: true });
     await copyFile(resolve(root, source), target);
+    // Each engine's .wasm.js already holds its .wasm. Drop the separate copy older builds left here.
+    if (target.endsWith('.wasm.js')) await rm(target.slice(0, -'.js'.length), { force: true });
   }
 
   // AAPT decompresses .gz assets and removes their suffix. Prepare that format

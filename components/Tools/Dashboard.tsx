@@ -11,6 +11,8 @@ import { Badge, BetaBadge, Button, EmptyState, cx } from '../UI/Primitives';
 import { useHaptics, useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { useMonetization } from '../../hooks/useMonetization';
 import { ToolIdentity } from './ToolIdentity';
+import { markComesHome, markLeavesHome } from './markFlight';
+import { loadScreenEarly } from '../../services/screenLoaders';
 import { isConfirmEnter } from '../UI/keys';
 import { getRecentTools, getWorkspaceSettings } from '../../services/workspace';
 
@@ -104,9 +106,6 @@ const CATEGORY_WEIGHT: Record<CategoryFilter, number> = {
  * and a 22px chevron. The bubble, its radius and the paddings stay in px so the
  * icon column, and therefore the divider, holds its position while the type
  * scales; the row's own height is a minimum, so it grows.
- *
- * The row is a name and a mark. The subtitle under each one restated what the
- * name already said, thirty-four times down a phone screen.
  */
 /** The Android home catalogue wording, kept byte-for-byte for shared identity. */
 const ANDROID_HOME_SUBTITLES: Record<string, string> = {
@@ -154,11 +153,13 @@ const ToolRow: React.FC<{
     <Link
       to={tool.path}
       state={tool.path === '/view' ? { readAnother: true } : undefined}
-      onPointerDown={() => haptic('selection')}
+      onPointerDown={() => { haptic('selection'); loadScreenEarly(tool.path); }}
+      onClick={(event) => markLeavesHome(event, tool.path)}
       className="chef-pressable chef-pressable-row flex min-h-[72px] items-center gap-[14px] px-[14px] py-[10px] outline-none focus-visible:bg-[var(--surface-sunken)] md:min-h-[56px] md:gap-3 md:px-3 md:py-2"
     >
       <span
         aria-hidden
+        data-tool-mark={tool.path}
         style={{ backgroundColor: `rgb(${tintFor(tool)} / 0.13)` }}
         className="grid h-[48px] w-[48px] shrink-0 place-items-center rounded-[12px] md:h-[40px] md:w-[40px]"
       >
@@ -226,11 +227,13 @@ const RecentToolLink: React.FC<{ tool: ToolCardData }> = ({ tool }) => {
     <Link
       to={tool.path}
       state={tool.path === '/view' ? { readAnother: true } : undefined}
-      onPointerDown={() => haptic('selection')}
+      onPointerDown={() => { haptic('selection'); loadScreenEarly(tool.path); }}
+      onClick={(event) => markLeavesHome(event, tool.path)}
       className="chef-pressable inline-flex min-h-touch max-w-full items-center gap-2 rounded-[var(--radius-pill)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] py-1 pe-3.5 ps-1.5 text-[0.875rem] font-semibold leading-[1.3] text-[var(--text-primary)] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
     >
       <span
         aria-hidden
+        data-tool-mark={tool.path}
         style={{ backgroundColor: `rgb(${tintFor(tool)} / 0.13)` }}
         className="grid h-8 w-8 shrink-0 place-items-center rounded-full"
       >
@@ -273,6 +276,7 @@ export const Dashboard: React.FC = () => {
   // Before paint, so the list never shows a frame at the top before it jumps back.
   useLayoutEffect(() => {
     window.scrollTo({ top: toolsHome.scrollY, behavior: 'auto' });
+    markComesHome(document.getElementById('main'));
     const remember = () => {
       toolsHome.scrollY = window.scrollY;
     };

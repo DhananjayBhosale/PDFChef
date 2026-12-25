@@ -126,9 +126,6 @@ export const shouldWarnForBytes = (bytes: number): boolean => {
   return bytes >= settings.largeFileWarningMb * 1024 * 1024;
 };
 
-export const shouldWarnForFiles = (files: File[]): boolean =>
-  shouldWarnForBytes(files.reduce((sum, file) => sum + file.size, 0));
-
 export const rememberToolUse = (path: string) => {
   if (typeof window === 'undefined' || !path.startsWith('/') || path === '/') return;
   const current = safeParse<RecentToolRecord[]>(readStored(RECENT_TOOLS_KEY), []);

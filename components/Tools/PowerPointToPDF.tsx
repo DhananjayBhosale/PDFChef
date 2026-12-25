@@ -1,6 +1,6 @@
-import { fileHasZipHeader, localizeError } from '../../services/i18n/errors.ts';
+import { fileHasZipHeader, isKnownError, localizeError } from '../../services/i18n/errors.ts';
 import { useWide } from '../../hooks/useMediaQuery';
-import { t } from '../../services/i18n/core.ts';
+import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { FileSliders, Save } from 'lucide-react';
@@ -14,7 +14,13 @@ import { pdfNameFor } from '../../services/officeToPdf';
 import type { ProcessingStatus } from '../../types';
 import { useRemembered } from '../Tool/useRemembered';
 
-const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
+/** A file that is not a presentation, or one with no slides, fails the same way again. */
+const REFUSALS: readonly TranslationKey[] = [
+  'office-document.choose.a.pptx.powerpoint.file.4f366c',
+  'office-document.this.presentation.does.not.contain.any.slides.53aa4d',
+];
+
+const idleStatus = (): ProcessingStatus & { refused?: boolean } => ({ isProcessing: false, progress: 0, message: '' });
 
 const isAbortError = (error: unknown) => error instanceof Error && error.name === 'AbortError';
 
@@ -25,7 +31,7 @@ export const PowerPointToPDF: React.FC = () => {
   useI18n();
   const [file, setFile] = useState<File | null>(null);
   const [rotation, setRotation] = useRemembered<PptxPageRotation>('orientation', 'keep', (value) => value === 'keep' || value === 'rotate_clockwise');
-  const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  const [status, setStatus] = useState(idleStatus);
   const activeRun = useRef(0);
   const orientationRef = useRef<HTMLFieldSetElement>(null);
   const wide = useWide();
@@ -84,6 +90,7 @@ export const PowerPointToPDF: React.FC = () => {
         progress: 0,
         message: '',
         error: error instanceof Error && error.message ? localizeError(error) : t("power-point-to-pdf.powerpoint.to.pdf.conversion.failed.8ad688"),
+        refused: isKnownError(error, REFUSALS),
       });
     }
   };
@@ -98,8 +105,6 @@ export const PowerPointToPDF: React.FC = () => {
     setFile(null);
     setStatus(idleStatus());
   };
-
-  const unsupported = Boolean(status.error && /choose a \.pptx|does not contain any slides|unable to read this powerpoint/i.test(status.error));
 
   const title = t("power-point-to-pdf.powerpoint.to.pdf.7f2bc0");
   const orientationLabel = t("power-point-to-pdf.page.orientation.6a6e01");
@@ -175,8 +180,8 @@ export const PowerPointToPDF: React.FC = () => {
       )}
       chips={wide ? orientationChoice : undefined}
       caution={t("power-point-to-pdf.slides.become.page.images.so.text.is.432ba2")}
-      errorTitle={unsupported ? t("power-point-to-pdf.presentation.not.supported.b3641f") : t("power-point-to-pdf.conversion.failed.7e3dcd")}
-      refused={unsupported}
+      errorTitle={status.refused ? t("power-point-to-pdf.presentation.not.supported.b3641f") : t("power-point-to-pdf.conversion.failed.7e3dcd")}
+      refused={Boolean(status.refused)}
       actionLabel={t("power-point-to-pdf.save.pdf.2462a8")}
       tryAgainLabel={t("power-point-to-pdf.try.again.d8b839")}
       cancelLabel={t("power-point-to-pdf.cancel.19766e")}
@@ -193,7 +198,7 @@ export const PowerPointToPDF: React.FC = () => {
             const { convertPptxToPdf } = await import('../../services/officeDocument');
             return new File([await convertPptxToPdf(chosen, rotation)], pdfNameFor(chosen.name), { type: 'application/pdf' });
           }}
-          onError={(message) => setStatus({ ...idleStatus(), error: message })}
+          onError={(message, error) => setStatus({ ...idleStatus(), error: message, refused: isKnownError(error, REFUSALS) })}
         />
       ) : undefined}
     />

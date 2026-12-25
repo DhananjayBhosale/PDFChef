@@ -1,4 +1,3 @@
-import english from '../../services/i18n/en-US.ts';
 import { useWide } from '../../hooks/useMediaQuery';
 import { LocalizedError, localizeError } from '../../services/i18n/errors.ts';
 import { getLocale, t } from '../../services/i18n/core.ts';
@@ -49,20 +48,10 @@ import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useMonetization } from '../../hooks/useMonetization';
 import { useConfirmDiscard } from '../../hooks/useConfirmDiscard';
 import { historyIndex } from '../Layout/navigationHistory';
-import { keepsMakePdfDraftOnLeave, makePdfDraft, releaseMakePdfDraft } from './makePdfDraft';
+import { keepsMakePdfDraftOnLeave, makePdfDraft, releaseMakePdfDraft, type DraftPage } from './makePdfDraft';
 import type { StoredDocument } from '../../services/domain/workspaceModels';
 import { PhotoEditor, type PhotoEditorResult } from '../Tool/PhotoEditor';
-import type { PhotoEdit } from '../../services/photoEditMath';
 import { datedFileStem, filenameStemLimit, formatBytes, photoStem, renameKeepingExtension, sanitizeFilenameStem, splitFilename } from '../UI/format';
-
-interface CapturedImage {
-  id: string;
-  file: File;
-  previewUrl: string;
-  /** The photo as picked, before any crop, turn or filter (the editor always starts from it). */
-  source?: File;
-  edit?: PhotoEdit;
-}
 
 const GALLERY_IMAGE_MIME: Readonly<Record<string, string>> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
@@ -91,8 +80,6 @@ const SCAN_FAILURES: Readonly<Record<string, string>> = {
   get SCANNER_UNAVAILABLE() { return t("make-pdf.the.device.scanner.could.not.start.it.e74210"); },
   get SCANNER_LAUNCH_FAILED() { return t("make-pdf.the.device.scanner.could.not.start.it.e74210"); },
 };
-const SCAN_FAILED = english["make-pdf.that.scan.could.not.be.kept.so.30410c"];
-const SCAN_OPEN_FAILED = english["make-pdf.that.scan.could.not.be.opened.it.7a1de2"];
 const IMAGE_PREPARE_CONCURRENCY = 2;
 const PDF_EXTENSION = '.pdf';
 /** A row's thumbnail is 44 x 56 points; 400 x 400 pixels covers it at any phone's density. */
@@ -133,8 +120,8 @@ export const MakePDF: React.FC = () => {
     if (navigationType !== 'POP') releaseMakePdfDraft();
     return { index: historyIndex(), path: window.location.pathname };
   });
-  const [images, setImages] = useState<CapturedImage[]>(() => makePdfDraft.pages);
-  const [exportedImages, setExportedImages] = useState<CapturedImage[] | null>(() => makePdfDraft.exported);
+  const [images, setImages] = useState<DraftPage[]>(() => makePdfDraft.pages);
+  const [exportedImages, setExportedImages] = useState<DraftPage[] | null>(() => makePdfDraft.exported);
   const discardSheet = useConfirmDiscard(images.length > 0 && images !== exportedImages);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
   const [selectionNotice, setSelectionNotice] = useState<string | null>(null);

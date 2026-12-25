@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Ga</string>
     <string name="pdf_reader_go_to_range">Voer een pagina van 1 tot en met %1$d in.</string>
     <string name="pdf_reader_go_to_back">Terug naar pagina %1$d</string>
+    <string name="pdf_reader_view_scroll">Scrollen</string>
+    <string name="pdf_reader_view_pages">Pagina voor pagina</string>
     <string name="pdf_reader_bookmarks">Bladwijzers</string>
     <string name="pdf_reader_bookmark">%1$s, pagina %2$d</string>
 </resources>

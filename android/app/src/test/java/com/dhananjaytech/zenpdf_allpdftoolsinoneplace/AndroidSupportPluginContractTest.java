@@ -15,6 +15,7 @@ import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.Test;
@@ -39,6 +40,23 @@ public final class AndroidSupportPluginContractTest {
             assertEquals(PluginMethod.RETURN_PROMISE, pluginMethod.returnType());
         }
         assertEquals(Set.of("getSupport", "support", "manageSupport"), exposed);
+    }
+
+    @Test public void aFailedPurchaseQueryNeverReadsAsNothingOwned() {
+        AndroidSupportPlugin.Owned<String> owned = new AndroidSupportPlugin.Owned<>();
+        assertFalse(owned.isKnown());
+        owned.answered(false, List.of());
+        assertFalse("no answer is not the answer nothing", owned.isKnown());
+        assertEquals(List.of(), owned.items());
+
+        owned.answered(true, List.of("lifetime"));
+        owned.answered(false, List.of());
+        assertTrue(owned.isKnown());
+        assertEquals(List.of("lifetime"), owned.items());
+
+        owned.answered(true, List.of());
+        assertTrue(owned.isKnown());
+        assertEquals("a refund that Play confirms still counts", List.of(), owned.items());
     }
 
     @Test public void productsAndWireMatchPlayConsoleAndTheWebClient() throws Exception {

@@ -3,6 +3,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, RotateCw } from 'lucide-react';
+import { notePress } from '../../lib/motion';
 
 interface PageThumbnailProps {
   pageIndex: number;
@@ -29,7 +30,9 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
   const ownsUrlRef = useRef(false);
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(imageUrl ?? null);
   const [isVisible, setIsVisible] = useState(!loadPreview);
-  const [isLoading, setIsLoading] = useState(Boolean(loadPreview && !imageUrl));
+  // Only a tile near the screen loads, so only such a tile animates: a long file has a thousand
+  // tiles, and a spinner and a pulse on each kept about 2,000 animations running.
+  const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const normalizedRotation = ((rotation % 360) + 360) % 360;
   const isSideways = normalizedRotation === 90 || normalizedRotation === 270;
@@ -56,14 +59,6 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
 
   useEffect(() => {
     if (!imageUrl) return;
-    if (
-      ownsUrlRef.current &&
-      currentUrlRef.current &&
-      currentUrlRef.current.startsWith('blob:') &&
-      currentUrlRef.current !== imageUrl
-    ) {
-      URL.revokeObjectURL(currentUrlRef.current);
-    }
     currentUrlRef.current = imageUrl;
     ownsUrlRef.current = false;
     setResolvedUrl(imageUrl);
@@ -83,14 +78,6 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
         if (cancelled) {
           if (nextUrl.startsWith('blob:')) URL.revokeObjectURL(nextUrl);
           return;
-        }
-        if (
-          ownsUrlRef.current &&
-          currentUrlRef.current &&
-          currentUrlRef.current.startsWith('blob:') &&
-          currentUrlRef.current !== nextUrl
-        ) {
-          URL.revokeObjectURL(currentUrlRef.current);
         }
         currentUrlRef.current = nextUrl;
         ownsUrlRef.current = true;
@@ -121,6 +108,11 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
     };
   }, []);
 
+  const press = (event: React.SyntheticEvent<HTMLElement>) => {
+    notePress(event.currentTarget);
+    onToggle?.();
+  };
+
   const displayUrl = resolvedUrl ?? imageUrl ?? null;
 
   return (
@@ -135,12 +127,12 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
       // The page and its turn are inputs of the result (workSignature.ts).
       data-work-item={`${pageIndex}:${normalizedRotation}`}
       aria-label={t("page-thumbnail.page.8b21ee", { v0: pageIndex + 1, v1: isSelected ? t("page-thumbnail.selected.bd44f3") : '' })}
-      onClick={disabled ? undefined : onToggle}
+      onClick={disabled ? undefined : press}
       onKeyDown={(event: React.KeyboardEvent) => {
         if (disabled) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
-        onToggle?.();
+        press(event);
       }}
       className={`
         relative group rounded-lg overflow-hidden border-2 transition-all duration-200
@@ -158,7 +150,7 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
           <img
             src={displayUrl}
             alt={t("page-thumbnail.page.c140ba", { v0: pageIndex + 1 })}
-            className="w-full h-full object-contain p-2 transition-transform duration-300 ease-out"
+            className="chef-drawn w-full h-full object-contain p-2 transition-transform duration-300 ease-out"
             style={{
               transform: `rotate(${rotation}deg) scale(${isSideways ? 0.72 : 1})`,
               transformOrigin: 'center center',
@@ -167,19 +159,17 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
             draggable={false}
           />
         ) : (
-          <div aria-hidden className="absolute inset-0 animate-pulse bg-[var(--surface-sunken)]" />
+          <div aria-hidden className={`absolute inset-0 bg-[var(--surface-sunken)]${isVisible ? ' animate-pulse' : ''}`} />
         )}
         
         {/* Selection Overlay (Active) */}
         {isSelected && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--accent-rest)]/[0.04]">
-            <motion.div 
-              initial={{ scale: 0 }} 
-              animate={{ scale: 1 }}
-              className="bg-[var(--accent-rest)] text-[var(--text-on-accent)] p-2 rounded-full shadow-lg"
+            <div
+              className="chef-mark bg-[var(--accent-rest)] text-[var(--text-on-accent)] p-2 rounded-full shadow-lg"
             >
               <Check size={20} strokeWidth={3} />
-            </motion.div>
+            </div>
           </div>
         )}
 

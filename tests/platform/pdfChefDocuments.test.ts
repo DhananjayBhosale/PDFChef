@@ -187,6 +187,32 @@ test('pending delivery registers listener before peek and acknowledges only afte
   assert.ok(calls.includes(`ack:${ref}`));
 });
 
+test('a failed first look keeps listening, so the next file from another app still arrives', async () => {
+  let listener: (() => void) | undefined;
+  let removed = 0;
+  let looks = 0;
+  const bridge = new PdfChefDocumentsBridge(nativeStub({
+    addListener: async (_event, callback) => {
+      listener = () => callback({ available: true });
+      return { remove: async () => { removed += 1; } };
+    },
+    takePendingImports: async () => {
+      looks += 1;
+      if (looks === 1) throw new Error('store busy');
+      return { imports: [{ document: stored }] };
+    },
+    acknowledgePendingImports: async () => ({}),
+  }));
+  const received: string[] = [];
+  const stop = await bridge.startPendingImportDelivery(items => { received.push(...items.map(item => item.document.ref)); });
+  assert.equal(removed, 0);
+  listener?.();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(received, [ref]);
+  await stop();
+  assert.equal(removed, 1);
+});
+
 test('strict document and plugin discovery validation reject false native success', async () => {
   const invalid = new PdfChefDocumentsBridge(nativeStub({
     stat: async () => ({ ...stored, ref: '../private' }),

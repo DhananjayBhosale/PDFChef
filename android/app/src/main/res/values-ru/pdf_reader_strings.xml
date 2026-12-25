@@ -114,6 +114,8 @@
     <string name="pdf_reader_go_to_go">Перейти</string>
     <string name="pdf_reader_go_to_range">Введите страницу от 1 до %1$d.</string>
     <string name="pdf_reader_go_to_back">Назад к странице %1$d</string>
+    <string name="pdf_reader_view_scroll">Прокрутка</string>
+    <string name="pdf_reader_view_pages">Постранично</string>
     <string name="pdf_reader_bookmarks">Закладки</string>
     <string name="pdf_reader_bookmark">%1$s, страница %2$d</string>
 </resources>

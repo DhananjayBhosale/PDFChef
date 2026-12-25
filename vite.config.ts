@@ -14,6 +14,46 @@ const keepOrtWasmOut = (): Plugin => ({
   },
 });
 
+// pdf-lib pauses with setTimeout(0) while it reads and writes a PDF (see services/yieldToBrowser.ts).
+const quickPdfLibPauses = (): Plugin => {
+  let replaced = false;
+  return {
+    name: 'pdf-chef:quick-pdf-lib-pauses',
+    apply: 'build',
+    enforce: 'pre',
+    transform(_code, id) {
+      if (!/[\\/]pdf-lib[\\/]es[\\/]utils[\\/]async\.js$/.test(id)) return null;
+      replaced = true;
+      return { code: `export { waitForTick } from ${JSON.stringify(path.resolve(__dirname, 'services/yieldToBrowser.ts'))};`, map: null };
+    },
+    // A pdf-lib update that moves the pause must not bring the slow one back unnoticed.
+    buildEnd(error) {
+      if (!error && !replaced) this.error('pdf-lib/es/utils/async.js was not found');
+    },
+  };
+};
+
+// PDF.js waits for a screen frame before each step of drawing a page. A hidden tab gets no frames, so
+// a conversion stopped until the person came back. The build hands it a wait that goes on there.
+const drawPdfWithoutFrames = (): Plugin => {
+  const wait = 'window.requestAnimationFrame(';
+  let replaced = false;
+  return {
+    name: 'pdf-chef:draw-pdf-without-frames',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]pdfjs-dist[\\/]legacy[\\/]build[\\/]pdf\.mjs$/.test(id)) return null;
+      if (code.split(wait).length !== 2) this.error('PDF.js no longer waits for a frame in one place');
+      replaced = true;
+      return { code: `import { waitForTick as pdfChefTick } from ${JSON.stringify(path.resolve(__dirname, 'services/yieldToBrowser.ts'))};\n${code.replace(wait, '((draw) => { void pdfChefTick().then(draw); return null; })(')}`, map: null };
+    },
+    buildEnd(error) {
+      if (!error && !replaced) this.error('pdfjs-dist/legacy/build/pdf.mjs was not found');
+    },
+  };
+};
+
 export default defineConfig({
   // Match the offline-manifest tools and keep verification builds isolated from native packaging.
   build: { outDir: process.env.PDF_CHEF_DIST_DIR || 'dist' },
@@ -21,7 +61,7 @@ export default defineConfig({
     port: 3000,
     host: '0.0.0.0',
   },
-  plugins: [react(), keepOrtWasmOut()],
+  plugins: [react(), keepOrtWasmOut(), quickPdfLibPauses(), drawPdfWithoutFrames()],
   worker: { format: 'es', plugins: () => [keepOrtWasmOut()] },
   resolve: {
     alias: {

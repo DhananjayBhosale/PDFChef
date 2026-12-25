@@ -16,7 +16,7 @@ export const OfficeReadButton: React.FC<{
   disabled?: boolean;
   /** The PDF in memory; the Office tools pass their own converter (PowerPoint keeps its page turn). */
   convert: (file: File) => Promise<File>;
-  onError: (message: string) => void;
+  onError: (message: string, error: unknown) => void;
 }> = ({ file, disabled, convert, onError }) => {
   useI18n();
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export const OfficeReadButton: React.FC<{
       const made = await convert(file);
       if (run.current === current) setPdf(made);
     } catch (error) {
-      if (run.current === current) onError(error instanceof Error && error.message ? localizeError(error) : t('office-read.failed'));
+      if (run.current === current) onError(error instanceof Error && error.message ? localizeError(error) : t('office-read.failed'), error);
     } finally {
       if (run.current === current) setBusy(false);
     }

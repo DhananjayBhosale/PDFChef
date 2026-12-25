@@ -32,7 +32,7 @@ async function checkLayout(page) {
     };
   });
   assert(layout.scrollWidth <= layout.width + 1, 'No horizontal overflow');
-  assert.equal(layout.controls.length, 4, 'Both download links and both website actions');
+  assert.equal(layout.controls.length, 3, 'Both download links and Continue in browser');
   for (const control of layout.controls) {
     assert(control.width >= 44 && control.height >= 44, 'Every action has a comfortable tap target');
     assert(control.left >= -1 && control.right <= layout.width + 1, 'Actions fit the screen');
@@ -112,7 +112,7 @@ try {
     await freshPage.waitForTimeout(800);
     assert.equal(await freshPage.getByRole('dialog').count(), 0, 'A closed first-run sheet never comes back');
     await freshContext.close();
-    console.log(`PASS ${platform}: four actions, preferred download, narrow/landscape layout, Skip, Visit, session persistence, deep links, and onboarding only on Home`);
+    console.log(`PASS ${platform}: three actions, preferred download, narrow/landscape layout, Skip, Visit, session persistence, deep links, and onboarding only on Home`);
   }
 
   const browser = browsers[0];
@@ -138,7 +138,9 @@ try {
     await checkLayout(page);
     const skipStyle = await page.locator('[data-testid="mobile-app-welcome"] button').last().evaluate(element => {
       const style = getComputedStyle(element);
-      return { color: style.color, background: getComputedStyle(document.querySelector('main')).backgroundColor, fontSize: style.fontSize };
+      // The button's own colour, or the page behind it when it has none.
+      const own = style.backgroundColor;
+      return { color: style.color, background: /, 0\)$|transparent/.test(own) ? getComputedStyle(document.querySelector('main')).backgroundColor : own };
     });
     const luminance = color => {
       const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => {
@@ -148,12 +150,11 @@ try {
       return r * 0.2126 + g * 0.7152 + b * 0.0722;
     };
     const values = [luminance(skipStyle.color), luminance(skipStyle.background)].sort((a, b) => a - b);
-    assert((values[1] + 0.05) / (values[0] + 0.05) >= 4.5, 'Secondary Skip text remains readable');
-    assert.equal(skipStyle.fontSize, '12px', 'Skip is visually secondary');
+    assert((values[1] + 0.05) / (values[0] + 0.05) >= 4.5, 'Continue in browser remains readable');
     await page.screenshot({ path: `${output}/${locale}${dark ? '-dark' : ''}.png`, fullPage: true });
     await context.close();
   }
-  console.log('PASS German, Hindi, Arabic RTL, dark appearance and readable secondary Skip');
+  console.log('PASS German, Hindi, Arabic RTL, dark appearance and a readable Continue in browser');
 
   const context = await browser.newContext({ ...devices['Pixel 7'], serviceWorkers: 'block' });
   await prepare(context, { blockedStorage: true });

@@ -4,6 +4,9 @@ import { MAX_ZOOM, useZoom } from './useZoom';
 import { usePdfPinchZoom } from './usePdfPinchZoom';
 import { clampPdfPan, pdfButtonZoomAnchor, pdfPanForZoom, type PdfPan, type PdfSize } from '../services/pdfZoomGesture';
 
+/** How a page goes to the zoom − and + ask for: a glide. Not while `moving`: under fingers nothing eases. */
+export const ZOOM_GLIDE = 'transform var(--duration-transition) var(--ease-settle)';
+
 /** The picture of the page inside a frame: its largest image or canvas. */
 const pageIn = (frame: HTMLElement): HTMLElement | null => {
   let best: HTMLElement | null = null;
@@ -118,7 +121,11 @@ export const usePanZoom = ({ min = 1, max = MAX_ZOOM, step = 0.25 }: { min?: num
     const page = frame ? pageIn(frame) : null;
     if (!frame || !page) { commit(next, next <= 1 ? { x: 0, y: 0 } : panRef.current); return; }
     const view = frame.getBoundingClientRect();
-    const box = page.getBoundingClientRect();
+    // Where the page comes to rest, not where a glide from the last press has it now: quick presses in
+    // a row would drift.
+    const { width, height } = pageSize(frame);
+    const middle = { x: view.left + view.width / 2 + panRef.current.x, y: view.top + view.height / 2 + panRef.current.y };
+    const box = { left: middle.x - (width * current) / 2, right: middle.x + (width * current) / 2, top: middle.y - (height * current) / 2, bottom: middle.y + (height * current) / 2 };
     const fromEnd = getComputedStyle(frame).direction === 'rtl';
     zoomAt(
       next,
@@ -232,5 +239,5 @@ export const usePanZoom = ({ min = 1, max = MAX_ZOOM, step = 0.25 }: { min?: num
   // While the page fits, one finger still scrolls what is around it; larger, it moves the page.
   const touchAction: React.CSSProperties['touchAction'] = zoom > 1 || movable ? 'none' : 'pan-x pan-y';
 
-  return { zoom, pan, panning, movable, moving: panning || gesturing, zoomIn, zoomOut, reset, gestureRef, onPointerDown, transform, touchAction, min, max };
+  return { zoom, panning, movable, moving: panning || gesturing, zoomIn, zoomOut, reset, gestureRef, onPointerDown, transform, touchAction, min, max };
 };

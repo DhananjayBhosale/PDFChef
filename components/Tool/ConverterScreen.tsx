@@ -36,7 +36,7 @@ export const ConverterScreen: React.FC<{
   /** The error's heading ("That did not work", or the refusal's own). Empty: the error line stands alone. */
   errorTitle: string;
   /** The error is a refusal: Try again would only fail again, so "Choose another" leads. */
-  refused: boolean;
+  refused?: boolean;
   actionLabel: string;
   tryAgainLabel: string;
   cancelLabel: string;
@@ -45,15 +45,13 @@ export const ConverterScreen: React.FC<{
   onConvert: () => void;
   onCancel: () => void;
   onChooseAnother: () => void;
-  /** Plain slots-free extra (a modal). */
-  extra?: React.ReactNode;
   /** An outlined action beside the main one (Read, for the Office converters). */
   secondary?: React.ReactNode;
   /** The "Warn before a heavy job" question for this kind of file (asked before converting). */
   heavyTitle: string;
 }> = ({
   title, accept, uploadLabel, onSelect, file, drawable, renderPreview, icon, status, sentence, caution, chips, errorTitle, refused,
-  actionLabel, tryAgainLabel, cancelLabel, chooseAnotherLabel, actionIcon, onConvert, onCancel, onChooseAnother, extra, heavyTitle, secondary,
+  actionLabel, tryAgainLabel, cancelLabel, chooseAnotherLabel, actionIcon, onConvert, onCancel, onChooseAnother, heavyTitle, secondary,
 }) => {
   useI18n();
 
@@ -123,7 +121,6 @@ export const ConverterScreen: React.FC<{
           cancel={<button type="button" onClick={onCancel} className="tk-btn chef-pressable">{cancelLabel}</button>}
         />
       ) : undefined}
-      extra={extra}
     />
   );
 };

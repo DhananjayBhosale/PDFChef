@@ -46,7 +46,7 @@ test('settings, recent tools and savings work when storage is blocked or full', 
 
 // A write that fails on a full store must not be hidden by the older value still in the store.
 test('a value kept only for this session wins over an older stored value', async () => {
-  const { readStored, writeStored, removeStored } = await import('../../services/safeStorage.ts');
+  const { readStored, writeStored } = await import('../../services/safeStorage.ts');
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const stored = new Map([['pdfchef-test-theme', 'old']]);
   Object.defineProperty(globalThis, 'window', {
@@ -54,14 +54,11 @@ test('a value kept only for this session wins over an older stored value', async
     value: { localStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: () => { throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' }); },
-      removeItem: (key: string) => { stored.delete(key); },
     } },
   });
   try {
     assert.equal(writeStored('pdfchef-test-theme', 'new'), false);
     assert.equal(readStored('pdfchef-test-theme'), 'new');
-    removeStored('pdfchef-test-theme');
-    assert.equal(readStored('pdfchef-test-theme'), null);
   } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous);
     else delete (globalThis as { window?: unknown }).window;

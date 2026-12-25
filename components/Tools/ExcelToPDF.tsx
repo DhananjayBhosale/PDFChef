@@ -1,5 +1,5 @@
-import { localizeError } from '../../services/i18n/errors.ts';
-import { t } from '../../services/i18n/core.ts';
+import { isKnownError, localizeError } from '../../services/i18n/errors.ts';
+import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { Save, Sheet } from 'lucide-react';
@@ -10,7 +10,10 @@ import { OfficeReadButton } from '../Tool/OfficeReadButton';
 import { officeFileToPdf } from '../../services/officeToPdf';
 import type { ProcessingStatus } from '../../types';
 
-const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
+/** A file that is not a spreadsheet, or one with nothing in it, fails the same way again. */
+const REFUSALS: readonly TranslationKey[] = ['excel-to-pdf.unreadable', 'excel-to-pdf.empty', 'excel-to-pdf.locked'];
+
+const idleStatus = (): ProcessingStatus & { refused?: boolean } => ({ isProcessing: false, progress: 0, message: '' });
 
 /** .xlsx, .xlsm, .xls and .csv, by name or by type (a phone's picker can drop the extension). */
 export const EXCEL_ACCEPT = '.xlsx,.xlsm,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv';
@@ -24,7 +27,7 @@ const isAbortError = (error: unknown) => error instanceof Error && error.name ==
 export const ExcelToPDF: React.FC = () => {
   useI18n();
   const [file, setFile] = useState<File | null>(null);
-  const [status, setStatus] = useState<ProcessingStatus>(idleStatus);
+  const [status, setStatus] = useState(idleStatus);
   const activeRun = useRef(0);
 
   useEffect(() => () => {
@@ -69,6 +72,7 @@ export const ExcelToPDF: React.FC = () => {
         progress: 0,
         message: '',
         error: error instanceof Error && error.message ? localizeError(error) : t('excel-to-pdf.failed'),
+        refused: isKnownError(error, REFUSALS),
       });
     }
   };
@@ -84,8 +88,6 @@ export const ExcelToPDF: React.FC = () => {
     setStatus(idleStatus());
   };
 
-  // A file that is not a spreadsheet, or one with nothing in it, fails the same way again.
-  const refusal = Boolean(status.error && [t('excel-to-pdf.unreadable'), t('excel-to-pdf.empty'), t('excel-to-pdf.locked')].includes(status.error));
   const title = t('tool-catalog.excelToPdf.name');
 
   return (
@@ -105,8 +107,8 @@ export const ExcelToPDF: React.FC = () => {
           disabled={status.isProcessing}
         />
       )}
-      errorTitle={refusal ? t('word-to-pdf.there.is.nothing.to.convert.16ffb2') : t('word-to-pdf.that.did.not.work.93a203')}
-      refused={refusal}
+      errorTitle={status.refused ? t('word-to-pdf.there.is.nothing.to.convert.16ffb2') : t('word-to-pdf.that.did.not.work.93a203')}
+      refused={Boolean(status.refused)}
       actionLabel={t('word-to-pdf.save.pdf.2462a8')}
       tryAgainLabel={t('word-to-pdf.try.again.d8b839')}
       cancelLabel={t('word-to-pdf.cancel.19766e')}
@@ -120,7 +122,7 @@ export const ExcelToPDF: React.FC = () => {
           file={file}
           disabled={status.isProcessing}
           convert={(chosen) => officeFileToPdf(chosen)}
-          onError={(message) => setStatus({ ...idleStatus(), error: message })}
+          onError={(message, error) => setStatus({ ...idleStatus(), error: message, refused: isKnownError(error, REFUSALS) })}
         />
       ) : undefined}
     />

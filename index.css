@@ -494,6 +494,22 @@ select {
   transform: translateY(-50%);
 }
 
+/* The phone tab bar's tabs are drawn 46px tall (tabBarGlass.css). The dock's own padding above and
+   below takes the touch area to the 48px floor; nothing drawn moves. */
+.chef-tab-dock a.chef-tab {
+  position: relative;
+}
+
+.chef-tab-dock a.chef-tab::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 100%;
+  min-height: var(--size-touch-target);
+  transform: translateY(-50%);
+}
+
 /* For controls whose visual size is fixed by platform convention (the 51x31
    switch) or by density. The hit area reaches the touch floor without the
    pixels moving. The extension is absolutely positioned, so the class carries
@@ -797,6 +813,17 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
   animation: chef-enter-sheet var(--duration-sheet) var(--ease-enter) backwards;
 }
 
+/* On a phone a sheet comes up from the foot of the screen, where it goes back to (sheetMotion.tsx). */
+@media (max-width: 639px) { .chef-enter-sheet { animation-name: chef-enter-sheet-foot; } }
+@keyframes chef-enter-sheet-foot { from { transform: translateY(100%); } }
+
+/* A finger pulls a sheet down to close it; one that has more to scroll keeps its scroll. */
+@media (max-width: 639px) {
+  .chef-sheet, .tk-scrim:not([data-wide]) .tk-pop-head { touch-action: pinch-zoom; }
+  .chef-sheet .chef-scroller[data-fits] { touch-action: pinch-zoom; }
+  .chef-sheet.chef-scroller:not([data-fits]) { touch-action: pan-y pinch-zoom; }
+}
+
 @keyframes chef-enter {
   from {
     opacity: 0;
@@ -818,6 +845,133 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
     transform: none;
   }
 }
+
+/* A lock closes or opens when the job has done it (LockMark.tsx). */
+.chef-lock { overflow: visible; }
+.chef-lock-shackle { transition: transform var(--duration-move) var(--ease-settle) var(--duration-tap); }
+.chef-lock[data-open] .chef-lock-shackle { transform: translateY(-3.5px); }
+/* The seal on a protected file's page: it comes on open, then snaps shut. */
+.chef-lock-seal {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--accent-rest);
+  color: var(--text-on-accent);
+  box-shadow: var(--elevation-sheet);
+  animation: chef-mark var(--duration-transition) var(--ease-settle) backwards;
+}
+.chef-lock-seal .chef-lock { width: 32px; height: 32px; animation: chef-lock-click var(--duration-lift) ease-out calc(var(--duration-transition) + 170ms) backwards; }
+.chef-lock-seal .chef-lock-shackle { animation: chef-lock-shut var(--duration-lift) cubic-bezier(0.5, 0, 0.9, 0.6) var(--duration-transition) backwards; }
+@keyframes chef-lock-shut { from { transform: translateY(-3.5px); } }
+@keyframes chef-lock-click { 40% { transform: translateY(1.5px); } }
+
+/* The result arrives (ResultMoment.tsx): the circle closes, then the check. `backwards` holds each
+   stroke undrawn before its turn, and nothing stays applied afterwards. */
+.chef-tick-draw > circle { animation: chef-draw var(--duration-draw) ease-out backwards; }
+.chef-tick-draw > path { animation: chef-draw calc(var(--duration-draw) * 0.8) ease-out calc(var(--duration-draw) * 0.55) backwards; }
+@keyframes chef-draw {
+  from { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
+  1% { opacity: 1; }
+  to { stroke-dasharray: 1 1; stroke-dashoffset: 0; }
+}
+
+/* Compress's size line while it counts: the real line keeps its place and its words, see-through,
+   and the running figure is drawn over it. */
+.chef-result-count { position: relative; display: block; }
+.chef-result-count[data-counting] > :first-child { color: transparent; }
+.chef-result-count > [data-count]::before {
+  content: attr(data-count);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  white-space: nowrap;
+}
+
+/* Each item is its own layer in the paint order from the start. If it became one only for the move, the
+   browser would lay out and paint the list again when the move begins and when it ends. */
+[data-move-key] { isolation: isolate; }
+/* A list item or page on its way to a new place (MoveInPlace.tsx) is drawn over the ones it passes.
+   They are flex or grid items, so z-index needs no `position`: changing that would lay the page out. */
+[data-moving] { z-index: 1; }
+li[data-moving] { background: var(--surface-raised); }
+[data-moving="lead"],
+[data-moving="land"] { z-index: 2; }
+
+/* The mark on the one page just pressed (lib/motion.ts, notePress). Pages marked many at a time, by
+   Select all or a scan, change at once. */
+[data-pressed] .chef-mark { animation: chef-mark 160ms var(--ease-settle) backwards; }
+[data-pressed] .chef-mark-tint { animation: chef-appear var(--duration-tap) ease-out backwards; }
+@keyframes chef-mark { from { opacity: 0; transform: scale(0.6); } }
+
+/* A number that changes rolls to its new value (Rolling.tsx). The real digits keep their place, see-through,
+   and the ones that leave and arrive are drawn over them. */
+.chef-figure { position: relative; font-variant-numeric: tabular-nums; }
+.chef-figure[data-rolling] { -webkit-text-fill-color: transparent; }
+.chef-figure[data-rolling="down"] { --roll: -1; }
+.chef-figure-roll { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: flex; direction: ltr; white-space: pre; -webkit-text-fill-color: currentColor; }
+.chef-figure-roll > span { position: relative; clip-path: inset(0 -0.1em); }
+.chef-figure-roll > span::after { content: attr(data-to); display: inline-block; }
+.chef-figure-roll > [data-from]::after { animation: chef-roll-in var(--duration-move) var(--ease-settle) backwards; }
+.chef-figure-roll > [data-from]::before {
+  content: attr(data-from);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  animation: chef-roll-out var(--duration-move) var(--ease-settle) forwards;
+}
+@keyframes chef-roll-in { from { opacity: 0; transform: translateY(calc(var(--roll, 1) * 80%)); } }
+@keyframes chef-roll-out { to { opacity: 0; transform: translateY(calc(var(--roll, 1) * -80%)); } }
+
+/* The picture of something that has closed (lib/ghost.ts). It plays nothing of its own and takes no touch. */
+[data-ghost],
+[data-ghost]::before,
+[data-ghost] *,
+[data-ghost] *::before,
+[data-ghost] *::after { animation: none !important; transition: none !important; pointer-events: none !important; }
+/* Its signature has left for the page already (signFlight.ts). */
+[data-ghost] img[data-lifted] { visibility: hidden; }
+
+/* Said only when the wait is long enough to need it. */
+.chef-late { animation: chef-appear var(--duration-tap) ease-out 600ms backwards; }
+
+/* Light and dark fade into each other (useAppearance.tsx, "theme-fade"). */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: var(--duration-transition); }
+
+/* Something that covers the page comes in instead of switching on. */
+.chef-appear { animation: chef-appear var(--duration-tap) ease-out backwards; }
+@keyframes chef-appear { from { opacity: 0; } }
+
+/* A page's picture comes in on its blank tile once it is drawn. Once: moved in its list, or copied, it is there already (lib/motion.ts). */
+:is(.chef-drawn, .tk-tile-page img, .tk-rtile-open img[src]:not([src='']), .tk-rtile-img[src]:not([src='']), .tk-mtile-page img, .tk-qthumb img, .tk-embcard-pic img, .tk-filepreview-page > img):not([data-drawn]) { animation: chef-appear var(--duration-transition) ease-out backwards; }
+
+/* The dim behind a sheet, drawn under the panel so that it fades on its own while the panel rises. */
+.chef-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface-scrim);
+  opacity: var(--scrim-left, 1);
+}
+.chef-scrim-in::before { animation: chef-appear var(--duration-transition) ease-out backwards; }
+
+/* A known percentage: a full-width fill slides in from the inline start and the track clips it, so
+   the bar grows without a layout of the page around it (see .chef-preview-fill below). */
+.chef-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-rest);
+  transform: translateX(calc(var(--fill, 0%) - 100%));
+  transition: transform var(--duration-transition) var(--ease-settle);
+}
+[dir="rtl"] .chef-fill { transform: translateX(calc(100% - var(--fill, 0%))); }
 
 /* Indeterminate progress: a track that fills and resets. Text always states the
    same thing, so losing the animation loses nothing. */
@@ -1083,6 +1237,26 @@ html[data-system-text-scale='large'] .chef-clamp-2 {
 
   .chef-pressable:active {
     background-color: var(--surface-sunken);
+  }
+
+  .chef-fill { transition: none; }
+
+  .chef-lock-shackle { transition: none; }
+
+  .chef-tick-draw > circle,
+  .chef-tick-draw > path,
+  .chef-lock-seal .chef-lock,
+  .chef-lock-seal .chef-lock-shackle { animation: none; }
+
+  /* The fades that stay fades: the rule above would switch them on in one frame. */
+  .chef-appear,
+  :is(.chef-drawn, .tk-tile-page img, .tk-rtile-open img[src]:not([src='']), .tk-rtile-img[src]:not([src='']), .tk-mtile-page img, .tk-qthumb img, .tk-embcard-pic img, .tk-filepreview-page > img):not([data-drawn]),
+  .chef-lock-seal,
+  .chef-scrim-in::before,
+  [data-pressed] .chef-mark,
+  [data-pressed] .chef-mark-tint {
+    animation-name: chef-appear;
+    animation-duration: var(--duration-tap) !important;
   }
 
   .chef-enter,
