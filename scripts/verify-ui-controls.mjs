@@ -145,6 +145,9 @@ if (record) {
         if (now.error) { failures.push(`${label}: could not capture: ${now.error}`); continue; }
         if (before.error) continue; // today could not reach this state either
         const present = new Set(now.controls.map(c => undate(controlKey(c))));
+        // On phones the change-file button's name starts with its visible word (owner, 22 Dec 2026):
+        // "Change: Choose another file" counts as "Choose another file".
+        for (const c of now.controls) if (c.role === 'button' && c.name.startsWith('Change: ')) present.add(undate(controlKey({ ...c, name: c.name.slice(8) })));
         const presentLower = new Set(now.controls.map(c => controlKey(c).toLowerCase()));
         const roleNames = new Map();
         for (const c of now.controls) roleNames.set(c.name, [...(roleNames.get(c.name) ?? []), c.role]);

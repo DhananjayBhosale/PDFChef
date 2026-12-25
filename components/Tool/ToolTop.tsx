@@ -428,7 +428,8 @@ export const ToolTop: React.FC<{
 /**
  * A tool's "choose another file" control for the header. Desktop: today's words as
  * the visible text. Phone: the words too when they are short ("Change", "Start over"),
- * otherwise an open-folder icon, with today's words as its accessible name either way.
+ * otherwise an open-folder icon and the word "Change". Its accessible name then starts with that
+ * word, so voice control finds it (owner, 22 Dec 2026).
  */
 const SHORT_LABEL = 12;
 
@@ -443,12 +444,13 @@ export const ChangeFile: React.FC<{
   const wide = useWide();
   useReplaceOnDrop({ onReplace: onClick, busy: disabled });
   const asText = wide || label.length <= SHORT_LABEL;
+  const word = t('pdf-advanced-tools.change.c0bf75');
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={wide ? undefined : label}
+      aria-label={wide ? undefined : asText ? label : `${word}: ${label}`}
       title={asText ? undefined : label}
       data-tk-change=""
       className={wide ? 'tk-change tk-change-wide chef-pressable' : asText ? 'tk-change tk-change-text chef-pressable' : 'tk-change tk-change-word chef-pressable'}
@@ -468,10 +470,10 @@ export const ChangeFile: React.FC<{
         </>
       )) : (
         // Phone (B-007): the icon and a short word, so the button says what it does;
-        // the full label stays its name. The key is the tools' shared "Change".
+        // the full label follows it in its name. The key is the tools' shared "Change".
         <>
           <Icon aria-hidden size={18} strokeWidth={1.75} />
-          <span aria-hidden>{t('pdf-advanced-tools.change.c0bf75')}</span>
+          <span aria-hidden>{word}</span>
         </>
       )}
     </button>

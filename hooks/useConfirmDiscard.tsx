@@ -39,6 +39,7 @@ export const useDiscardPrompt = (options: {
         pending?.keep?.();
       }}
       keepLabel={save ? t('edit-pdf.save.1509f5') : undefined}
+      confirmTone={pending?.words?.tone}
       onKeep={save ? async () => {
         const saved = await save();
         setPending(null);
@@ -51,7 +52,30 @@ export const useDiscardPrompt = (options: {
 };
 
 /** A question's own words in place of the prompt's title and its "Discard" button. */
-export interface PromptWords { readonly title: string; readonly confirmLabel: string }
+export interface PromptWords { readonly title: string; readonly confirmLabel: string; readonly tone?: 'destructive' | 'primary' }
+
+/**
+ * A yes/no question in the app's own sheet, in place of `window.confirm`. `ask` resolves true only
+ * when the person confirms; Cancel, `cancel()`, a newer question and leaving the screen resolve false.
+ * Render the returned sheet.
+ */
+export const useQuestion = () => {
+  const { ask: prompt, close, sheet } = useDiscardPrompt();
+  const waiting = useRef<((yes: boolean) => void) | null>(null);
+  const answer = useCallback((yes: boolean) => {
+    const resolve = waiting.current;
+    waiting.current = null;
+    resolve?.(yes);
+  }, []);
+  const ask = useCallback((title: string, confirmLabel: string) => new Promise<boolean>((resolve) => {
+    answer(false);
+    waiting.current = resolve;
+    prompt(() => answer(true), () => answer(false), { title, confirmLabel, tone: 'primary' });
+  }), [answer, prompt]);
+  const cancel = useCallback(() => { close(); answer(false); }, [answer, close]);
+  useEffect(() => () => answer(false), [answer]);
+  return { ask, cancel, sheet };
+};
 
 type LeaveGuard = { active: boolean; ask?: (leave: () => void, stay: () => void) => void };
 const guards: LeaveGuard[] = [];

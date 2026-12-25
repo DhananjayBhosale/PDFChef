@@ -26,11 +26,12 @@ import { pagesPhrase, type PageKeys } from '../Tool/values';
 import { formatBytes, toolOutputName } from '../UI/format';
 import { useRemembered } from '../Tool/useRemembered';
 import { ToggleValue } from '../Tool/ToggleValue';
+import { useQuestion } from '../../hooks/useConfirmDiscard';
 import { useWorkspacePlatform } from '../../hooks/useWorkspaceRuntime';
 import { announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
 import { pickSeparateFolder, separatePartName, separatePath } from '../../services/saveSeparately';
 import { createRenderPause, withRenderPaused } from '../../services/renderPause.ts';
-import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, oversizedSplitLine, oversizedZipParts, resolveSplitDelivery, saveOversizedSplitParts, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
+import { DEFAULT_SPLIT_DELIVERY, isSplitDelivery, oversizedNeedsYes, oversizedSplitLine, oversizedZipParts, resolveSplitDelivery, saveOversizedSplitParts, splitDeliveryLine, splitSizeRefusal, type SplitDelivery } from './splitDelivery';
 
 type SplitMode = 'pageCount' | 'maximumSize';
 
@@ -56,6 +57,7 @@ export const SplitPDF: React.FC = () => {
   const [file, setFile] = useState<PDFFile | null>(null);
   // Two fingers on a page, or its eye, open it large (pass 5).
   const preview = usePagePreview(file?.file, file?.name);
+  const question = useQuestion();
   const [previews, setPreviews] = useState<string[]>([]);
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
   const [rangePending, setRangePending] = useState(false);
@@ -292,7 +294,8 @@ export const SplitPDF: React.FC = () => {
   /**
    * A ZIP too big to keep whose parts each fit (Android, owner 14 Dec 2026): the parts are saved
    * as separate PDFs instead, for this run only, and the line says what was saved and where
-   * (`saveOversizedSplitParts`). No ZIP is kept or shown on the strip.
+   * (`saveOversizedSplitParts`). No ZIP is kept or shown on the strip. With automatic saving and
+   * Recent both off nothing is written without a yes (owner, 22 Dec 2026).
    */
   const saveOversizedSplit = async (
     parts: NonNullable<SplitResult['parts']>,
@@ -300,6 +303,10 @@ export const SplitPDF: React.FC = () => {
     sourceFile: PDFFile,
     controller: AbortController,
   ) => {
+    if (oversizedNeedsYes(getWorkspaceSettings(), Boolean(platform.keepFresh))) {
+      const yes = await question.ask(t('output.separate.confirm', { count: parts.length }), t('output-center.download.9ce5b1'));
+      if (!yes || controller.signal.aborted) return { message: t("split-pdf.split.cancelled.14898b") };
+    }
     const zipName = toolOutputName('split', sourceFile.name, 'zip');
     const outcome = await saveOversizedSplitParts({
       parts: parts.map((part) => ({ name: separatePartName(zipName, part.name), blob: part.blob })),
@@ -822,6 +829,7 @@ export const SplitPDF: React.FC = () => {
   const body = (
     <>
       {preview.modal}
+      {question.sheet}
       <h2 id="split-pages-heading" className="tk-cap">{t("split-pdf.pages.to.include.225127")}</h2>
       {/* The slot shows the choice; this line speaks it when it changes. */}
       <p className="sr-only" role="status" aria-live="polite">{selectionSummary}</p>
@@ -839,8 +847,9 @@ export const SplitPDF: React.FC = () => {
       ) : (
         <>
           {/* A long file shows its pages as they are drawn, dimmed until all are ready, under the
-              progress card, which stays in view for the whole wait. */}
-          {loadingPreviews && <PDFLoadingProgress progress={previewProgress} />}
+              progress card, which stays in view for the whole wait. A running split pauses the
+              drawing, so the card gives way to the split's own progress (owner, 22 Dec 2026). */}
+          {loadingPreviews && !status.isProcessing && <PDFLoadingProgress progress={previewProgress} />}
           {(loadingPreviews ? drawnSoFar : previews).length > 0 ? (
             <PageGrid
               count={loadingPreviews ? Math.max(previewProgress?.total ?? 0, drawnSoFar.length) : previews.length}

@@ -90,7 +90,7 @@ test('the parts go where a result goes, for each pair of settings', async () => 
   platform = fakePlatform();
   outcome = await save({ parts: realParts, settings: settings(false, true), ...platform, toolPath: '/split' });
   assert.deepEqual([platform.downloads.length, platform.recent.length, outcome.where], [0, 6, 'recent']);
-  // Neither: nothing else holds them (no ZIP, no strip), so they are written to Download/PDF Chef.
+  // Neither: Split asks first; after a yes they are written to Download/PDF Chef.
   platform = fakePlatform();
   outcome = await save({ parts: realParts, settings: settings(false, false), ...platform, toolPath: '/split' });
   assert.deepEqual([platform.downloads.length, platform.recent.length, outcome.where], [6, 0, 'downloads']);
@@ -98,6 +98,20 @@ test('the parts go where a result goes, for each pair of settings', async () => 
   const { saveFresh } = fakePlatform();
   outcome = await save({ parts: realParts, settings: settings(false, true), saveFresh, toolPath: '/split' });
   assert.equal(outcome.where, 'downloads');
+});
+
+test('with automatic saving off, nothing goes to Downloads without a yes', () => {
+  const needsYes = named('oversizedNeedsYes');
+  assert.equal(needsYes(settings(true, true), true), false);
+  assert.equal(needsYes(settings(true, false), true), false);
+  assert.equal(needsYes(settings(false, true), true), false, 'kept in Recent only');
+  assert.equal(needsYes(settings(false, false), true), true);
+  assert.equal(needsYes(settings(false, true), false), true, 'no Recent on the platform');
+  const screen = read('components/Tools/SplitPDF.tsx');
+  const save = screen.slice(screen.indexOf('const saveOversizedSplit'), screen.indexOf('const deliverSplitResult'));
+  assert.ok(save.indexOf('oversizedNeedsYes(') > 0 && save.indexOf('question.ask(') < save.indexOf('await saveOversizedSplitParts('), 'asked before the first write');
+  assert.match(save, /if \(!yes \|\| controller\.signal\.aborted\) return/);
+  assert.match(screen, /\{question\.sheet\}/);
 });
 
 test('progress names the part being written; Cancel leaves the rest', async () => {

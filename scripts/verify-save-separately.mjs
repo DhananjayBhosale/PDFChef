@@ -276,16 +276,21 @@ for (const key of ['390x844', '1440x900']) {
   page.setDefaultTimeout(30_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  // Above 10 downloads the browser confirm still asks (P6, later): accept it.
-  page.on('dialog', (dialog) => { void dialog.accept(); });
+  // Above 10 downloads the app's own sheet asks (owner, 22 Dec 2026), never the browser's.
+  const browserDialogs = [];
+  page.on('dialog', (dialog) => { browserDialogs.push(dialog.message()); void dialog.dismiss(); });
   const downloads = [];
   page.on('download', (download) => downloads.push(download));
   await openSplit(page, twelvePages);
   await choose(page, key, 'Separate PDFs');
   assert.equal(await lineText(page), 'Saves 12 separate PDFs.', 'picked: separate at 12');
   await page.getByRole('button', { name: 'Save the split files', exact: true }).click();
-  await page.getByRole('dialog').waitFor();
+  const question = page.getByRole('dialog', { name: 'Download 12 files one by one?' });
+  await question.waitFor();
+  assert.equal(downloads.length, 0, 'nothing downloads before the answer');
+  await question.getByRole('button', { name: 'Download', exact: true }).click();
   await waitFor(downloads, 12, 30_000);
+  assert.deepEqual(browserDialogs, [], 'no browser confirm');
   await page.waitForTimeout(1_500);
   const names = downloads.map((download) => download.suggestedFilename());
   assert.equal(downloads.length, 12, `twelve downloads, no ZIP (${names.join(', ')})`);

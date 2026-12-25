@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Files } from 'lucide-react';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
+import { useQuestion } from '../../hooks/useConfirmDiscard';
 import { triggerBrowserDownload } from '../../services/pdfShared';
 import type { FreshResult } from '../../services/platform/contracts';
 import type { SeparateSaveRequest } from '../../services/pdfShared';
@@ -43,6 +44,8 @@ export interface SeparateSave {
   done: boolean;
   /** The parts are waiting for the person's tap (share sheet): the sheet puts the button first. */
   offered: boolean;
+  /** The question before more than 10 downloads; the result area renders it. */
+  question: React.ReactNode;
 }
 
 export const useSeparateSave = ({
@@ -72,6 +75,7 @@ export const useSeparateSave = ({
   const [counted, setCounted] = useState<{ id: string | null; total: number }>({ id: null, total: 0 });
   const count = counted.id === id ? counted.total : 0;
   const [state, setState] = useState<SeparateState>(IDLE);
+  const { ask, cancel: cancelQuestion, sheet: question } = useQuestion();
   // The parts read from the ZIP, with the result and name they belong to (s2-04: a late read for an
   // earlier result never fills a newer one's cache; a renamed result reads its parts again).
   const parts = useRef<{ id: string; name: string; parts: SeparatePart[] } | null>(null);
@@ -103,6 +107,7 @@ export const useSeparateSave = ({
   useEffect(() => {
     setCounted({ id: null, total: 0 });
     setState(IDLE);
+    cancelQuestion();
     parts.current = null;
     pickedFolder.current = null;
     if (!path || !id) return undefined;
@@ -122,7 +127,7 @@ export const useSeparateSave = ({
       .then((total) => { if (alive) setCounted({ id, total }); })
       .catch(() => { if (alive) setCounted({ id, total: 0 }); });
     return () => { alive = false; };
-  }, [path, id, readFirst]);
+  }, [path, id, readFirst, cancelQuestion]);
 
   const start = useCallback((folder?: FileSystemDirectoryHandle) => {
     if (!path || !id || state.phase === 'saving' || inFlight.current === id) return;
@@ -146,7 +151,10 @@ export const useSeparateSave = ({
         const skip = state.phase === 'partial' ? state.saved : [];
         const retryFolder = state.phase === 'partial' && pickedFolder.current?.id === owner ? pickedFolder.current.handle : undefined;
         const left = set.length - skip.length;
-        if (path === 'downloads' && left > 10 && !window.confirm(t('output.separate.confirm', { count: left }))) return;
+        if (path === 'downloads' && left > 10) {
+          const yes = await ask(t('output.separate.confirm', { count: left }), t('output-center.download.9ce5b1'));
+          if (!yes || !current()) return;
+        }
         setState({ phase: 'saving', current: skip.length, total: set.length, saved: skip });
         let outcome: SaveOutcome | null = null;
         const allowed = await guard(async () => {
@@ -180,7 +188,7 @@ export const useSeparateSave = ({
         if (inFlight.current === owner) inFlight.current = null;
       }
     })();
-  }, [guard, id, name, path, platform, state]);
+  }, [ask, guard, id, name, path, platform, state]);
   const run = useCallback(() => start(), [start]);
 
   // "Separate PDFs" chosen in Split: save the parts once the ZIP is read, as the ZIP was saved.
@@ -226,6 +234,7 @@ export const useSeparateSave = ({
     note,
     done: state.phase === 'done',
     offered: Boolean(auto) && needsTap && state.phase === 'idle' && count > 1,
+    question,
   };
 };
 

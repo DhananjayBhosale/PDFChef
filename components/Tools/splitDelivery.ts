@@ -139,14 +139,17 @@ export interface OversizedSaveOutcome {
   error?: unknown;
 }
 
+/** True when the parts would be written to Downloads although "Save results automatically" is off. */
+export const oversizedNeedsYes = (settings: OversizedSaveOptions['settings'], canKeep: boolean): boolean =>
+  !settings.autoDownload && !(settings.keepLocalHistory && canKeep);
+
 /**
  * Saves the parts of a ZIP too big to keep (owner, 14 Dec 2026), one by one, as a result is saved:
  * - "Save results automatically" on: each part is written to Download/PDF Chef, and also kept in
  *   Recent when "Keep results in Recent" is on (a result is both saved and kept then).
  * - off, with Recent on: each part is kept in Recent.
- * - both off: each part is written to Download/PDF Chef all the same. Nothing else could hold
- *   them: no ZIP is kept and the result strip shows none, so without it the run would be lost, as
- *   with today's refusal. The line says where they went.
+ * - both off: Split asks first (`oversizedNeedsYes`); after a yes each part is written to
+ *   Download/PDF Chef. Nothing else could hold them: no ZIP is kept and the strip shows none.
  * A failed part is left out and the rest go on; Cancel, or the screen closing, leaves the rest.
  */
 export const saveOversizedSplitParts = async (options: OversizedSaveOptions): Promise<OversizedSaveOutcome> => {

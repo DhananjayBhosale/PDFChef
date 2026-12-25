@@ -1,5 +1,7 @@
 # PDF Chef: agent guide
 
+**Start here:** read `.team/board.md` in the main checkout. It is the one current-state file: newest branch, open work in order, decisions, known problems. It is git-ignored; "Working as a team" gives its absolute path.
+
 ## What PDF Chef is
 
 PDF Chef is a private, browser-first PDF toolkit: one React 18 + Vite + TypeScript web app at the repo root.
@@ -76,7 +78,7 @@ The new tool kit's scripts, besides the older `test:browser:*` ones:
 
 **Settings are slots.** Most tools show their settings as a sentence whose values are buttons that open an editor. A script must open the slot (`openSlot` in `scripts/lib/tool-ui.mjs`) before it can reach the control inside. The result strip is drawn in the tool's action area, and the result sheet (opened by "More actions for …", or by itself only when the person must act: automatic download off, a failed or cancelled save, a preview only, a Split saved as separate PDFs, or a website result downloaded but not kept in Recent) is a dialog with Download, Share, Open PDF, Rename, "Use in another tool" and "Keep in Recent" / "Show in Recent". A script that runs with both automatic download and Recent on opens it with `openResultSheet(page)` from `scripts/lib/tool-ui.mjs`. Split results also have "Save N files separately" (hidden in the iOS app).
 
-Known state (2026-11-12): the new UI is built for all 38 tools (uncommitted; nothing is synced to the apps yet). Passing: `npm run lint`; `npm run test:unit` 812 of 813 (the one failure is the Android packaged-asset verifier, expected until 🤖 Android syncs); `test:catalog`; `check-localization.mjs` (+ `--drafts`, assets, `sync-locale-fallbacks.mjs --check`); `check-token-contrast.mjs`; every `test:browser:*` script, including `ui-controls` (and `-- --touch`, 316 of 316), `save-separately`, `rotate-sentence`, `crop-frame`, `reader-zoom`, `result-actions`, `page-ranges`, `file-drops`, `mobile-app-welcome`, `compress-quality`, `pdf-pinch`, `parity` and all `edit-pdf:*`; plus `tests/browser/workspaceResultLifecycle.mjs`. `native:verify` fails until the apps are synced. The result strip is drawn in the tool's action area; its buttons live in the result sheet (a dialog): Download, Share, Open PDF, Rename, "Use in another tool", "Keep in Recent" and "Show in Recent". A script that looks for "Save" or "Tools" there, or for a Recent link on a tool route, is out of date. Logs: `output/web/build/phase-12-13/logs/`.
+Known state: see `.team/board.md`. Several browser checks still look for old button names, so compare a failure with a build of `main` before you call it a new bug. A script that looks for "Save" or "Tools" on the result strip, or for a Recent link on a tool route, is out of date.
 
 ## Website deploy
 
@@ -85,7 +87,7 @@ The website is the Cloudflare Pages project `pdftools`, production branch `main`
 The project is linked to this GitHub repo, but its automatic production deploys are off (owner, 5 Dec 2026): a push to `main` does not change the live site, and the site changes only through the steps below. A push to any other branch still makes a preview deployment. Do not turn automatic production deploys back on: that build is `dist/` alone, which drops the old version and the switch.
 
 1. Claim `dist/`. Run `npm run build`, then `npm run lint`, `npm run test:unit`, `npm run test:catalog` and `node scripts/check-localization.mjs`. Run the browser scripts that cover the change.
-2. Sign in: `npx wrangler whoami`. If it is not signed in, the user runs `npx wrangler login`, or gives a `CLOUDFLARE_API_TOKEN` through the T3 secret request. Wrangler is not in package.json; `npx` downloads it.
+2. Sign in: `npx wrangler whoami`, then `npx wrangler pages project list` must show `pdftools`. If it does not, this Mac is signed in to another Cloudflare account: put `XDG_CONFIG_HOME="$HOME/.config/cloudflare-pdfchef"` in front of every Wrangler command, which keeps this project's sign-in apart. If it is not signed in, the user runs `npx wrangler login`, or gives a `CLOUDFLARE_API_TOKEN` through the T3 secret request. Wrangler is not in package.json; `npx` downloads it.
 3. The website serves the old and the new version side by side (owner, 25 Nov 2026): a cookie picks one, and a visitor without it gets the new one; the old one is chosen only in the new version's Settings (owner, 2 Dec 2026; `functions/_middleware.js`). Build the deploy folder with `sh scripts/build-two-version-site.sh output/web/deploy-<date>/site`, which adds the old build (commit b138376) to today's `dist/`. Deploying `dist/` alone drops the old version and the switch. From the repo root, so that Wrangler also uploads the `functions/` middleware: `npx wrangler pages deploy output/web/deploy-<date>/site --project-name pdftools --branch main`. `_headers`, `_redirects` and `_routes.json` come from `public/` through `dist/`.
 4. Check the deployment URL that Wrangler prints and the live domain: `/`, `/edit` and `/merge` load, each route has its own `<title>` from the middleware, and the entry JS and `sw.js` match `dist/` byte for byte. Open one tool with a QA file and save the result.
 5. Keep the Wrangler output and checks in `output/web/deploy-<date>/`. Release `dist/`, and record the deployment ID in `.team/web/status.md`.
@@ -117,7 +119,7 @@ Three long-running threads work in this checkout at the same time.
 
 Shared by all, so claim before editing: package.json, package-lock.json, capacitor.config.ts, scripts/verify-native-*, this AGENTS.md, dist/.
 
-Team folder: the `.team/` folder in the main checkout (git-ignored). From any worktree or subfolder, its absolute path is `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.team"`. Only the three team threads write to it. You write only in .team/<you>/. You may also add a new file to another thread's inbox/, add rows to board.md, and append to decisions.md. Never edit or delete another thread's files.
+Team folder: the `.team/` folder in the main checkout (git-ignored). From any worktree or subfolder, its absolute path is `"$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.team"`. Only the three team threads write to it. You write only in .team/<you>/. You may also add a new file to another thread's inbox/, and update board.md (the current state: change its lines, keep it under 100, add no history). Never edit or delete another thread's files.
 
 Start of each turn (keep it quick):
 1. Read new files in .team/<you>/inbox/.
@@ -143,8 +145,7 @@ Handling a request: do it, put your answer as a new file in the sender's inbox, 
 
 End of each turn:
 - Overwrite .team/<you>/status.md with: what you're working on, the uncommitted files you changed, what's waiting on the user, and the last build and device you checked, with dates.
-- Remove claims you no longer need. Update your rows in board.md.
-- Add any decision that affects the other platforms to decisions.md.
+- Remove claims you no longer need. Update board.md: open work, decisions that affect the other platforms, and known problems. Move old text to `.team/archive/`.
 
 Commits: only when the user asks. Stage only the files you changed (git add <paths>). Never use git add -A or git add .
 

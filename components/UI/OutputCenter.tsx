@@ -877,6 +877,7 @@ export const OutputCenter: React.FC = () => {
         {error && <div className="mt-2"><StatusLine tone="danger">{error}</StatusLine></div>}
       </Sheet>
       {discardPrompt.sheet}
+      {separate.question}
       {previewFile && (
         <Suspense fallback={null}>
           <PDFPreviewModal

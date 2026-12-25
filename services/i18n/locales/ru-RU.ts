@@ -2750,7 +2750,7 @@ export default {
   "app.error.goToTools": "Go to Tools",
   "make-fillable.group": "Group",
   "make-fillable.radioGroupNeedsTwo": "Radio group “{v0}” needs at least 2 buttons.",
-  "privacy-policy.networkAccessSummary": "Network access exists only for Google Play in-app updates, in-app rating prompts, optional support payments, and Google Play services scanner support on Android, App Store update checks on iOS, normal website delivery on the web, and any link you choose to open in a browser. Core processing on iOS does not require a server. Apple handles optional Pro in-app purchase payment and subscription records; PDF Chef does not receive payment credentials.",
+  "privacy-policy.networkAccessSummary": "Network access exists only for the one-time download of the form field detector (about 28 MB) from our website when you choose it in Make Fillable, Google Play in-app updates, in-app rating prompts, optional support payments, and Google Play services scanner support on Android, App Store update checks on iOS, normal website delivery on the web, and any link you choose to open in a browser. Core processing on iOS does not require a server. Apple handles optional Pro in-app purchase payment and subscription records; PDF Chef does not receive payment credentials.",
   "privacy-policy.internetPermissionUses": " used for Google Play in-app updates, in-app rating prompts, optional support payments, and Google Play services scanner support. PDF Chef does not use this permission to upload your documents to our servers.",
   "privacy-policy.googlePlayBilling": "Google Play Billing:",
   "privacy-policy.googlePlayBillingUse": " used for optional support payments.",

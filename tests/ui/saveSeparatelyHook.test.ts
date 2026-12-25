@@ -91,7 +91,7 @@ function loadSource(file: string, mocks: Record<string, unknown>) {
       throw new Error(`Unmocked import ${specifier} in ${file}`);
     },
     console, Blob, File, Error, DOMException, Promise, Map, Set, setTimeout, clearTimeout,
-    window: { confirm: () => true },
+    window: {},
   }, { filename });
   return module.exports;
 }
@@ -105,17 +105,20 @@ function deferred<T>() {
 type Part = { name: string; blob: Blob };
 const partsOf = (id: string): Part[] => [1, 2].map((n) => ({ name: `${id}-${n}.pdf`, blob: new Blob([`${id}${n}`]) }));
 
-type HookExtra = { auto?: object; share?: (data: { files: File[] }) => Promise<void> };
+type HookExtra = { auto?: object; ask?: (title: string) => Promise<boolean>; share?: (data: { files: File[] }) => Promise<void> };
 
 /** Loads the hook with ZIP reads the test controls, saving through the real `saveParts` (sequential path by default). */
 function loadHook(readZipParts: (zip: Blob, name: string) => Promise<Part[]>, path = 'sequential', extra: HookExtra = {}) {
   const h = hookHarness();
+  const downloads: string[] = [];
+  const question = { ask: extra.ask ?? (async () => true), cancel() {}, sheet: null };
   const { useSeparateSave } = loadSource('components/UI/SaveSeparately.tsx', {
     react: h.React,
     'lucide-react': { Files: 'Files' },
     '../../services/i18n/core.ts': { t: (key: string, values?: object) => `${key}:${JSON.stringify(values ?? {})}` },
     '../../services/i18n/react': { useI18n() {} },
-    '../../services/pdfShared': { triggerBrowserDownload() {} },
+    '../../hooks/useConfirmDiscard': { useQuestion: () => question },
+    '../../services/pdfShared': { triggerBrowserDownload: (_blob: Blob, name: string) => { downloads.push(name); } },
     '../../services/saveSeparately': {
       separatePath: () => path,
       countZipParts: async () => 2,
@@ -135,7 +138,7 @@ function loadHook(readZipParts: (zip: Blob, name: string) => Promise<Part[]>, pa
     guard: async (work: () => Promise<void>) => { await work(); return true; },
     auto: extra.auto ?? null,
   }));
-  return { h, writes, render, setId: (next: string) => { id = next; } };
+  return { h, writes, downloads, render, setId: (next: string) => { id = next; } };
 }
 
 // s2-04 (overnight A2): a late save for result A cannot touch result B.
@@ -182,6 +185,27 @@ test('a second tap while the parts are still being read does not start a second 
   assert.equal(reads, 1, 'the ZIP is read once');
   assert.deepEqual(writes, ['A-1.pdf', 'A-2.pdf'], 'each part is saved once');
   assert.equal(h.value.done, true);
+  h.dispose();
+});
+
+test('more than 10 downloads ask in the app\u2019s own sheet; Cancel downloads nothing', async () => {
+  const twelve = Array.from({ length: 12 }, (_, n) => ({ name: `A-${n + 1}.pdf`, blob: new Blob([`${n}`]) }));
+  const asked: string[] = [];
+  let yes = false;
+  const { h, downloads, render } = loadHook(async () => twelve, 'downloads', { ask: async (title) => { asked.push(title); return yes; } });
+  render();
+  await h.settle();
+  h.value.run();
+  await h.settle();
+  assert.deepEqual(asked, ['output.separate.confirm:{"count":12}']);
+  assert.deepEqual(downloads, [], 'Cancel downloads nothing');
+  assert.equal(h.value.saving, false);
+  yes = true;
+  h.value.run();
+  // The browser path waits between downloads.
+  for (let i = 0; i < 80 && !h.value.done; i += 1) { await new Promise((r) => { setTimeout(r, 100); }); await h.settle(); }
+  assert.equal(asked.length, 2);
+  assert.equal(downloads.length, 12);
   h.dispose();
 });
 
