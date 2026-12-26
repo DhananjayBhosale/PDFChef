@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
-/** Native ML Kit scanner bridge. Registration and frontend activation are separately gated. */
+/** The bridge to the ML Kit document scanner. */
 @CapacitorPlugin(name = "AndroidDocumentScanner")
 public final class AndroidDocumentScannerPlugin extends Plugin {
     private static final OperationState OPERATIONS = new OperationState();

@@ -1,5 +1,5 @@
 import 'regenerator-runtime/runtime.js';
-import { createFontFace } from './pdfFontFace.ts';
+import { createFontFace, importFontkit } from './pdfFontFace.ts';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream, decodePDFRawStream } from 'pdf-lib';
 import { registerEditFace, releaseEditFaces } from './pdfEditFaces.ts';
 import {
@@ -55,15 +55,6 @@ const rebuiltFonts = new WeakMap<File, Map<string, EmbeddedPdfFontId | null>>();
 const rebuilding = new WeakMap<File, Map<string, Promise<boolean>>>();
 const inkCache = new Map<EmbeddedPdfFontId, Map<number, boolean>>();
 let nextFont = 1;
-let fontkitModule: Fontkit | null = null;
-
-const loadFontkit = async (): Promise<Fontkit> => {
-  if (!fontkitModule) {
-    const module = await import('@pdf-lib/fontkit');
-    fontkitModule = ((module as any).default ?? module) as Fontkit;
-  }
-  return fontkitModule;
-};
 
 /**
  * Subsets written by macOS and iOS often map characters only through the old Mac table.
@@ -119,7 +110,7 @@ export const loadDocumentEmbeddedFonts = (file: File): Promise<void> => {
   const load: Load = { promise: Promise.resolve(), active: true, ids: new Set(), faceNames: new Set() };
   load.promise = (async () => {
     const pdf = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()));
-    const fontkit = await loadFontkit();
+    const fontkit = await importFontkit<Fontkit>();
     const matched = new Map<string, EmbeddedPdfFontId>();
     const programs = new Map<string, { face: ShapingFace & RebuildSource; restricted: boolean }>();
     documentPrograms.set(file, programs);
@@ -422,7 +413,7 @@ export const prepareEditFonts = async (
   await loadDocumentEmbeddedFonts(file);
   const load = loads.get(file);
   if (!load?.active) return false;
-  const fontkit = await loadFontkit();
+  const fontkit = await importFontkit<Fontkit>();
   let done = rebuiltFonts.get(file);
   if (!done) rebuiltFonts.set(file, done = new Map());
   let pending = rebuilding.get(file);
@@ -488,7 +479,7 @@ export const loadStandInFonts = (readBytes?: (url: string) => Promise<Uint8Array
   if (standInLoad) return standInLoad;
   if (standIns.size === standInNames.length) return Promise.resolve(false);
   standInLoad = (async () => {
-    const fontkit = await loadFontkit();
+    const fontkit = await importFontkit<Fontkit>();
     const missing = standInNames.filter((name) => !standIns.has(name));
     const loaded = await Promise.all(missing.map(async (name) => {
       try {

@@ -12,7 +12,6 @@ import { useWide } from '../../hooks/useMediaQuery';
 import { downloadBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Save, Undo2, Redo2, GripVertical, Eye, RotateCcw } from 'lucide-react';
-import { AnimatePresence } from 'framer-motion';
 import { v4 as uuidv4 } from 'uuid';
 import { PDFPreviewModal } from '../UI/PDFPreviewModal';
 import { StatusToast } from '../UI/StatusToast';
@@ -571,16 +570,14 @@ export const ReorderPDF: React.FC = () => {
       {dragged && <LiftedCopy item={dragged.node} size="tile" style={overlayStyle} overlayRef={overlayRef} />}
 
       {/* Preview Modal Portal */}
-      <AnimatePresence>
-        {previewTarget !== null && file && (
-          <PDFPreviewModal
-            file={file.file}
-            pageIndex={previewTarget}
-            pageLabel={file.name}
-            onClose={() => setPreviewTarget(null)}
-          />
-        )}
-      </AnimatePresence>
+      {previewTarget !== null && file && (
+        <PDFPreviewModal
+          file={file.file}
+          pageIndex={previewTarget}
+          pageLabel={file.name}
+          onClose={() => setPreviewTarget(null)}
+        />
+      )}
     </>
   );
 };

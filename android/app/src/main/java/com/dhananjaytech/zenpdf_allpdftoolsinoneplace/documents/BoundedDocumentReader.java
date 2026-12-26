@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.attributes;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -11,7 +13,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
-import java.util.Arrays;
 import java.util.Objects;
 
 /** Package-private path reader. Public callers can read only through an opaque legacy ref. */
@@ -86,10 +87,6 @@ public final class BoundedDocumentReader {
         return output.toByteArray();
     }
 
-    private static BasicFileAttributes attributes(Path path) throws IOException {
-        return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-    }
-
     private static void requireRegular(BasicFileAttributes attributes, Path path)
             throws UnsafeReadException {
         if (Files.isSymbolicLink(path) || !attributes.isRegularFile()) {
@@ -111,18 +108,6 @@ public final class BoundedDocumentReader {
         public byte[] bytes() { return bytes.clone(); }
         public long nextOffset() { return nextOffset; }
         public boolean done() { return done; }
-
-        @Override public boolean equals(Object other) {
-            if (!(other instanceof Chunk)) return false;
-            Chunk chunk = (Chunk) other;
-            return nextOffset == chunk.nextOffset
-                    && done == chunk.done
-                    && Arrays.equals(bytes, chunk.bytes);
-        }
-
-        @Override public int hashCode() {
-            return 31 * Objects.hash(nextOffset, done) + Arrays.hashCode(bytes);
-        }
     }
 
     static final class Identity {
@@ -139,7 +124,7 @@ public final class BoundedDocumentReader {
         }
 
         static Identity capture(Path path) throws IOException, UnsafeReadException {
-            BasicFileAttributes attributes = BoundedDocumentReader.attributes(path);
+            BasicFileAttributes attributes = attributes(path);
             requireRegular(attributes, path);
             return new Identity(attributes.fileKey(), attributes.size(),
                     attributes.lastModifiedTime(), attributes.creationTime());

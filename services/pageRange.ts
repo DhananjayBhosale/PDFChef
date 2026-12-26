@@ -1,5 +1,4 @@
 import { LocalizedError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 const MAX_PAGE_RANGE_INPUT_LENGTH = 512;
 const MAX_PAGE_RANGE_TOKENS = 256;
 

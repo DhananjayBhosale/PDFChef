@@ -1,5 +1,5 @@
 import { t } from './i18n/core.ts';
-import { createFontFace } from './pdfFontFace.ts';
+import { createFontFace, importFontkit } from './pdfFontFace.ts';
 import { editFace, editFaceCovers } from './pdfEditFaces.ts';
 /**
  * Font matching for the inline PDF text editor.
@@ -57,6 +57,17 @@ export interface ResolvedFont {
   reason: string | null;
   missingGlyphs: string[];
 }
+
+/** Stands in when a run carries no font information at all, which real PDFs rarely do. */
+export const FALLBACK_RESOLVED_FONT: ResolvedFont = {
+  mode: 'substituted',
+  cssFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+  cssWeight: '400',
+  cssStyle: 'normal',
+  klass: 'sans-serif',
+  reason: null,
+  missingGlyphs: [],
+};
 
 export interface TextMetricFit {
   wordSpacing: number;
@@ -189,22 +200,12 @@ type FontkitFace = {
 type FontkitModule = { create: (data: Uint8Array) => FontkitFace };
 
 let fontkitModule: FontkitModule | null = null;
-let fontkitRequest: Promise<FontkitModule | null> | null = null;
 const faceCache = new Map<string, FontkitFace | null>();
 
-/** Load fontkit once, lazily: it is only needed the first time a block is inspected. */
-export const loadFontkit = (): Promise<FontkitModule | null> => {
-  if (fontkitModule) return Promise.resolve(fontkitModule);
-  if (!fontkitRequest) {
-    fontkitRequest = import('@pdf-lib/fontkit')
-      .then((module) => {
-        const candidate = ((module as any).default ?? module) as FontkitModule;
-        fontkitModule = typeof candidate?.create === 'function' ? candidate : null;
-        return fontkitModule;
-      })
-      .catch(() => null);
-  }
-  return fontkitRequest;
+/** fontkit for the fonts checked here, or null when it cannot be loaded: the fonts then stay unread. */
+export const loadFontkit = async (): Promise<FontkitModule | null> => {
+  fontkitModule ??= await importFontkit<FontkitModule>().catch(() => null);
+  return fontkitModule;
 };
 
 const getFace = (descriptor: PdfFontDescriptor): FontkitFace | null => {
@@ -540,25 +541,3 @@ export const unencodableCharacters = (
   }
   return [...missing];
 };
-
-/**
- * Name a character for a message.
- *
- * A document whose text layer has no usable mapping decodes to control characters, and quoting
- * those verbatim produced refusals that read as "cannot be saved:      can only be drawn by" —
- * six invisible characters and no explanation. Anything a reader cannot see is named by its code.
- */
-export const describeCharacter = (character: string) => {
-  const codePoint = character.codePointAt(0) ?? 0;
-  const invisible = codePoint < 0x20
-    || codePoint === 0x7f
-    || (codePoint >= 0x80 && codePoint <= 0x9f)
-    || codePoint === 0xfffd
-    || /^\s$/.test(character);
-  return invisible
-    ? `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`
-    : character;
-};
-
-export const describeCharacters = (characters: string[]) =>
-  characters.map(describeCharacter).join(' ');

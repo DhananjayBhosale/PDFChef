@@ -7,7 +7,7 @@ import type {
   StoredDocument,
 } from '../../services/domain/workspaceModels.ts';
 import type { ImportedDocument, StorageInformation } from '../../services/platform/contracts.ts';
-import { deliverBlob, downloadBlob, type OutputReadyRecord } from '../../services/pdfShared.ts';
+import { downloadBlob, type OutputReadyRecord } from '../../services/pdfShared.ts';
 import { LOW_MEMORY_IMAGE_PIXELS, MAX_IMAGE_PIXELS, photoPixelCap, setDeviceMemorySource } from '../../services/imageNormalization.ts';
 import { setLocalePreference } from '../../services/i18n/core.ts';
 import { incomingFileOpening } from '../../services/incomingFileFlow.ts';
@@ -17,7 +17,6 @@ import {
 } from '../../services/platform/capacitor/iosDocumentServices.ts';
 import {
   LocalRecentRepository,
-  LocalSettingsRepository,
   type LocalStringStorage,
 } from '../../services/platform/local/localWorkspaceRepositories.ts';
 
@@ -158,9 +157,8 @@ class FakeBridge implements IOSDocumentBridge {
 const harness = () => {
   const storage = new MemoryStorage();
   const recent = new LocalRecentRepository(storage);
-  const settings = new LocalSettingsRepository(storage);
   const bridge = new FakeBridge();
-  const platform = createIOSWorkspacePlatform({ bridge, recent, settings, now: () => 123 });
+  const platform = createIOSWorkspacePlatform({ bridge, recent, now: () => 123 });
   return { bridge, recent, platform };
 };
 
@@ -374,7 +372,6 @@ test('factory eagerly registers pending delivery and ready waits for initial per
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent,
-    settings: new LocalSettingsRepository(storage),
     now: () => 500,
   });
   await platform.ready;
@@ -403,7 +400,7 @@ test('opening a PDF the app already keeps moves its Recent row up instead of add
   bridge.documents.set(kept.ref, kept);
   bridge.pending = [{ document: kept }];
 
-  const platform = createIOSWorkspacePlatform({ bridge, recent, settings: new LocalSettingsRepository(storage), now: () => 900 });
+  const platform = createIOSWorkspacePlatform({ bridge, recent, now: () => 900 });
   await platform.ready;
 
   assert.deepEqual((await recent.list()).map(value => [value.id, value.createdAt]), [['output-KEPT', 900]]);
@@ -420,7 +417,6 @@ test('Create PDF gets the device scanner only when the iPhone has one', async ()
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
   });
   await platform.ready;
   assert.deepEqual(await platform.documentScanner?.scan(), { status: 'completed', document: document('SCAN'), pageCount: 3 });
@@ -442,13 +438,9 @@ test('aggregate exposes native services and crash-safe pending delivery seam', a
   const seen: string[] = [];
   await platform.pendingImports.start(imports => { seen.push(...imports.map(value => value.document.ref)); });
   assert.deepEqual(seen, ['PENDING']);
-  assert.equal(await platform.documentStorage?.exists(bridge.retained.ref), false);
   bridge.documents.set(bridge.retained.ref, bridge.retained);
-  bridge.unavailable.add(bridge.retained.ref);
-  assert.deepEqual(await platform.documentStorage?.list(), [{
-    document: bridge.retained,
-    available: false,
-  }]);
+  await platform.documentStorage?.delete(bridge.retained.ref);
+  assert.equal(bridge.documents.has(bridge.retained.ref), false);
   assert.deepEqual(await platform.applicationMetadata?.getApplicationMetadata(), {
     name: 'PDF Chef', version: '1.0', build: '1',
   });
@@ -496,7 +488,6 @@ test('signature capability remains available when pending-import registration fa
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
   });
 
   await assert.rejects(platform.ready, /listener unavailable/);
@@ -616,7 +607,6 @@ const inboxPlatform = async () => {
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
     now: () => 123,
   });
   await platform.ready;
@@ -692,7 +682,6 @@ test('an Open-In PDF is acknowledged before its reader closes, so a relaunch doe
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
     now: () => 123,
   });
   for (let turn = 0; turn < 50 && !bridge.readerOpen; turn += 1) {
@@ -744,7 +733,6 @@ test('an Open-In PDF waits for a busy screen to close, then opens in the native 
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
     now: () => 123,
   });
   await platform.ready;
@@ -767,7 +755,6 @@ test('an Open-In PDF holds "Before you start" back until its reader closes', asy
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent: new LocalRecentRepository(storage),
-    settings: new LocalSettingsRepository(storage),
     now: () => 123,
   });
   await waitFor(() => bridge.readerOpen);

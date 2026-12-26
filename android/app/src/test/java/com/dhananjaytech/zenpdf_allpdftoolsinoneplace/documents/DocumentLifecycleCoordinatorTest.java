@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import android.net.Uri;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -360,20 +359,6 @@ public final class DocumentLifecycleCoordinatorTest {
         assertTrue(components.pending.hasPendingMarker(firstRef));
         assertTrue(components.pending.hasPendingMarker(secondRef));
         assertEquals(0, coordinator.listOwnedDocuments().size());
-    }
-
-    @Test public void directReaderFailuresKeepTheirOperationalMessages() throws Exception {
-        Method fixed = DocumentLifecycleCoordinator.class.getDeclaredMethod(
-                "fixedMessage", String.class);
-        fixed.setAccessible(true);
-        assertEquals("The document operation was interrupted.",
-                fixed.invoke(null, "DOCUMENT_INTERRUPTED"));
-        assertEquals("There is not enough storage.",
-                fixed.invoke(null, "DOCUMENT_STORAGE_FULL"));
-        assertEquals("The document limit was exceeded.",
-                fixed.invoke(null, "DOCUMENT_LIMIT_EXCEEDED"));
-        assertEquals("The document operation was cancelled.",
-                fixed.invoke(null, "DOCUMENT_CANCELLED"));
     }
 
     @Test public void ownedReaderHashesDuringItsSingleSnapshotPassAndStillRejectsCorruption()

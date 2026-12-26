@@ -72,7 +72,6 @@ const RemoveBlankPagesPDF = React.lazy(screenLoader('/remove-blank-pages', () =>
 const ExtractImagesPDF = React.lazy(screenLoader('/extract-images', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.ExtractImagesPDF }))));
 const SanitizePDF = React.lazy(screenLoader('/sanitize', () => import('./components/Tools/PdfAdvancedTools').then((module) => ({ default: module.SanitizePDF }))));
 const PrivacyPolicy = React.lazy(() => import('./components/Pages/PrivacyPolicy').then((module) => ({ default: module.PrivacyPolicy })));
-const PdfChefPrivacy = React.lazy(() => import('./components/Pages/PdfChefPrivacy').then((module) => ({ default: module.PdfChefPrivacy })));
 const TermsConditions = React.lazy(() => import('./components/Pages/TermsConditions').then((module) => ({ default: module.TermsConditions })));
 const RecentPage = React.lazy(() => import('./components/Pages/RecentPage').then((module) => ({ default: module.RecentPage })));
 const SettingsPage = React.lazy(() => import('./components/Pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
@@ -161,7 +160,7 @@ const AppRoutes = () => {
             <Route path="/terms" element={<TermsConditions />} />
             <Route path="/licenses" element={<OpenSourceLicenses />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            <Route path="/pdf-chef-privacy" element={<PdfChefPrivacy />} />
+            <Route path="/pdf-chef-privacy" element={<PrivacyPolicy />} />
             <Route path="/terms-and-conditions" element={<TermsConditions />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

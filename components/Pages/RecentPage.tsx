@@ -1,5 +1,4 @@
 import { localizeError } from '../../services/i18n/errors.ts';
-import english from '../../services/i18n/en-US.ts';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -160,18 +159,11 @@ export const limitationReason = (limitation: RecordLimitation | null): string | 
   limitation ? LIMITATION_REASON[limitation] : null;
 
 /**
- * One line covers both facts a group's sheet has to explain: there is no Open,
- * because it is not a single document, and there is no Rename or Delete,
- * because this app does not own it.
- */
-export const COLLECTION_READ_ONLY_REASON = english["recent-page.a.group.of.files.not.one.pdf.08f59c"];
-
-/**
  * The reason for one specific row.
  *
  * A limitation code alone cannot answer for a group: it is read-only for the
- * same reason as any legacy row, but it also cannot be opened at all, so it
- * says that rather than promising an open that will never come.
+ * same reason as any legacy row, but it also cannot be opened at all, so its one
+ * line says that rather than promising an open that will never come.
  */
 export const recordReason = (record: RecentRecord, limitation: RecordLimitation | null): string | null =>
   isCollectionRecord(record) ? t("recent-page.a.group.of.files.not.one.pdf.08f59c") : limitationReason(limitation);
@@ -201,10 +193,6 @@ const undoPanelTone: Record<'success' | 'danger', string> = {
 /** Pressing again after a restore that refused is a retry, and says so. */
 export const undoActionLabel = (offer: PendingUndo): string =>
   offer.retry ? t("recent-page.try.undo.again.eb95e0") : t("recent-page.undo.delete.bff260");
-
-export const UNDO_EXPIRED = english["recent-page.the.time.to.undo.has.passed.so.d77970"];
-export const UNDO_UNAVAILABLE = english["recent-page.undo.is.not.available.on.this.device.1f9686"];
-export const UNDO_FAILED = english["recent-page.that.could.not.be.restored.it.is.405132"];
 
 /**
  * The offer outlives this screen: switching tabs used to drop the Undo while the native trash

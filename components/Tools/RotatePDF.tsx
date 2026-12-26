@@ -1,7 +1,7 @@
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { localizeError, pdfFailureNotice } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ErrorText } from '../UI/ErrorText';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFLoadingProgress } from '../UI/PDFLoadingProgress';
@@ -19,7 +19,8 @@ import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { ChipActions, Notice, ProgressLine } from '../Tool/parts';
-import { PageGrid, type GridFit } from '../Tool/PageGrid';
+import { PageGrid } from '../Tool/PageGrid';
+import { PREVIEW_SCALES, useSharpPreviews } from '../Tool/useSharpPreviews';
 import { usePagePreview } from '../Tool/PagePeek';
 import { pagesPhrase, turnOutcome, type PageKeys } from '../Tool/values';
 
@@ -48,10 +49,6 @@ const OUTCOME_KEYS = {
   mixed: 'rotate.outcome.mixed',
 } as const;
 
-/** Preview render scales: a grid that draws tiles larger than the bitmap asks for the next one (plan 2.4). */
-const PREVIEW_SCALES = [0.3, 0.6, 1, 1.5] as const;
-const SHARP_PREVIEW_LIMIT = 24;
-
 export const RotatePDF: React.FC = () => {
   // A result reaches only this screen, not a newer file's screen on the same tool.
   const screen = useToolScreen();
@@ -69,9 +66,6 @@ export const RotatePDF: React.FC = () => {
   const [pageRotations, setPageRotations] = useState<Record<number, number>>({}); // Map pageIndex -> rotation
   const [selectionMessage, setSelectionMessage] = useState<string | null>(null);
   const [status, setStatus] = useState<ProcessingStatus>({ isProcessing: false, progress: 0, message: '' });
-  const loadedScaleRef = useRef<number>(PREVIEW_SCALES[0]);
-  const [wantedScale, setWantedScale] = useState<number>(PREVIEW_SCALES[0]);
-  const [pageWidthPoints, setPageWidthPoints] = useState(0);
   const totalPages = previews.length || file?.pageCount || 0;
   const rotationArray = (Object.entries(pageRotations) as Array<[string, number]>)
     .filter(([_, rotation]) => sanitizePageRotationDegrees(rotation) !== 0)
@@ -90,8 +84,6 @@ export const RotatePDF: React.FC = () => {
     if (file) {
       setLoadingPreviews(true);
       setPreviewError(null);
-      loadedScaleRef.current = PREVIEW_SCALES[0];
-      setWantedScale(PREVIEW_SCALES[0]);
       getPdfPagePreviews(file.file, {
         scale: PREVIEW_SCALES[0],
         signal: controller.signal,
@@ -140,45 +132,8 @@ export const RotatePDF: React.FC = () => {
     };
   }, [previews]);
 
-  // Sharper thumbnails when the grid draws tiles wider than the preview bitmap (plan 2.4).
-  // Only the pictures are replaced: the selection and the turns stay.
-  useEffect(() => {
-    const first = previews[0];
-    if (!first) return undefined;
-    let alive = true;
-    const image = new Image();
-    image.onload = () => { if (alive && image.naturalWidth) setPageWidthPoints(image.naturalWidth / loadedScaleRef.current); };
-    image.src = first;
-    return () => { alive = false; };
-  }, [previews]);
-
-  const onGridFit = useCallback((fit: GridFit) => {
-    if (totalPages > SHARP_PREVIEW_LIMIT || !pageWidthPoints) return;
-    const needed = (fit.tile * (window.devicePixelRatio || 1)) / pageWidthPoints;
-    const next = PREVIEW_SCALES.find((scale) => scale >= needed) ?? PREVIEW_SCALES[PREVIEW_SCALES.length - 1];
-    setWantedScale((current) => Math.max(current, next));
-  }, [pageWidthPoints, totalPages]);
-
-  useEffect(() => {
-    if (!file || loadingPreviews || previewError || !previews.length || wantedScale <= loadedScaleRef.current) return undefined;
-    const controller = new AbortController();
-    let cancelled = false;
-    const scale = wantedScale;
-    const count = previews.length;
-    getPdfPagePreviews(file.file, { scale, signal: controller.signal })
-      .then((urls) => {
-        if (cancelled || urls.length !== count) { revokeObjectUrls(urls); return; }
-        loadedScaleRef.current = scale;
-        setPreviews(urls);
-      })
-      .catch(() => { /* the smaller previews stay */ });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-    // `previews` changes when this effect itself succeeds; the scale check stops a second run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, loadingPreviews, previewError, wantedScale]);
+  // Sharper thumbnails for wide tiles. Only the pictures are replaced: the selection and the turns stay.
+  const onGridFit = useSharpPreviews(file?.file ?? null, previews, setPreviews, !loadingPreviews && !previewError);
 
   const handleFilesSelected = (files: File[]) => {
     if (files.length === 0) return;
@@ -234,11 +189,6 @@ export const RotatePDF: React.FC = () => {
     setStatus({ isProcessing: true, progress: 10, message: t("rotate-pdf.applying.rotations.dbe0c1") });
 
     try {
-      if (rotationArray.length === 0) {
-        setStatus({ isProcessing: false, progress: 0, message: '', error: t("rotate-pdf.select.at.least.one.page.and.a.18a7e9") });
-        return;
-      }
-
       const pdfBytes = await rotateSpecificPages(file.file, rotationArray, (current, total) => {
         setStatus({
           isProcessing: true,

@@ -9,8 +9,8 @@ import { copyPagesWithForms } from '../../services/pdfPageCopy.ts';
 
 // Speed item 11: Split's thumbnails stop drawing while a split runs, then carry on, however the
 // split ends. PDF.js cannot draw under node, so the drawing loop here has the shape of
-// getPdfPagePreviews' loop (wait, then draw one page, then yield), and the last test pins the real
-// loop and the Split screen to the same calls.
+// getPdfPagePreviews' loop (wait, then draw one page, then yield), and one test reads the Split
+// screen for the call that pauses them.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const tick = () => new Promise<void>((done) => setImmediate(done));
@@ -122,22 +122,14 @@ test('500-page split: stand-in draw turns while it runs, without and with the pa
   assert.ok(withPause <= 1, `${withPause} draws with the pause`);
 });
 
-test('the real preview loop and the Split screen use the pause', () => {
-  const browser = read('services/pdfBrowser.ts');
-  // The batch waits before it opens the file, and between groups of pages before it asks for the next.
-  assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*\/\/[^\n]*\n\s*await options\?\.pause\?\.wait\(options\.signal\);\s*\/\/[^\n]*\n[^\n]*\n\s*const pdf = await loadDisposablePDFDocument\(file\);/);
-  assert.match(browser, /options\?\.signal\?\.throwIfAborted\(\);\s*await options\?\.pause\?\.wait\(options\.signal\);\s*const end = /);
-  const split = read('components/Tools/SplitPDF.tsx');
-  assert.match(split, /const \[previewPause\] = useState\(createRenderPause\);/);
-  // Both preview batches (the first one and the sharper redraw) wait on it.
-  assert.equal(split.match(/pause: previewPause/g)?.length, 2);
-  // Both kinds of split run inside it, so it lets go when the split is done, cancelled or failed.
-  assert.match(split, /await withRenderPaused\(previewPause, \(\) => mode === 'pageCount'\s*\? splitPDFByPagesPerFile\([\s\S]*?: splitPDFByMaximumSize\([\s\S]*?keepParts,\s*\)\);/);
+// Speed only: without the call the thumbnails draw during a split.
+test('Split does not keep drawing thumbnails while it splits', () => {
+  assert.match(read('components/Tools/SplitPDF.tsx'), /await withRenderPaused\(previewPause,/);
 });
 
 // PDF.js draws one step of a page per screen frame; pages drawn one at a time took one frame each.
-test('the preview loop draws a small group of pages at once and waits for all of them', () => {
+test('the preview loop draws the first page alone, then a few pages at once', () => {
   const browser = read('services/pdfBrowser.ts');
-  assert.match(browser, /const PREVIEW_GROUP = 4;/);
-  assert.match(browser, /const group = await Promise\.allSettled\(Array\.from\(\{ length: end - start \}, \(_, offset\) => drawPage\(start \+ offset\)\)\);/);
+  assert.match(browser, /const PREVIEWS_AT_ONCE = 4;/);
+  assert.match(browser, /add\(await drawPage\(0\)\);\s*for await \(const picture of inOrder\(pageLimit - 1, PREVIEWS_AT_ONCE, \(index\) => drawPage\(index \+ 1\)\)\)/);
 });

@@ -1,7 +1,6 @@
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Check, RotateCw } from 'lucide-react';
 import { notePress } from '../../lib/motion';
 
@@ -116,10 +115,8 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
   const displayUrl = resolvedUrl ?? imageUrl ?? null;
 
   return (
-    <motion.div
+    <div
       ref={rootRef}
-      layout
-      whileHover={{ y: -4 }}
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
@@ -206,6 +203,6 @@ export const PageThumbnail: React.FC<PageThumbnailProps> = ({
           </span>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 };

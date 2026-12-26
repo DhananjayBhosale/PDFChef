@@ -37,6 +37,7 @@ try {
   assert.equal(captured.length, 0);
   assert.equal(await editor.inputValue(), content);
   assert.equal(await editor.evaluate(element => getComputedStyle(element).overflowY), 'auto');
+  assert.equal(await editor.getAttribute('data-overflow'), '', 'text that does not fit is not marked on the page');
   const resize = page.getByRole('button', { name: 'Resize selected element with arrow keys' });
   await resize.press('Shift+ArrowDown'); await resize.press('Shift+ArrowDown'); await resize.press('Shift+ArrowDown');
   await page.locator('[data-pdf-page="0"]').click({ position: { x: 400, y: 420 } });

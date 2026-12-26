@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Opaque, presentation-free state for a future user-initiated document picker. */
+/** What one file-picker request may return; it survives a restart of the app. */
 public final class PickerRequestPolicy {
     private static final Pattern BATCH_REF = Pattern.compile("b1_[A-Za-z0-9_-]{22,64}");
     private final RefPayloadGenerator refPayloadGenerator;

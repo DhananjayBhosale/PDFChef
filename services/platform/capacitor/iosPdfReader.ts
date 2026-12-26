@@ -1,5 +1,6 @@
 import type { StoredDocument } from '../../domain/workspaceModels.ts';
 import type { PdfReaderResult, PdfReaderService } from '../contracts.ts';
+import { nativeReaderName } from '../nativeDisplayName.ts';
 import { READER_TOOL_PATHS } from '../../readerToolPaths.ts';
 
 export const IOS_PDF_READER_TOOL_PATHS = READER_TOOL_PATHS;
@@ -10,7 +11,6 @@ export type IOSPdfReaderNativeResult =
 
 const TOOL_PATHS = new Set<string>(IOS_PDF_READER_TOOL_PATHS);
 const OPAQUE_REF = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-const FALLBACK_NAME = 'Document.pdf';
 export const IOS_MAXIMUM_WEB_HANDOFF_BYTES = 200 * 1024 * 1024;
 // Keep this preflight limit in sync with PdfChefSignatureVerifier.maximumFileSizeBytes.
 export const IOS_MAXIMUM_SIGNATURE_VERIFICATION_BYTES = 64 * 1024 * 1024;
@@ -29,21 +29,6 @@ export interface IOSPdfReaderBridge {
 export interface IOSPdfReaderCapabilities {
   isSignatureVerificationAvailable(): boolean;
 }
-
-const safeName = (document: StoredDocument): string => {
-  const candidate = document.name ?? FALLBACK_NAME;
-  if (
-    candidate.trim().length === 0
-    || candidate.length > 180
-    || candidate.includes('\0')
-    || candidate.includes('/')
-    || candidate.includes('\\')
-    || candidate === '.'
-    || candidate === '..'
-    || new TextEncoder().encode(candidate).length > 720
-  ) return FALLBACK_NAME;
-  return candidate;
-};
 
 export const isEligibleIOSPdf = (document: StoredDocument): boolean => {
   const mimeType = document.mimeType?.toLocaleLowerCase();
@@ -86,12 +71,12 @@ export const createIOSPdfReaderService = (
       if ((document.sizeBytes ?? 0) > IOS_MAXIMUM_SIGNATURE_VERIFICATION_BYTES) {
         throw new IOSSignatureVerificationSizeError();
       }
-      await bridge.presentSignatureReport(document.ref, safeName(document));
+      await bridge.presentSignatureReport(document.ref, nativeReaderName(document.name));
       return { action: 'closed' };
     }
     let result: IOSPdfReaderNativeResult;
     try {
-      result = await bridge.openReader(document.ref, safeName(document));
+      result = await bridge.openReader(document.ref, nativeReaderName(document.name));
     } catch (error) {
       // A very large retained PDF must never fall through to PDF.js after a
       // native presentation failure. It remains available in Recent so the

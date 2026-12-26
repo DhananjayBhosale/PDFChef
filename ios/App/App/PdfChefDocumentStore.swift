@@ -194,8 +194,8 @@ final class PdfChefDocumentStore {
             sessions[sessionID] = WriteSession(
                 url: url,
                 handle: handle,
-                name: clean(name),
-                mimeType: clean(mimeType),
+                name: name,
+                mimeType: mimeType,
                 transient: transient,
                 bounded: bounded,
                 startedAt: now,
@@ -333,12 +333,20 @@ final class PdfChefDocumentStore {
         }
     }
 
-    func copyIn(url: URL, name: String?, mimeType: String?, enqueuePending: Bool = false) throws -> PdfChefStoredDocument {
+    /// Keeps a copy of a file. `beforeEachChunk` may throw to give the copy up.
+    func copyIn(
+        url: URL,
+        name: String?,
+        mimeType: String?,
+        enqueuePending: Bool = false,
+        beforeEachChunk: () throws -> Void = {}
+    ) throws -> PdfChefStoredDocument {
         let sessionID = try beginWrite(name: name, mimeType: mimeType, bounded: false)
         do {
             let input = try FileHandle(forReadingFrom: url)
             defer { try? input.close() }
             while true {
+                try beforeEachChunk()
                 let data = try input.read(upToCount: Self.maximumChunkBytes) ?? Data()
                 if data.isEmpty { break }
                 try append(sessionID: sessionID, data: data)
@@ -649,10 +657,6 @@ final class PdfChefDocumentStore {
         return ref.utf8.allSatisfy {
             ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 95 || $0 == 45
         }
-    }
-
-    private func clean(_ value: String?) -> String? {
-        value
     }
 
     private func presentationFilename(_ value: String?, fallback: String) throws -> String {

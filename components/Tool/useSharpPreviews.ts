@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getPdfPagePreviews } from '../../services/pdfLazy';
 import { revokeObjectUrls } from '../../services/pdfShared';
 import { neededRenderScale } from '../../services/pdfSharpZoom';
+import type { RenderPause } from '../../services/renderPause.ts';
 import type { GridFit } from './gridFit.ts';
 
 /**
@@ -20,6 +21,7 @@ export const useSharpPreviews = (
   previews: readonly string[],
   apply: (urls: string[]) => void,
   ready: boolean,
+  pause?: RenderPause,
 ) => {
   const loadedScaleRef = useRef<number>(PREVIEW_SCALES[0]);
   const [wantedScale, setWantedScale] = useState<number>(PREVIEW_SCALES[0]);
@@ -56,7 +58,7 @@ export const useSharpPreviews = (
     const controller = new AbortController();
     let cancelled = false;
     const scale = wantedScale;
-    getPdfPagePreviews(source, { scale, signal: controller.signal })
+    getPdfPagePreviews(source, { scale, signal: controller.signal, pause })
       .then((urls) => {
         if (cancelled || urls.length !== count) { revokeObjectUrls(urls); return; }
         loadedScaleRef.current = scale;
@@ -68,7 +70,7 @@ export const useSharpPreviews = (
       controller.abort();
     };
     // `count` and `ready` change when the first load ends; the scale check stops a second run.
-  }, [source, ready, count, wantedScale]);
+  }, [source, ready, count, wantedScale, pause]);
 
   return onGridFit;
 };

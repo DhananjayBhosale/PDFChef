@@ -39,13 +39,11 @@ test('the pictures are stored unchanged in a ZIP any reader opens, with their ch
   assert.equal(Object.keys(empty.files).length, 0);
 });
 
-test('Extract Images and PDF to JPG pack stored pictures with the stored ZIP, not an archive built in memory', () => {
-  for (const file of ['components/Tools/PdfAdvancedTools.tsx', 'components/Tools/PDFToImage.tsx']) {
-    const source = read(file);
-    assert.match(source, /await storedZip\(images\.map\(\(image, index\) => \(\{/, file);
-  }
+// A phone ran out of memory building the archive; no check measures memory.
+test('saving many pictures as a ZIP does not build the archive in memory', () => {
   assert.doesNotMatch(read('components/Tools/PdfAdvancedTools.tsx'), /loadJSZip|generateAsync/);
   const toImage = read('components/Tools/PDFToImage.tsx');
   const embedded = toImage.slice(toImage.indexOf('const downloadEmbeddedImages'), toImage.indexOf('const handleStartOver'));
+  assert.ok(embedded.length > 0);
   assert.doesNotMatch(embedded, /loadJSZip|generateAsync/);
 });

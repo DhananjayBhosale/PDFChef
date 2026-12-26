@@ -1,5 +1,4 @@
 import { LocalizedError } from '../i18n/errors.ts';
-import { t } from '../i18n/core.ts';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PdfChefPurchases,
@@ -135,14 +134,11 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
     if (!native) return;
     return installOutputAccessHandler(async request => {
       try {
-        const access = await native.getAccessState();
+        const { allowed, access } = await authorizeExport(native, null, request.operationId);
         applyAccess(access);
-        if (access.unlocked) return { status: 'deliver' } satisfies OutputAccessDisposition;
-        const job = await native.recordFreeJob({ operationId: request.operationId });
-        applyAccess(job.access);
         // The first five native jobs stay full-featured. Later results are still
         // generated, but exist only as an in-app preview and never trigger a popup.
-        return job.status === 'allowed'
+        return allowed
           ? { status: 'deliver' } satisfies OutputAccessDisposition
           : { status: 'preview' } satisfies OutputAccessDisposition;
       } catch (error) {
@@ -167,12 +163,9 @@ export const MonetizationProvider: React.FC<MonetizationProviderProps> = ({ chil
 
   const completeJob = useCallback(async (operationId: string): Promise<JobAccessGrant> => {
     if (!native) return 'full';
-    const access = await native.getAccessState();
+    const { allowed, access } = await authorizeExport(native, null, operationId);
     applyAccess(access);
-    if (access.unlocked) return 'pro';
-    const job = await native.recordFreeJob({ operationId });
-    applyAccess(job.access);
-    return job.status === 'allowed' ? 'full' : 'preview-only';
+    return access.unlocked ? 'pro' : allowed ? 'full' : 'preview-only';
   }, [applyAccess, native]);
 
   const runWithExportAccess = useCallback(async <T,>(

@@ -1,46 +1,35 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import android.content.Context;
-import com.google.gson.Strictness;
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.LegacyIndexRecord;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.io.StringReader;
 import java.nio.ByteBuffer;
-import java.nio.CharBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Inactive read-only resolver. It accepts opaque legacy authority, never a raw address. */
+/** Read-only access to files of the old app, by opaque reference, never by address. */
 public final class LegacyDocumentOpenResolver {
-    private static final long MAXIMUM_INDEX_BYTES = 4L * 1024L * 1024L;
-    private static final int MAXIMUM_SOURCE_RECORDS = 10_000;
-    private static final int MAXIMUM_JSON_NESTING = 64;
     static final int MAXIMUM_COLLECTION_ITEMS = 300;
     static final long MAXIMUM_COLLECTION_BYTES = OwnedDocumentWriter.MAXIMUM_FILE_BYTES;
-    private static final long MAXIMUM_SAFE_INTEGER = 9_007_199_254_740_991L;
     private static final Pattern REF = Pattern.compile("a1_([1-9][0-9]{0,15})");
-    private static final Pattern ADDRESS = Pattern.compile(
-            "(?:\\u0000|[\\\\/]|^[A-Za-z][A-Za-z0-9+.-]*:|\\.\\.)");
 
     private final File filesDir;
     private final BoundedDocumentReader reader;
@@ -69,7 +58,7 @@ public final class LegacyDocumentOpenResolver {
     public BoundedDocumentReader.Chunk readChunk(String ref, long offset, int length)
             throws Failure {
         long id = parseRef(ref);
-        if (offset < 0 || offset > MAXIMUM_SAFE_INTEGER
+        if (offset < 0 || offset > LegacyIndexRecord.MAXIMUM_SAFE_INTEGER
                 || length < 1 || length > BoundedDocumentReader.MAXIMUM_CHUNK_BYTES) {
             throw invalid();
         }
@@ -87,20 +76,18 @@ public final class LegacyDocumentOpenResolver {
     }
 
     /** Opens one identity-pinned native source so a private snapshot resolves the ref only once. */
-    OwnedDocumentWriter.DocumentSource openSource(String ref, String expectedMimeType)
-            throws Failure {
-        long id = parseRef(ref);
-        if (!AndroidDocumentIngressPolicy.MIME_PDF.equals(expectedMimeType)) throw invalid();
-        Resolved resolved = resolve(id);
-        if (!expectedMimeType.equals(resolved.mimeType)) throw invalid();
-        return new ResolvedSource(resolved);
+    OwnedDocumentWriter.DocumentSource openPdfSource(String ref) throws Failure {
+        Resolved resolved = resolve(parseRef(ref));
+        if (!AndroidDocumentIngressPolicy.MIME_PDF.equals(resolved.mimeType)) throw invalid();
+        return new PinnedSource(
+                resolved.path, resolved.identity, resolved.mimeType, sourceObserver);
     }
 
     /** Opens one bounded, immediate, identity-pinned legacy collection for native delivery. */
     CollectionSource openCollection(String ref) throws Failure {
         long id = parseRef(ref);
         RecordResolution resolution = resolveRecord(id);
-        RawRecord record = resolution.record;
+        LegacyIndexRecord record = resolution.record;
         if (!record.collection) throw invalid();
         Path directory = resolveCollectionDirectory(resolution.root, record.storedFileName);
         try {
@@ -138,7 +125,7 @@ public final class LegacyDocumentOpenResolver {
     private Resolved resolve(long id) throws Failure {
         RecordResolution resolution = resolveRecord(id);
         Path root = resolution.root;
-        RawRecord record = resolution.record;
+        LegacyIndexRecord record = resolution.record;
         if (record.collection) throw collection();
         Path processed = root.resolve("processed");
         if (!Files.exists(processed, LinkOption.NOFOLLOW_LINKS)) throw missing();
@@ -155,7 +142,7 @@ public final class LegacyDocumentOpenResolver {
             Path canonicalCandidate = candidate.toRealPath(LinkOption.NOFOLLOW_LINKS);
             if (!canonicalProcessed.equals(canonicalCandidate.getParent())) throw unsafe();
             BoundedDocumentReader.Identity identity = reader.identity(canonicalCandidate);
-            return new Resolved(canonicalCandidate, identity, record.mimeType);
+            return new Resolved(canonicalCandidate, identity, openingMimeType(record));
         } catch (Failure failure) {
             throw failure;
         } catch (BoundedDocumentReader.UnsafeReadException failure) {
@@ -205,7 +192,7 @@ public final class LegacyDocumentOpenResolver {
      * Resolve only the exact managed child without following links; this keeps old
      * multi-file results openable without trusting a name or walking their tree.
      */
-    private static void inferLegacyKind(Path root, RawRecord record) throws Failure {
+    private static void inferLegacyKind(Path root, LegacyIndexRecord record) throws Failure {
         try {
             Path processed = root.resolve("processed");
             if (!Files.exists(processed, LinkOption.NOFOLLOW_LINKS)) throw missing();
@@ -259,7 +246,7 @@ public final class LegacyDocumentOpenResolver {
         if (!root.equals(canonical.getParent())) throw new IOException("escaped collection item");
         String name = candidate.getFileName().toString();
         String mimeType = mimeType(name);
-        if (!isBasename(name)
+        if (!LegacyIndexRecord.isBasename(name)
                 || !com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader.PdfReaderLaunchContract
                     .isSafeDisplayName(name)
                 || !AndroidDocumentIngressPolicy.isSupportedMimeType(mimeType)) {
@@ -314,6 +301,13 @@ public final class LegacyDocumentOpenResolver {
         return "";
     }
 
+    /** The type the old app wrote down, or the one its file name says; null when neither is known. */
+    private static String openingMimeType(LegacyIndexRecord record) {
+        if (record.mimeType != null) return record.mimeType;
+        String inferred = mimeType(record.storedFileName);
+        return inferred.isEmpty() ? null : inferred;
+    }
+
     private Path requireFilesRoot() throws Failure {
         Path root = filesDir.toPath().toAbsolutePath().normalize();
         try {
@@ -333,7 +327,7 @@ public final class LegacyDocumentOpenResolver {
         if (!matcher.matches()) throw invalid();
         try {
             long id = Long.parseLong(matcher.group(1));
-            if (id < 1 || id > MAXIMUM_SAFE_INTEGER || !ref.equals("a1_" + id)) throw invalid();
+            if (id < 1 || id > LegacyIndexRecord.MAXIMUM_SAFE_INTEGER || !ref.equals("a1_" + id)) throw invalid();
             return id;
         } catch (NumberFormatException failure) {
             throw invalid();
@@ -346,7 +340,7 @@ public final class LegacyDocumentOpenResolver {
             throw new UnsafeIndexException();
         }
         BasicFileAttributes before = attributes(path);
-        if (before.size() > MAXIMUM_INDEX_BYTES) throw new IOException("Index too large");
+        if (before.size() > LegacyIndexRecord.MAXIMUM_INDEX_BYTES) throw new IOException("Index too large");
         byte[] bytes;
         try (FileChannel channel = FileChannel.open(
                 path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
@@ -368,7 +362,7 @@ public final class LegacyDocumentOpenResolver {
             if (read < 0) break;
             if (read == 0) continue;
             total += read;
-            if (total > MAXIMUM_INDEX_BYTES) throw new IOException("Index too large");
+            if (total > LegacyIndexRecord.MAXIMUM_INDEX_BYTES) throw new IOException("Index too large");
             output.write(buffer.array(), 0, read);
             buffer.clear();
         }
@@ -376,20 +370,18 @@ public final class LegacyDocumentOpenResolver {
     }
 
     private static Lookup find(byte[] bytes, long targetId) throws IOException {
-        String raw = decodeUtf8(bytes);
+        String raw = LegacyIndexRecord.decodeUtf8(bytes);
         if (raw.isBlank()) throw new IOException("Blank index");
-        JsonReader source = new JsonReader(new StringReader(raw));
-        source.setStrictness(Strictness.STRICT);
-        source.setNestingLimit(MAXIMUM_JSON_NESTING);
-        try (source) {
+        try (JsonReader source = LegacyIndexRecord.strictReader(raw, LegacyIndexRecord.MAXIMUM_JSON_NESTING)) {
             if (source.peek() != JsonToken.BEGIN_ARRAY) throw new IOException("Invalid index");
             source.beginArray();
             int sourceCount = 0;
             int matches = 0;
-            RawRecord match = null;
+            LegacyIndexRecord match = null;
             while (source.hasNext()) {
-                if (++sourceCount > MAXIMUM_SOURCE_RECORDS) throw new IOException("Index limit");
-                RawRecord record = consumeRecord(source);
+                if (++sourceCount > LegacyIndexRecord.MAXIMUM_RECORDS) throw new IOException("Index limit");
+                LegacyIndexRecord record = new LegacyIndexRecord();
+                record.readFrom(source);
                 if (record.id != null && record.id == targetId) {
                     matches++;
                     if (matches == 1) match = record;
@@ -399,130 +391,6 @@ public final class LegacyDocumentOpenResolver {
             if (source.peek() != JsonToken.END_DOCUMENT) throw new IOException("Trailing data");
             return new Lookup(matches, match);
         }
-    }
-
-    private static RawRecord consumeRecord(JsonReader source) throws IOException {
-        RawRecord record = new RawRecord();
-        if (source.peek() != JsonToken.BEGIN_OBJECT) {
-            source.skipValue();
-            record.schemaValid = false;
-            return record;
-        }
-        Set<String> seen = new HashSet<>();
-        source.beginObject();
-        while (source.hasNext()) {
-            String name = source.nextName();
-            if (!seen.add(name)) {
-                record.schemaValid = false;
-                source.skipValue();
-                continue;
-            }
-            try {
-                switch (name) {
-                    case "id": record.id = positiveLong(source); break;
-                    case "displayName": record.displayName = requiredString(source); break;
-                    case "toolName": record.toolName = requiredString(source); break;
-                    case "sizeBytes": record.sizeBytes = nonNegativeLong(source); break;
-                    case "createdAtMillis": record.createdAt = nonNegativeLong(source); break;
-                    case "storedFileName": record.storedFileName = requiredString(source); break;
-                    case "mimeType": record.mimeType = requiredString(source); break;
-                    case "isDirectory":
-                        record.collection = requiredBoolean(source);
-                        record.hasCollection = true;
-                        break;
-                    case "itemCount": record.itemCount = positiveInt(source); break;
-                    default:
-                        record.schemaValid = false;
-                        source.skipValue();
-                }
-            } catch (IOException invalidField) {
-                record.schemaValid = false;
-            }
-        }
-        source.endObject();
-        if (record.mimeType == null && record.storedFileName != null) {
-            String inferred = mimeType(record.storedFileName);
-            if (!inferred.isEmpty()) record.mimeType = inferred;
-        }
-        // The same rules as LegacyHistoryInspector, which decides what Recent lists. Size, type
-        // and count are only what the old app wrote down; the file on disk is what opens.
-        if (record.id == null || record.displayName == null || record.toolName == null
-                || record.sizeBytes == null || record.createdAt == null
-                || record.storedFileName == null
-                || record.displayName.isBlank()
-                || ADDRESS.matcher(record.displayName).find()
-                || ADDRESS.matcher(record.toolName).find()
-                || !isBasename(record.storedFileName)) {
-            record.schemaValid = false;
-        }
-        return record;
-    }
-
-    private static long positiveLong(JsonReader source) throws IOException {
-        long value = nonNegativeLong(source);
-        if (value < 1) throw new IOException("Invalid positive integer");
-        return value;
-    }
-
-    private static long nonNegativeLong(JsonReader source) throws IOException {
-        if (source.peek() != JsonToken.NUMBER) {
-            source.skipValue();
-            throw new IOException("Invalid integer");
-        }
-        String value = source.nextString();
-        if (!value.matches("0|[1-9][0-9]*")) throw new IOException("Invalid integer");
-        try {
-            long parsed = Long.parseLong(value);
-            if (parsed < 0 || parsed > MAXIMUM_SAFE_INTEGER) throw new IOException("Invalid integer");
-            return parsed;
-        } catch (NumberFormatException failure) {
-            throw new IOException("Invalid integer", failure);
-        }
-    }
-
-    private static int positiveInt(JsonReader source) throws IOException {
-        long value = positiveLong(source);
-        if (value > Integer.MAX_VALUE) throw new IOException("Invalid integer");
-        return (int) value;
-    }
-
-    private static String requiredString(JsonReader source) throws IOException {
-        if (source.peek() != JsonToken.STRING) {
-            source.skipValue();
-            throw new IOException("Invalid string");
-        }
-        String value = source.nextString();
-        if (value.indexOf('\0') >= 0) throw new IOException("Invalid string");
-        return value;
-    }
-
-    private static boolean requiredBoolean(JsonReader source) throws IOException {
-        if (source.peek() != JsonToken.BOOLEAN) {
-            source.skipValue();
-            throw new IOException("Invalid boolean");
-        }
-        return source.nextBoolean();
-    }
-
-    private static boolean isBasename(String value) {
-        return !value.isEmpty() && !value.equals(".") && !value.equals("..")
-                && value.indexOf('/') < 0 && value.indexOf('\\') < 0;
-    }
-
-    private static String decodeUtf8(byte[] bytes) throws IOException {
-        try {
-            CharBuffer result = StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes));
-            return result.toString();
-        } catch (CharacterCodingException failure) {
-            throw new IOException("Invalid UTF-8", failure);
-        }
-    }
-
-    private static BasicFileAttributes attributes(Path path) throws IOException {
-        return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
     }
 
     private static void requireSame(BasicFileAttributes first, BasicFileAttributes second)
@@ -570,24 +438,10 @@ public final class LegacyDocumentOpenResolver {
         public String code() { return code; }
     }
 
-    private static final class RawRecord {
-        boolean schemaValid = true;
-        Long id;
-        Long sizeBytes;
-        Long createdAt;
-        String displayName;
-        String toolName;
-        String storedFileName;
-        String mimeType;
-        Integer itemCount;
-        boolean collection;
-        boolean hasCollection;
-    }
-
     private static final class Lookup {
         final int matchCount;
-        final RawRecord record;
-        Lookup(int matchCount, RawRecord record) {
+        final LegacyIndexRecord record;
+        Lookup(int matchCount, LegacyIndexRecord record) {
             this.matchCount = matchCount;
             this.record = record;
         }
@@ -604,7 +458,7 @@ public final class LegacyDocumentOpenResolver {
         }
     }
 
-    private record RecordResolution(Path root, RawRecord record) { }
+    private record RecordResolution(Path root, LegacyIndexRecord record) { }
 
     static final class CollectionSource implements AutoCloseable {
         private final Path directory;
@@ -669,87 +523,35 @@ public final class LegacyDocumentOpenResolver {
         String mimeType() { return mimeType; }
         long sizeBytes() { return identity.size; }
         OwnedDocumentWriter.DocumentSource openSource() throws Failure {
-            return new CollectionItemSource(this);
-        }
-    }
-
-    private static final class CollectionItemSource implements OwnedDocumentWriter.DocumentSource {
-        private final CollectionItem item;
-        private final FileChannel channel;
-        private boolean closed;
-        CollectionItemSource(CollectionItem item) throws Failure {
-            this.item = item;
-            FileChannel opened = null;
-            try {
-                item.identity.requireSame(attributes(item.path));
-                opened = FileChannel.open(item.path, StandardOpenOption.READ,
-                        LinkOption.NOFOLLOW_LINKS);
-                item.identity.requireSame(attributes(item.path));
-                if (opened.size() != item.identity.size) throw new IOException("size");
-                channel = opened;
-            } catch (BoundedDocumentReader.UnsafeReadException failure) {
-                closeQuietly(opened); throw unsafe();
-            } catch (IOException | SecurityException failure) {
-                closeQuietly(opened); throw unavailable();
-            }
-        }
-        @Override public String mimeType() { return item.mimeType; }
-        @Override public long sizeBytes() { return item.identity.size; }
-        @Override public synchronized int read(long offset, byte[] target)
-                throws OwnedDocumentWriter.Failure {
-            if (closed || offset < 0 || offset > item.identity.size || target == null
-                    || target.length < 1
-                    || target.length > BoundedDocumentReader.MAXIMUM_CHUNK_BYTES) {
-                throw new OwnedDocumentWriter.Failure("DOCUMENT_INVALID_ARGUMENT",
-                        "The document request is invalid.");
-            }
-            try {
-                item.identity.requireSame(attributes(item.path));
-                int wanted = (int) Math.min((long) target.length, item.identity.size - offset);
-                ByteBuffer buffer = ByteBuffer.wrap(target, 0, wanted);
-                int total = 0;
-                while (buffer.hasRemaining()) {
-                    int read = channel.read(buffer, offset + total);
-                    if (read <= 0) throw new BoundedDocumentReader.UnsafeReadException();
-                    total += read;
-                }
-                item.identity.requireSame(attributes(item.path));
-                if (channel.size() != item.identity.size) {
-                    throw new BoundedDocumentReader.UnsafeReadException();
-                }
-                return total;
-            } catch (BoundedDocumentReader.UnsafeReadException failure) {
-                throw new OwnedDocumentWriter.Failure("DOCUMENT_UNSAFE_STATE",
-                        "The document state is unavailable.");
-            } catch (IOException failure) {
-                throw new OwnedDocumentWriter.Failure("DOCUMENT_UNAVAILABLE",
-                        "The document is unavailable.");
-            }
-        }
-        @Override public synchronized void close() {
-            if (closed) return;
-            closed = true;
-            closeQuietly(channel);
+            return new PinnedSource(path, identity, mimeType, ignored -> { });
         }
     }
 
     private static final class CollectionTooLargeException extends IOException { }
 
-    private final class ResolvedSource implements OwnedDocumentWriter.DocumentSource {
-        private final Resolved resolved;
+    /** Reads one file that must stay exactly the file it was when it was found. */
+    private static final class PinnedSource implements OwnedDocumentWriter.DocumentSource {
+        private final Path path;
+        private final BoundedDocumentReader.Identity identity;
+        private final String mimeType;
+        private final SourceObserver observer;
         private final FileChannel channel;
         private boolean closed;
 
-        ResolvedSource(Resolved resolved) throws Failure {
-            this.resolved = resolved;
+        PinnedSource(Path path, BoundedDocumentReader.Identity identity, String mimeType,
+                SourceObserver observer) throws Failure {
+            this.path = path;
+            this.identity = identity;
+            this.mimeType = mimeType;
+            this.observer = observer;
             FileChannel opened = null;
             try {
-                resolved.identity.requireSame(attributes(resolved.path));
-                opened = FileChannel.open(resolved.path, StandardOpenOption.READ,
+                identity.requireSame(attributes(path));
+                opened = FileChannel.open(path, StandardOpenOption.READ,
                         LinkOption.NOFOLLOW_LINKS);
-                resolved.identity.requireSame(attributes(resolved.path));
-                if (opened.size() != resolved.identity.size) throw new IOException("size");
-                sourceObserver.checkpoint(SourceCheckpoint.OPEN);
+                identity.requireSame(attributes(path));
+                if (opened.size() != identity.size) throw new IOException("size");
+                observer.checkpoint(SourceCheckpoint.OPEN);
                 this.channel = opened;
             } catch (BoundedDocumentReader.UnsafeReadException failure) {
                 closeQuietly(opened);
@@ -759,20 +561,20 @@ public final class LegacyDocumentOpenResolver {
                 throw unavailable();
             }
         }
-        @Override public String mimeType() { return resolved.mimeType; }
-        @Override public long sizeBytes() { return resolved.identity.size; }
+        @Override public String mimeType() { return mimeType; }
+        @Override public long sizeBytes() { return identity.size; }
         @Override public synchronized int read(long offset, byte[] target)
                 throws OwnedDocumentWriter.Failure {
-            if (closed || offset < 0 || offset > resolved.identity.size
+            if (closed || offset < 0 || offset > identity.size
                     || target == null || target.length < 1
                     || target.length > BoundedDocumentReader.MAXIMUM_CHUNK_BYTES) {
                 throw new OwnedDocumentWriter.Failure("DOCUMENT_INVALID_ARGUMENT",
                         "The document request is invalid.");
             }
             try {
-                resolved.identity.requireSame(attributes(resolved.path));
+                identity.requireSame(attributes(path));
                 int requested = (int) Math.min((long) target.length,
-                        resolved.identity.size - offset);
+                        identity.size - offset);
                 ByteBuffer buffer = ByteBuffer.wrap(target, 0, requested);
                 int total = 0;
                 int emptyReads = 0;
@@ -788,9 +590,9 @@ public final class LegacyDocumentOpenResolver {
                     emptyReads = 0;
                     total += read;
                 }
-                sourceObserver.checkpoint(SourceCheckpoint.READ);
-                resolved.identity.requireSame(attributes(resolved.path));
-                if (channel.size() != resolved.identity.size) {
+                observer.checkpoint(SourceCheckpoint.READ);
+                identity.requireSame(attributes(path));
+                if (channel.size() != identity.size) {
                     throw new BoundedDocumentReader.UnsafeReadException();
                 }
                 return total;
@@ -807,7 +609,7 @@ public final class LegacyDocumentOpenResolver {
             if (closed) return;
             closed = true;
             closeQuietly(channel);
-            try { sourceObserver.checkpoint(SourceCheckpoint.CLOSE); }
+            try { observer.checkpoint(SourceCheckpoint.CLOSE); }
             catch (IOException ignored) { }
         }
     }

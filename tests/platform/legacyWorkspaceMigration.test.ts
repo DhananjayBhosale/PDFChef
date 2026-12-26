@@ -281,7 +281,6 @@ test('native reconciliation still recovers an existing file after completed impo
   const platform = createIOSWorkspacePlatform({
     bridge: state.bridge,
     recent: state.recent,
-    settings: { async load() { return null; }, async save() {}, async clear() {} },
     legacyWorkspaceSource: state.source,
     legacyWorkspaceJournal: state.journal,
   });
@@ -304,16 +303,9 @@ test('native startup registers pending-import delivery before reading legacy Ind
   const source = new MemorySource([], () => {
     assert.equal(bridge.pendingRegistrationStarted, true);
   });
-  const settings = {
-    async load() { return null; },
-    async save() {},
-    async clear() {},
-  };
-
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent,
-    settings,
     legacyWorkspaceSource: source,
     legacyWorkspaceJournal: journal,
   });
@@ -331,7 +323,6 @@ const migratedPlatform = async (outputs: readonly LegacyWorkspaceOutput[]) => {
   const platform = createIOSWorkspacePlatform({
     bridge,
     recent,
-    settings: { async load() { return null; }, async save() {}, async clear() {} },
     legacyWorkspaceSource: source,
     legacyWorkspaceJournal: journal,
   });
@@ -453,7 +444,6 @@ test('a deleted legacy original is not imported again on the next launch', async
   const relaunched = createIOSWorkspacePlatform({
     bridge: state.bridge,
     recent: state.recent,
-    settings: { async load() { return null; }, async save() {}, async clear() {} },
     legacyWorkspaceSource: state.source,
     legacyWorkspaceJournal: state.journal,
   });
@@ -490,7 +480,6 @@ test('deleting a result whose import never finished does not bring it back', asy
   const open = () => createIOSWorkspacePlatform({
     bridge: state.bridge,
     recent: state.recent,
-    settings: { async load() { return null; }, async save() {}, async clear() {} },
     legacyWorkspaceSource: state.source,
     legacyWorkspaceJournal: state.journal,
   });
@@ -514,7 +503,6 @@ test('a file whose import has not reached Recent is not listed under its working
   const platform = createIOSWorkspacePlatform({
     bridge: state.bridge,
     recent: state.recent,
-    settings: { async load() { return null; }, async save() {}, async clear() {} },
     legacyWorkspaceSource: state.source,
     legacyWorkspaceJournal: state.journal,
   });

@@ -9,7 +9,7 @@ import { outputScreen, type OutputReadyRecord } from '../../services/pdfShared';
 import { OUTPUT_DISMISS_EVENT, OUTPUT_EVENT, OUTPUT_RENAMED_EVENT, announceOutputRenamed, announceRecordsChanged, getWorkspaceSettings } from '../../services/workspace';
 import { Button, Sheet, StatusLine, cx } from './Primitives';
 import { isConfirmEnter } from './keys';
-import { filenameStemLimit, formatBytes, renameKeepingExtension, sanitizeFilenameStem, splitFilename } from './format';
+import { downloadSaveName, filenameStemLimit, formatBytes, renameKeepingExtension, sanitizeFilenameStem, splitFilename } from './format';
 import type { SavedCopy } from '../../services/platform/contracts';
 import { useDiscardPrompt } from '../../hooks/useConfirmDiscard';
 import { isSettingsPage } from '../Layout/AppShell';
@@ -407,19 +407,12 @@ export const OutputCenter: React.FC = () => {
   const recent = record.recentRecord;
   const result = record.blob ? { blob: record.blob, name: safeName, mimeType } : null;
   const accessLocked = Boolean(record.accessLocked && !access?.unlocked);
-  // A new download asks for the result's own name (kept through a Rename), not the name Downloads
-  // gave the last copy: "split-qa-sample (2).zip" saved again became "… (2) (1).zip" (Android 2.5.0
-  // review, 3 Dec 2026). Downloads still adds its own " (1)" when the name is taken.
-  const requested = record.filename?.trim();
-  const downloadName = !requested ? safeName
-    : originalExtension && !requested.toLowerCase().endsWith(originalExtension.toLowerCase()) ? `${requested}${originalExtension}` : requested;
-
   const draftName = nameDraft.trim() && !saved && !exported ? renameKeepingExtension(nameDraft, originalExtension, safeName) : null;
   const downloadResult = async () => {
     let copy: SavedCopy | void = undefined;
     let keptRenamed = false;
     let keptNameFailed = false;
-    const saveAs = draftName ?? downloadName;
+    const saveAs = downloadSaveName(record.filename, originalExtension, safeName, draftName);
     const download = async () => {
       copy = await (recent ? platform.save(recent, saveAs) : platform.saveFresh({ ...result!, name: saveAs }));
       if (draftName && recent && platform.rename) {

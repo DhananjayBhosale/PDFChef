@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { READER_TOOL_PATHS as SHARED_READER_TOOL_PATHS, type ReaderToolPath } from '../../readerToolPaths.ts';
 import { bytesToBase64, canonicalBase64ToBytes } from '../base64.ts';
+import { isNativeDisplayName } from '../nativeDisplayName.ts';
 
 export const ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES = 512 * 1024;
 /** OwnedDocumentWriter.MAXIMUM_FILE_BYTES: the largest file Android can keep or save. */
@@ -117,23 +118,22 @@ const OUTPUT_KEYS = ['data', 'done', 'nextOffset'] as const;
 const invalidRequest = (): TypeError => new TypeError('Android document request is invalid.');
 const invalidResponse = (): TypeError => new TypeError('Android document response is invalid.');
 
-const isExactReference = (value: unknown): value is string => {
-  if (typeof value !== 'string') return false;
-  const legacy = LEGACY_REF.exec(value);
-  if (legacy) {
-    const id = Number(legacy[1]);
-    return Number.isSafeInteger(id) && `a1_${id}` === value;
-  }
-  return OWNED_REF.test(value);
+/** A file the older Android app left behind: readable and openable, and nothing more. */
+export const isAndroidLegacyReference = (value: unknown): boolean => {
+  const legacy = typeof value === 'string' ? LEGACY_REF.exec(value) : null;
+  return legacy !== null && Number.isSafeInteger(Number(legacy[1]));
 };
+/** A document this app owns on the device. */
+export const isAndroidOwnedReference = (value: unknown): value is string =>
+  typeof value === 'string' && OWNED_REF.test(value);
+export const isAndroidReference = (value: unknown): value is string =>
+  isAndroidLegacyReference(value) || isAndroidOwnedReference(value);
 
 const isExactInteger = (value: unknown, minimum: number, maximum: number): value is number =>
   typeof value === 'number'
   && Number.isSafeInteger(value)
   && value >= minimum
   && value <= maximum;
-
-export const encodeBase64 = bytesToBase64;
 
 export const decodeBase64 = (value: unknown, requestedLength: number): Uint8Array => {
   const maximumEncodedLength = Math.ceil(ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES / 3) * 4;
@@ -186,7 +186,7 @@ export class AndroidDocumentsClient {
   }
 
   async readChunk(ref: string, offset: number, length: number): Promise<AndroidDocumentChunk> {
-    if (!isExactReference(ref)
+    if (!isAndroidReference(ref)
         || !isExactInteger(offset, 0, MAXIMUM_SAFE_INTEGER)
         || !isExactInteger(length, 1, ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES)) {
       throw invalidRequest();
@@ -196,7 +196,7 @@ export class AndroidDocumentsClient {
   }
 
   async beginWrite(mimeType: SupportedOwnedMime, displayName?: string): Promise<AndroidWriteSession> {
-    if (!OWNED_MIMES.has(mimeType) || (displayName !== undefined && !isDisplayName(displayName))) throw invalidRequest();
+    if (!OWNED_MIMES.has(mimeType) || (displayName !== undefined && !isNativeDisplayName(displayName))) throw invalidRequest();
     const result = exactObject(await this.native.beginWrite(displayName === undefined ? { mimeType } : { mimeType, displayName }), ['maximumChunkBytes', 'sessionRef']);
     if (!isSessionRef(result.sessionRef) || result.maximumChunkBytes !== ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES) throw invalidResponse();
     return Object.freeze({ sessionRef: result.sessionRef, maximumChunkBytes: result.maximumChunkBytes });
@@ -204,7 +204,7 @@ export class AndroidDocumentsClient {
 
   async appendWrite(sessionRef: string, bytes: Uint8Array): Promise<number> {
     if (!isSessionRef(sessionRef) || !(bytes instanceof Uint8Array) || bytes.length < 1 || bytes.length > ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES) throw invalidRequest();
-    const result = exactObject(await this.native.appendWrite({ sessionRef, data: encodeBase64(bytes) }), ['acceptedBytes']);
+    const result = exactObject(await this.native.appendWrite({ sessionRef, data: bytesToBase64(bytes) }), ['acceptedBytes']);
     if (result.acceptedBytes !== bytes.length) throw invalidResponse(); return result.acceptedBytes;
   }
 
@@ -233,7 +233,7 @@ export class AndroidDocumentsClient {
   }
 
   async deleteOwned(ref: string): Promise<boolean> {
-    if (typeof ref !== 'string' || !OWNED_REF.test(ref)) throw invalidRequest();
+    if (!isAndroidOwnedReference(ref)) throw invalidRequest();
     const result = exactObject(await this.native.deleteOwned({ ref }), ['deleted']);
     if (typeof result.deleted !== 'boolean') throw invalidResponse();
     return result.deleted;
@@ -252,7 +252,7 @@ export class AndroidDocumentsClient {
   }
 
   async renameItem(ref: string, displayName: string): Promise<AndroidRenameResult> {
-    if (typeof ref !== 'string' || !OWNED_REF.test(ref) || !isDisplayName(displayName)) {
+    if (!isAndroidOwnedReference(ref) || !isNativeDisplayName(displayName)) {
       throw invalidRequest();
     }
     const result = exactObject(
@@ -264,7 +264,7 @@ export class AndroidDocumentsClient {
   }
 
   async trashOwned(ref: string): Promise<AndroidUndoReceipt> {
-    if (typeof ref !== 'string' || !OWNED_REF.test(ref)) throw invalidRequest();
+    if (!isAndroidOwnedReference(ref)) throw invalidRequest();
     const result = exactObject(await this.native.trashOwned({ ref }), ['expiresAt', 'undoRef']);
     if (typeof result.undoRef !== 'string' || !UNDO_REF.test(result.undoRef)
         || !isExactInteger(result.expiresAt, 0, MAXIMUM_SAFE_INTEGER)) {
@@ -289,7 +289,7 @@ export class AndroidDocumentsClient {
         || !Array.isArray(refs)
         || refs.length < 1
         || refs.length > 100
-        || refs.some(ref => typeof ref !== 'string' || !OWNED_REF.test(ref))
+        || refs.some(ref => !isAndroidOwnedReference(ref))
         || new Set(refs).size !== refs.length) {
       throw invalidRequest();
     }
@@ -360,7 +360,7 @@ export class AndroidDocumentsClient {
     const handle = await this.native.addListener('incomingPdfReady', raw => {
       try {
         const event = exactObject(raw, ['ref', 'toolPath']);
-        if (typeof event.ref === 'string' && OWNED_REF.test(event.ref)
+        if (isAndroidOwnedReference(event.ref)
             && READER_TOOL_PATHS.has(event.toolPath)) listener(event.ref, event.toolPath);
       } catch {
         // External activity hints never expose a path, URL or unvalidated route.
@@ -406,9 +406,9 @@ export class AndroidDocumentsClient {
     displayName?: string,
     mimeType?: SupportedOwnedMime,
   ): Promise<AndroidDeliveryResult> {
-    if (!isExactReference(ref)
-        || (displayName !== undefined && !isDisplayName(displayName))
-        || (mimeType !== undefined && !(OWNED_REF.test(ref) ? OWNED_MIMES.has(mimeType) : PICKER_MIMES.has(mimeType as SupportedPickerMime)))) {
+    if (!isAndroidReference(ref)
+        || (displayName !== undefined && !isNativeDisplayName(displayName))
+        || (mimeType !== undefined && !(isAndroidOwnedReference(ref) ? OWNED_MIMES.has(mimeType) : PICKER_MIMES.has(mimeType as SupportedPickerMime)))) {
       throw invalidRequest();
     }
     const options: {
@@ -422,7 +422,7 @@ export class AndroidDocumentsClient {
     if (method === 'exportItem' && raw && typeof raw === 'object' && 'exportRef' in raw) {
       const saved = exactObject(raw, ['exportRef', 'savedName', 'status']);
       if (saved.status !== 'completed' || !EXPORT_REF.test(saved.exportRef)
-          || !isDisplayName(saved.savedName)) throw invalidResponse();
+          || !isNativeDisplayName(saved.savedName)) throw invalidResponse();
       return Object.freeze({ status: 'completed', exportRef: saved.exportRef, savedName: saved.savedName });
     }
     const result = exactObject(raw, ['status']);
@@ -434,14 +434,14 @@ export class AndroidDocumentsClient {
 
   /** Renames the copy an earlier exportItem put in Downloads; returns the name it kept. */
   async renameExport(exportRef: string, displayName: string): Promise<string> {
-    if (typeof exportRef !== 'string' || !EXPORT_REF.test(exportRef) || !isDisplayName(displayName)) {
+    if (typeof exportRef !== 'string' || !EXPORT_REF.test(exportRef) || !isNativeDisplayName(displayName)) {
       throw invalidRequest();
     }
     const result = exactObject(
       await this.native.renameExport({ exportRef, displayName }),
       ['savedName', 'status'],
     );
-    if (result.status !== 'completed' || !isDisplayName(result.savedName)) throw invalidResponse();
+    if (result.status !== 'completed' || !isNativeDisplayName(result.savedName)) throw invalidResponse();
     return result.savedName;
   }
 
@@ -450,7 +450,7 @@ export class AndroidDocumentsClient {
     displayName: string,
     initialAction?: 'verify-signatures',
   ): Promise<AndroidReaderResult> {
-    if (!isExactReference(ref) || !isDisplayName(displayName)) throw invalidRequest();
+    if (!isAndroidReference(ref) || !isNativeDisplayName(displayName)) throw invalidRequest();
     if (initialAction !== undefined && initialAction !== 'verify-signatures') throw invalidRequest();
     const raw = await this.native.openReader(initialAction === undefined
       ? { ref, displayName }
@@ -472,30 +472,18 @@ export class AndroidDocumentsClient {
 }
 
 const isSessionRef = (value: unknown): value is string => typeof value === 'string' && SESSION_REF.test(value);
-const isWellFormedUtf16 = (value: string): boolean => {
-  for (let index = 0; index < value.length; index += 1) {
-    const unit = value.charCodeAt(index);
-    if (unit >= 0xd800 && unit <= 0xdbff) {
-      if (index + 1 >= value.length) return false;
-      const next = value.charCodeAt(++index);
-      if (next < 0xdc00 || next > 0xdfff) return false;
-    } else if (unit >= 0xdc00 && unit <= 0xdfff) return false;
-  }
-  return true;
-};
 const EXPORT_REF = /^pdfchef-[A-Za-z0-9_-]{22,64}$/;
-const isDisplayName = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && !value.includes('\0') && !value.includes('/') && !value.includes('\\') && value !== '.' && value !== '..' && value.length <= 180 && isWellFormedUtf16(value) && new TextEncoder().encode(value).length <= 720;
 const exactObject = (value: unknown, expected: readonly string[]): Record<string, any> => { if (value === null || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) throw invalidResponse(); const record = value as Record<string, any>; const keys = Reflect.ownKeys(record); if (keys.some(key => typeof key !== 'string') || keys.length !== expected.length || !(keys as string[]).sort().every((key, index) => key === expected[index])) throw invalidResponse(); return record; };
 const parseOwnedItem = (value: unknown): AndroidOwnedDocument => {
   const item = exactObject(value, ['available', 'contentHash', 'createdAt', 'displayName', 'kind', 'mimeType', 'pending', 'ref', 'sizeBytes']);
-  if (item.kind !== 'file' || !OWNED_REF.test(item.ref) || !OWNED_MIMES.has(item.mimeType as SupportedOwnedMime) || (item.displayName !== null && !isDisplayName(item.displayName)) || !isExactInteger(item.sizeBytes, 1, MAXIMUM_SAFE_INTEGER) || typeof item.contentHash !== 'string' || !/^[0-9a-f]{64}$/.test(item.contentHash) || !isExactInteger(item.createdAt, 0, MAXIMUM_SAFE_INTEGER) || typeof item.available !== 'boolean' || item.pending !== false) throw invalidResponse();
+  if (item.kind !== 'file' || !isAndroidOwnedReference(item.ref) || !OWNED_MIMES.has(item.mimeType as SupportedOwnedMime) || (item.displayName !== null && !isNativeDisplayName(item.displayName)) || !isExactInteger(item.sizeBytes, 1, MAXIMUM_SAFE_INTEGER) || typeof item.contentHash !== 'string' || !/^[0-9a-f]{64}$/.test(item.contentHash) || !isExactInteger(item.createdAt, 0, MAXIMUM_SAFE_INTEGER) || typeof item.available !== 'boolean' || item.pending !== false) throw invalidResponse();
   return Object.freeze(item as AndroidOwnedDocument);
 };
 const parsePendingItem = (value: unknown): AndroidPendingDocument => {
   const item = exactObject(value, ['available', 'contentHash', 'createdAt', 'displayName', 'kind', 'mimeType', 'pending', 'ref', 'sizeBytes']);
-  if (item.kind !== 'file' || !OWNED_REF.test(item.ref)
+  if (item.kind !== 'file' || !isAndroidOwnedReference(item.ref)
       || !PICKER_MIMES.has(item.mimeType as SupportedPickerMime)
-      || (item.displayName !== null && !isDisplayName(item.displayName))
+      || (item.displayName !== null && !isNativeDisplayName(item.displayName))
       || !isExactInteger(item.sizeBytes, 1, MAXIMUM_SAFE_INTEGER)
       || typeof item.contentHash !== 'string' || !/^[0-9a-f]{64}$/.test(item.contentHash)
       || !isExactInteger(item.createdAt, 0, MAXIMUM_SAFE_INTEGER)

@@ -46,8 +46,6 @@ export interface Sheet {
 
 export interface Workbook { sheets: Sheet[] }
 
-export const SPREADSHEET_EXTENSIONS = ['.xlsx', '.xlsm', '.xls', '.csv'] as const;
-export const isSpreadsheetName = (name: string) => SPREADSHEET_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
 
 const MAX_CELLS = 400_000;
 const MAX_XML_BYTES = 96 * 1024 * 1024;
@@ -104,7 +102,7 @@ const formatDate = (value: number, code: string, date1904: boolean) => {
   const elapsedSeconds = Math.floor(elapsed);
   const date = serialDate(ELAPSED.test(bare) || /s/i.test(bare.replace(/\[[^\]]*\]/g, '')) ? elapsed / 86400 : value, date1904);
   const { year, month, day, weekday } = calendarDay(date);
-  const tokens = bare.match(/\[(?:h+|m+|s+)\]|\.0+|yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P|[^ymdhsA[]+|./gi) ?? [];
+  const tokens: string[] = bare.match(/\[(?:h+|m+|s+)\]|\.0+|yyyy|yy|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|A\/P|[^ymdhsA[]+|./gi) ?? [];
   const twelve = /AM\/PM|A\/P/i.test(code);
   let out = '';
   tokens.forEach((token, index) => {

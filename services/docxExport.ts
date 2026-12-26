@@ -1,5 +1,4 @@
 import { LocalizedError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import JSZip from 'jszip';
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { loadPDFDocument } from './pdfBrowser';

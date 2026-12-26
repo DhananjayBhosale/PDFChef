@@ -107,7 +107,7 @@ test('the refusal is a translated message told apart by its key, not by its Engl
   assert.equal(localizeError(new LocalizedError('pdfto-word.scanned')), english['pdfto-word.scanned']);
   for (const locale of ['de-DE', 'ja-JP', 'ar-SA']) assert.match(read(`services/i18n/locales/${locale}.ts`), /"pdfto-word\.scanned": /);
   const screen = read('components/Tools/PDFToWord.tsx');
-  assert.match(screen, /setRefusal\(isNoWordsRefusal\(error\)\)/);
+  assert.match(screen, /useConverterRun\(isNoWordsRefusal\)/);
   assert.doesNotMatch(screen, /status\.error ===/);
   const converter = read('services/docxExport.ts');
   assert.match(converter, /throw await noWordsError\(file\)/);

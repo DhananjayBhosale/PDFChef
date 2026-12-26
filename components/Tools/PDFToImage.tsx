@@ -8,6 +8,8 @@ import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
 import { extractEmbeddedImagesFromPDF, loadJSZip, loadPDFDocument, renderPageAsImage, renderPdfPageToBlob, type EmbeddedPdfImageAsset, type ImageExportConfig } from '../../services/pdfLazy';
+import { inOrder } from '../../services/mapWithConcurrency.ts';
+import { pixelJobsAtOnce } from '../../services/pixelPool.ts';
 import { deliverBlob, isPdfFile, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { replacedOnItsTool } from '../../services/toolScreenSession';
@@ -25,6 +27,7 @@ import { lessMotion } from '../../lib/motion';
 import { MAX_ZOOM } from '../../hooks/useZoom';
 import { StatusToast } from '../UI/StatusToast';
 import { ToolScreen } from '../Tool/ToolScreen';
+import { ChoiceRow } from '../Tool/ChoiceRow';
 import { EnterCloses, FieldLabel } from '../Tool/Popover';
 import { ChangeFile, LogoTile } from '../Tool/ToolTop';
 import { Sentence, type SlotDef } from '../Tool/Sentence';
@@ -33,7 +36,7 @@ import { clip, clipLength, pagesPhrase, percent, times, type PageKeys } from '..
 import { useWide } from '../../hooks/useMediaQuery';
 import { useReplaceOnDrop } from '../../hooks/useFileDrop';
 import { formatPercent } from '../../services/i18n/core.ts';
-import { useRemembered, useRememberedFields } from '../Tool/useRemembered';
+import { useRememberedFields } from '../Tool/useRemembered';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';
 import { pageCanvasContext } from '../../services/pageCanvas';
 
@@ -47,28 +50,6 @@ const IMAGE_PAGE_KEYS: PageKeys = {
 };
 
 type ExportMode = 'pages' | 'embedded-images';
-
-/** Today's choice buttons (Pages / Images, JPEG / PNG / WEBP): buttons that are pressed or not. */
-function ChoiceRow<T extends string>({ label, value, options, onChange }: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="tk-chipgroup">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="tk-chip tk-choice chef-pressable"
-        >{option.label}</button>
-      ))}
-    </div>
-  );
-}
 
 const PageImagePreview: React.FC<{
   pdfDoc: any;
@@ -387,16 +368,22 @@ export const PDFToImage: React.FC = () => {
       }
 
       const zip = new (await loadJSZip())();
-      for (let index = 0; index < exportIndices.length; index += 1) {
+      /** The page being waited for: the ones after it are drawn at the same time. */
+      const showPage = (index: number) => setStatus({
+        isProcessing: true,
+        progress: (index / exportIndices.length) * 100,
+        message: t("pdfto-image.rendering.page.662494", { v0: exportIndices[index] + 1, v1: index + 1, v2: exportIndices.length }),
+      });
+      let drawn = 0;
+      showPage(0);
+      for await (const { blob } of inOrder(exportIndices.length, pixelJobsAtOnce(), async (index) => {
         stopIfCancelled();
-        const pageIndex = exportIndices[index];
-        setStatus({
-          isProcessing: true,
-          progress: (index / exportIndices.length) * 100,
-          message: t("pdfto-image.rendering.page.662494", { v0: pageIndex + 1, v1: index + 1, v2: exportIndices.length }),
-        });
-        const { blob } = await renderPage(pageIndex);
-        zip.file(imageExportPageFileName(pageIndex, extension, highestPageIndex), blob);
+        return renderPage(exportIndices[index]);
+      })) {
+        stopIfCancelled();
+        zip.file(imageExportPageFileName(exportIndices[drawn], extension, highestPageIndex), blob);
+        drawn += 1;
+        if (drawn < exportIndices.length) showPage(drawn);
       }
       stopIfCancelled();
       setExportCancellable(false);

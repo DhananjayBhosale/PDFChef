@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 
-/** Initial Android document bridge. Unimplemented catalogue methods remain unavailable. */
+/** The bridge between the web app and the document services on this phone. */
 @CapacitorPlugin(name = "AndroidDocuments")
 public final class AndroidDocumentsPlugin extends Plugin {
     private static final long MAXIMUM_SAFE_INTEGER = 9_007_199_254_740_991L;
@@ -69,7 +69,7 @@ public final class AndroidDocumentsPlugin extends Plugin {
             output.put("done", chunk.done());
             call.resolve(output);
         } catch (DocumentLifecycleCoordinator.Failure failure) {
-            call.reject(fixedMessage(failure.code()), allowlistedCode(failure.code()));
+            call.reject(DocumentLifecycleCoordinator.fixedMessage(failure.code()), allowlistedCode(failure.code()));
         } catch (Exception ignored) {
             call.reject("The document is unavailable.", "DOCUMENT_UNAVAILABLE");
         }
@@ -337,7 +337,7 @@ public final class AndroidDocumentsPlugin extends Plugin {
             }
         } catch (PickerRequestPolicy.Failure failure) {
             releasePickerLaunch();
-            call.reject(fixedMessage(failure.code()), allowlistedCode(failure.code()));
+            call.reject(DocumentLifecycleCoordinator.fixedMessage(failure.code()), allowlistedCode(failure.code()));
         } catch (DocumentLifecycleCoordinator.Failure | RuntimeException failure) {
             releasePickerLaunch();
             unavailable(call);
@@ -597,7 +597,7 @@ public final class AndroidDocumentsPlugin extends Plugin {
             notifyListeners(PICKER_EVENT, event, true);
             call.resolve(output);
         } catch (PickerRequestPolicy.Failure failure) {
-            call.reject(fixedMessage(failure.code()), allowlistedCode(failure.code()));
+            call.reject(DocumentLifecycleCoordinator.fixedMessage(failure.code()), allowlistedCode(failure.code()));
         } catch (DocumentLifecycleCoordinator.Failure failure) {
             reject(call, failure);
         } catch (Exception ignored) {
@@ -851,7 +851,7 @@ public final class AndroidDocumentsPlugin extends Plugin {
     }
     private static byte[] decodeCanonical(String value) { if (value.length() == 0 || value.length() > 699_052) return null; try { byte[] bytes = java.util.Base64.getDecoder().decode(value); return bytes.length < 1 || bytes.length > MAXIMUM_CHUNK_BYTES || !java.util.Base64.getEncoder().encodeToString(bytes).equals(value) ? null : bytes; } catch (IllegalArgumentException failure) { return null; } }
     private static void unavailable(PluginCall call) { call.reject("The document is unavailable.", "DOCUMENT_UNAVAILABLE"); }
-    private static void reject(PluginCall call, DocumentLifecycleCoordinator.Failure failure) { call.reject(fixedMessage(failure.code()), allowlistedCode(failure.code())); }
+    private static void reject(PluginCall call, DocumentLifecycleCoordinator.Failure failure) { call.reject(DocumentLifecycleCoordinator.fixedMessage(failure.code()), allowlistedCode(failure.code())); }
 
     private static void rejectInvalid(PluginCall call) {
         call.reject("The document request is invalid.", "DOCUMENT_INVALID_ARGUMENT");
@@ -867,24 +867,6 @@ public final class AndroidDocumentsPlugin extends Plugin {
                 || "DOCUMENT_LIMIT_EXCEEDED".equals(code) || "DOCUMENT_STORAGE_FULL".equals(code)
                 || "DOCUMENT_INTERRUPTED".equals(code) || "DOCUMENT_CANCELLED".equals(code)) return code;
         return "DOCUMENT_INVALID_ARGUMENT";
-    }
-
-    private static String fixedMessage(String code) {
-        if ("DOCUMENT_NOT_FOUND".equals(code)) return "The document was not found.";
-        if ("DOCUMENT_CORRUPT".equals(code)) return "The document could not be validated.";
-        if ("DOCUMENT_UNAVAILABLE".equals(code)) return "The document is unavailable.";
-        if ("DOCUMENT_UNSAFE_STATE".equals(code)) return "The document state is unavailable.";
-        if ("DOCUMENT_COLLECTION_UNSUPPORTED".equals(code)) {
-            return "Collections are not supported.";
-        }
-        if ("DOCUMENT_BUSY".equals(code)) return "Another document operation is in progress.";
-        if ("DOCUMENT_LIMIT_EXCEEDED".equals(code)) return "The document limit was exceeded.";
-        if ("DOCUMENT_STORAGE_FULL".equals(code)) return "There is not enough storage.";
-        if ("DOCUMENT_INTERRUPTED".equals(code)) return "The document operation was interrupted.";
-        if ("DOCUMENT_CANCELLED".equals(code)) return "The document operation was cancelled.";
-        if ("DOCUMENT_DURABILITY_UNCERTAIN".equals(code)) return "The document may already be saved.";
-        if ("DOCUMENT_FAILED".equals(code)) return "The document operation failed.";
-        return "The document request is invalid.";
     }
 
     record DeliveryRequest(String ref, String displayName, String mimeType) { }

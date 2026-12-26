@@ -82,7 +82,6 @@ async function main() {
         imageFile,
         'recommended',
         () => {},
-        false,
         undefined,
         true,
       );

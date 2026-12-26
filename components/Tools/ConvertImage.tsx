@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { formatNumber, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import { ToolScreen } from '../Tool/ToolScreen';
+import { ChoiceRow } from '../Tool/ChoiceRow';
 import { Sentence, type SlotDef } from '../Tool/Sentence';
 import { Notice, ProgressLine, useToolAnnounce } from '../Tool/parts';
 import { useRemembered } from '../Tool/useRemembered';
@@ -50,27 +51,6 @@ const MAX_PICTURES = 100;
 const PICTURE_ACCEPT = 'image/*,.heic,.heif';
 
 const isPicture = (file: File) => file.type.startsWith('image/') || /\.(heic|heif)$/i.test(file.name);
-
-function ChoiceRow<T extends string | number>({ label, value, options, onChange }: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="tk-chipgroup">
-      {options.map((option) => (
-        <button
-          key={String(option.value)}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="tk-chip tk-choice chef-pressable"
-        >{option.label}</button>
-      ))}
-    </div>
-  );
-}
 
 export const ConvertImage: React.FC = () => {
   useI18n();

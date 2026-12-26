@@ -2,7 +2,6 @@ import { t } from '../../services/i18n/core.ts';
 import { pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { SharpPageLayer } from '../Tool/SharpPageLayer';

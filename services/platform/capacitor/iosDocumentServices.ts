@@ -11,10 +11,9 @@ import type {
 import type {
   DocumentScanResult,
   DocumentScannerService,
-  DocumentExportService,
   DocumentImportService,
-  DocumentShareService,
   DocumentStorageService,
+  HapticSignal,
   HapticsService,
   ImportedDocument,
   PdfOpenHandoff,
@@ -24,7 +23,6 @@ import type {
   OutputDeliveryRequest,
   PdfSignatureVerificationService,
   RecentRepository,
-  SettingsRepository,
   StorageInformation,
   StorageInformationService,
   WorkspacePlatform,
@@ -37,7 +35,7 @@ import {
   isPdfChefDocumentsAvailable,
   type ListedDocument,
 } from './pdfChefDocuments.ts';
-import { createLocalWorkspaceRepositories } from '../local/localWorkspaceRepositories.ts';
+import { LocalRecentRepository } from '../local/localWorkspaceRepositories.ts';
 import {
   IndexedDbLegacyWorkspaceSource,
   LocalStorageLegacyWorkspaceMigrationJournal,
@@ -78,7 +76,6 @@ export interface IOSDocumentBridge {
   delete(ref: DurableDocumentRef): Promise<void>;
   clear(): Promise<void>;
   storageInformation(): Promise<StorageInformation>;
-  takePendingImports(): Promise<readonly ImportedDocument[]>;
   acknowledgePendingImports(refs: readonly DurableDocumentRef[]): Promise<void>;
   startPendingImportDelivery(
     consume: (imports: readonly ImportedDocument[]) => Promise<void> | void,
@@ -87,20 +84,19 @@ export interface IOSDocumentBridge {
     acceptedMimeTypes: readonly string[],
     maximumItems: number,
   ): Promise<readonly ImportedDocument[]>;
-  exportDocument(ref: DurableDocumentRef, name: string | null, mimeType: string | null): Promise<void>;
-  shareDocument(ref: DurableDocumentRef, name: string | null, mimeType: string | null): Promise<void>;
+  exportDocument(ref: DurableDocumentRef, name: string | null): Promise<void>;
+  shareDocument(ref: DurableDocumentRef, name: string | null): Promise<void>;
   signatureVerificationAvailable?(): Promise<boolean>;
   presentSignatureReport?(ref: DurableDocumentRef, name: string | null): Promise<void>;
   openReader(ref: DurableDocumentRef, displayName: string): Promise<IOSPdfReaderNativeResult>;
   documentScannerAvailable?(): Promise<boolean>;
   scanDocument(): Promise<DocumentScanResult>;
   setLanguage(language: string): Promise<void>;
-  signalHaptic(signal: string): Promise<void>;
+  signalHaptic(signal: HapticSignal): Promise<void>;
   getApplicationMetadata(): Promise<ApplicationMetadata>;
 }
 
 export interface IOSWorkspacePlatform extends WorkspacePlatform {
-  settings: SettingsRepository;
   recent: RecentRepository;
   pendingImports: PendingImportDeliveryService;
   /** Pending delivery registration, its initial peek, and legacy migration complete here. */
@@ -110,7 +106,6 @@ export interface IOSWorkspacePlatform extends WorkspacePlatform {
 
 export interface IOSWorkspacePlatformOptions {
   bridge?: IOSDocumentBridge;
-  settings?: SettingsRepository;
   recent?: RecentRepository;
   now?: () => number;
   legacyWorkspaceSource?: LegacyWorkspaceSource;
@@ -174,12 +169,7 @@ export const createIOSWorkspacePlatform = (
   const bridge = options.bridge ?? new PdfChefDocumentsBridge();
   setDeviceMemorySource(async () => (await bridge.storageInformation()).memoryBytes);
   const stopLanguageUpdates = subscribeNativeLanguage(language => { bridge.setLanguage(language).catch(() => undefined); });
-  const repositories =
-    options.settings && options.recent
-      ? { settings: options.settings, recent: options.recent }
-      : createLocalWorkspaceRepositories();
-  const settings = options.settings ?? repositories.settings;
-  const recent = options.recent ?? repositories.recent;
+  const recent = options.recent ?? new LocalRecentRepository();
   const legacySource = options.legacyWorkspaceSource ?? new IndexedDbLegacyWorkspaceSource();
   const legacyJournal = options.legacyWorkspaceJournal ?? new LocalStorageLegacyWorkspaceMigrationJournal();
   // Results migrated from the browser workspace still have their original in its
@@ -314,20 +304,7 @@ export const createIOSWorkspacePlatform = (
     },
   };
 
-  const documentStorage: DocumentStorageService = {
-    retain: (input, metadata) => bridge.retain(input, metadata),
-    open: async ref => bridge.open(ref),
-    list: async () => (await bridge.listDocuments()).map(value => ({
-      document: value.document,
-      available: value.available,
-    })),
-    rename: async (ref, name) => {
-      await bridge.rename(ref, name);
-    },
-    delete: ref => bridge.delete(ref),
-    clear: () => bridge.clear(),
-    exists: ref => bridge.exists(ref),
-  };
+  const documentStorage: DocumentStorageService = { delete: ref => bridge.delete(ref) };
 
   const documentImport: DocumentImportService = {
     importDocuments: async options => {
@@ -343,16 +320,6 @@ export const createIOSWorkspacePlatform = (
       }
       return picked;
     },
-    // Peek only. Acknowledgement belongs to pendingImports.start after its consumer succeeds.
-    takePendingImports: () => bridge.takePendingImports(),
-  };
-
-  const documentExport: DocumentExportService = {
-    export: (ref, metadata) => bridge.exportDocument(ref, metadata.name, metadata.mimeType),
-  };
-
-  const documentShare: DocumentShareService = {
-    share: (ref, metadata) => bridge.shareDocument(ref, metadata.name, metadata.mimeType),
   };
 
   const storageInformation: StorageInformationService = {
@@ -505,13 +472,8 @@ export const createIOSWorkspacePlatform = (
     );
 
     const entry = outputEntry(document, request, document.retainedAt ?? now());
-    try {
-      await recent.save(entry);
-    } catch (error) {
-      // Keep the retained file. records.list can reconstruct its metadata on
-      // the next successful read rather than losing a completed operation.
-      throw error;
-    }
+    // If this fails, the retained file stays: records.list rebuilds its row on the next read.
+    await recent.save(entry);
     return {
       externallyExported: false,
       recentRecord: { entry, document, available: true },
@@ -521,7 +483,6 @@ export const createIOSWorkspacePlatform = (
   let uninstallOutputDelivery = () => {};
 
   const platform: IOSWorkspacePlatform = {
-    settings,
     recent,
     pendingImports,
     ready: initialized,
@@ -545,8 +506,6 @@ export const createIOSWorkspacePlatform = (
     records,
     documentImport,
     documentStorage,
-    documentExport,
-    documentShare,
     storageInformation,
     haptics,
     applicationMetadata: {
@@ -557,11 +516,11 @@ export const createIOSWorkspacePlatform = (
     pdfSignatureVerification,
     save: (record, name) => {
       if (!record.document || !record.available) throw new LocalizedError("ios-document-services.error.402cf723fd");
-      return bridge.exportDocument(record.document.ref, name, record.document.mimeType);
+      return bridge.exportDocument(record.document.ref, name);
     },
     share: (record, name) => {
       if (!record.document || !record.available) throw new LocalizedError("ios-document-services.error.402cf723fd");
-      return bridge.shareDocument(record.document.ref, name, record.document.mimeType);
+      return bridge.shareDocument(record.document.ref, name);
     },
     async reopen(record): Promise<File> {
       if (!record.document || !record.available) throw new LocalizedError("ios-document-services.error.402cf723fd");
@@ -589,7 +548,7 @@ export const createIOSWorkspacePlatform = (
     async saveFresh(result): Promise<void> {
       const document = await retainFresh(result);
       try {
-        await bridge.exportDocument(document.ref, result.name, result.mimeType || document.mimeType);
+        await bridge.exportDocument(document.ref, result.name);
       } finally {
         await deleteTransient(document);
       }
@@ -609,7 +568,7 @@ export const createIOSWorkspacePlatform = (
     async shareFresh(result): Promise<void> {
       const document = await retainFresh(result);
       try {
-        await bridge.shareDocument(document.ref, result.name, result.mimeType || document.mimeType);
+        await bridge.shareDocument(document.ref, result.name);
       } finally {
         await deleteTransient(document);
       }

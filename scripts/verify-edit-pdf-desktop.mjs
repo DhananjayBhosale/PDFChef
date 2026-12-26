@@ -67,6 +67,8 @@ try {
   assert.equal(await page.getByRole('toolbar', { name: 'PDF editor tools' }).count(), 1);
   assert.equal(await page.getByRole('button', { name: 'Close editor' }).count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  const save = page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).first();
+  assert.equal(await save.isDisabled(), true, 'an unchanged file can be saved, and would cost a free job');
   const trackpadZoomedIn = await trackpadPinch('in');
   const trackpadZoomedOut = await trackpadPinch('out');
   assert.ok(trackpadZoomedIn > 1, 'Mac trackpad pinch-in did not increase PDF zoom');
@@ -172,12 +174,20 @@ try {
   await canvasText.click();
   await inlineTextEditor.press('Escape');
   await inspector.waitFor();
+  assert.equal(await save.isEnabled(), true, 'an edit cannot be saved');
+
+  // The editor answers the shortcuts every editor uses.
+  await page.keyboard.press('ControlOrMeta+f');
+  await page.getByLabel('Find in this PDF').filter({ visible: true }).first().waitFor({ timeout: 5000 });
+  await page.keyboard.press('Escape');
 
   await page.screenshot({ path: screenshotPath, fullPage: true });
   assert.ok(
     await page.evaluate(() => window.__pdfChefWheelTrust.length >= 3 && window.__pdfChefWheelTrust.every(Boolean)),
     'desktop wheel verification did not use trusted browser input',
   );
+  await page.keyboard.press('ControlOrMeta+s');
+  await page.getByRole('dialog').filter({ hasText: 'Result ready' }).waitFor({ timeout: 60_000 });
   assert.deepEqual(consoleErrors, []);
 
   console.log(JSON.stringify({

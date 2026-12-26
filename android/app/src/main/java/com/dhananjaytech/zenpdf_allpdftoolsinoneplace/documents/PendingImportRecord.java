@@ -1,12 +1,13 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -96,26 +97,6 @@ public final class PendingImportRecord implements Comparable<PendingImportRecord
         } catch (EOFException failure) {
             throw new IOException("Truncated record", failure);
         }
-    }
-
-    private static void writeAscii(DataOutputStream output, String value) throws IOException {
-        byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
-        if (!value.equals(new String(bytes, StandardCharsets.US_ASCII)) || bytes.length > 255) {
-            throw new IOException("Invalid ASCII field");
-        }
-        output.writeByte(bytes.length);
-        output.write(bytes);
-    }
-
-    private static String readAscii(DataInputStream input, int maximum) throws IOException {
-        int length = input.readUnsignedByte();
-        if (length == 0 || length > maximum) throw new IOException("Invalid field length");
-        byte[] bytes = new byte[length];
-        input.readFully(bytes);
-        for (byte value : bytes) {
-            if ((value & 0x80) != 0) throw new IOException("Invalid ASCII field");
-        }
-        return new String(bytes, StandardCharsets.US_ASCII);
     }
 
     @Override public int compareTo(PendingImportRecord other) {

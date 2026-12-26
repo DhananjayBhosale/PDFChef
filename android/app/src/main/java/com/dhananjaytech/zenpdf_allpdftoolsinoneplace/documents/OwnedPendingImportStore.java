@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,16 +14,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 
-/** Inactive owned staging store. Construction performs no I/O and nothing registers this class. */
+/** Holds imported files until the web app has taken them over. Construction performs no I/O. */
 public final class OwnedPendingImportStore {
     private static final String ROOT_NAME = "pdfchef_pending_imports";
     private static final String DATA_NAME = "data";
@@ -112,7 +112,7 @@ public final class OwnedPendingImportStore {
             FileDigest copied = copyBounded(source, dataTemp, item.sizeBytes(), cancellation);
             policy.validateMagic(item.mimeType(), copied.prefix);
             faultInjector.checkpoint(Checkpoint.AFTER_DATA_FORCE);
-            requireRegularFile(dataTemp, copied.sizeBytes);
+            requireRegular(dataTemp, copied.sizeBytes);
             atomicMoveNew(dataTemp, data);
             dataTemp = null;
             fsyncDirectory(layout.dataDirectory);
@@ -138,8 +138,8 @@ public final class OwnedPendingImportStore {
         } catch (IOException | RuntimeException failure) {
             throw recordPublished ? unsafeState() : failed();
         } finally {
-            deleteExactTemp(dataTemp);
-            deleteExactTemp(recordTemp);
+            deleteExact(dataTemp);
+            deleteExact(recordTemp);
         }
     }
 
@@ -373,7 +373,7 @@ public final class OwnedPendingImportStore {
             Layout layout = prepareLayout();
             Path marker = layout.recordPath(ref);
             if (!Files.exists(marker, LinkOption.NOFOLLOW_LINKS)) return false;
-            requireRegularFile(marker, -1);
+            requireRegular(marker, -1);
             return true;
         } catch (IOException | RuntimeException failure) {
             throw corrupt();
@@ -387,11 +387,11 @@ public final class OwnedPendingImportStore {
             requireSafeReplacementTarget(temp);
             Files.deleteIfExists(temp);
             writeForced(temp, batch.encode());
-            requireRegularFile(temp, Files.size(temp));
+            requireRegular(temp, Files.size(temp));
             atomicMoveNew(temp, target);
             fsyncDirectory(layout.batchesDirectory);
         } finally {
-            deleteExactTemp(temp);
+            deleteExact(temp);
         }
     }
 
@@ -402,11 +402,11 @@ public final class OwnedPendingImportStore {
             requireSafeReplacementTarget(temp);
             Files.deleteIfExists(temp);
             writeForced(temp, batch.encode());
-            requireRegularFile(temp, Files.size(temp));
+            requireRegular(temp, Files.size(temp));
             atomicMoveNew(temp, target);
             fsyncDirectory(layout.acknowledgedDirectory);
         } finally {
-            deleteExactTemp(temp);
+            deleteExact(temp);
         }
     }
 
@@ -417,17 +417,17 @@ public final class OwnedPendingImportStore {
             requireSafeReplacementTarget(temp);
             Files.deleteIfExists(temp);
             writeForced(temp, batch.encode());
-            requireRegularFile(temp, Files.size(temp));
+            requireRegular(temp, Files.size(temp));
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             fsyncDirectory(layout.batchesDirectory);
         } finally {
-            deleteExactTemp(temp);
+            deleteExact(temp);
         }
     }
 
     private static PendingImportBatch readBatch(Path path, String expectedBatchRef)
             throws IOException, Failure {
-        requireRegularFile(path, -1);
+        requireRegular(path, -1);
         long size = Files.size(path);
         if (size <= 0 || size > PendingImportBatch.MAX_ENCODED_BYTES) throw corrupt();
         PendingImportBatch batch = PendingImportBatch.decode(Files.readAllBytes(path));
@@ -470,7 +470,7 @@ public final class OwnedPendingImportStore {
                 String name = path.getFileName().toString();
                 if (!name.endsWith(".batch") || ++count > MAX_BATCH_MANIFESTS) throw corrupt();
                 batchRefForName(name, ".batch");
-                requireRegularFile(path, -1);
+                requireRegular(path, -1);
             }
         }
         if (count >= MAX_BATCH_MANIFESTS) throw limit();
@@ -484,7 +484,7 @@ public final class OwnedPendingImportStore {
         try {
             publishRecordBytes(layout, record, temp, cancellation);
         } finally {
-            deleteExactTemp(temp);
+            deleteExact(temp);
         }
     }
 
@@ -497,7 +497,7 @@ public final class OwnedPendingImportStore {
         Files.deleteIfExists(temp);
         writeForced(temp, record.encode());
         checkCancelled(cancellation);
-        requireRegularFile(temp, Files.size(temp));
+        requireRegular(temp, Files.size(temp));
         boolean published = false;
         try {
             atomicMoveNew(temp, layout.recordPath(record.ref()));
@@ -530,12 +530,12 @@ public final class OwnedPendingImportStore {
 
     private PendingImportRecord readMetadata(
             Path recordPath, Path dataPath, String expectedRef) throws IOException, Failure {
-        requireRegularFile(recordPath, -1);
+        requireRegular(recordPath, -1);
         long recordSize = Files.size(recordPath);
         if (recordSize <= 0 || recordSize > PendingImportRecord.MAX_ENCODED_BYTES) throw corrupt();
         PendingImportRecord record = PendingImportRecord.decode(Files.readAllBytes(recordPath));
         if (!record.ref().equals(expectedRef)) throw corrupt();
-        requireRegularFile(dataPath, record.sizeBytes());
+        requireRegular(dataPath, record.sizeBytes());
         return record;
     }
 
@@ -581,13 +581,13 @@ public final class OwnedPendingImportStore {
             checkCancelled(cancellation);
             output.force(true);
         }
-        return new FileDigest(total, lowercaseHex(digest.digest()), prefix.toByteArray());
+        return new FileDigest(total, hex(digest.digest()), prefix.toByteArray());
     }
 
     private FileDigest digestOwnedFile(
             Path path, long expectedBytes, CancellationSignal cancellation)
             throws IOException, Failure {
-        requireRegularFile(path, expectedBytes);
+        requireRegular(path, expectedBytes);
         MessageDigest digest = sha256();
         ByteArrayOutputStream prefix = new ByteArrayOutputStream(MAGIC_PREFIX_BYTES);
         long total = 0;
@@ -613,16 +613,16 @@ public final class OwnedPendingImportStore {
             }
         }
         if (total != expectedBytes) throw corrupt();
-        return new FileDigest(total, lowercaseHex(digest.digest()), prefix.toByteArray());
+        return new FileDigest(total, hex(digest.digest()), prefix.toByteArray());
     }
 
     private Layout prepareLayout() throws IOException, Failure {
-        Path root = requireExistingDirectory(filesDir);
-        Path store = ensureDirectDirectory(root, root.resolve(ROOT_NAME));
-        Path data = ensureDirectDirectory(store, store.resolve(DATA_NAME));
-        Path records = ensureDirectDirectory(store, store.resolve(RECORDS_NAME));
-        Path batches = ensureDirectDirectory(store, store.resolve(BATCHES_NAME));
-        Path acknowledged = ensureDirectDirectory(store, store.resolve(ACKNOWLEDGED_NAME));
+        Path root = existingDirectory(filesDir);
+        Path store = ensureDirectory(root, ROOT_NAME);
+        Path data = ensureDirectory(store, DATA_NAME);
+        Path records = ensureDirectory(store, RECORDS_NAME);
+        Path batches = ensureDirectory(store, BATCHES_NAME);
+        Path acknowledged = ensureDirectory(store, ACKNOWLEDGED_NAME);
         cleanupBatchTemps(batches, ".batch");
         cleanupBatchTemps(acknowledged, ".ack");
         Layout layout = new Layout(store, data, records, batches, acknowledged);
@@ -668,7 +668,7 @@ public final class OwnedPendingImportStore {
             for (Path path : List.of(layout.recordPath(ref), layout.dataPath(ref),
                     layout.recordTempPath(ref), layout.dataTempPath(ref))) {
                 if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-                    requireRegularFile(path, -1);
+                    requireRegular(path, -1);
                     targets.add(path);
                 }
             }
@@ -696,13 +696,13 @@ public final class OwnedPendingImportStore {
                 Path path = iterator.next();
                 String name = path.getFileName().toString();
                 if (name.endsWith(publishedSuffix) && isBatchName(name, publishedSuffix)) {
-                    requireRegularFile(path, -1);
+                    requireRegular(path, -1);
                 } else if (name.endsWith(".tmp") && isBatchName(name, ".tmp")) {
-                    requireRegularFile(path, -1);
+                    requireRegular(path, -1);
                     Files.delete(path);
                     deleted = true;
                 } else {
-                    requireRegularFile(path, -1);
+                    requireRegular(path, -1);
                     unknown.add(path);
                 }
             }
@@ -720,31 +720,6 @@ public final class OwnedPendingImportStore {
         }
     }
 
-    private static Path ensureDirectDirectory(Path parent, Path child) throws IOException {
-        requireDirectChild(parent, child);
-        if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-            Files.createDirectory(child);
-            fsyncDirectory(parent);
-        }
-        return requireExistingDirectory(child);
-    }
-
-    private static Path requireExistingDirectory(Path path) throws IOException {
-        if (Files.isSymbolicLink(path)
-                || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Unsafe directory");
-        }
-        return path.toRealPath(LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static void requireDirectChild(Path parent, Path child) throws IOException {
-        Path normalizedParent = parent.toAbsolutePath().normalize();
-        Path normalizedChild = child.toAbsolutePath().normalize();
-        if (!normalizedParent.equals(normalizedChild.getParent())) {
-            throw new IOException("Unsafe child");
-        }
-    }
-
     private static void requireSafeReplacementTarget(Path path) throws IOException {
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)
                 && (Files.isSymbolicLink(path)
@@ -753,48 +728,8 @@ public final class OwnedPendingImportStore {
         }
     }
 
-    private static void requireRegularFile(Path path, long expectedSize) throws IOException {
-        BasicFileAttributes attributes = Files.readAttributes(
-                path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        if (Files.isSymbolicLink(path) || !attributes.isRegularFile()
-                || (expectedSize >= 0 && attributes.size() != expectedSize)) {
-            throw new IOException("Unsafe owned file");
-        }
-    }
-
-    private static void atomicMoveNew(Path source, Path target) throws IOException {
-        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-    }
-
-    private static void writeForced(Path path, byte[] bytes) throws IOException {
-        try (FileChannel output = FileChannel.open(path,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
-            while (buffer.hasRemaining()) output.write(buffer);
-            output.force(true);
-        }
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
-        }
-    }
-
-    private static void deleteExactTemp(Path path) {
-        if (path == null) return;
-        try {
-            if (!Files.isSymbolicLink(path)
-                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
-                Files.deleteIfExists(path);
-            }
-        } catch (IOException | SecurityException ignored) {
-            // Exact ref-scoped temporary cleanup only; never sweep the store.
-        }
-    }
-
     private static void deleteExactPublished(Path path) throws IOException {
-        requireRegularFile(path, -1);
+        requireRegular(path, -1);
         Files.delete(path);
     }
 
@@ -803,25 +738,6 @@ public final class OwnedPendingImportStore {
         String batchRef = "b1_" + name.substring(0, name.length() - suffix.length());
         if (!PendingImportBatch.isValidBatchRef(batchRef)) throw corrupt();
         return batchRef;
-    }
-
-    private static MessageDigest sha256() throws IOException {
-        try {
-            return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IOException("SHA-256 unavailable");
-        }
-    }
-
-    private static String lowercaseHex(byte[] bytes) {
-        char[] output = new char[bytes.length * 2];
-        char[] alphabet = "0123456789abcdef".toCharArray();
-        for (int i = 0; i < bytes.length; i++) {
-            int value = bytes[i] & 0xff;
-            output[i * 2] = alphabet[value >>> 4];
-            output[i * 2 + 1] = alphabet[value & 0x0f];
-        }
-        return new String(output);
     }
 
     private static long nonNegativeNow(Clock clock) throws Failure {
@@ -925,37 +841,32 @@ public final class OwnedPendingImportStore {
             this.acknowledgedDirectory = acknowledgedDirectory;
         }
         Path dataPath(String ref) throws IOException {
-            return child(dataDirectory, PendingImportRecord.refPayload(ref) + ".bin");
+            return direct(dataDirectory, PendingImportRecord.refPayload(ref) + ".bin");
         }
         Path recordPath(String ref) throws IOException {
-            return child(recordsDirectory, PendingImportRecord.refPayload(ref) + ".pending");
+            return direct(recordsDirectory, PendingImportRecord.refPayload(ref) + ".pending");
         }
         Path dataTempPath(String ref) throws IOException {
-            return child(dataDirectory, PendingImportRecord.refPayload(ref) + ".tmp");
+            return direct(dataDirectory, PendingImportRecord.refPayload(ref) + ".tmp");
         }
         Path recordTempPath(String ref) throws IOException {
-            return child(recordsDirectory, PendingImportRecord.refPayload(ref) + ".tmp");
+            return direct(recordsDirectory, PendingImportRecord.refPayload(ref) + ".tmp");
         }
         Path batchPath(String batchRef) throws IOException {
-            return child(batchesDirectory, batchPayload(batchRef) + ".batch");
+            return direct(batchesDirectory, batchPayload(batchRef) + ".batch");
         }
         Path batchTempPath(String batchRef) throws IOException {
-            return child(batchesDirectory, batchPayload(batchRef) + ".tmp");
+            return direct(batchesDirectory, batchPayload(batchRef) + ".tmp");
         }
         Path acknowledgedPath(String batchRef) throws IOException {
-            return child(acknowledgedDirectory, batchPayload(batchRef) + ".ack");
+            return direct(acknowledgedDirectory, batchPayload(batchRef) + ".ack");
         }
         Path acknowledgedTempPath(String batchRef) throws IOException {
-            return child(acknowledgedDirectory, batchPayload(batchRef) + ".tmp");
+            return direct(acknowledgedDirectory, batchPayload(batchRef) + ".tmp");
         }
         private static String batchPayload(String batchRef) throws IOException {
             if (!PendingImportBatch.isValidBatchRef(batchRef)) throw new IOException("Invalid batch ref");
             return batchRef.substring("b1_".length());
-        }
-        private static Path child(Path parent, String name) throws IOException {
-            Path child = parent.resolve(name).toAbsolutePath().normalize();
-            requireDirectChild(parent, child);
-            return child;
         }
     }
 }

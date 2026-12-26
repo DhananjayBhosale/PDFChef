@@ -456,18 +456,12 @@ export async function onRequest(context) {
   }
 
   if (!contentType.includes("text/html")) {
-    const isHashedAsset = url.pathname.startsWith("/assets/");
-    const isStableShellFile = url.pathname === "/sw.js" || url.pathname === "/site.webmanifest";
-    if (!isHashedAsset && !isStableShellFile) return response;
+    // /assets/ and the manifest never come here (public/_routes.json); public/_headers sets their cache.
+    if (url.pathname !== "/sw.js") return response;
 
     const headers = new Headers(response.headers);
-    if (url.pathname === "/sw.js") headers.append("Vary", "Cookie");
-    headers.set(
-      "Cache-Control",
-      isHashedAsset
-        ? "public, max-age=31536000, immutable"
-        : "no-cache",
-    );
+    headers.append("Vary", "Cookie");
+    headers.set("Cache-Control", "no-cache");
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

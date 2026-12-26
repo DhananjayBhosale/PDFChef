@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { DurableDocumentRef } from '../../domain/workspaceModels.ts';
 import type { DocumentScannerService } from '../contracts.ts';
+import { isAndroidOwnedReference } from './androidDocuments.ts';
 
 export interface AndroidDocumentScannerNativePlugin {
   scan(options: Readonly<Record<string, never>>): Promise<unknown>;
@@ -48,7 +49,6 @@ const ITEM_KEYS = [
   'ref',
   'sizeBytes',
 ] as const;
-const OWNED_REF = /^d1_[A-Za-z0-9_-]{22,64}$/;
 const CONTENT_HASH = /^[0-9a-f]{64}$/;
 
 const invalidResponse = (): TypeError =>
@@ -89,8 +89,7 @@ const isSafeDisplayName = (value: unknown): value is string =>
 const parseItem = (value: unknown): AndroidScannedDocument => {
   const item = exactObject(value, ITEM_KEYS);
   if (item.kind !== 'file'
-      || typeof item.ref !== 'string'
-      || !OWNED_REF.test(item.ref)
+      || !isAndroidOwnedReference(item.ref)
       || !isSafeDisplayName(item.displayName)
       || item.mimeType !== 'application/pdf'
       || !isSafeInteger(item.sizeBytes, 1)

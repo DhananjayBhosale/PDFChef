@@ -2,6 +2,7 @@ import { LocalizedError } from './i18n/errors.ts';
 import type { OutputDeliveryHandler, SavedCopy } from './platform/contracts.ts';
 import type { RecentRecord } from './domain/workspaceModels.ts';
 import { Capacitor } from '@capacitor/core';
+import { encodeInWorker } from './pixelPool.ts';
 import {
   announceOutput,
   getWorkspaceSettings,
@@ -172,12 +173,14 @@ const canvasDataUrlToBlob = (canvas: HTMLCanvasElement, type: string, quality?: 
   return new Blob([bytes], { type: mimeType });
 };
 
-export const canvasToBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => {
+export const canvasToBlob = async (canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> => {
+  const written = await encodeInWorker(canvas, type, quality);
+  if (written) return written;
   // Android System WebView can leave HTMLCanvasElement.toBlob callbacks pending
   // indefinitely. Its synchronous encoder is reliable, so use that only in the
   // native shell and keep the lower-memory asynchronous path in browsers.
   if (Capacitor.isNativePlatform()) {
-    return Promise.resolve(canvasDataUrlToBlob(canvas, type, quality));
+    return canvasDataUrlToBlob(canvas, type, quality);
   }
 
   return new Promise<Blob>((resolve, reject) => {

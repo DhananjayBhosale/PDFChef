@@ -62,11 +62,21 @@ export default defineConfig({
     host: '0.0.0.0',
   },
   plugins: [react(), keepOrtWasmOut(), quickPdfLibPauses(), drawPdfWithoutFrames()],
-  worker: { format: 'es', plugins: () => [keepOrtWasmOut()] },
+  // The dev server finds these two only when a worker starts, and would then load the page again.
+  optimizeDeps: { include: ['pdf-lib/es/utils/png.js'], exclude: ['pdfjs-dist/legacy/build/pdf.worker.min.mjs'] },
+  worker: {
+    format: 'es',
+    plugins: () => [keepOrtWasmOut()],
+    rolldownOptions: {
+      output: {
+        // Vite drops a worker's exports. PDF.js reads this one when the browser gives it no worker.
+        footer: (chunk) => (chunk.name === 'pdf.worker' ? 'const pdfChefHandler = globalThis.pdfjsWorker.WorkerMessageHandler; export { pdfChefHandler as WorkerMessageHandler };' : ''),
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
-      'framer-motion': path.resolve(__dirname, 'lib/framer-motion-shim.tsx'),
     }
   }
 });

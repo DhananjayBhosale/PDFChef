@@ -2,6 +2,7 @@ import english from '../i18n/en-US.ts';
 import { LocalizedError } from '../i18n/errors.ts';
 import type { TranslationKey } from '../i18n/core.ts';
 import { decimalOf, roundedUnits } from '../decimalRounding.ts';
+import { importFontkit } from '../pdfFontFace.ts';
 /**
  * Invoices, receipts and quotes, drawn from what someone typed.
  *
@@ -448,13 +449,6 @@ interface FontkitFace {
   layout: (text: string) => { glyphs: Array<{ advanceWidth: number }> };
 }
 
-const fontkitModule = async () => {
-  const module = await import('@pdf-lib/fontkit');
-  return ((module as { default?: unknown }).default ?? module) as {
-    create: (bytes: Uint8Array) => FontkitFace;
-  };
-};
-
 /** Embedded on the first run drawn in it, and then only the glyphs used. */
 const embeddedFace = (pdf: PDFDocument, bytes: Uint8Array, face: FontkitFace): Face => {
   const characters = new Set(face.characterSet);
@@ -530,7 +524,7 @@ const chooseFonts = async (pdf: PDFDocument, document: BusinessDocument, source:
     };
   }
 
-  const fontkit = await fontkitModule();
+  const fontkit = await importFontkit<{ create: (bytes: Uint8Array) => FontkitFace }>();
   pdf.registerFontkit(fontkit as unknown as Parameters<PDFDocument['registerFontkit']>[0]);
   const typeface = async (weight: 'regular' | 'bold') => Promise.all(FALLBACK_FACES.map(async (names) => {
     const bytes = await source.read(names[weight]);

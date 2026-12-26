@@ -18,8 +18,6 @@ export interface AndroidLegacySettingsValues {
   readonly last_privacy_line_index?: number;
 }
 export interface AndroidLegacySettingsSnapshot { readonly health: AndroidLegacyStoreHealth; readonly invalidValueCount: number; readonly values: Readonly<AndroidLegacySettingsValues> }
-export interface AndroidLegacyReadCapabilities { readonly readOnly: true; readonly history: true; readonly settings: true; readonly files: true; readonly collections: true; readonly maximumHistoryEntries: 300 }
-export const ANDROID_LEGACY_READ_CAPABILITIES: AndroidLegacyReadCapabilities = Object.freeze({ readOnly: true, history: true, settings: true, files: true, collections: true, maximumHistoryEntries: 300 });
 
 const HEALTH = new Set<AndroidLegacyStoreHealth>(['ok', 'missing', 'blank', 'corrupt', 'partial_invalid']);
 const BASE_KEYS = ['available', 'createdAt', 'displayName', 'kind', 'ref', 'toolId'] as const;
@@ -61,43 +59,6 @@ const nullableNonNegativeInteger = (value: unknown, label: string): number | nul
 };
 const nonNegativeInteger = (value: unknown, label: string): number => { const parsed = nullableNonNegativeInteger(value, label); if (parsed === null) throw new TypeError(`${label} must not be null`); return parsed; };
 const positiveInteger = (value: unknown, label: string): number => { const parsed = nonNegativeInteger(value, label); if (parsed === 0) throw new TypeError(`${label} must be positive`); return parsed; };
-const parseEncodedObject = (value: string, label: string): Record<string, unknown> => {
-  let parsed: unknown;
-  try { parsed = JSON.parse(value); } catch { throw new TypeError(`${label} must contain valid JSON`); }
-  if (!isPlainObject(parsed)) throw new TypeError(`${label} must encode a plain object`);
-  return parsed;
-};
-const validateCountMap = (value: unknown, label: string): void => {
-  if (!isPlainObject(value)) throw new TypeError(`${label} must be a plain object`);
-  for (const [key, count] of Object.entries(value)) {
-    if (FORBIDDEN_KEYS.test(key) || !/^[A-Z][A-Z0-9_]*$/.test(key)) throw new TypeError(`${label} contains an invalid tool key`);
-    positiveInteger(count, `${label}.${key}`);
-  }
-};
-const validateFollowUpMap = (value: unknown, label: string): void => {
-  if (!isPlainObject(value)) throw new TypeError(`${label} must be a plain object`);
-  for (const [previousTool, nextTools] of Object.entries(value)) {
-    if (FORBIDDEN_KEYS.test(previousTool) || !/^[A-Z][A-Z0-9_]*$/.test(previousTool)) throw new TypeError(`${label} contains an invalid previous tool key`);
-    validateCountMap(nextTools, `${label}.${previousTool}`);
-  }
-};
-const validateEncodedSetting = (key: string, value: string): void => {
-  const parsed = parseEncodedObject(value, key);
-  if (key === 'tool_usage_memory') {
-    assertExactKeys(parsed, ['followUps', 'runs'], key);
-    validateCountMap(parsed.runs, `${key}.runs`);
-    validateFollowUpMap(parsed.followUps, `${key}.followUps`);
-  } else if (key === 'savings_tally') {
-    assertExactKeys(parsed, ['bytesSaved', 'filesReduced'], key);
-    nonNegativeInteger(parsed.bytesSaved, `${key}.bytesSaved`);
-    nonNegativeInteger(parsed.filesReduced, `${key}.filesReduced`);
-  } else if (key === 'tool_option_memory') {
-    for (const [tool, option] of Object.entries(parsed)) {
-      if (FORBIDDEN_KEYS.test(tool) || !/^[A-Z][A-Z0-9_]*$/.test(tool)) throw new TypeError(`${key} contains an invalid tool key`);
-      if (typeof option !== 'string' || option.includes('\0')) throw new TypeError(`${key}.${tool} must be a NUL-free string`);
-    }
-  }
-};
 
 export const toAndroidLegacyOpaqueRef = (legacyId: number | string): AndroidLegacyOpaqueRef | null => {
   const text = typeof legacyId === 'number' ? String(legacyId) : legacyId;
@@ -165,7 +126,6 @@ export const parseAndroidLegacySettingsSnapshot = (value: unknown): AndroidLegac
     if (typeof setting === 'string' && setting.includes('\0')) throw new TypeError(`settings value ${key} contains NUL`);
     if (key === 'theme_mode' && !['SYSTEM', 'DYNAMIC', 'LIGHT', 'DARK'].includes(setting as string)) throw new TypeError('theme_mode is unknown');
     if (key === 'app_font_option' && !/^[A-Z][A-Z0-9_]*$/.test(setting as string)) throw new TypeError('app_font_option is not a strict identifier');
-    if (['tool_usage_memory', 'savings_tally', 'tool_option_memory'].includes(key)) validateEncodedSetting(key, setting as string);
     if (key === 'last_privacy_line_index' && (!Number.isSafeInteger(setting) || (setting as number) < 0)) throw new TypeError(`${key} must be a non-negative safe integer`);
     values[key] = setting as boolean | number | string;
   }

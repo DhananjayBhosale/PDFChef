@@ -22,11 +22,6 @@ export interface StoredCollection {
   itemCount: number;
 }
 
-/** Closed wrapper that keeps stored files and logical collections distinct. */
-export type StoredWorkspaceItem =
-  | { readonly kind: 'file'; readonly document: StoredDocument }
-  | { readonly kind: 'collection'; readonly collection: StoredCollection };
-
 export interface RecentEntry {
   id: string;
   documentRef: DurableDocumentRef | null;
@@ -52,27 +47,6 @@ export interface RecentRecord {
   document: StoredDocument | null;
   collection?: StoredCollection | null;
   available: boolean;
-}
-
-export interface WorkspaceSettings {
-  schemaVersion: number;
-  values: Readonly<Record<string, unknown>>;
-}
-
-export interface WorkspaceState {
-  schemaVersion: number;
-  settings: WorkspaceSettings;
-  storedDocuments: readonly StoredDocument[];
-  recentEntries: readonly RecentEntry[];
-  migrationJournal: readonly MigrationJournalEntry[];
-}
-
-export type MigrationStatus = 'pending' | 'complete' | 'failed';
-
-export interface MigrationJournalEntry {
-  legacyId: string;
-  status: MigrationStatus;
-  documentRef: DurableDocumentRef | null;
 }
 
 export interface ApplicationMetadata {

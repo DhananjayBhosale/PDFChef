@@ -59,18 +59,10 @@ test('the reader keeps swapping its file in place (Open PDF from a result is not
   assert.equal(toolScreenKey('/view', resultInReader), '/view');
 });
 
-test('the route screen, the result strip, focus and both share handlers use the key', () => {
-  const app = read('App.tsx');
-  assert.match(app, /const screenKey = toolScreenKey\(location\.pathname, location\.state\);/);
-  assert.match(app, /<div key=\{screenKey\} className="chef-enter flex-1">/);
-  assert.match(read('components/UI/OutputCenter.tsx'), /\}, \[abandonPendingSave, screenKey, location\.pathname\]\);/);
-  assert.match(read('components/Tool/ToolScreen.tsx'), /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
-  const shell = read('components/Layout/AppShell.tsx');
-  assert.match(shell, /const screenKey = toolScreenKey\(path, location\.state\);/);
-  assert.match(shell, /const shownPathRef = useRef\(screenKey\);\n\s+useEffect\(\(\) => \{\n\s+if \(shownPathRef\.current === screenKey\) return;\n\s+shownPathRef\.current = screenKey;/);
-  assert.match(read('components/UI/FileUpload.tsx'), /state: takenOpenedPdfState\(\{ \.\.\.routeState \}\)/);
-  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\(toolPath, handOverOpenedPdf\(window\.location\.pathname, toolPath, opened\.id\)\)/);
-  assert.match(read('components/Layout/AndroidIncomingPdfHandler.tsx'), /navigate\(path, handOverOpenedPdf\(window\.location\.pathname, path, opened\.id\)\)/);
+// iPhone: file B shared into an open tool showed file A again. The key itself is tested above.
+test('a file shared into the tool that is open does not show the old file', () => {
+  assert.match(read('App.tsx'), /<div key=\{screenKey\}/);
+  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /navigate\(toolPath, handOverOpenedPdf\(/);
 });
 
 test('a result kept from the last file reads as an earlier result on the new file', () => {

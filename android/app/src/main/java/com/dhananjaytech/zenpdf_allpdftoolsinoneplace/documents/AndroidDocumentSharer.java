@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -13,17 +15,12 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
@@ -32,7 +29,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Inactive delayed-recipient share staging. FileProvider registration remains T040. */
+/** Keeps the shared copies until the app that received them had time to read them. */
 final class AndroidDocumentSharer {
     static final int MAXIMUM_RETAINED_STAGES = 8;
     static final long MAXIMUM_RETAINED_BYTES = 256L * 1024L * 1024L;
@@ -58,7 +55,7 @@ final class AndroidDocumentSharer {
     AndroidDocumentSharer(Context context) {
         this(Objects.requireNonNull(context).getApplicationContext().getFilesDir().toPath(),
                 context.getApplicationContext().getPackageName() + ".fileprovider",
-                System::currentTimeMillis, secureTokens(),
+                System::currentTimeMillis, OwnedDocumentWriter.secureTokens(),
                 ignored -> context.getApplicationContext().getFilesDir().getUsableSpace(),
                 ignored -> {});
     }
@@ -102,17 +99,17 @@ final class AndroidDocumentSharer {
             StageRecord record = new StageRecord(token, source.mimeType(), source.sizeBytes(),
                     createdAt, false, false, null, 1, false);
             Path metadata = layout.metadata(token);
-            publish(metadata, record);
+            publishReplace(metadata, encode(record));
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_PREPARING_RECORD);
-            Snapshot snapshot = copy(source, layout.part(token), cancellation);
-            if (snapshot.size != source.sizeBytes()) throw corrupt();
+            DocumentSnapshot snapshot = copy(source, layout.part(token), cancellation);
+            if (snapshot.size() != source.sizeBytes()) throw corrupt();
             Path data = layout.data(token, source.mimeType());
             atomicMoveNew(layout.part(token), data);
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_STAGE_MOVE);
-            StageRecord completed = record.completed(snapshot.hash);
-            publish(metadata, completed);
+            StageRecord completed = record.completed(snapshot.hash());
+            publishReplace(metadata, encode(completed));
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_STAGE_RECORD);
             return new Stage(token, completed.mimeType, completed.size, completed.hash,
@@ -159,7 +156,7 @@ final class AndroidDocumentSharer {
             StageRecord record = new StageRecord(token, collection.mimeType(), total, now(),
                     false, false, null, count, true);
             Path metadata = layout.metadata(token);
-            publish(metadata, record); fsyncDirectory(layout.root);
+            publishReplace(metadata, encode(record)); fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_PREPARING_RECORD);
             ArrayList<StageItem> staged = new ArrayList<>(count);
             MessageDigest aggregate = sha256();
@@ -167,23 +164,23 @@ final class AndroidDocumentSharer {
             for (LegacyDocumentOpenResolver.CollectionItem item : collection.items()) {
                 checkCancelled(cancellation);
                 collection.validateUnchanged();
-                Snapshot snapshot;
+                DocumentSnapshot snapshot;
                 try (OwnedDocumentWriter.DocumentSource source = item.openSource()) {
                     snapshot = copy(source, layout.collectionPart(token, index), cancellation);
                 }
-                if (snapshot.size != item.sizeBytes()) throw corrupt();
+                if (snapshot.size() != item.sizeBytes()) throw corrupt();
                 atomicMoveNew(layout.collectionPart(token, index),
                         layout.collectionData(token, index, item.mimeType()));
                 updateAggregate(aggregate, snapshot, item.mimeType());
                 staged.add(new StageItem(index, item.displayName(), item.mimeType(),
-                        snapshot.size, snapshot.hash));
+                        snapshot.size(), snapshot.hash()));
                 index++;
             }
             collection.validateUnchanged();
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_STAGE_MOVE);
             StageRecord completed = record.completed(hex(aggregate.digest()));
-            publish(metadata, completed); fsyncDirectory(layout.root);
+            publishReplace(metadata, encode(completed)); fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_STAGE_RECORD);
             return new Stage(token, completed.mimeType, completed.size, completed.hash,
                     List.copyOf(staged), true);
@@ -290,7 +287,7 @@ final class AndroidDocumentSharer {
         StageRecord record = load(layout, stage.token);
         if (!record.complete || !stage.matches(record)) throw invalid();
         try {
-            publish(layout.metadata(stage.token), record.asDispatched());
+            publishReplace(layout.metadata(stage.token), encode(record.asDispatched()));
             fsyncDirectory(layout.root);
         } catch (IOException failure) { throw unsafe(); }
     }
@@ -373,7 +370,7 @@ final class AndroidDocumentSharer {
         }
         if (paths.size() > MAXIMUM_RETAINED_STAGES) throw limit();
         ArrayList<StageRecord> result = new ArrayList<>();
-        for (Path path : paths) result.add(decode(readRecord(path)));
+        for (Path path : paths) result.add(decode(readRecord(path, MAXIMUM_RECORD_BYTES)));
         return result;
     }
 
@@ -381,40 +378,19 @@ final class AndroidDocumentSharer {
         try {
             Path metadata = layout.metadata(token);
             if (!Files.exists(metadata, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            StageRecord record = decode(readRecord(metadata));
+            StageRecord record = decode(readRecord(metadata, MAXIMUM_RECORD_BYTES));
             if (!record.token.equals(token)) throw corrupt();
             return record;
         } catch (Failure failure) { throw failure; }
         catch (IOException failure) { throw corrupt(); }
     }
 
-    private Snapshot copy(OwnedDocumentWriter.DocumentSource source, Path target,
+    private static DocumentSnapshot copy(OwnedDocumentWriter.DocumentSource source, Path target,
             OwnedPendingImportStore.CancellationSignal cancellation) throws IOException, Failure {
-        deleteExact(target);
-        MessageDigest digest = sha256();
-        byte[] bytes = new byte[64 * 1024];
-        long total = 0;
-        try (FileChannel output = FileChannel.open(target,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            while (total < source.sizeBytes()) {
-                checkCancelled(cancellation);
-                int wanted = (int) Math.min(bytes.length, source.sizeBytes() - total);
-                byte[] window = wanted == bytes.length ? bytes : new byte[wanted];
-                int read;
-                try { read = source.read(total, window); }
-                catch (OwnedDocumentWriter.Failure failure) {
-                    throw new Failure(failure.code(), failure.getMessage());
-                }
-                if (read <= 0 || read > wanted) throw corrupt();
-                ByteBuffer buffer = ByteBuffer.wrap(window, 0, read);
-                while (buffer.hasRemaining()) output.write(buffer);
-                digest.update(window, 0, read);
-                total += read;
-            }
-            output.force(true);
+        try { return DocumentSnapshot.copy(source, target, cancellation); }
+        catch (OwnedDocumentWriter.Failure failure) {
+            throw new Failure(failure.code(), failure.getMessage());
         }
-        fsyncDirectory(target.getParent());
-        return new Snapshot(total, hex(digest.digest()));
     }
 
     /**
@@ -511,74 +487,6 @@ final class AndroidDocumentSharer {
         } catch (EOFException failure) { throw new IOException("record", failure); }
     }
 
-    private static void writeAscii(DataOutputStream output, String value) throws IOException {
-        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        if (bytes.length > 255 || !value.equals(new String(bytes,
-                java.nio.charset.StandardCharsets.US_ASCII))) throw new IOException("field");
-        output.writeByte(bytes.length); output.write(bytes);
-    }
-
-    private static String readAscii(DataInputStream input, int maximum) throws IOException {
-        int size = input.readUnsignedByte();
-        if (size > maximum) throw new IOException("field");
-        byte[] bytes = new byte[size];
-        input.readFully(bytes);
-        return new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
-    }
-
-    private static byte[] readRecord(Path path) throws IOException {
-        requireRegular(path, -1);
-        if (Files.size(path) <= 0 || Files.size(path) > MAXIMUM_RECORD_BYTES) throw new IOException("record");
-        return Files.readAllBytes(path);
-    }
-
-    private static void publish(Path target, StageRecord record) throws IOException {
-        Path temp = direct(target.getParent(), target.getFileName() + ".tmp");
-        deleteExact(temp);
-        byte[] bytes = encode(record);
-        try (FileChannel output = FileChannel.open(temp,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
-            while (buffer.hasRemaining()) output.write(buffer);
-            output.force(true);
-        }
-        try {
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException failure) {
-            deleteExact(temp); throw failure;
-        }
-    }
-
-    private static void atomicMoveNew(Path source, Path target) throws IOException {
-        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-    }
-
-    private static void requireRegular(Path path, long expected) throws IOException {
-        if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
-                || (expected >= 0 && Files.size(path) != expected)) throw new IOException("unsafe");
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path normalized = parent.toAbsolutePath().normalize();
-        Path child = normalized.resolve(name).normalize();
-        if (!normalized.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
-        }
-    }
-
-    private static void deleteExact(Path path) {
-        try {
-            if (path != null && !Files.isSymbolicLink(path)
-                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(path);
-        } catch (IOException | SecurityException ignored) { }
-    }
-
     private static void validatePreparingFiles(Layout layout, StageRecord record)
             throws IOException {
         if (!record.collection) {
@@ -608,7 +516,7 @@ final class AndroidDocumentSharer {
             long size = Files.size(path);
             if (size <= 0 || total > record.size - size) throw new IOException("stage");
             total += size;
-            Snapshot snapshot = digest(path);
+            DocumentSnapshot snapshot = digest(path);
             updateAggregate(aggregate, snapshot, null);
         }
         if (total != record.size || !hex(aggregate.digest()).equals(record.hash)) {
@@ -629,7 +537,7 @@ final class AndroidDocumentSharer {
         }
     }
 
-    private static Snapshot digest(Path path) throws IOException {
+    private static DocumentSnapshot digest(Path path) throws IOException {
         MessageDigest digest = sha256();
         long total = 0;
         byte[] bytes = new byte[64 * 1024];
@@ -644,13 +552,13 @@ final class AndroidDocumentSharer {
                 digest.update(bytes, 0, read); total += read;
             }
         }
-        return new Snapshot(total, hex(digest.digest()));
+        return new DocumentSnapshot(total, hex(digest.digest()));
     }
 
-    private static void updateAggregate(MessageDigest aggregate, Snapshot snapshot,
+    private static void updateAggregate(MessageDigest aggregate, DocumentSnapshot snapshot,
             String mimeType) {
-        aggregate.update(snapshot.hash.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-        aggregate.update(ByteBuffer.allocate(Long.BYTES).putLong(snapshot.size).array());
+        aggregate.update(snapshot.hash().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        aggregate.update(ByteBuffer.allocate(Long.BYTES).putLong(snapshot.size()).array());
     }
 
     private static String collectionFileName(String token, int index) {
@@ -681,28 +589,9 @@ final class AndroidDocumentSharer {
         throw new IOException("mime");
     }
 
-    private static MessageDigest sha256() throws IOException {
-        try { return MessageDigest.getInstance("SHA-256"); }
-        catch (NoSuchAlgorithmException impossible) { throw new IOException(impossible); }
-    }
-
-    private static String hex(byte[] bytes) {
-        StringBuilder result = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value));
-        return result.toString();
-    }
-
     private static void checkCancelled(OwnedPendingImportStore.CancellationSignal signal)
             throws Failure {
         if (Thread.currentThread().isInterrupted() || signal.isCancelled()) throw cancelled();
-    }
-
-    private static OwnedDocumentWriter.TokenSource secureTokens() {
-        SecureRandom random = new SecureRandom();
-        return () -> {
-            byte[] bytes = new byte[18]; random.nextBytes(bytes);
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        };
     }
 
     static final class Stage {
@@ -714,7 +603,6 @@ final class AndroidDocumentSharer {
             this.token = token; this.mimeType = mimeType; this.sizeBytes = sizeBytes;
             this.hash = hash; this.items = items; this.collection = collection;
         }
-        String tokenForTests() { return token; }
         private boolean matches(StageRecord record) {
             return token.equals(record.token) && mimeType.equals(record.mimeType)
                     && sizeBytes == record.size && hash.equals(record.hash)
@@ -739,7 +627,6 @@ final class AndroidDocumentSharer {
 
     @FunctionalInterface interface FaultInjector { void checkpoint(Checkpoint checkpoint) throws IOException; }
     enum Checkpoint { AFTER_PREPARING_RECORD, AFTER_STAGE_MOVE, AFTER_STAGE_RECORD }
-    private record Snapshot(long size, String hash) { }
     private record StageRecord(String token, String mimeType, long size, long createdAt,
             boolean complete, boolean dispatched, String hash, int itemCount,
             boolean collection) {
@@ -753,9 +640,9 @@ final class AndroidDocumentSharer {
         final Path root;
         Layout(Path root) { this.root = root; }
         static Layout prepare(Path filesDir) throws IOException {
-            Path files = existing(filesDir);
-            Path documents = ensure(files, "pdfchef_documents");
-            return new Layout(ensure(documents, "share"));
+            Path files = existingDirectory(filesDir);
+            Path documents = ensureDirectory(files, "pdfchef_documents");
+            return new Layout(ensureDirectory(documents, "share"));
         }
         Path metadata(String token) throws IOException { return direct(root, token + ".share"); }
         Path part(String token) throws IOException { return direct(root, token + ".part"); }
@@ -789,19 +676,6 @@ final class AndroidDocumentSharer {
                 found = candidate;
             }
             return found;
-        }
-        private static Path existing(Path path) throws IOException {
-            if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IOException("unsafe");
-            }
-            return path.toRealPath(LinkOption.NOFOLLOW_LINKS);
-        }
-        private static Path ensure(Path parent, String name) throws IOException {
-            Path child = direct(parent, name);
-            if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createDirectory(child); fsyncDirectory(parent);
-            }
-            return existing(child);
         }
     }
 

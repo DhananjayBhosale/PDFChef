@@ -112,6 +112,14 @@ public final class LegacyDocumentOpenResolverTest {
                 "\"storedFileName\":\"../safe.pdf\"") + "]");
         assertFailure("LEGACY_DOCUMENT_CORRUPT", resolver, "a1_1", 0, 1);
 
+        writeIndex(item, "[" + valid.replace("\"displayName\":\"Safe\"",
+                "\"displayName\":\"Sa\\u0000fe\"") + "]");
+        assertFailure("LEGACY_DOCUMENT_CORRUPT", resolver, "a1_1", 0, 1);
+
+        writeIndex(item, "[" + valid.replace("\"storedFileName\":\"safe.pdf\"",
+                "\"storedFileName\":\"sa\\u0000fe.pdf\"") + "]");
+        assertFailure("LEGACY_DOCUMENT_CORRUPT", resolver, "a1_1", 0, 1);
+
         writeIndex(item, "[" + record(2, "Other", "VIEW", 1, 1,
                 "safe.pdf", false) + "]");
         assertFailure("LEGACY_DOCUMENT_NOT_FOUND", resolver, "a1_1", 0, 1);
@@ -190,6 +198,16 @@ public final class LegacyDocumentOpenResolverTest {
         assertFailure("LEGACY_DOCUMENT_CORRUPT", resolver, "a1_1", 0, 1);
     }
 
+    @Test public void theReaderIsGivenOnlyPdfs() throws Exception {
+        CaseRoot item = fresh("reader-only-pdf");
+        Files.write(item.processed.resolve("photo.jpg"), new byte[] {1});
+        writeIndex(item, "[" + record(1, "Photo", "VIEW", 1, 1, "photo.jpg", false)
+                .replace("application/pdf", "image/jpeg") + "]");
+        LegacyDocumentOpenResolver resolver = new LegacyDocumentOpenResolver(item.files.toFile());
+        assertEquals("LEGACY_DOCUMENT_INVALID_ARGUMENT", org.junit.Assert.assertThrows(
+                LegacyDocumentOpenResolver.Failure.class, () -> resolver.openPdfSource("a1_1")).code());
+    }
+
     @Test public void nativeSourceUsesOnePinnedChannelAcrossSequentialWindowsAndCloses()
             throws Exception {
         CaseRoot item = fresh("pinned-source");
@@ -213,8 +231,7 @@ public final class LegacyDocumentOpenResolverTest {
             }
         });
 
-        OwnedDocumentWriter.DocumentSource source = resolver.openSource(
-                "a1_9", AndroidDocumentIngressPolicy.MIME_PDF);
+        OwnedDocumentWriter.DocumentSource source = resolver.openPdfSource("a1_9");
         byte[] first = new byte[BoundedDocumentReader.MAXIMUM_CHUNK_BYTES];
         byte[] second = new byte[37];
         assertEquals(first.length, source.read(0, first));

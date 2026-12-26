@@ -376,18 +376,18 @@ enum PdfChefVerifiedCopy {
         return (stream("n1", in: frameObjects), stream("n3", in: frameObjects), stream("n4", in: frameObjects))
     }
 
-    fileprivate static func name(_ key: String, in dictionary: CGPDFDictionaryRef) -> String? {
+    static func name(_ key: String, in dictionary: CGPDFDictionaryRef) -> String? {
         var value: UnsafePointer<CChar>?
         guard CGPDFDictionaryGetName(dictionary, key, &value), let value else { return nil }
         return String(cString: value)
     }
 
-    fileprivate static func dictionary(_ key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFDictionaryRef? {
+    static func dictionary(_ key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFDictionaryRef? {
         var value: CGPDFDictionaryRef?
         return CGPDFDictionaryGetDictionary(dictionary, key, &value) ? value : nil
     }
 
-    fileprivate static func array(_ key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFArrayRef? {
+    static func array(_ key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFArrayRef? {
         var value: CGPDFArrayRef?
         return CGPDFDictionaryGetArray(dictionary, key, &value) ? value : nil
     }

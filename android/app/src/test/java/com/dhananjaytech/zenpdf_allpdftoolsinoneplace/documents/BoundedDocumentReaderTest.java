@@ -95,27 +95,21 @@ public final class BoundedDocumentReaderTest {
         try {
             reader.identity(link);
             fail("Expected unsafe link");
-        } catch (BoundedDocumentReader.UnsafeReadException expected) {
-            assertTrue(true);
-        }
+        } catch (BoundedDocumentReader.UnsafeReadException expected) { }
     }
 
     private static void assertIllegal(ThrowingRunnable runnable) throws Exception {
         try {
             runnable.run();
             fail("Expected invalid read");
-        } catch (IllegalArgumentException expected) {
-            assertTrue(true);
-        }
+        } catch (IllegalArgumentException expected) { }
     }
 
     private static void assertUnsafe(ThrowingRunnable runnable) throws Exception {
         try {
             runnable.run();
             fail("Expected unsafe read");
-        } catch (BoundedDocumentReader.UnsafeReadException expected) {
-            assertTrue(true);
-        }
+        } catch (BoundedDocumentReader.UnsafeReadException expected) { }
     }
 
     private interface ThrowingRunnable { void run() throws Exception; }

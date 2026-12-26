@@ -177,6 +177,16 @@ const verifyCompressionPreview = async mobile => {
       assert.ok(afterOut < afterIn, `${name} preview did not zoom out`);
       results.push({ pane: name, before, afterIn, afterOut });
     }
+    if (!mobile) {
+      // A keyboard stays inside the open preview, Escape closes it and focus goes back.
+      for (let press = 0; press < 12; press += 1) {
+        await page.keyboard.press('Tab');
+        assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), `Tab ${press + 1} left the preview`);
+      }
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached', timeout: 5000 });
+      assert.ok(await preview.evaluate(button => button === document.activeElement), 'focus did not return to Preview');
+    }
     assert.deepEqual(errors, [], 'Compression preview emitted browser errors');
     return { surface: `Compression preview ${mobile ? 'mobile' : 'desktop'}`, input: mobile ? 'two-touch pinch' : 'Mac trackpad pinch', results };
   } finally {
@@ -300,8 +310,73 @@ const verifyLargePreviewKeepsPage = async mobile => {
   }
 };
 
+const twoFingersApart = async (context, page, target) => {
+  const box = await target.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(box.height, 400) / 2;
+  const cdp = await context.newCDPSession(page);
+  const at = gap => [{ x: x - gap, y, id: 0 }, { x: x + gap, y, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(20) });
+  for (const gap of [35, 55, 80]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(gap) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+};
+
+const phonePage = async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => {
+    localStorage.setItem('pdfchef.workspace.settings.v1', JSON.stringify({
+      autoDownload: false, keepLocalHistory: false, confirmLargeJobs: false, onboardingComplete: true,
+    }));
+  });
+  return { context, page: await context.newPage() };
+};
+
+// Two fingers on a tool's first page open it large.
+const verifyPinchOpensFirstPage = async () => {
+  const { context, page } = await phonePage();
+  try {
+    await page.goto(`${baseUrl}/compress`);
+    await page.locator('input[type=file]').setInputFiles(fixture);
+    const first = page.getByRole('button', { name: 'Preview page 1', exact: true });
+    await first.waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(800);
+    await twoFingersApart(context, page, first);
+    await page.getByRole('dialog').waitFor({ timeout: 10_000 });
+    return { surface: 'First-page preview', input: 'two fingers open it large' };
+  } finally {
+    await context.close();
+  }
+};
+
+// Two fingers zoom the pages of Compare and of Image to PDF where they are.
+const verifyPaneZoom = async ({ route, files, picture }) => {
+  const { context, page } = await phonePage();
+  try {
+    await page.goto(`${baseUrl}${route}`);
+    await page.locator('input[type=file]').first().waitFor({ state: 'attached', timeout: 60_000 });
+    if (route === '/compare') {
+      for (const [index, file] of files.entries()) await page.locator('input[type=file]').nth(index).setInputFiles(file);
+    } else await page.locator('input[type=file]').first().setInputFiles(files);
+    const image = page.locator(picture).first();
+    await image.waitFor({ state: 'visible', timeout: 60_000 });
+    await page.waitForTimeout(800);
+    const before = (await image.boundingBox()).width;
+    await twoFingersApart(context, page, image);
+    await page.waitForTimeout(800);
+    const after = (await image.boundingBox()).width;
+    assert.ok(after > before * 1.2, `${route}: two fingers did not zoom the page (${before} to ${after})`);
+    return { surface: route, before, after };
+  } finally {
+    await context.close();
+  }
+};
+
 try {
   const results = [];
+  results.push(await verifyPinchOpensFirstPage());
+  results.push(await verifyPaneZoom({ route: '/compare', files: [fixture, fixture], picture: '.tk-compare-page img' }));
+  results.push(await verifyPaneZoom({ route: '/image-to-pdf', files: ['tall.jpg', 'wide.jpg'].map(name => path.join(process.cwd(), 'tests/fixtures/photos', name)), picture: '.tk-i2p-canvas img' }));
   results.push(await verifyLargePreviewKeepsPage(true));
   results.push(await verifyLargePreviewKeepsPage(false));
   results.push(await verifyPdfToImageZoom(true));

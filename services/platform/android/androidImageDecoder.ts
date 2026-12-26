@@ -1,6 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { ImageOpenError, type NativeImageDecoder } from '../../imageIntake.ts';
-import { ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES, decodeBase64, encodeBase64 } from './androidDocuments.ts';
+import { ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES, decodeBase64 } from './androidDocuments.ts';
+import { bytesToBase64 } from '../base64.ts';
 
 /**
  * Android's WebView cannot read HEIC photos, but Android itself can. The photo goes to the native
@@ -56,7 +57,7 @@ export const createAndroidImageDecoder = (
     try {
       for (let offset = 0; offset < file.size; offset += ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES) {
         const chunk = new Uint8Array(await file.slice(offset, offset + ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES).arrayBuffer());
-        await native.append({ sessionRef, data: encodeBase64(chunk) });
+        await native.append({ sessionRef, data: bytesToBase64(chunk) });
       }
       const converted = await native.convert({ sessionRef, maxPixels });
       const byteLength = count(field(converted, 'byteLength'), 1, ANDROID_IMAGE_DECODER_MAXIMUM_INPUT_BYTES * 4);

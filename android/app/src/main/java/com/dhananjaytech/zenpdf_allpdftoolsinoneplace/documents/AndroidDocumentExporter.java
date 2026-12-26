@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -17,24 +19,19 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Inactive MediaStore exporter. Provider rows are private recovery data and never returned. */
+/** Saves files to Downloads through MediaStore. Provider rows are private recovery data and never returned. */
 final class AndroidDocumentExporter {
     static final long COMPLETED_EXPIRY_MILLIS = 24L * 60L * 60L * 1000L;
     private static final int MAGIC = 0x50444531; // PDE1
@@ -57,7 +54,7 @@ final class AndroidDocumentExporter {
     AndroidDocumentExporter(Context context) {
         this(Objects.requireNonNull(context).getApplicationContext().getFilesDir().toPath(),
                 new MediaStoreDestination(context.getApplicationContext().getContentResolver()),
-                System::currentTimeMillis, secureTokens(),
+                System::currentTimeMillis, OwnedDocumentWriter.secureTokens(),
                 ignored -> context.getApplicationContext().getFilesDir().getUsableSpace(),
                 ignored -> {});
     }
@@ -142,21 +139,21 @@ final class AndroidDocumentExporter {
                 throw invalid();
             }
             if (storageProbe.availableBytes(required) < required) throw storageFull();
-            Snapshot copied = copySnapshot(source, snapshot, cancellation);
-            publishRecord(recordPath, record);
+            DocumentSnapshot copied = copy(source, snapshot, cancellation);
+            publishReplace(recordPath, encode(record));
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_ALLOCATING_INTENT);
             address = destination.allocate(token, mimeType, target, containerName);
             record = record.withAddress(address);
-            publishRecord(recordPath, record);
+            publishReplace(recordPath, encode(record));
             fsyncDirectory(layout.root);
             faults.checkpoint(Checkpoint.AFTER_PENDING_ROW);
-            copyToDestination(snapshot, copied.size, copied.hash, address, cancellation);
+            copyToDestination(snapshot, copied.size(), copied.hash(), address, cancellation);
             faults.checkpoint(Checkpoint.AFTER_DESTINATION_FORCE);
-            String savedName = destination.publish(address, displayName, mimeType, copied.size);
+            String savedName = destination.publish(address, displayName, mimeType, copied.size());
             faults.checkpoint(Checkpoint.AFTER_PUBLICATION);
             record = record.asCompleted(savedName);
-            publishRecord(recordPath, record);
+            publishReplace(recordPath, encode(record));
             fsyncDirectory(layout.root);
             archiveCompleted(layout, record);
             deleteExact(snapshot);
@@ -183,12 +180,12 @@ final class AndroidDocumentExporter {
         try {
             Path path = layout.completed(token);
             if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            ExportRecord record = decode(readRecord(path));
+            ExportRecord record = decode(readRecord(path, MAXIMUM_RECORD_BYTES));
             if (!record.completed || !token.equals(record.token) || record.address == null
                     || now() - record.createdAt >= COMPLETED_EXPIRY_MILLIS) throw notFound();
             if (probe(record.address) != PublicationState.PUBLISHED) throw notFound();
             String savedName = destination.rename(record.address, displayName);
-            publishRecord(path, record.asCompleted(savedName));
+            publishReplace(path, encode(record.asCompleted(savedName)));
             fsyncDirectory(layout.root);
             return savedName;
         } catch (Failure failure) {
@@ -220,7 +217,7 @@ final class AndroidDocumentExporter {
         if (!Files.exists(recordPath, LinkOption.NOFOLLOW_LINKS)) return;
         ExportRecord record;
         try {
-            record = decode(readRecord(recordPath));
+            record = decode(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (record.completed) {
                 archiveCompleted(layout, record);
                 deleteExact(layout.snapshot(record.token));
@@ -231,7 +228,7 @@ final class AndroidDocumentExporter {
                 PublicationState state = probe(record.address);
                 if (state == PublicationState.PUBLISHED) {
                     ExportRecord completed = record.asCompleted();
-                    publishRecord(recordPath, completed);
+                    publishReplace(recordPath, encode(completed));
                     fsyncDirectory(layout.root);
                     archiveCompleted(layout, completed);
                     deleteExact(layout.snapshot(record.token));
@@ -260,7 +257,7 @@ final class AndroidDocumentExporter {
             boolean removed = false;
             for (Path path : records) {
                 ExportRecord record;
-                try { record = decode(readRecord(path)); }
+                try { record = decode(readRecord(path, MAXIMUM_RECORD_BYTES)); }
                 catch (IOException damaged) { continue; } // It only serves a later rename.
                 if (current - record.createdAt < COMPLETED_EXPIRY_MILLIS) continue;
                 deleteExact(path);
@@ -281,34 +278,12 @@ final class AndroidDocumentExporter {
         fsyncDirectory(layout.root);
     }
 
-    private Snapshot copySnapshot(OwnedDocumentWriter.DocumentSource source, Path target,
+    private static DocumentSnapshot copy(OwnedDocumentWriter.DocumentSource source, Path target,
             OwnedPendingImportStore.CancellationSignal cancellation) throws IOException, Failure {
-        deleteExact(target);
-        MessageDigest digest = sha256();
-        long total = 0;
-        byte[] bytes = new byte[64 * 1024];
-        try (FileChannel output = FileChannel.open(target,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            while (total < source.sizeBytes()) {
-                checkCancelled(cancellation);
-                int wanted = (int) Math.min(bytes.length, source.sizeBytes() - total);
-                byte[] window = wanted == bytes.length ? bytes : new byte[wanted];
-                int read;
-                try { read = source.read(total, window); }
-                catch (OwnedDocumentWriter.Failure failure) {
-                    throw new Failure(failure.code(), failure.getMessage());
-                }
-                if (read <= 0 || read > wanted) throw corrupt();
-                ByteBuffer buffer = ByteBuffer.wrap(window, 0, read);
-                while (buffer.hasRemaining()) output.write(buffer);
-                digest.update(window, 0, read);
-                total += read;
-            }
-            output.force(true);
+        try { return DocumentSnapshot.copy(source, target, cancellation); }
+        catch (OwnedDocumentWriter.Failure failure) {
+            throw new Failure(failure.code(), failure.getMessage());
         }
-        if (total != source.sizeBytes()) throw corrupt();
-        fsyncDirectory(target.getParent());
-        return new Snapshot(total, hex(digest.digest()));
     }
 
     private void copyToDestination(Path snapshot, long expectedSize, String expectedHash,
@@ -446,77 +421,9 @@ final class AndroidDocumentExporter {
         return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    private static byte[] readRecord(Path path) throws IOException {
-        requireRegular(path, -1);
-        if (Files.size(path) <= 0 || Files.size(path) > MAXIMUM_RECORD_BYTES) throw new IOException("record");
-        return Files.readAllBytes(path);
-    }
-
-    private static void publishRecord(Path target, ExportRecord record) throws IOException {
-        Path temp = direct(target.getParent(), target.getFileName() + ".tmp");
-        deleteExact(temp);
-        byte[] bytes = encode(record);
-        try (FileChannel output = FileChannel.open(temp,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
-            while (buffer.hasRemaining()) output.write(buffer);
-            output.force(true);
-        }
-        try {
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException failure) {
-            deleteExact(temp); throw failure;
-        }
-    }
-
-    private static void requireRegular(Path path, long expected) throws IOException {
-        if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
-                || (expected >= 0 && Files.size(path) != expected)) throw new IOException("unsafe");
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path normalized = parent.toAbsolutePath().normalize();
-        Path child = normalized.resolve(name).normalize();
-        if (!normalized.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
-        }
-    }
-
-    private static void deleteExact(Path path) {
-        try {
-            if (path != null && !Files.isSymbolicLink(path)
-                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(path);
-        } catch (IOException | SecurityException ignored) { }
-    }
-
-    private static MessageDigest sha256() throws IOException {
-        try { return MessageDigest.getInstance("SHA-256"); }
-        catch (NoSuchAlgorithmException impossible) { throw new IOException(impossible); }
-    }
-
-    private static String hex(byte[] bytes) {
-        StringBuilder result = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) result.append(String.format(Locale.ROOT, "%02x", value));
-        return result.toString();
-    }
-
     private static void checkCancelled(OwnedPendingImportStore.CancellationSignal signal)
             throws Failure {
         if (Thread.currentThread().isInterrupted() || signal.isCancelled()) throw cancelled();
-    }
-
-    private static OwnedDocumentWriter.TokenSource secureTokens() {
-        SecureRandom random = new SecureRandom();
-        return () -> {
-            byte[] bytes = new byte[18]; random.nextBytes(bytes);
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        };
     }
 
     static final class Result {
@@ -676,7 +583,6 @@ final class AndroidDocumentExporter {
 
     @FunctionalInterface interface FaultInjector { void checkpoint(Checkpoint checkpoint) throws IOException; }
     enum Checkpoint { AFTER_ALLOCATING_INTENT, AFTER_PENDING_ROW, AFTER_DESTINATION_FORCE, AFTER_PUBLICATION }
-    private record Snapshot(long size, String hash) { }
     private record ExportRecord(String token, String displayName, String mimeType, long createdAt,
             String address, boolean completed, boolean durabilityUncertain) {
         ExportRecord withAddress(String value) { return new ExportRecord(token, displayName,
@@ -690,26 +596,13 @@ final class AndroidDocumentExporter {
         final Path root;
         Layout(Path root) { this.root = root; }
         static Layout prepare(Path filesDir) throws IOException {
-            Path files = existing(filesDir);
-            Path documents = ensure(files, "pdfchef_documents");
-            return new Layout(ensure(documents, "export"));
+            Path files = existingDirectory(filesDir);
+            Path documents = ensureDirectory(files, "pdfchef_documents");
+            return new Layout(ensureDirectory(documents, "export"));
         }
         Path record() throws IOException { return direct(root, RECORD_NAME); }
         Path snapshot(String token) throws IOException { return direct(root, token + ".snapshot"); }
         Path completed(String token) throws IOException { return direct(root, token + ".completed"); }
-        private static Path existing(Path path) throws IOException {
-            if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IOException("unsafe");
-            }
-            return path.toRealPath(LinkOption.NOFOLLOW_LINKS);
-        }
-        private static Path ensure(Path parent, String name) throws IOException {
-            Path child = direct(parent, name);
-            if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createDirectory(child); fsyncDirectory(parent);
-            }
-            return existing(child);
-        }
     }
 
     private static Failure notFound() { return new Failure("DOCUMENT_NOT_FOUND", "The document is unavailable."); }

@@ -5,7 +5,7 @@ import { useI18n } from '../../services/i18n/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ExternalLink } from 'lucide-react';
-import { announceRecordsChanged, getWorkspaceSettings, updateWorkspaceSettings, type WorkspaceSettings } from '../../services/workspace';
+import { DEFAULT_SETTINGS, announceRecordsChanged, getWorkspaceSettings, updateWorkspaceSettings, type WorkspaceSettings } from '../../services/workspace';
 import { TabHeader } from '../Layout/AppShell';
 import { Button, ConfirmSheet, SegmentedControl, StatusLine, Switch, cx } from '../UI/Primitives';
 import { formatBytes } from '../UI/format';
@@ -590,15 +590,7 @@ export const SettingsPage: React.FC = () => {
           resetAppearance();
           // Each tool's last settings go back to their starting values too (path to 9, item 5).
           forgetToolSettings();
-          setSettings(
-            updateWorkspaceSettings({
-              autoDownload: true,
-              keepLocalHistory: true,
-              confirmLargeJobs: true,
-              largeFileWarningMb: 80,
-              interfaceFont: 'inter',
-            }),
-          );
+          setSettings(updateWorkspaceSettings({ ...DEFAULT_SETTINGS, onboardingComplete: settings.onboardingComplete }));
           setNotice(t("settings-page.settings.reset.28f3ac"));
           setConfirm(null);
         }}

@@ -1267,7 +1267,10 @@ try {
       touchAction: getComputedStyle(element).touchAction,
       caretColor: getComputedStyle(element).caretColor,
       editable: element.getAttribute('contenteditable'),
+      font: parseFloat(getComputedStyle(element).fontSize),
     }));
+    // iOS zooms the screen to a focused paragraph under 16 px and cuts every line.
+    assert.ok(touch.font >= 16, `a paragraph would make the phone zoom: ${touch.font} px`);
     assert.equal(touch.touchAction, 'pan-x pan-y', 'one-finger scrolling and pinch zoom must keep working over a paragraph');
     assert.equal(touch.editable, 'plaintext-only', 'the overlay must refuse rich text');
     assert.notEqual(touch.caretColor, 'rgba(0, 0, 0, 0)', 'the caret must be visible against the page');

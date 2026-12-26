@@ -1,6 +1,5 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader;
 
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -32,7 +31,6 @@ final class PdfReaderAccessibilityGuard {
     private PdfReaderAccessibilityGuard() { }
 
     static void install(@NonNull View view) {
-        if (Build.VERSION.SDK_INT < 29) return;
         wrap(view);
         ViewTreeObserver.OnPreDrawListener rewrap = () -> {
             wrap(view);

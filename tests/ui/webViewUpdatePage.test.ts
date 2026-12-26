@@ -19,7 +19,8 @@ const show = (languages: string[], saved: string | null | Error = null) => {
   return { lang: document.documentElement.lang, dir: document.documentElement.dir, title: elements.title.textContent, message: elements.message.textContent, button: elements.play.textContent, documentTitle: document.title };
 };
 
-test('the shell shows the update page on a WebView below the floor, and the page is packaged', () => {
+// Native wiring that no running check reaches.
+test('an old Android WebView gets the update page, not a blank screen', () => {
   assert.match(read('capacitor.config.ts'), /minWebViewVersion: 119,/);
   const activity = read('android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/MainActivity.java');
   assert.match(activity, /bridge\.isMinimumWebViewInstalled\(\)\s*\?\s*PdfChefWebViewPolicy\.rendererRecoveryUrl\(recoveryUrl\)\s*:\s*PdfChefWebViewPolicy\.WEBVIEW_UPDATE_URL;/);
@@ -32,7 +33,8 @@ test('the shell shows the update page on a WebView below the floor, and the page
   assert.match(page, /script-src 'self';/);
 });
 
-test('the page script stays ES5 so the old WebViews it is for can run it', () => {
+// The page is for exactly the phones that cannot read newer syntax.
+test('the update page script stays ES5, so it does not go blank on the phones it is for', () => {
   assert.doesNotMatch(script, /=>|\blet\b|\bconst\b|`|\?\.|\?\?|\bclass\b|\.\.\./);
 });
 

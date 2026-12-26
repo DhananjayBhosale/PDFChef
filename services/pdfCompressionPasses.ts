@@ -11,6 +11,7 @@ import {
   type PDFObject,
 } from 'pdf-lib';
 import pako from 'pako';
+import { removeUnusedPdfObjects } from './pdfHiddenInfo.ts';
 
 /**
  * The parts of Compress PDF that need no canvas: undoing PNG and TIFF predictors so a Flate picture
@@ -136,45 +137,6 @@ export const withoutExif = (bytes: Uint8Array): Uint8Array => {
 
 /* ------------------------------------------------------------ passes --- */
 
-const children = (object: PDFObject | undefined): PDFObject[] => {
-  if (object instanceof PDFDict) return [...object.entries()].map(([, value]) => value);
-  if (object instanceof PDFArray) return object.asArray();
-  if (object instanceof PDFStream) return [...object.dict.entries()].map(([, value]) => value);
-  return [];
-};
-
-/**
- * Delete every object no page, form, outline or document-information entry can reach: pictures of
- * pages an earlier tool deleted, superseded copies from incremental saves, old cross-reference
- * streams. Nothing a reader can show is lost. Returns how many objects were removed.
- */
-export const dropUnreachableObjects = (pdfDoc: PDFDocument): number => {
-  const { context } = pdfDoc;
-  const reachable = new Set<string>();
-  const pending: PDFObject[] = [];
-  for (const key of ['Root', 'Info']) {
-    const value = (context.trailerInfo as Record<string, PDFObject | undefined>)[key];
-    if (value) pending.push(value);
-  }
-  while (pending.length) {
-    const object = pending.pop();
-    if (object instanceof PDFRef) {
-      const tag = object.toString();
-      if (reachable.has(tag)) continue;
-      reachable.add(tag);
-      pending.push(...children(context.lookup(object)));
-    } else pending.push(...children(object));
-  }
-  if (reachable.size === 0) return 0;
-  let removed = 0;
-  for (const [ref] of context.enumerateIndirectObjects()) {
-    if (reachable.has(ref.toString())) continue;
-    context.delete(ref);
-    removed += 1;
-  }
-  return removed;
-};
-
 const fnv = (bytes: Uint8Array, seed: string) => {
   let hash = 0x811c9dc5;
   for (let index = 0; index < seed.length; index += 1) hash = Math.imul(hash ^ seed.charCodeAt(index), 0x01000193);
@@ -283,6 +245,6 @@ export const runLosslessPasses = (pdfDoc: PDFDocument) => {
   dropPageExtras(pdfDoc);
   const merged = mergeDuplicateStreams(pdfDoc);
   const deflated = deflateUnfilteredStreams(pdfDoc);
-  const removed = dropUnreachableObjects(pdfDoc);
+  const removed = removeUnusedPdfObjects(pdfDoc);
   return { merged, deflated, removed };
 };

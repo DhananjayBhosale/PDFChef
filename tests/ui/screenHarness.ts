@@ -18,7 +18,8 @@ const standIn = (): Record<string, unknown> => {
   });
 };
 
-export function openScreen(path: string, name: string, modules: Record<string, Record<string, unknown>> = {}) {
+/** `modules`: what the screen imports, by file name. A path loads the app's own file (a shared hook) for real. */
+export function openScreen(path: string, name: string, modules: Record<string, Record<string, unknown> | string> = {}) {
   const cells: Cell[] = [];
   let cursor = 0;
   let dirty = true;
@@ -47,6 +48,10 @@ export function openScreen(path: string, name: string, modules: Record<string, R
     useCallback: (fn: unknown, deps: unknown[]) => useMemo(() => fn, deps),
     useEffect,
     useLayoutEffect: useEffect,
+    useDeferredValue: (value: unknown) => value,
+    memo: (component: unknown) => component,
+    createContext: (value: unknown) => ({ value, Provider: 'Provider' }),
+    useContext: (context: { value: unknown }) => context.value,
     useId: () => 'id',
     lazy: (load: () => unknown) => Object.defineProperty(() => undefined, 'name', { value: /(\w+)'\)/.exec(String(load))?.[1] ?? 'Lazy' }),
     Fragment: 'Fragment',
@@ -56,7 +61,7 @@ export function openScreen(path: string, name: string, modules: Record<string, R
   };
   React.default = React;
 
-  const given: Record<string, Record<string, unknown>> = {
+  const given: Record<string, Record<string, unknown> | string> = {
     react: React,
     react_i18n: { useI18n: () => undefined },
     useRemembered: {
@@ -69,19 +74,25 @@ export function openScreen(path: string, name: string, modules: Record<string, R
   const loaded = new Map<string, unknown>();
   const require = (spec: string) => {
     const key = spec.endsWith('i18n/react') ? 'react_i18n' : spec.split('/').at(-1)!.replace(/\.tsx?$/, '');
-    if (given[key]) return given[key];
-    if (!loaded.has(key)) loaded.set(key, standIn());
+    const own = given[key];
+    if (typeof own === 'object') return own;
+    if (!loaded.has(key)) loaded.set(key, own ? load(own) : standIn());
     return loaded.get(key);
   };
-  const source = fs.readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-  const code = ts.transpileModule(source, {
-    fileName: path,
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
-  }).outputText;
-  const exports: Record<string, any> = {};
-  const window = { setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, innerWidth: 390 };
-  const document = { activeElement: null };
-  new Function('require', 'exports', 'window', 'document', 'console', code)(require, exports, window, document, { ...console, error() {} });
+  const window = { setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, location: { pathname: '/' } };
+  // Its listeners work, so a test can send it a key.
+  const document = Object.assign(new EventTarget(), { activeElement: null, body: { style: { overflow: '' } }, getElementById: () => null });
+  const load = (file: string) => {
+    const code = ts.transpileModule(fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), {
+      fileName: file,
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
+    }).outputText;
+    const exports: Record<string, any> = {};
+    // `React` too, for a file that writes JSX without importing it.
+    new Function('require', 'exports', 'window', 'document', 'console', 'React', code)(require, exports, window, document, { ...console, error() {} }, React);
+    return exports;
+  };
+  const exports = load(path);
 
   let tree: unknown;
   let props: Record<string, unknown> = {};
@@ -115,6 +126,7 @@ export function openScreen(path: string, name: string, modules: Record<string, R
     return found;
   };
   return {
+    document,
     open(next: Record<string, unknown> = {}) { props = next; dirty = true; render(); },
     /** Lets waiting promises finish and draws what they changed, `rounds` times. */
     async settle(rounds = 12) {

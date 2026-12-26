@@ -31,8 +31,6 @@ for (const required of [
   "preference === 'light'",
   "preference === 'dark'",
   'this.writeTail.then(() => this.client.setThemeMode(mode))',
-  'isAndroidLegacyInspectorAvailable()',
-  "Capacitor.isPluginAvailable('AndroidLegacySettingsWriter')",
 ]) {
   assert(settings.includes(required), `accepted Android settings seam drifted: ${required}`);
 }
@@ -82,7 +80,6 @@ for (const proof of [
   'a real local choice stays authoritative and the older store is not read',
   'a theme choice no longer depends on publishing a legacy marker',
   'a first-launch compatibility read cannot overwrite a theme chosen while it is pending',
-  'the feedback is anchored in the Theme row, in flow, and announced politely',
 ]) {
   assert(contractTest.includes(proof) || surfaceTest.includes(proof), `focused proof missing: ${proof}`);
 }

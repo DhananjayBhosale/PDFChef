@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
@@ -25,8 +27,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Sole inactive lock and composition root for T036-T039 document services.
- * Construction is I/O-free. Application installation and plugin/provider registration are T040.
+ * The one lock and the one place where the document services are put together.
+ * Construction is I/O-free.
  */
 public final class DocumentLifecycleCoordinator {
     private final Context application;
@@ -148,8 +150,7 @@ public final class DocumentLifecycleCoordinator {
                 if (isOwned(ref)) {
                     source = graph.writer.readerSource(ref);
                 } else if (isLegacy(ref)) {
-                    source = graph.legacyResolver.openSource(ref,
-                            AndroidDocumentIngressPolicy.MIME_PDF);
+                    source = graph.legacyResolver.openPdfSource(ref);
                 } else {
                     throw invalid();
                 }
@@ -322,7 +323,6 @@ public final class DocumentLifecycleCoordinator {
     public synchronized AndroidDocumentExporter.Result exportDocumentResult(String ref,
             String displayName, String mimeType,
             OwnedPendingImportStore.CancellationSignal cancellation) throws Failure {
-        Snapshot snapshot = null;
         OwnedDocumentWriter.DocumentSource source = null;
         LegacyDocumentOpenResolver.CollectionSource collection = null;
         try {
@@ -335,8 +335,7 @@ public final class DocumentLifecycleCoordinator {
                     return graph().exporter.exportCollection(
                             collection, displayName, cancellation);
                 } else {
-                    snapshot = snapshotLegacy(ref, mimeType, cancellation);
-                    source = snapshot;
+                    source = snapshotLegacy(ref, mimeType, cancellation);
                 }
             } else {
                 throw invalid();
@@ -349,14 +348,12 @@ public final class DocumentLifecycleCoordinator {
         catch (AndroidDocumentExporter.Failure failure) { throw wrap(failure); }
         finally {
             if (source != null) source.close();
-            else if (snapshot != null) snapshot.close();
             if (collection != null) collection.close();
         }
     }
 
     public synchronized ShareHandle prepareShare(String ref, String mimeType,
             OwnedPendingImportStore.CancellationSignal cancellation) throws Failure {
-        Snapshot snapshot = null;
         OwnedDocumentWriter.DocumentSource source = null;
         LegacyDocumentOpenResolver.CollectionSource collection = null;
         try {
@@ -369,8 +366,7 @@ public final class DocumentLifecycleCoordinator {
                     return new ShareHandle(graph().sharer.prepareCollection(
                             collection, cancellation));
                 } else {
-                    snapshot = snapshotLegacy(ref, mimeType, cancellation);
-                    source = snapshot;
+                    source = snapshotLegacy(ref, mimeType, cancellation);
                 }
             } else {
                 throw invalid();
@@ -384,7 +380,6 @@ public final class DocumentLifecycleCoordinator {
         catch (AndroidDocumentSharer.Failure failure) { throw wrap(failure); }
         finally {
             if (source != null) source.close();
-            else if (snapshot != null) snapshot.close();
             if (collection != null) collection.close();
         }
     }
@@ -461,7 +456,7 @@ public final class DocumentLifecycleCoordinator {
 
     public synchronized Intent createPickerIntent(PickerRequestPolicy.Request request)
             throws Failure {
-        try { return requirePicker().createIntent(request); }
+        try { return graph().picker.createIntent(request); }
         catch (AndroidDocumentPickerController.Failure failure) {
             throw new Failure(failure.code(), failure.getMessage());
         }
@@ -470,7 +465,7 @@ public final class DocumentLifecycleCoordinator {
     public synchronized AndroidDocumentPickerController.Result handlePickerResult(
             PickerRequestPolicy.Request request, int resultCode, Intent resultIntent,
             OwnedPendingImportStore.CancellationSignal cancellation) throws Failure {
-        try { return requirePicker().handleResult(request, resultCode, resultIntent, cancellation); }
+        try { return graph().picker.handleResult(request, resultCode, resultIntent, cancellation); }
         catch (AndroidDocumentPickerController.Failure failure) {
             throw new Failure(failure.code(), failure.getMessage());
         }
@@ -541,11 +536,6 @@ public final class DocumentLifecycleCoordinator {
     private void closeAllOwnedCursors() {
         for (OwnedReadCursor cursor : ownedReadCursors.values()) cursor.source.close();
         ownedReadCursors.clear();
-    }
-
-    private AndroidDocumentPickerController requirePicker() throws Failure {
-        AndroidDocumentPickerController picker = graph().picker;
-        return picker;
     }
 
     private Graph graph() {
@@ -693,41 +683,6 @@ public final class DocumentLifecycleCoordinator {
         if (Thread.currentThread().isInterrupted() || signal.isCancelled()) {
             throw new Failure("DOCUMENT_CANCELLED", "The document operation was cancelled.");
         }
-    }
-
-    private static Path existingDirectory(Path path) throws IOException {
-        if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("unsafe");
-        }
-        return path.toRealPath(LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static Path ensureDirectory(Path parent, String name) throws IOException {
-        Path child = direct(parent, name);
-        if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-            Files.createDirectory(child); fsyncDirectory(parent);
-        }
-        return existingDirectory(child);
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path normalized = parent.toAbsolutePath().normalize();
-        Path child = normalized.resolve(name).normalize();
-        if (!normalized.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
-        }
-    }
-
-    private static void deleteExact(Path path) {
-        try {
-            if (path != null && !Files.isSymbolicLink(path)
-                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(path);
-        } catch (IOException | SecurityException ignored) { }
     }
 
     /** One lazily-created production graph. Its picker shares the graph's only pending store. */
@@ -904,7 +859,7 @@ public final class DocumentLifecycleCoordinator {
     private static Failure corrupt() {
         return new Failure("DOCUMENT_CORRUPT", "The document could not be validated.");
     }
-    private static String fixedMessage(String code) {
+    static String fixedMessage(String code) {
         if ("DOCUMENT_NOT_FOUND".equals(code)) return "The document was not found.";
         if ("DOCUMENT_CORRUPT".equals(code)) return "The document could not be validated.";
         if ("DOCUMENT_UNAVAILABLE".equals(code)) return "The document is unavailable.";
@@ -912,16 +867,13 @@ public final class DocumentLifecycleCoordinator {
         if ("DOCUMENT_COLLECTION_UNSUPPORTED".equals(code)) {
             return "Collections are not supported.";
         }
-        if ("DOCUMENT_LIMIT_EXCEEDED".equals(code)) {
-            return "The document limit was exceeded.";
-        }
+        if ("DOCUMENT_BUSY".equals(code)) return "Another document operation is in progress.";
+        if ("DOCUMENT_LIMIT_EXCEEDED".equals(code)) return "The document limit was exceeded.";
         if ("DOCUMENT_STORAGE_FULL".equals(code)) return "There is not enough storage.";
-        if ("DOCUMENT_INTERRUPTED".equals(code)) {
-            return "The document operation was interrupted.";
-        }
-        if ("DOCUMENT_CANCELLED".equals(code)) {
-            return "The document operation was cancelled.";
-        }
+        if ("DOCUMENT_INTERRUPTED".equals(code)) return "The document operation was interrupted.";
+        if ("DOCUMENT_CANCELLED".equals(code)) return "The document operation was cancelled.";
+        if ("DOCUMENT_DURABILITY_UNCERTAIN".equals(code)) return "The document may already be saved.";
+        if ("DOCUMENT_FAILED".equals(code)) return "The document operation failed.";
         return "The document request is invalid.";
     }
 }

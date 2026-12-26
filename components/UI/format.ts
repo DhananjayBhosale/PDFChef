@@ -140,6 +140,20 @@ export const renameKeepingExtension = (typed: string, extension: string, current
   return stem ? `${stem}${extension}` : currentName;
 };
 
+/**
+ * The name a download asks for: a name typed before the first save, else the result's own name, not the
+ * name Downloads gave the last copy ("split-qa-sample (2).zip" saved again became "… (2) (1).zip").
+ * Downloads still adds its own " (1)" when the name is taken.
+ */
+export const downloadSaveName = (
+  filename: string | undefined, extension: string, safeName: string, draftName: string | null,
+): string => {
+  if (draftName) return draftName;
+  const requested = filename?.trim();
+  if (!requested) return safeName;
+  return extension && !requested.toLowerCase().endsWith(extension.toLowerCase()) ? `${requested}${extension}` : requested;
+};
+
 /** The longest whole name Android and the native stores accept, in UTF-16 units. */
 export const MAXIMUM_FILENAME_LENGTH = 180;
 

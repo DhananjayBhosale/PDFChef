@@ -46,21 +46,14 @@ test('Extract Text page cards, and Merge and Batch rows, open their page large',
   assert.match(row, /\{preview\.modal\}/);
 });
 
-test('Crop and Header & Footer have Watermark\'s expand button and open their live page large', () => {
-  const source = read('components/Tools/PdfAdvancedTools.tsx');
-  assert.match(source, /tools=\{previewFailed \? undefined : <ExpandButton ref=\{largeCropOpener\}/);
-  assert.match(source, /<div className="tk-largecrop">\s*<CropFrame/);
-  assert.match(source, /tools=\{<ExpandButton ref=\{largeOpener\}/);
-  assert.equal((source.match(/<LargePagePreview /g) ?? []).length, 2);
-  // A second finger on the crop frame is a pinch: the edge being dragged goes back.
+// verify-crop-frame.mjs has no second finger.
+test('pinching on the crop frame does not drag its edge', () => {
   assert.match(read('components/Tool/CropFrame.tsx'), /onPointerDownCapture=\{cancelOnSecondFinger\}/);
 });
 
-test('Make Fillable zooms its page with − % + and two fingers, and a second finger never draws', () => {
-  const source = read('components/Tools/MakeFillable.tsx');
-  assert.match(source, /usePdfPinchZoom\(\{ zoom, setZoom: setExactZoom, min: 1, max: MAX_ZOOM \}\)/);
-  assert.match(source, /<ZoomControls className="tk-fill-zoom"/);
-  assert.match(source, /if \(!event\.isPrimary\) \{ dragStart\.current = null; return; \}/);
+// No browser check puts a second finger on the page.
+test('pinching the Make Fillable page does not draw a field', () => {
+  assert.match(read('components/Tools/MakeFillable.tsx'), /if \(!event\.isPrimary\) \{ dragStart\.current = null; return; \}/);
 });
 
 test('the moved-page previews pinch about the fingers through the reader\'s gesture code', () => {
@@ -71,16 +64,6 @@ test('the moved-page previews pinch about the fingers through the reader\'s gest
     assert.match(read(path), /usePanZoom\(/, path);
   }
   assert.match(read('components/Tools/ImageToPDF.tsx'), /usePdfPinchZoom\(/);
-});
-
-// Pass 6a (output/web/review-fable-2/REVIEW.md section 4, items 1, 2, 3, 7, 12, 15 and 20).
-test('the large preview fits the whole page at 100% and moves a page larger than its frame', () => {
-  const page = read('components/UI/TurningPage.tsx');
-  assert.match(page, /relative flex min-h-0 flex-1 items-center justify-center overflow-hidden/);
-  assert.match(page, /className="flex h-full w-full items-center justify-center"/);
-  const hook = read('hooks/usePanZoom.ts');
-  assert.match(hook, /!overflows\(frame, zoomRef\.current\)\) return;/);
-  assert.match(hook, /root\.addEventListener\('wheel', onWheel, \{ passive: false \}\)/);
 });
 
 test('Create PDF photos, Compare panes, Watermark, Page Numbers, Reorder and queue rows open large', () => {
@@ -98,32 +81,4 @@ test('Create PDF photos, Compare panes, Watermark, Page Numbers, Reorder and que
   assert.match(reorder, /if \(draggingRef\.current\) return;/);
   assert.equal((reorder.match(/data-peek-page=\{item\.originalIndex\}/g) ?? []).length, 2);
   assert.match(read('components/Tool/QueueRow.tsx'), /<div ref=\{attachMain\} className="tk-qrow-main" data-peek-page="0">/);
-});
-
-test('Crop and Header & Footer keep the expand button in the pager row', () => {
-  const source = read('components/Tools/PdfAdvancedTools.tsx');
-  assert.match(source, /foot=\{previewFailed \? undefined : <PagePager index=\{previewIndex\}/);
-  assert.match(source, /foot=\{<PagePager index=\{index\} total=\{total\} onChange=\{setIndex\} \/>\}/);
-});
-
-test('Read PDF, Image to PDF and Sign zoom to 400%, and Sign reads its fitted view as 100%', () => {
-  // One limit for every screen (hooks/useZoom.ts); the large PDF preview alone goes to 500%.
-  const limits = read('hooks/useZoom.ts');
-  assert.match(limits, /export const MAX_ZOOM = 4;/);
-  assert.match(limits, /export const LARGE_PREVIEW_MAX_ZOOM = 5;/);
-  assert.match(read('components/UI/PDFPreviewModal.tsx'), /usePanZoom\(\{ min: 0\.5, max: LARGE_PREVIEW_MAX_ZOOM \}\)/);
-  assert.match(read('components/Tools/ViewPDF.tsx'), /useZoom\(1, 0\.5, MAX_ZOOM, 0\.25\)/);
-  assert.match(read('components/Tools/ImageToPDF.tsx'), /useZoom\(1\.0, 0\.5, MAX_ZOOM, 0\.25\)/);
-  const sign = read('components/Tools/SignPDF.tsx');
-  assert.match(sign, /useZoom\(1, 0\.5, MAX_ZOOM\)/);
-  assert.match(sign, /usePdfPinchZoom\(\{ zoom: view, setZoom: setExactZoom, max: MAX_ZOOM \}\)/);
-  for (const path of ['components/Tools/ViewPDF.tsx', 'components/Tools/ImageToPDF.tsx', 'components/Tools/SignPDF.tsx', 'components/Tools/EditPDF.tsx', 'components/Tools/MakeFillable.tsx', 'components/Tool/LargePagePreview.tsx']) {
-    assert.doesNotMatch(read(path), /_MAX_ZOOM = \d|max: 4\b|max=\{4\}/, `${path} keeps no limit of its own`);
-  }
-});
-
-test('PDF to Image zooms its page to 400%, as Compare does (overnight 2026-11-24, B13)', () => {
-  const source = read('components/Tools/PDFToImage.tsx');
-  assert.match(source, /usePanZoom\(\{ max: MAX_ZOOM \}\)/);
-  assert.match(source, /<ZoomControls zoom=\{zoom\} onZoomIn=\{zoomIn\} onZoomOut=\{zoomOut\} onReset=\{resetZoom\} max=\{MAX_ZOOM\} \/>/);
 });

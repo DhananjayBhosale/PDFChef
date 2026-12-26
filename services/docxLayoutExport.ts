@@ -8,6 +8,10 @@ import { loadPdfLib } from './pdfPageTree';
 import { bytesOf, latin1, withoutShownText } from './pdfTextStrip';
 import { OPS, Util } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pageCanvasContext } from './pageCanvas';
+import { inOrder } from './mapWithConcurrency.ts';
+import { canvasToBlob } from './pdfShared';
+import { inkColour, type InkBox } from './pixelJobs.ts';
+import { holdPixels, pixelJobsAtOnce, runPixelJob } from './pixelPool.ts';
 
 /**
  * PDF to Word that keeps the look (review, 10 Nov 2026: "this app turned a formatted colored
@@ -122,28 +126,17 @@ const renderCanvas = async (page: any, scale: number, skipText = false) => {
   return { canvas, context, viewport };
 };
 
-const hex = (value: number) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0').toUpperCase();
+type Drawn = Awaited<ReturnType<typeof renderCanvas>>;
 
-/** The colour of the ink that is on the page with text and not without it, inside a box. */
-const inkColour = (withText: ImageData, withoutText: ImageData, width: number, box: { x: number; y: number; w: number; h: number }) => {
-  let r = 0; let g = 0; let b = 0; let count = 0; let weight = 0;
-  const x0 = Math.max(0, Math.floor(box.x)); const x1 = Math.min(width, Math.ceil(box.x + box.w));
-  const y0 = Math.max(0, Math.floor(box.y)); const y1 = Math.min(withText.height, Math.ceil(box.y + box.h));
-  for (let y = y0; y < y1; y += 1) {
-    for (let x = x0; x < x1; x += 1) {
-      const index = (y * width + x) * 4;
-      const difference = Math.abs(withText.data[index] - withoutText.data[index]) + Math.abs(withText.data[index + 1] - withoutText.data[index + 1]) + Math.abs(withText.data[index + 2] - withoutText.data[index + 2]);
-      if (difference < 90) continue;
-      // The glyph's core counts most: edge pixels are blended with the paper.
-      const strength = difference / 765;
-      r += withText.data[index] * strength; g += withText.data[index + 1] * strength; b += withText.data[index + 2] * strength;
-      weight += strength; count += 1;
-    }
-  }
-  if (count === 0 || weight === 0) return '000000';
-  const [cr, cg, cb] = [r / weight, g / weight, b / weight];
-  // Near-black anti-aliased text reads as dark grey: call it black.
-  return Math.max(cr, cg, cb) < 70 && Math.max(cr, cg, cb) - Math.min(cr, cg, cb) < 25 ? '000000' : `${hex(cr)}${hex(cg)}${hex(cb)}`;
+/** The colour of the words in each box, and the page without its words as a JPEG. A worker does it where there is one. */
+const readInks = async (original: Drawn, textless: Drawn, boxes: InkBox[]): Promise<{ colours: string[]; picture: Uint8Array | null }> => {
+  const pictures = await Promise.all([original, textless].map(({ canvas }) => createImageBitmap(canvas))).catch(() => null);
+  const read = pictures && await runPixelJob<'inks'>({ kind: 'inks', withText: pictures[0], withoutText: pictures[1], boxes, quality: PICTURE_QUALITY }, pictures);
+  if (read) return read;
+  const [withText, withoutText] = [original, textless].map(({ canvas, context }) => context.getImageData(0, 0, canvas.width, canvas.height));
+  const colours = boxes.map((box) => inkColour(withText, withoutText, box));
+  const blob = await canvasToBlob(textless.canvas, 'image/jpeg', PICTURE_QUALITY).catch(() => null);
+  return { colours, picture: blob && new Uint8Array(await blob.arrayBuffer()) };
 };
 
 const familyOf = (name: string, generic: string | undefined) => {
@@ -154,6 +147,7 @@ const familyOf = (name: string, generic: string | undefined) => {
   return 'Arial';
 };
 
+const PICTURE_QUALITY = 0.86;
 const RENDER_SCALE = 2; // 144 dpi: sharp lines and logos, about 150–300 kB a page as JPEG.
 
 /** `stripped` is the page without its text, or null when that could not be made: PDF.js then leaves the text out as it draws. */
@@ -163,11 +157,21 @@ const layPage = async (page: any, stripped: any | null): Promise<LaidPage> => {
   const place = (item: any) => Util.transform(viewport.transform, item.transform) as number[];
   // The page without its text has lost its turned text too: then PDF.js leaves out only the level text.
   const drawn = (content.items as any[]).some((item) => item.str?.trim() && item.transform && isTurned(place(item))) ? null : stripped;
+  // Both drawings of the page. Large pages go one at a time.
+  const letGo = await holdPixels(2 * viewport.width * viewport.height * RENDER_SCALE ** 2);
+  try {
+    return await layDrawnPage(page, drawn, viewport, content, place);
+  } finally {
+    letGo();
+  }
+};
+
+const layDrawnPage = async (page: any, drawn: any | null, viewport: any, content: any, place: (item: any) => number[]): Promise<LaidPage> => {
   const original = await renderCanvas(page, RENDER_SCALE);
   const textless = await renderCanvas(drawn ?? page, RENDER_SCALE, drawn === null);
-  const withText = original.context.getImageData(0, 0, original.canvas.width, original.canvas.height);
-  const withoutText = textless.context.getImageData(0, 0, textless.canvas.width, textless.canvas.height);
   const lines: Line[] = [];
+  const runs: Run[] = [];
+  const boxes: InkBox[] = [];
   for (const item of content.items as any[]) {
     if (!item.str || !item.str.trim() || !item.transform) continue;
     // The run's matrix on the page as it is shown (a turned page included), y downwards.
@@ -184,11 +188,13 @@ const layPage = async (page: any, stripped: any | null): Promise<LaidPage> => {
     const box = { x: x * RENDER_SCALE, y: (baseline - size * ascent) * RENDER_SCALE, w: width * RENDER_SCALE, h: size * 1.2 * RENDER_SCALE };
     const run: Run = {
       text: item.str, size, x, width,
-      color: inkColour(withText, withoutText, original.canvas.width, box),
+      color: '000000',
       bold: /bold|black|heavy|semibold|demi/i.test(fontName),
       italic: /italic|oblique/i.test(fontName) || Math.abs(slant) > 0.1 * Math.abs(d),
       family: familyOf(fontName, style.fontFamily),
     };
+    runs.push(run);
+    boxes.push(box);
     // Every run on the same baseline is one line; a wide gap becomes a tab to the run's own place,
     // so columns (a ticket's table, a form's two sides) stay where they were.
     const same = lines.find((line) => Math.abs(line.baseline - baseline) < Math.min(line.size, size) * 0.35);
@@ -211,9 +217,10 @@ const layPage = async (page: any, stripped: any | null): Promise<LaidPage> => {
     line.right = right;
   }
   lines.sort((first, second) => first.baseline - second.baseline);
-  const blob = await new Promise<Blob | null>((resolve) => textless.canvas.toBlob(resolve, 'image/jpeg', 0.86));
+  const { colours, picture } = await readInks(original, textless, boxes);
+  runs.forEach((run, index) => { run.color = colours[index]; });
   for (const canvas of [original.canvas, textless.canvas]) { canvas.width = 0; canvas.height = 0; }
-  return { width: viewport.width, height: viewport.height, image: blob ? new Uint8Array(await blob.arrayBuffer()) : null, lines };
+  return { width: viewport.width, height: viewport.height, image: picture, lines };
 };
 
 const twips = (points: number) => Math.round(points * 20);
@@ -290,9 +297,10 @@ export const convertPDFToLayoutDocx = async (
     : null;
   try {
     const pages: LaidPage[] = [];
-    for (let number = 1; number <= source.numPages; number += 1) {
-      pages.push(await layPage(await source.getPage(number), stripped && await stripped.getPage(number)));
-      onProgress?.(number, source.numPages);
+    const lay = async (number: number) => layPage(await source.getPage(number), stripped && await stripped.getPage(number));
+    for await (const page of inOrder(source.numPages, pixelJobsAtOnce(), (index) => lay(index + 1))) {
+      pages.push(page);
+      onProgress?.(pages.length, source.numPages);
     }
     // A scan or a file of pictures has no words to make editable: the same refusal as text only.
     if (pages.every((page) => page.lines.length === 0)) throw await (await import('./docxExport')).noWordsError(file);

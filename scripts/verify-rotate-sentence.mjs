@@ -88,6 +88,12 @@ for (const key of ['390x844', '1440x900']) {
   await right(page).click();
   assert.equal(await noticeText(page), 'Saving rotates all 3 pages as shown.');
 
+  // Clear drops only the selection: every turn stays.
+  const clear = page.getByRole('button', { name: 'Clear', exact: true });
+  await clear.click();
+  assert.equal(await noticeText(page), 'Saving rotates all 3 pages as shown.', 'Clear undid a turn');
+  assert.equal(await clear.isDisabled(), true, 'Clear is off with nothing selected');
+
   // Reset undoes every turn and then goes away.
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   assert.equal(await noticeText(page), null);

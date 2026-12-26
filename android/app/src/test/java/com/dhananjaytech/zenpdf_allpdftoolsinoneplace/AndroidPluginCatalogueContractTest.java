@@ -19,11 +19,6 @@ import org.junit.Test;
 public final class AndroidPluginCatalogueContractTest {
     @Test public void applicationsOwnOneFinalGraphLazyDocumentCoordinator() throws Exception {
         assertEquals(Application.class, PdfChefApplication.class.getSuperclass());
-        Field document = PdfChefApplication.class.getDeclaredField("documentLifecycleCoordinator");
-        assertEquals(DocumentLifecycleCoordinator.class, document.getType());
-        assertTrue(Modifier.isPrivate(document.getModifiers()));
-        assertTrue(Modifier.isFinal(document.getModifiers()));
-        assertFalse(Modifier.isStatic(document.getModifiers()));
         PdfChefApplication application = new PdfChefApplication();
         assertSame(application.getDocumentLifecycleCoordinator(),
                 application.getDocumentLifecycleCoordinator());

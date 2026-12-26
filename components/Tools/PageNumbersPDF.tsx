@@ -1,4 +1,4 @@
-import { LocalizedError, localizeError, pdfFailureMessage, pdfProblemMessage } from '../../services/i18n/errors.ts';
+import { LocalizedError, localizeError, pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { useNotPdfGate } from '../Tool/useNotPdfGate';
 import { formatPercent, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';

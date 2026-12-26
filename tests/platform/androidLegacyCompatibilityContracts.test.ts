@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
-import { ANDROID_LEGACY_READ_CAPABILITIES, parseAndroidLegacyHistoryEntry, parseAndroidLegacyHistorySnapshot, parseAndroidLegacyOpaqueRef, parseAndroidLegacySettingsSnapshot, toAndroidLegacyOpaqueRef } from '../../services/platform/android/legacyCompatibilityContracts.ts';
+import { parseAndroidLegacyHistoryEntry, parseAndroidLegacyHistorySnapshot, parseAndroidLegacyOpaqueRef, parseAndroidLegacySettingsSnapshot, toAndroidLegacyOpaqueRef } from '../../services/platform/android/legacyCompatibilityContracts.ts';
 
 const fixture = async (name: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../fixtures/android-legacy/public/${name}`, import.meta.url), 'utf8'));
 const boundaryFixture = async (name: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../fixtures/android-legacy/boundary-input/${name}`, import.meta.url), 'utf8'));
@@ -66,7 +66,12 @@ test('settings expose only the seven verified keys and scalar types', async () =
   assert.deepEqual(JSON.parse(parsed.values.tool_usage_memory ?? ''), { runs: { COMPRESS: 3 }, followUps: { COMPRESS: { PROTECT: 2 } } });
   assert.match(parsed.values.tool_option_memory ?? '', /text=Internal \/ Draft; url=https:\/\/example\.invalid\/watermark\?id=1&lang=en/);
   for (const key of ['tool_usage_memory', 'savings_tally', 'tool_option_memory']) assert.equal(parsed.values[key as keyof typeof parsed.values], source.values[key], `${key} must be preserved byte-for-byte`);
-  for (const name of ['reject-tool-usage-memory-shape.json', 'reject-savings-tally-shape.json', 'reject-tool-option-memory-shape.json']) await assert.rejects(async () => parseAndroidLegacySettingsSnapshot(await boundaryFixture(name)));
+});
+
+test('an old value nobody reads any more cannot cost the person their theme', () => {
+  const parsed = parseAndroidLegacySettingsSnapshot({ health: 'ok', invalidValueCount: 0, values: { theme_mode: 'DARK', onboarding_completed: true, savings_tally: '{"other":1}' } });
+  assert.equal(parsed.values.theme_mode, 'DARK');
+  assert.equal(parsed.values.onboarding_completed, true);
 });
 
 test('every valid raw index JSON uses exactly the authoritative fields and types', async () => {
@@ -120,9 +125,4 @@ test('plain own objects are required and dangerous prototype fields are rejected
   assert.throws(() => parseAndroidLegacyHistoryEntry(inherited));
   const dangerous = JSON.parse('{"kind":"collection","ref":"a1_1","displayName":"Batch","toolId":"merge","createdAt":1,"available":true,"itemCount":1,"__proto__":{}}');
   assert.throws(() => parseAndroidLegacyHistoryEntry(dangerous));
-});
-
-test('capabilities remain strictly read-only', () => {
-  assert.deepEqual(ANDROID_LEGACY_READ_CAPABILITIES, { readOnly: true, history: true, settings: true, files: true, collections: true, maximumHistoryEntries: 300 });
-  assert.equal(Object.keys(ANDROID_LEGACY_READ_CAPABILITIES).some(key => /write|delete|clear|repair|migrat|copy|prune/i.test(key)), false);
 });

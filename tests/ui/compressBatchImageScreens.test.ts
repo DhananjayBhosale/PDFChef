@@ -27,12 +27,14 @@ const compress = (options: { shrinkTo?: (dpi: number) => number; textHeavy?: (fi
   const saved: { size: number }[] = [];
   const released: string[] = [];
   const configs: { projectedDPI: number }[] = [];
+  const flattened: boolean[] = [];
   const engine = {
     analyzePDF: async (file: File) => ({ isTextHeavy: await (options.textHeavy?.(file) ?? false), pageCount: 1 }),
     measureProjectedSize: options.measure ?? (async () => 500),
     releasePDFDocument: async (file: File) => { released.push(file.name); },
-    compressPDFAdaptive: async (_file: File, _level: string, _progress: unknown, _override: boolean, config: { projectedDPI: number }) => {
+    compressPDFAdaptive: async (_file: File, _level: string, _progress: unknown, config: { projectedDPI: number }, flatten: boolean) => {
       configs.push(config);
+      flattened.push(flatten);
       const size = options.shrinkTo?.(config.projectedDPI) ?? 970;
       return { status: 'success', data: new Uint8Array(size), meta: { compressedSize: size } };
     },
@@ -41,14 +43,14 @@ const compress = (options: { shrinkTo?: (dpi: number) => number; textHeavy?: (fi
     ...shared, format, uuid: uuid(), pdfBrowser: engine,
     parts: { useAnnouncer: () => [null, () => undefined], useToolAnnounce: () => () => undefined, Notice: function Notice() {}, ProgressLine: function ProgressLine() {} },
     pdfShared: { downloadBlob: (blob: Blob) => saved.push(blob) },
-    workspace: { getWorkspaceSettings: () => ({ autoDownload: true }), recordSavings: () => undefined },
+    workspace: { getWorkspaceSettings: () => ({ autoDownload: true }) },
     useWorkspaceRuntime: { useWorkspacePlatform: () => ({ capabilities: {} }) },
   });
   screen.open();
   const saveAnyway = () => screen.all('button').find((button) => screen.text(button).includes(english['compress-pdf.saveAnyway']));
   const choose = async (...files: File[]) => { screen.one('FileUpload').onFilesSelected(files); await screen.settle(); };
   const run = async () => { screen.one('ToolScreen').onRun(); await screen.settle(); };
-  return { screen, saved, released, configs, saveAnyway, choose, run };
+  return { screen, saved, released, configs, flattened, saveAnyway, choose, run };
 };
 
 test('25: "Save anyway" goes when the quality or the text choice changes', async () => {
@@ -64,6 +66,21 @@ test('25: "Save anyway" goes when the quality or the text choice changes', async
   screen.all('button').find((button) => button.props.role === 'switch')!.props.onClick();
   await screen.settle(2);
   assert.equal(saveAnyway(), undefined, 'the copy of the old text choice is gone');
+});
+
+// Release QA REG-20: every page became a picture by default, so text could no longer be searched or copied.
+test('Compress PDF keeps text selectable unless the person turns it off, also for the next file', async () => {
+  const { screen, choose, run, flattened } = compress();
+  await choose(pdf('a.pdf'));
+  await run();
+  screen.all('button').find((button) => button.props.role === 'switch')!.props.onClick();
+  await screen.settle(2);
+  await run();
+  screen.one('ChangeFile').onClick();
+  await screen.settle();
+  await choose(pdf('b.pdf'));
+  await run();
+  assert.deepEqual(flattened, [false, true, true]);
 });
 
 test('25, 27: the preview starts on the screen\'s quality, and the screen takes the one chosen in it', async () => {
@@ -133,7 +150,6 @@ const openPreview = async (generatePreviewPair: (file: File, config: { projected
         return generatePreviewPair(file, config);
       },
     },
-    'framer-motion': { motion: { div: 'div' }, useReducedMotion: () => false },
   });
   const files = [pdf('a.pdf'), pdf('b.pdf')].map((file) => ({ file, name: file.name }));
   const confirmed: number[] = [];
@@ -175,15 +191,20 @@ test('27: a page that cannot be shown says why, and the last picture goes', asyn
 // ------------------------------------------------------------------ Batch
 
 const batch = async (options: { zip?: () => Promise<unknown>; font?: () => Promise<unknown>; compress?: (file: File) => Promise<number> } = {}) => {
-  const savings: number[][] = [];
   const saved: string[] = [];
+  const zipped: [string, number][] = [];
+  const flattened: boolean[] = [];
+  class RecordingZip extends Zip { file(name?: string, blob?: Blob) { zipped.push([name!, blob!.size]); } }
   const screen = openScreen('components/Tools/BatchPDF.tsx', 'BatchPDF', {
-    ...shared, format,
+    ...shared, format: { ...format, keptPdfName: (name: string) => `kept-${name}` },
     pdfToolResults: { reserveArchiveName: (name: string) => name },
     pdfLazy: {
-      loadJSZip: options.zip ?? (async () => Zip),
+      loadJSZip: options.zip ?? (async () => RecordingZip),
       analyzePDF: async () => ({ isTextHeavy: false }),
-      compressPDFAdaptive: async (file: File) => ({ status: 'success', data: new Uint8Array(await (options.compress?.(file) ?? 500)) }),
+      compressPDFAdaptive: async (file: File, _level: string, _progress: unknown, _config: unknown, flatten: boolean) => {
+        flattened.push(flatten);
+        return { status: 'success', data: new Uint8Array(await (options.compress?.(file) ?? 500)) };
+      },
       protectPDF: async () => new Uint8Array(4), addWatermarkToPDF: async () => new Uint8Array(4),
       releasePDFDocument: async () => undefined, pdfFileProblem: async () => null, needsOpenPassword: async () => true,
     },
@@ -191,7 +212,6 @@ const batch = async (options: { zip?: () => Promise<unknown>; font?: () => Promi
     useLineTextCheck: { useLineTextCheck: () => ({ pending: false, message: null }) },
     androidParity: { sanitizeWatermarkText: (text: string) => text },
     pdfShared: { downloadBlob: (_: Blob, name: string) => saved.push(name) },
-    workspace: { recordSavings: (before: number, after: number) => savings.push([before, after]) },
     useDragReorder: { useDragReorder: () => ({ dragHandlers: {}, holdHandlers: {} }) },
     useCanvasScroller: { useCanvasScroller: () => ({}) },
     useWorkspaceRuntime: { useHaptics: () => () => undefined },
@@ -202,7 +222,7 @@ const batch = async (options: { zip?: () => Promise<unknown>; font?: () => Promi
   await screen.settle(3);
   const operation = async (value: string) => { screen.all('select')[0].props.onChange({ target: { value } }); await screen.settle(3); };
   const tool = () => screen.one('ToolScreen');
-  return { screen, savings, saved, operation, tool, notice: () => screen.text(tool().notice) };
+  return { screen, saved, zipped, flattened, operation, tool, notice: () => screen.text(tool().notice) };
 };
 
 test('batch: a watermark font that fails to load is said, and Run stays on', async () => {
@@ -248,7 +268,7 @@ test('batch: the password goes once the batch is done', async () => {
   assert.equal(field().value, '');
 });
 
-test('batch: savings count once the ZIP exists, never for a canceled batch', async () => {
+test('batch: a canceled batch saves no ZIP', async () => {
   const second = later<number>();
   const canceled = await batch({ compress: async (file) => (file.name === 'b.pdf' ? second.promise : 500) });
   canceled.tool().onRun();
@@ -257,13 +277,15 @@ test('batch: savings count once the ZIP exists, never for a canceled batch', asy
   second.resolve(500);
   await canceled.screen.settle(20);
   assert.deepEqual(canceled.saved, []);
-  assert.deepEqual(canceled.savings, []);
+});
 
-  // One file shrinks by half; the other by 3% only, so its original is kept, as in Compress PDF.
-  const done = await batch({ compress: async (file) => (file.name === 'b.pdf' ? 970 : 500) });
-  done.tool().onRun();
-  await done.screen.settle(30);
-  assert.deepEqual(done.savings, [[1000, 500]]);
+// Cycle-2 QA: Batch turned a 2.8 kB PDF into 337 kB. A copy under 5% smaller is not worth keeping.
+test('batch compress keeps the original file when the copy is not smaller, and keeps text selectable', async () => {
+  const { screen, tool, zipped, flattened } = await batch({ compress: async (file) => (file.name === 'b.pdf' ? 970 : 500) });
+  tool().onRun();
+  await screen.settle(30);
+  assert.deepEqual(zipped, [['compress-a.pdf', 500], ['kept-b.pdf', 1000]]);
+  assert.deepEqual(flattened, [false, false]);
 });
 
 // ------------------------------------------------------------------ Image to PDF
@@ -409,7 +431,7 @@ test('31: a file with nothing to convert is refused by its kind, in every langua
       for (const [key, refused] of [[refusal, true], [passing, false]] as const) {
         const fail = async () => { throw new errors.LocalizedError(key); };
         const screen = openScreen(`components/Tools/${tool}.tsx`, tool, {
-          ...shared,
+          ...shared, useConverterRun: 'components/Tool/useConverterRun.ts',
           errors: { ...errors, fileHasZipHeader: async () => true },
           pdfLazy: { convertDocxToPdf: fail }, officeDocument: { convertPptxToPdf: fail },
           spreadsheet: { readSpreadsheet: fail }, spreadsheetPdf: { workbookToPdf: fail },
@@ -435,4 +457,120 @@ test('31: a file with nothing to convert is refused by its kind, in every langua
   } finally {
     await core.setLocalePreference('en-US', false);
   }
+});
+
+test('the converters share one run: a cancelled run saves nothing, a PDF without words is refused by its title', async () => {
+  const slow = later<Uint8Array>();
+  let report: (current: number, total: number) => void = () => undefined;
+  const saved: string[] = [];
+  let convertToWord: () => Promise<Blob> = async () => new Blob(['docx']);
+  const open = (tool: string) => {
+    const screen = openScreen(`components/Tools/${tool}.tsx`, tool, {
+      ...shared, useConverterRun: 'components/Tool/useConverterRun.ts',
+      errors: { ...errors, fileHasZipHeader: async (file: File) => file.size > 2, fileHasPdfHeader: async (file: File) => file.size > 2 },
+      docxConstants: { isNoWordsRefusal: (error: unknown) => errors.isKnownError(error, ['pdfto-word.noWords']) },
+      pdfLazy: { convertDocxToPdf: (_: File, step: typeof report) => { report = step; return slow.promise; }, convertPDFToLayoutDocx: () => convertToWord() },
+      pdfShared: { isPdfFile: () => true, downloadBytes: (_: unknown, name: string) => saved.push(name), downloadBlob: (_: unknown, name: string) => saved.push(name) },
+    });
+    screen.open();
+    return screen;
+  };
+  const word = open('WordToPDF');
+  const screen = () => word.one('ConverterScreen');
+  screen().onSelect([new File(['x'], 'renamed.docx')]);
+  await word.settle(3);
+  assert.equal(screen().file, null, 'a file that only has the right name stays out');
+  assert.ok(screen().status.error);
+  screen().onSelect([new File(['PK..'], 'letter.docx')]);
+  await word.settle(3);
+  screen().onConvert();
+  await word.settle(3);
+  report(1, 2);
+  await word.settle(1);
+  assert.equal(screen().status.progress, 53);
+  screen().onCancel();
+  assert.throws(() => report(2, 2), { name: 'AbortError' }, 'the converter is told to stop');
+  slow.resolve(new Uint8Array(1));
+  await word.settle(3);
+  assert.deepEqual(saved, []);
+  assert.equal(screen().status.message, english['word-to-pdf.conversion.cancelled.nothing.was.saved.44e2e7']);
+
+  const back = open('PDFToWord');
+  back.one('ConverterScreen').onSelect([new File(['%PDF'], 'scan.pdf')]);
+  await back.settle(3);
+  back.one('ConverterScreen').onConvert();
+  await back.settle(3);
+  assert.deepEqual(saved, ['scan.docx']);
+  convertToWord = async () => { throw new errors.LocalizedError('pdfto-word.noWords'); };
+  back.one('ConverterScreen').onConvert();
+  await back.settle(3);
+  assert.equal(back.one('ConverterScreen').errorTitle, english['pdfto-word.there.are.no.words.to.convert.689a27']);
+});
+
+test('a converter forgets what was replaced, cancelled or left behind', async () => {
+  const checks = new Map<string, ReturnType<typeof later<boolean>>>();
+  const runs: ReturnType<typeof later<Uint8Array>>[] = [];
+  const reading = later<object>();
+  const saved: string[] = [];
+  let drawn = 0;
+  const open = (tool: string) => {
+    const screen = openScreen(`components/Tools/${tool}.tsx`, tool, {
+      ...shared, useConverterRun: 'components/Tool/useConverterRun.ts',
+      errors: {
+        ...errors, fileHasPdfHeader: async () => false,
+        fileHasZipHeader: (file: File) => { checks.set(file.name, later<boolean>()); return checks.get(file.name)!.promise; },
+      },
+      pdfLazy: { convertDocxToPdf: () => { runs.push(later<Uint8Array>()); return runs.at(-1)!.promise; } },
+      spreadsheet: { readSpreadsheet: () => reading.promise },
+      spreadsheetPdf: { workbookToPdf: async () => { drawn += 1; return new Uint8Array(1); } },
+      pdfShared: { isPdfFile: () => true, downloadBytes: (_: unknown, name: string) => saved.push(name) },
+    });
+    screen.open();
+    return { screen, now: () => screen.one('ConverterScreen') };
+  };
+
+  // The file chosen last is the one that opens, also when the first one's check ends later.
+  const word = open('WordToPDF');
+  word.now().onSelect([new File(['PK'], 'first.docx')]);
+  word.now().onSelect([new File(['PK'], 'second.docx')]);
+  checks.get('second.docx')!.resolve(true);
+  await word.screen.settle(3);
+  checks.get('first.docx')!.resolve(true);
+  await word.screen.settle(3);
+  assert.equal(word.now().file.name, 'second.docx');
+
+  // A cancelled run that fails later says nothing over the run that follows it.
+  word.now().onConvert();
+  await word.screen.settle(3);
+  word.now().onCancel();
+  word.now().onConvert();
+  await word.screen.settle(3);
+  runs[0].reject(new Error('late'));
+  await word.screen.settle(3);
+  assert.equal(word.now().status.error, undefined);
+  assert.equal(word.now().status.isProcessing, true);
+
+  // Nothing is saved after the person left the screen.
+  word.screen.close();
+  runs[1].resolve(new Uint8Array(1));
+  await word.screen.settle(3);
+  assert.deepEqual(saved, []);
+
+  // Cancel while a workbook is read: it is not laid out any more.
+  const excel = open('ExcelToPDF');
+  excel.now().onSelect([new File(['PK'], 'big.xlsx')]);
+  await excel.screen.settle(3);
+  excel.now().onConvert();
+  await excel.screen.settle(3);
+  excel.now().onCancel();
+  reading.resolve({});
+  await excel.screen.settle(3);
+  assert.equal(drawn, 0);
+
+  // PDF to Word looks at the first bytes, not only at the name.
+  const back = open('PDFToWord');
+  back.now().onSelect([new File(['PK'], 'really-a-zip.pdf')]);
+  await back.screen.settle(3);
+  assert.equal(back.now().file, null);
+  assert.equal(back.now().status.error, english['error.pdfNotPdf']);
 });

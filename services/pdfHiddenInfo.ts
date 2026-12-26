@@ -245,7 +245,12 @@ export const readHiddenInfo = async (source: Blob | Uint8Array): Promise<HiddenI
   return items;
 };
 
-export const removeUnusedPdfObjects = (pdfDoc: PDFDocument) => {
+/**
+ * Delete every object nothing in the file reaches from its trailer: pictures of pages an earlier tool
+ * deleted, superseded copies from incremental saves, detached private data. Nothing a reader can
+ * show is lost. Returns how many objects were removed.
+ */
+export const removeUnusedPdfObjects = (pdfDoc: PDFDocument): number => {
   const pending: unknown[] = Object.values(pdfDoc.context.trailerInfo);
   const visited = new Set<unknown>();
   const referenced = new Set<string>();
@@ -264,9 +269,13 @@ export const removeUnusedPdfObjects = (pdfDoc: PDFDocument) => {
       pending.push(object.dict);
     }
   }
+  let removed = 0;
   for (const [reference] of pdfDoc.context.enumerateIndirectObjects()) {
-    if (!referenced.has(reference.toString())) pdfDoc.context.delete(reference);
+    if (referenced.has(reference.toString())) continue;
+    pdfDoc.context.delete(reference);
+    removed += 1;
   }
+  return removed;
 };
 
 /** Remove hidden info (the tool): the saved bytes carry no information keys and no XMP. */

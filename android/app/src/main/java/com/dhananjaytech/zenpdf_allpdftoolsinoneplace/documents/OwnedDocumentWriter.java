@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -8,7 +10,6 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -16,7 +17,6 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Inactive owned-document writer. All calls are serialized by DocumentLifecycleCoordinator. */
+/** Writes the files this app keeps. All calls are serialized by DocumentLifecycleCoordinator. */
 final class OwnedDocumentWriter {
     static final int MAXIMUM_CHUNK_BYTES = 524_288;
     static final long MAXIMUM_FILE_BYTES = 256L * 1024L * 1024L;
@@ -241,7 +241,7 @@ final class OwnedDocumentWriter {
             }
             Path operation = layout.retainRecord(ref);
             if (Files.exists(operation, LinkOption.NOFOLLOW_LINKS)) {
-                FinishRecord intent = decodeFinish(readRecord(operation));
+                FinishRecord intent = decodeFinish(readRecord(operation, MAXIMUM_RECORD_BYTES));
                 Path moved = layout.ownedData(ref);
                 if (!intent.operationId.equals("retain_" + ref) || !intent.ref.equals(ref)) {
                     throw corrupt();
@@ -388,7 +388,7 @@ final class OwnedDocumentWriter {
             Layout layout = prepareAndRecover();
             Path recordPath = layout.ownedRecord(ref);
             if (!Files.exists(recordPath, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            OwnedDocument document = decodeOwned(readRecord(recordPath));
+            OwnedDocument document = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (!document.ref.equals(ref) || !recordPath.equals(layout.ownedRecord(document.ref))) {
                 throw corrupt();
             }
@@ -418,7 +418,7 @@ final class OwnedDocumentWriter {
             ArrayList<OwnedDocument> result = new ArrayList<>(records.size());
             for (Path path : records) {
                 requireRegular(path, -1);
-                OwnedDocument document = decodeOwned(readRecord(path));
+                OwnedDocument document = decodeOwned(readRecord(path, MAXIMUM_RECORD_BYTES));
                 if (!path.equals(layout.ownedRecord(document.ref))) throw corrupt();
                 Path data = layout.ownedData(document.ref);
                 if (document.available) {
@@ -450,7 +450,7 @@ final class OwnedDocumentWriter {
             Path recordPath = layout.ownedRecord(ref);
             requireRegular(recordPath, -1);
             BasicFileAttributes recordIdentity = attributes(recordPath);
-            OwnedDocument current = decodeOwned(readRecord(recordPath));
+            OwnedDocument current = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (!current.ref.equals(ref) || !recordPath.equals(layout.ownedRecord(current.ref))) {
                 throw corrupt();
             }
@@ -477,7 +477,7 @@ final class OwnedDocumentWriter {
             fsyncDirectory(layout.records);
             faults.checkpoint(Checkpoint.AFTER_RENAME_RECORD_PUBLISH);
             if (!sameIdentity(dataIdentity, attributes(dataPath))) throw unsafe();
-            OwnedDocument published = decodeOwned(readRecord(recordPath));
+            OwnedDocument published = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (!updated.equals(published)) throw unsafe();
             return published;
         } catch (Failure failure) {
@@ -527,7 +527,7 @@ final class OwnedDocumentWriter {
             Path journal = layout.undoRecord(undoRef);
             if (!Files.exists(journal, LinkOption.NOFOLLOW_LINKS)) throw notFound();
             TrashLayout trash = TrashLayout.prepare(layout);
-            UndoRecord decoded = decodeUndo(readUndoRecord(journal));
+            UndoRecord decoded = decodeUndo(readRecord(journal, MAXIMUM_UNDO_RECORD_BYTES));
             if (!decoded.undoRef.equals(undoRef)
                     || !journal.equals(layout.undoRecord(decoded.undoRef))) throw corrupt();
             if (decoded.state == UndoState.RESTORING) {
@@ -571,7 +571,7 @@ final class OwnedDocumentWriter {
         try {
             Path journal = layout.undoRecord(undoRef);
             if (!Files.exists(journal, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            UndoRecord record = decodeUndo(readUndoRecord(journal));
+            UndoRecord record = decodeUndo(readRecord(journal, MAXIMUM_UNDO_RECORD_BYTES));
             if (!record.undoRef.equals(undoRef)
                     || !journal.equals(layout.undoRecord(record.undoRef))) throw corrupt();
             return record.ref;
@@ -646,7 +646,7 @@ final class OwnedDocumentWriter {
                 MAXIMUM_OWNED_DOCUMENTS);
         ArrayList<UndoRecord> result = new ArrayList<>(journals.size());
         for (Path journal : journals) {
-            UndoRecord record = decodeUndo(readUndoRecord(journal));
+            UndoRecord record = decodeUndo(readRecord(journal, MAXIMUM_UNDO_RECORD_BYTES));
             if (!journal.equals(layout.undoRecord(record.undoRef))) throw corrupt();
             result.add(record);
         }
@@ -739,7 +739,7 @@ final class OwnedDocumentWriter {
                 || (dataTrashed && recordOwned)) throw unsafe();
 
         if (recordOwned) {
-            OwnedDocument current = decodeOwned(readRecord(ownedRecord));
+            OwnedDocument current = decodeOwned(readRecord(ownedRecord, MAXIMUM_RECORD_BYTES));
             if (!current.equals(record.document())) throw corrupt();
             moveAtomicPreserving(ownedRecord, trashRecord, -1);
             fsyncDirectory(layout.records);
@@ -782,7 +782,7 @@ final class OwnedDocumentWriter {
             faults.checkpoint(Checkpoint.AFTER_UNDO_RESTORE_DATA_MOVE);
         }
         if (recordTrashed) {
-            OwnedDocument current = decodeOwned(readRecord(trashRecord));
+            OwnedDocument current = decodeOwned(readRecord(trashRecord, MAXIMUM_RECORD_BYTES));
             if (!current.equals(record.document())) throw corrupt();
             moveAtomicPreserving(trashRecord, ownedRecord, -1);
             fsyncDirectory(trash.records);
@@ -845,7 +845,8 @@ final class OwnedDocumentWriter {
     private void requireTrashMatches(TrashLayout trash, UndoRecord record)
             throws IOException, Failure {
         requireRegular(trash.data(record.undoRef), record.size);
-        OwnedDocument metadata = decodeOwned(readRecord(trash.record(record.undoRef)));
+        OwnedDocument metadata = decodeOwned(
+                readRecord(trash.record(record.undoRef), MAXIMUM_RECORD_BYTES));
         if (!metadata.equals(record.document())) throw corrupt();
         validateOwnedTarget(trash.data(record.undoRef), metadata, () -> false);
     }
@@ -853,27 +854,10 @@ final class OwnedDocumentWriter {
     private void requireOwnedMatches(Layout layout, OwnedDocument document)
             throws IOException, Failure {
         requireRegular(layout.ownedData(document.ref), document.sizeBytes);
-        OwnedDocument metadata = decodeOwned(readRecord(layout.ownedRecord(document.ref)));
+        OwnedDocument metadata = decodeOwned(
+                readRecord(layout.ownedRecord(document.ref), MAXIMUM_RECORD_BYTES));
         if (!metadata.equals(document)) throw corrupt();
         validateOwnedTarget(layout.ownedData(document.ref), metadata, () -> false);
-    }
-
-    private OwnedDocument loadStructuralOwned(Layout layout, String ref) throws Failure {
-        try {
-            Path recordPath = layout.ownedRecord(ref);
-            if (!Files.exists(recordPath, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            OwnedDocument record = decodeOwned(readRecord(recordPath));
-            if (!record.ref.equals(ref) || !recordPath.equals(layout.ownedRecord(record.ref))) {
-                throw corrupt();
-            }
-            if (!record.available) throw notFound();
-            requireRegular(layout.ownedData(ref), record.sizeBytes);
-            return record;
-        } catch (Failure failure) {
-            throw failure;
-        } catch (IOException | RuntimeException failure) {
-            throw corrupt();
-        }
     }
 
     private String nextUndoRef(Layout layout, TrashLayout trash) throws Failure {
@@ -917,7 +901,7 @@ final class OwnedDocumentWriter {
             requireDeletableIfPresent(data);
             if (recordPresent) {
                 requireDeletableIfPresent(record);
-                OwnedDocument metadata = decodeOwned(readRecord(record));
+                OwnedDocument metadata = decodeOwned(readRecord(record, MAXIMUM_RECORD_BYTES));
                 if (!metadata.ref.equals(ref) || !record.equals(layout.ownedRecord(metadata.ref))) {
                     throw corrupt();
                 }
@@ -975,7 +959,7 @@ final class OwnedDocumentWriter {
         try {
             Path recordPath = layout.ownedRecord(ref);
             requireRegular(recordPath, -1);
-            OwnedDocument document = decodeOwned(readRecord(recordPath));
+            OwnedDocument document = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (!document.ref.equals(ref) || !recordPath.equals(layout.ownedRecord(document.ref))) {
                 throw corrupt();
             }
@@ -1081,7 +1065,7 @@ final class OwnedDocumentWriter {
         requireRegular(marker, 0);
         Path recordPath = layout.ownedRecord(ref);
         requireRegular(recordPath, -1);
-        OwnedDocument current = decodeOwned(readRecord(recordPath));
+        OwnedDocument current = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
         if (!current.ref.equals(ref) || !recordPath.equals(layout.ownedRecord(current.ref))) {
             throw corrupt();
         }
@@ -1199,7 +1183,7 @@ final class OwnedDocumentWriter {
                 long createdAt;
                 boolean eligible;
                 try {
-                    FinishRecord record = decodeFinish(readRecord(path));
+                    FinishRecord record = decodeFinish(readRecord(path, MAXIMUM_RECORD_BYTES));
                     createdAt = record.createdAt;
                     eligible = record.committed;
                 } catch (IOException invalidRecord) {
@@ -1237,7 +1221,7 @@ final class OwnedDocumentWriter {
     }
 
     private SessionRecord currentSession(Path path) throws IOException {
-        SessionRecord journaled = decodeSession(readRecord(path));
+        SessionRecord journaled = decodeSession(readRecord(path, MAXIMUM_RECORD_BYTES));
         return appending.getOrDefault(journaled.sessionId, journaled);
     }
 
@@ -1259,7 +1243,7 @@ final class OwnedDocumentWriter {
         try {
             Path path = layout.finishRecord(sessionId);
             if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return null;
-            FinishRecord record = decodeFinish(readRecord(path));
+            FinishRecord record = decodeFinish(readRecord(path, MAXIMUM_RECORD_BYTES));
             if (!record.operationId.equals(sessionId)) throw corrupt();
             if (!record.committed && Files.exists(layout.ownedData(record.ref), LinkOption.NOFOLLOW_LINKS)) {
                 OwnedDocument recovered = new OwnedDocument(record.ref, record.displayName,
@@ -1286,7 +1270,7 @@ final class OwnedDocumentWriter {
         try {
             Path recordPath = layout.ownedRecord(ref);
             if (!Files.exists(recordPath, LinkOption.NOFOLLOW_LINKS)) throw notFound();
-            OwnedDocument record = decodeOwned(readRecord(recordPath));
+            OwnedDocument record = decodeOwned(readRecord(recordPath, MAXIMUM_RECORD_BYTES));
             if (!record.ref.equals(ref)) throw corrupt();
             if (!record.available) throw notFound();
             Path data = layout.ownedData(ref);
@@ -1303,7 +1287,7 @@ final class OwnedDocumentWriter {
             throws IOException, Failure {
         Path target = layout.ownedRecord(record.ref);
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-            OwnedDocument existing = decodeOwned(readRecord(target));
+            OwnedDocument existing = decodeOwned(readRecord(target, MAXIMUM_RECORD_BYTES));
             if (!existing.equals(record)) throw corrupt();
             return;
         }
@@ -1607,23 +1591,6 @@ final class OwnedDocumentWriter {
         if (input.read() != -1) throw new IOException("record");
     }
 
-    private static void writeAscii(DataOutputStream output, String value) throws IOException {
-        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        if (!value.equals(new String(bytes, java.nio.charset.StandardCharsets.US_ASCII))
-                || bytes.length > 255) throw new IOException("field");
-        output.writeByte(bytes.length); output.write(bytes);
-    }
-
-    private static String readAscii(DataInputStream input, int maximum) throws IOException {
-        int length = input.readUnsignedByte();
-        if (length > maximum) throw new IOException("field");
-        byte[] bytes = new byte[length];
-        input.readFully(bytes);
-        String value = new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
-        if (value.length() != length) throw new IOException("field");
-        return value;
-    }
-
     private static void writeNullableUtf8(DataOutputStream output, String value) throws IOException {
         if (value == null) { output.writeShort(-1); return; }
         byte[] bytes = OwnedDocumentWritePolicy.utf8Bytes(value);
@@ -1646,32 +1613,6 @@ final class OwnedDocumentWriter {
         } catch (java.nio.charset.CharacterCodingException failure) { throw new IOException("field", failure); }
     }
 
-    private static byte[] readRecord(Path path) throws IOException {
-        requireRegular(path, -1);
-        long size = Files.size(path);
-        if (size <= 0 || size > MAXIMUM_RECORD_BYTES) throw new IOException("record");
-        return Files.readAllBytes(path);
-    }
-
-    private static byte[] readUndoRecord(Path path) throws IOException {
-        requireRegular(path, -1);
-        long size = Files.size(path);
-        if (size <= 0 || size > MAXIMUM_UNDO_RECORD_BYTES) throw new IOException("record");
-        return Files.readAllBytes(path);
-    }
-
-    private static void publishReplace(Path target, byte[] bytes) throws IOException {
-        Path temp = direct(target.getParent(), target.getFileName() + ".tmp");
-        deleteExact(temp);
-        writeForced(temp, bytes);
-        try {
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException failure) {
-            deleteExact(temp); throw failure;
-        }
-    }
-
     private static void publishNew(Path target, byte[] bytes) throws IOException {
         Path temp = direct(target.getParent(), target.getFileName() + ".tmp");
         requireAbsent(target); deleteExact(temp); writeForced(temp, bytes);
@@ -1679,27 +1620,8 @@ final class OwnedDocumentWriter {
         finally { deleteExact(temp); }
     }
 
-    private static void writeForced(Path path, byte[] bytes) throws IOException {
-        try (FileChannel channel = FileChannel.open(path,
-                StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-            ByteBuffer buffer = ByteBuffer.wrap(bytes);
-            while (buffer.hasRemaining()) channel.write(buffer);
-            channel.force(true);
-        }
-    }
-
-    private static void atomicMoveNew(Path source, Path target) throws IOException {
-        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
-    }
-
     private static void requireAbsent(Path path) throws IOException {
         if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException("exists");
-    }
-
-    private static void requireRegular(Path path, long expected) throws IOException {
-        BasicFileAttributes attributes = attributes(path);
-        if (!attributes.isRegularFile() || Files.isSymbolicLink(path)
-                || (expected >= 0 && attributes.size() != expected)) throw new IOException("unsafe");
     }
 
     private static boolean sameIdentity(BasicFileAttributes first, BasicFileAttributes second) {
@@ -1731,17 +1653,6 @@ final class OwnedDocumentWriter {
     }
 
 
-    private static BasicFileAttributes attributes(Path path) throws IOException {
-        return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path normalizedParent = parent.toAbsolutePath().normalize();
-        Path child = normalizedParent.resolve(name).normalize();
-        if (!normalizedParent.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
     private static List<Path> listBounded(Path directory, String suffix, int maximum)
             throws IOException, Failure {
         List<Path> result = listFirst(directory, suffix, maximum + 1);
@@ -1758,20 +1669,6 @@ final class OwnedDocumentWriter {
         }
         result.sort(Comparator.comparing(path -> path.getFileName().toString()));
         return result;
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
-        }
-    }
-
-    private static void deleteExact(Path path) {
-        if (path == null) return;
-        try {
-            if (!Files.isSymbolicLink(path)
-                    && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(path);
-        } catch (IOException | SecurityException ignored) { }
     }
 
     private static void deleteVerified(Path path) throws IOException, Failure {
@@ -1794,23 +1691,12 @@ final class OwnedDocumentWriter {
         catch (IOException | RuntimeException failure) { throw unsafe(); }
     }
 
-    private static MessageDigest sha256() throws IOException {
-        try { return MessageDigest.getInstance("SHA-256"); }
-        catch (NoSuchAlgorithmException impossible) { throw new IOException(impossible); }
-    }
-
-    private static String hex(byte[] bytes) {
-        StringBuilder result = new StringBuilder(bytes.length * 2);
-        for (byte value : bytes) result.append(String.format(java.util.Locale.ROOT, "%02x", value));
-        return result.toString();
-    }
-
-    private static void checkCancelled(OwnedPendingImportStore.CancellationSignal signal)
+    static void checkCancelled(OwnedPendingImportStore.CancellationSignal signal)
             throws Failure {
         if (Thread.currentThread().isInterrupted() || signal.isCancelled()) throw cancelled();
     }
 
-    private static TokenSource secureTokens() {
+    static TokenSource secureTokens() {
         SecureRandom random = new SecureRandom();
         return () -> {
             byte[] bytes = new byte[18]; random.nextBytes(bytes);
@@ -2099,19 +1985,6 @@ final class OwnedDocumentWriter {
         Path renamePart(String ref) throws IOException {
             return direct(records, PendingImportRecord.refPayload(ref) + ".rename.part");
         }
-        private static Path existingDirectory(Path path) throws IOException {
-            if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IOException("unsafe");
-            }
-            return path.toRealPath(LinkOption.NOFOLLOW_LINKS);
-        }
-        private static Path ensureDirectory(Path parent, String name) throws IOException {
-            Path child = direct(parent, name);
-            if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createDirectory(child); fsyncDirectory(parent);
-            }
-            return existingDirectory(child);
-        }
     }
 
     private static final class TrashLayout {
@@ -2122,9 +1995,9 @@ final class OwnedDocumentWriter {
             this.records = records;
         }
         static TrashLayout prepare(Layout layout) throws IOException {
-            Path root = Layout.ensureDirectory(layout.root, "trash");
-            return new TrashLayout(root, Layout.ensureDirectory(root, "data"),
-                    Layout.ensureDirectory(root, "records"));
+            Path root = ensureDirectory(layout.root, "trash");
+            return new TrashLayout(root, ensureDirectory(root, "data"),
+                    ensureDirectory(root, "records"));
         }
         Path data(String undoRef) throws IOException {
             return direct(data, undoPayload(undoRef) + ".bin");
@@ -2141,7 +2014,7 @@ final class OwnedDocumentWriter {
     private static Failure limit() { return new Failure("DOCUMENT_LIMIT_EXCEEDED", "The document limit was exceeded."); }
     private static Failure interrupted() { return new Failure("DOCUMENT_INTERRUPTED", "The document operation was interrupted."); }
     private static Failure cancelled() { return new Failure("DOCUMENT_CANCELLED", "The document operation was cancelled."); }
-    private static Failure corrupt() { return new Failure("DOCUMENT_CORRUPT", "The document could not be validated."); }
+    static Failure corrupt() { return new Failure("DOCUMENT_CORRUPT", "The document could not be validated."); }
     private static Failure unsafe() { return new Failure("DOCUMENT_UNSAFE_STATE", "The document state is unavailable."); }
     private static Failure failed() { return new Failure("DOCUMENT_FAILED", "The document operation failed."); }
 }

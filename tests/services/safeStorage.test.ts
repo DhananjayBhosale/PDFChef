@@ -4,8 +4,8 @@ import test from 'node:test';
 import * as workspace from '../../services/workspace.ts';
 
 // Review C-34 / F-8: Safari's "Block All Cookies" throws SecurityError on every localStorage access,
-// and a full store throws in recordSavings after Compress; both stopped the app.
-test('settings, recent tools and savings work when storage is blocked or full', async () => {
+// and a full store throws on every write; both stopped the app.
+test('settings and recent tools work when storage is blocked or full', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const blocked = () => { throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' }); };
   const events: string[] = [];
@@ -24,8 +24,7 @@ test('settings, recent tools and savings work when storage is blocked or full', 
     assert.equal(workspace.getWorkspaceSettings().autoDownload, next.autoDownload, 'kept for this session');
     workspace.rememberToolUse('/merge');
     assert.equal(workspace.getRecentTools()[0]?.path, '/merge');
-    assert.equal(workspace.recordSavings(1000, 400).bytesSaved >= 600, true);
-    assert.ok(events.includes('pdfchef:savings-changed'));
+    assert.ok(events.includes('pdfchef:settings-changed'));
 
     const full = new Map<string, string>();
     Object.defineProperty(globalThis, 'window', {
@@ -37,7 +36,7 @@ test('settings, recent tools and savings work when storage is blocked or full', 
         removeEventListener: () => undefined,
       },
     });
-    assert.doesNotThrow(() => workspace.recordSavings(5000, 1000));
+    assert.doesNotThrow(() => workspace.rememberToolUse('/compress'));
   } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous);
     else delete (globalThis as { window?: unknown }).window;

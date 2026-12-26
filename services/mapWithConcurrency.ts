@@ -21,3 +21,27 @@ export const mapWithConcurrency = async <Input, Output>(
   await Promise.all(workers);
   return results;
 };
+
+/**
+ * Makes `count` things, up to `atOnce` together, and hands them over in order as they are ready. When
+ * one fails or the caller stops, what already started is waited for, so nothing runs on behind it.
+ */
+export async function* inOrder<Output>(count: number, atOnce: number, make: (index: number) => Promise<Output>): AsyncGenerator<Output, undefined, undefined> {
+  const running: Array<Promise<Output>> = [];
+  let next = 0;
+  try {
+    while (next < count || running.length) {
+      while (next < count && running.length < atOnce) {
+        const started = make(next);
+        // Reported when its turn comes; until then it is not an unhandled failure.
+        started.catch(() => undefined);
+        running.push(started);
+        next += 1;
+      }
+      yield await running[0];
+      running.shift();
+    }
+  } finally {
+    await Promise.allSettled(running);
+  }
+}

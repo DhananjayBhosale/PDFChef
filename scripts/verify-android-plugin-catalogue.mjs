@@ -7,11 +7,11 @@ const read = path => readFileSync(resolve(root, path), 'utf8');
 const assert = (condition, message) => { if (!condition) throw new Error(`ANDROID_PLUGIN_CATALOGUE: ${message}`); };
 
 const sourceExtensions = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs'];
-const resolveSource = (fromFile, specifier) => {
+const resolveSource = (fromFile, written) => {
+  const specifier = written.replace(/\?.*$/, ''); // "./pdf.worker.ts?worker&url" is that file
   let base;
   if (specifier.startsWith('.')) base = resolve(dirname(fromFile), specifier);
   else if (specifier.startsWith('@/')) base = resolve(root, specifier.slice(2));
-  else if (specifier === 'framer-motion') base = resolve(root, 'lib/framer-motion-shim.tsx');
   else return null;
 
   const insideRoot = candidate => {

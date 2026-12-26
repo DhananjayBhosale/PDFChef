@@ -3,7 +3,6 @@ import { formatBytes as formatSize } from '../UI/format';
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useState, useRef, useCallback, useMemo } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { lessMotion } from '../../lib/motion';
 import { Rolling } from '../UI/Rolling';
 import {
@@ -82,7 +81,6 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, quality, isTe
   const touchGestureRef = useRef<TouchGesture | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const reduceMotion = useReducedMotion();
   // − and + glide to the next zoom. Fingers, the mouse and the wheel move the page themselves, so nothing eases behind them.
   const [gliding, setGliding] = useState(false);
   const glideTimer = useRef(0);
@@ -395,14 +393,12 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, quality, isTe
     <div className="chef-safe-x fixed inset-0 z-[100] flex items-center justify-center px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
       <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={onClose} />
 
-      <motion.div
+      <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        initial={reduceMotion ? false : { scale: 0.98, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 flex h-[95vh] h-[95dvh] max-h-full w-full max-w-[95vw] flex-col overflow-hidden rounded-2xl border border-paper-600 bg-paper-950 shadow-2xl"
       >
         <div className="z-20 flex flex-col gap-3 border-b border-paper-600 bg-paper-950 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-5 lg:py-4">
@@ -636,7 +632,7 @@ export const ReadabilityPreview: React.FC<Props> = ({ file, files, quality, isTe
               {dpi < 100 && <AlertTriangle aria-hidden size={18} />}{t("readability-preview.compress.033fc0")}</button>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
     </Portal>
   );

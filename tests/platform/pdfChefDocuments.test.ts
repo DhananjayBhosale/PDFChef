@@ -226,8 +226,8 @@ test('export and share cancellations reject instead of reporting false success',
     exportDocument: async () => ({ completed: false }),
     shareDocument: async () => ({ completed: false }),
   }));
-  await assert.rejects(bridge.exportDocument(ref, 'sample.pdf', 'application/pdf'), { name: 'AbortError' });
-  await assert.rejects(bridge.shareDocument(ref, 'sample.pdf', 'application/pdf'), { name: 'AbortError' });
+  await assert.rejects(bridge.exportDocument(ref, 'sample.pdf'), { name: 'AbortError' });
+  await assert.rejects(bridge.shareDocument(ref, 'sample.pdf'), { name: 'AbortError' });
 });
 
 test('native reader validates bounded large-PDF batch completion', async () => {
@@ -250,4 +250,12 @@ test('a scan is a kept PDF with its page count, and malformed scan results are r
   await assert.rejects(scan({ status: 'completed', document: { ...stored, path: '/private/scan.pdf' }, pageCount: 1 }), TypeError);
   await assert.rejects(scan({ status: 'done' }), TypeError);
   assert.equal(await new PdfChefDocumentsBridge(nativeStub()).documentScannerAvailable(), true);
+});
+
+test('every vibration the app asks for reaches the iPhone, the lift of a held page too', async () => {
+  const sent: string[] = [];
+  const bridge = new PdfChefDocumentsBridge(nativeStub({ signalHaptic: async ({ signal }) => { sent.push(signal); return {}; } }));
+  const signals = ['selection', 'lift', 'commit', 'warning', 'error'] as const;
+  for (const signal of signals) await bridge.signalHaptic(signal);
+  assert.deepEqual(sent, signals);
 });

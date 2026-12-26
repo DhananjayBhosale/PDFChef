@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import {
   beginIncomingFile,
@@ -9,6 +7,7 @@ import {
   incomingFileOpening,
   subscribeIncomingFile,
 } from '../../services/incomingFileFlow.ts';
+import { later, openScreen } from './screenHarness.ts';
 
 /**
  * Owner, 11 Dec 2026 ("Wait until the shared file is done"): in the Android and iPhone apps the
@@ -17,9 +16,6 @@ import {
  * shows only on Home once the shared file is done, as the website already did; a first launch with
  * no shared file still shows it.
  */
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
-
 test('"Before you start" shows on Home only, not during an incoming file, and not over another dialog', () => {
   const home = { pathname: '/', incomingFile: false, otherDialogOpen: false, shown: false };
   assert.equal(firstRunSheetMayShow(home), true, 'a first launch with no shared file still shows it');
@@ -48,25 +44,75 @@ test('an incoming file is open from its start until it is done, once, however of
   }
 });
 
-test('the apps wait for Home and for the shared file, and keep the sheet back for a moment at launch', () => {
-  const app = read('App.tsx');
-  assert.doesNotMatch(app, /useState\(\(\) => Capacitor\.isNativePlatform\(\)\)/, 'the apps no longer show it straight away');
-  assert.doesNotMatch(app, /if \(Capacitor\.isNativePlatform\(\)\) return;\s*setOnboardingHere/, 'the apps follow the Home rule too');
-  assert.match(app, /useSyncExternalStore\(subscribeIncomingFile, incomingFileOpening\)/);
+// Owner-reported phone bug; nothing runs App.tsx.
+test('the apps do not open "Before you start" over a PDF shared into them', () => {
+  const app = readFileSync(new URL('../../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /firstRunSheetMayShow\(\{\s*pathname: location\.pathname,\s*incomingFile,/);
-  assert.match(app, /\}, \[location\.pathname, incomingFile\]\);/);
   // A file another app handed over reaches the page a moment after launch.
   assert.match(app, /if \(!Capacitor\.isNativePlatform\(\)\) return undefined;\s*const done = beginIncomingFile\(\);\s*const timer = window\.setTimeout\(done, INCOMING_FILE_SETTLE_MS\);/);
-  assert.match(app, /\{onboardingHere && <Onboarding \/>\}/);
 });
 
-test('each way a shared PDF arrives holds the sheet back until it is open', () => {
-  const android = read('components/Layout/AndroidIncomingPdfHandler.tsx');
-  assert.match(android, /addIncomingPdfListener\(\(ref, toolPath\) => \{\s*\/\/[^\n]*\n\s*const done = beginIncomingFile\(\);/);
-  assert.match(android, /\} finally \{\s*done\(\);\s*\}/);
-  const ios = read('components/Layout/IosIncomingPdfHandler.tsx');
-  assert.match(ios, /const done = beginIncomingFile\(\);\s*setContinuing\(true\);/);
-  assert.match(ios, /\} finally \{\s*done\(\);\s*if \(!stopped\) setContinuing\(false\);/);
-  const iosImports = read('services/platform/capacitor/iosDocumentServices.ts');
-  assert.match(iosImports, /for \(const imported of imports\) \{\s*\/\/[^\n]*\n\s*const done = beginIncomingFile\(\);\s*try \{/);
-});
+/** Delivers a shared file to the handler and reads whether the sheet is held back, during and after. */
+const heldWhileOpening = async (path: string, name: string, modules: (arrive: Promise<void>) => Record<string, Record<string, unknown>>, deliver: () => void) => {
+  const opening = later();
+  const screen = openScreen(path, name, {
+    incomingFileFlow: { beginIncomingFile },
+    'react-router-dom': { useNavigate: () => () => undefined },
+    ...modules(opening.promise),
+  });
+  screen.open();
+  deliver();
+  await screen.settle(3);
+  const during = incomingFileOpening();
+  return async (failure?: Error) => {
+    if (failure) opening.reject(failure);
+    else opening.resolve();
+    await screen.settle();
+    screen.close();
+    return [during, incomingFileOpening()];
+  };
+};
+
+for (const failure of [undefined, new Error('refused')]) {
+  const outcome = failure ? 'has failed' : 'is open';
+  test(`a PDF shared into the Android app holds the sheet back until it ${outcome}`, async () => {
+    let arrive = () => {};
+    const finish = await heldWhileOpening('components/Layout/AndroidIncomingPdfHandler.tsx', 'AndroidIncomingPdfHandler', (opening) => ({
+      useWorkspaceRuntime: { useWorkspacePlatform: () => ({}) },
+      useOpenedPdf: { useOpenedPdf: () => ({}) },
+      workspace: { announceRecordsChanged: () => undefined },
+      openIncomingPdf: { openIncomingAndroidPdf: () => opening },
+      androidDocuments: {
+        isAndroidDocumentsAvailable: () => true,
+        AndroidDocumentsClient: class {
+          addIncomingPdfRejectedListener() { return Promise.resolve(async () => undefined); }
+          addIncomingPdfListener(listener: (ref: string, tool: string) => void) {
+            arrive = () => listener('ref', '/ocr-pdf');
+            return Promise.resolve(async () => undefined);
+          }
+        },
+      },
+    }), () => arrive());
+    assert.deepEqual(await finish(failure), [true, false]);
+  });
+
+  test(`a PDF opened in the iPhone app holds the sheet back until it ${outcome}`, async () => {
+    let arrive = () => {};
+    const finish = await heldWhileOpening('components/Layout/IosIncomingPdfHandler.tsx', 'IosIncomingPdfHandler', (opening) => {
+      const platform = {
+        reopen: () => opening.then(() => ({})),
+        pdfOpenHandoffs: {
+          start: async (handler: (handoff: object) => Promise<void>) => {
+            arrive = () => void handler({ record: {}, toolPath: '/view' });
+            return async () => undefined;
+          },
+        },
+      };
+      return {
+        useWorkspaceRuntime: { useWorkspacePlatform: () => platform },
+        useOpenedPdf: { useOpenedPdf: () => ({ setOpenedPdfFile: () => ({ id: '1' }) }) },
+      };
+    }, () => arrive());
+    assert.deepEqual(await finish(failure), [true, false]);
+  });
+}

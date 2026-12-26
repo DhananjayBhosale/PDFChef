@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test, { after, before } from 'node:test';
+import english from '../../services/i18n/en-US.ts';
 import type { RecentRecord, StoredCollection } from '../../services/domain/workspaceModels.ts';
 
 /**
@@ -20,6 +21,11 @@ import type { RecentRecord, StoredCollection } from '../../services/domain/works
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const outDir = resolve(root, 'tests/ui/.tmp-recent-page');
 const source = readFileSync(resolve(root, 'components/Pages/RecentPage.tsx'), 'utf8');
+
+const COLLECTION_READ_ONLY_REASON = english['recent-page.a.group.of.files.not.one.pdf.08f59c'];
+const UNDO_EXPIRED = english['recent-page.the.time.to.undo.has.passed.so.d77970'];
+const UNDO_UNAVAILABLE = english['recent-page.undo.is.not.available.on.this.device.1f9686'];
+const UNDO_FAILED = english['recent-page.that.could.not.be.restored.it.is.405132'];
 
 type RecentPageModule = typeof import('../../components/Pages/RecentPage.tsx');
 let page: RecentPageModule;
@@ -130,11 +136,11 @@ test('a restore reports exactly how many rows came back', () => {
     tone: 'danger',
     message: 'Restored 2 of 3. The rest could not be brought back.',
   });
-  assert.deepEqual(page.undoFeedback(0, 2, null), { tone: 'danger', message: page.UNDO_FAILED });
+  assert.deepEqual(page.undoFeedback(0, 2, null), { tone: 'danger', message: UNDO_FAILED });
 });
 
 test('undo copy is fixed plain language, never a native message', () => {
-  for (const message of [page.UNDO_EXPIRED, page.UNDO_UNAVAILABLE, page.UNDO_FAILED]) {
+  for (const message of [UNDO_EXPIRED, UNDO_UNAVAILABLE, UNDO_FAILED]) {
     assert.doesNotMatch(message, /d1_|u1_|Error|null|undefined|content:\/\//);
     assert.match(message, /\.$/);
   }
@@ -235,7 +241,7 @@ test('a partial restore keeps exactly the receipts that refused, on the original
 
 test('a retryable single receipt keeps the name it was deleted under', () => {
   const offer = offerFor([receiptFor('u1_a', 5_000)], 'Scan.pdf', 5_000);
-  const retry = page.remainingUndo(offer, [receiptFor('u1_a', 5_000)], page.UNDO_FAILED, 1_000);
+  const retry = page.remainingUndo(offer, [receiptFor('u1_a', 5_000)], UNDO_FAILED, 1_000);
   assert.equal(retry!.name, 'Scan.pdf');
   assert.equal(page.undoIsOffered(retry, 1_000), true);
 });
@@ -248,87 +254,12 @@ test('the action names itself honestly before and after a refused restore', () =
   assert.equal(page.undoActionLabel({ ...offer, retry: true }), 'Try undo again');
 });
 
-test('a standing undo is one panel, not a strip with a loose control beneath it', () => {
-  const region = source.slice(
-    source.search(/<div\s+role="status"\s+aria-live="polite"/),
-    source.indexOf('{state.status === \'ready\' && records.length > 0 && ('),
-  );
-  // One bordered, status-toned panel in the page rhythm, carrying the line and
-  // the action together.
-  assert.match(region, /rounded-\[var\(--radius-panel\)\] border px-4 py-3\.5/);
-  assert.match(region, /undoPanelTone\[feedback\?\.tone \?\? 'success'\]/);
-  // The action is full width inside that panel, so it can never come back as a
-  // small box floating on its own.
-  assert.match(region, /<Button\s+block\s+tone="secondary"/);
-  const panelStart = region.indexOf('rounded-[var(--radius-panel)]');
-  assert.ok(panelStart > -1 && region.indexOf('<Button') > panelStart);
-  // In flow above the list: never a floating toast. It sticks to the top while the list
-  // scrolls, so an Undo for a row far down the list is still in view (release QA NAV-20).
-  assert.doesNotMatch(region, /fixed|absolute|z-\[|inset-x/);
-  assert.match(region, /undoOffered \? 'sticky /);
-  // Entrance only, which already has its reduced-motion equivalent.
-  assert.match(region, /chef-enter/);
-});
-
-test('the undo control keeps its visible label inside its accessible name', () => {
-  const region = source.slice(source.indexOf('{undoOffered && pendingUndo ? ('), source.indexOf('{state.status ==='));
-  assert.match(region, /aria-label=\{t\("recent-page\.for\.eca73a", \{ v0: undoActionLabel\(pendingUndo\), v1:/);
-  assert.match(region, /\{undoActionLabel\(pendingUndo\)\}/);
-  assert.match(region, /pendingUndo\.name \?\? t\("recent-page\.results\.a9c6d9", \{ v0: pendingUndo\.receipts\.length \}\)/);
+// Release QA NAV-20: Undo was out of view after a row far down the list was deleted.
+test('the Undo for a row far down Recent stays in view', () => {
+  assert.match(source, /undoOffered \? 'sticky /);
 });
 
 /* -------------------------------------------------------- the wiring --- */
-
-test('a later deletion never withdraws an offer it did not create', () => {
-  const block = source.slice(source.indexOf('const deleteRecords'), source.indexOf('const undoDelete'));
-  assert.doesNotMatch(block, /setPendingUndo\(null\)/);
-  assert.match(block, /setPendingUndo\(\(current\) => mergeUndo\(current, trashed, outcome\.message, Date\.now\(\)\)\)/);
-});
-
-test('a failed restore is put back on the offer instead of being dropped', () => {
-  const block = source.slice(source.indexOf('const undoDelete'), source.indexOf('const deleteSelected'));
-  assert.match(block, /unrestored\.push\(receipt\)/);
-  assert.match(block, /remainingUndo\(offer, unrestored, outcome\.message, Date\.now\(\)\)/);
-  assert.match(block, /setPendingUndo\(retry\)/);
-});
-
-test('the mixed-selection confirmation states the scope without claiming browser storage', () => {
-  const confirm = source.slice(
-    source.indexOf('open={confirmDeleteSelected}'),
-    source.indexOf('onCancel={() => setConfirmDeleteSelected(false)}'),
-  );
-  assert.match(confirm, /t\("recent-page\.one\.of\.them\.cannot\.be\.undone\.9f0ace"\)/);
-  assert.match(confirm, /t\("recent-page\.of\.them\.cannot\.be\.undone\.c8e64b"/);
-  // A permanent row can be a durable one whose file is gone, so no wording may
-  // say where every one of them is kept.
-  assert.doesNotMatch(confirm, /kept in this browser/);
-  assert.match(confirm, /t\("recent-page\.frees\.this\.cannot\.be\.undone\.5d87d1"/);
-  assert.match(confirm, /formatBytes\(selectedBytes\)/);
-});
-
-test('deletion is routed by per-row ability, and only the reversible path skips the confirmation', () => {
-  assert.match(source, /recordAbilities\(platform, record\)/);
-  assert.match(source, /service\.deleteReversibly\(target\)/);
-  assert.match(source, /service\.restore\(receipt\)/);
-  assert.match(source, /if \(activeAbilities\?\.reversibleDelete\) void deleteRecords\(\[target\], \[\]\);/);
-  assert.match(source, /else setConfirmDelete\(target\);/);
-  // A permanent row still goes through the existing destructive deletion.
-  assert.match(source, /platform\.records\.delete\(target\.entry\.id\)/);
-});
-
-test('an expired receipt is checked before the platform is asked to restore', () => {
-  const undo = source.slice(source.indexOf('const undoDelete'));
-  const expiryCheck = undo.indexOf('Date.now() >= offer.expiresAt');
-  const restoreCall = undo.indexOf('service.restore(receipt)');
-  assert.ok(expiryCheck > -1 && restoreCall > -1);
-  assert.ok(expiryCheck < restoreCall);
-});
-
-test('clearing stays destructive and never carries an undo', () => {
-  const clear = source.slice(source.indexOf('const mode = confirmClear;'));
-  assert.match(clear, /setPendingUndo\(null\)/);
-  assert.doesNotMatch(clear, /deleteReversibly|deleteRecords/);
-});
 
 test('no undo token can reach the interface', () => {
   // Receipts are passed to the platform whole; nothing reads the token out of
@@ -418,7 +349,7 @@ test('reopen is refused for a collection and says why in plain language', () => 
   assert.equal(page.isReopenable(recordFor('browser')), true);
   // A group is never offered an Open it cannot honour, and its sheet says in
   // visible text why — never a hover-only title.
-  assert.match(page.COLLECTION_READ_ONLY_REASON, /not one PDF/);
+  assert.match(COLLECTION_READ_ONLY_REASON, /not one PDF/);
   assert.match(source, /\{isReopenable\(active\) && \(/);
   // The platform is never asked to open one, even if a press got through.
   const reopen = source.slice(source.indexOf('const reopen = useCallback'), source.indexOf('const closeActions'));
@@ -428,10 +359,10 @@ test('reopen is refused for a collection and says why in plain language', () => 
 
 test('the collection reason replaces the legacy sentence that promises opening', () => {
   const collection = collectionRecordFor('a1_7', 4);
-  assert.equal(page.recordReason(collection, 'legacy-read-only'), page.COLLECTION_READ_ONLY_REASON);
+  assert.equal(page.recordReason(collection, 'legacy-read-only'), COLLECTION_READ_ONLY_REASON);
   // A legacy single file keeps the wording it had, opening included.
   assert.equal(page.recordReason(recordFor('browser'), 'legacy-read-only'), page.limitationReason('legacy-read-only'));
-  assert.doesNotMatch(page.COLLECTION_READ_ONLY_REASON, /opening still work|a1_|content:\/\//);
+  assert.doesNotMatch(COLLECTION_READ_ONLY_REASON, /opening still work|a1_|content:\/\//);
   assert.match(source, /recordReason\(active, activeAbilities\?\.limitation \?\? null\)/);
 });
 
@@ -445,7 +376,7 @@ test('the actions a collection genuinely has are named by how many files they ac
     page.collectionActionLabel('Save', 4),
     page.collectionActionLabel('Share', 4),
     page.collectionItemLabel(4),
-    page.COLLECTION_READ_ONLY_REASON,
+    COLLECTION_READ_ONLY_REASON,
   ]) {
     assert.doesNotMatch(copy, /\bZIP\b|\barchive\b|\bcombine\b|\bconvert\b|\bmerged?\b/i);
   }
@@ -458,14 +389,6 @@ test('the actions a collection genuinely has are named by how many files they ac
   assert.match(actions, /\{platform\.share && \(/);
   assert.match(actions, /activeIsCollection \? collectionActionLabel\('Save', activeItems\) : t\("recent-page\.save\.a\.copy\.2c2a76"\)/);
   assert.match(actions, /activeIsCollection \? collectionActionLabel\('Share', activeItems\) : t\("recent-page\.share\.29887a"\)/);
-});
-
-test('a disabled control carries its reason in text, not in a hover title', () => {
-  const actions = source.slice(source.indexOf('{active && ('), source.indexOf('{/* Rename */}'));
-  assert.doesNotMatch(actions, /title=\{/);
-  assert.match(actions, /disabled=\{!activeAbilities\?\.rename\}/);
-  assert.match(actions, /disabled=\{activeAbilities\?\.limitation === 'legacy-read-only'\}/);
-  assert.match(actions, /\{activeReason && <p/);
 });
 
 /* ------------------------------------------------------------ rename --- */

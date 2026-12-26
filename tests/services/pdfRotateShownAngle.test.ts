@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PDFDocument, PDFName, PDFNumber, degrees } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { shownPageRotation } from '../../services/pdfEditorGeometry.ts';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+import { asFile, engine } from './pdfEngineNode.ts';
 
 /** One page with /Rotate set to any number, as a damaged or careless writer leaves it. */
 const pageWithRotate = async (rotate: number) => {
@@ -40,11 +35,8 @@ test('a page rotation that is not a quarter turn counts as none, as the preview 
   assert.equal(await pdfJsRotation(await doc.save()), 90);
 });
 
-test('Rotate PDF starts from the rotation the preview shows', () => {
-  const source = read('services/pdfDocument.ts');
-  const rotate = source.slice(source.indexOf('export const rotateSpecificPages'), source.indexOf('export const rotatePDF'));
-  // One quarter-turn path since the unreachable free-angle redraw was removed (review N-18 / F-4).
-  assert.equal((rotate.match(/getRotation\(\)\.angle/g) ?? []).length, 1);
-  assert.equal((rotate.match(/shownPageRotation\([a-zA-Z]+\.getRotation\(\)\.angle\)/g) ?? []).length, 1);
-  assert.match(rotate, /throw new Error\('Rotate accepts quarter turns only\.'\)/);
+test('Rotate PDF turns a page with an odd /Rotate from what the preview shows', async () => {
+  const file = asFile(await pageWithRotate(45));
+  assert.equal(await pdfJsRotation(await engine.rotateSpecificPages(file, [{ pageIndex: 0, rotation: 90 }])), 90);
+  await assert.rejects(engine.rotateSpecificPages(file, [{ pageIndex: 0, rotation: 45 }]), { message: 'Rotate accepts quarter turns only.' });
 });

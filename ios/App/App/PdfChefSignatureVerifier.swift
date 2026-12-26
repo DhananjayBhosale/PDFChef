@@ -332,8 +332,8 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
 
     /// Signature dictionaries in AcroForm field order, or nil when the document has no form fields.
     private static func signatureDictionaries(in catalog: CGPDFDictionaryRef) throws -> [CGPDFDictionaryRef]? {
-        guard let acroForm = dictionary(named: "AcroForm", in: catalog),
-              let fields = array(named: "Fields", in: acroForm) else { return nil }
+        guard let acroForm = PdfChefVerifiedCopy.dictionary("AcroForm", in: catalog),
+              let fields = PdfChefVerifiedCopy.array("Fields", in: acroForm) else { return nil }
         var signatures: [CGPDFDictionaryRef] = []
         try collectSignatureFields(fields, inheritedType: nil, depth: 0, signatures: &signatures)
         return signatures
@@ -358,15 +358,15 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
                 throw VerificationFailure(.invalid, "The signature field structure is malformed.")
             }
 
-            let fieldType = name(named: "FT", in: field) ?? inheritedType
-            if fieldType == "Sig", let signature = dictionary(named: "V", in: field) {
+            let fieldType = PdfChefVerifiedCopy.name("FT", in: field) ?? inheritedType
+            if fieldType == "Sig", let signature = PdfChefVerifiedCopy.dictionary("V", in: field) {
                 guard signatures.count < maximumSignatureCount else {
                     throw VerificationFailure(.unsupported, "This document contains too many signatures to inspect safely.")
                 }
                 signatures.append(signature)
             }
 
-            if let kids = array(named: "Kids", in: field) {
+            if let kids = PdfChefVerifiedCopy.array("Kids", in: field) {
                 try collectSignatureFields(kids, inheritedType: fieldType, depth: depth + 1, signatures: &signatures)
             }
         }
@@ -412,7 +412,7 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
         hasDSS: Bool,
         comparesParsedContents: Bool
     ) throws -> SignatureCandidate {
-        guard let byteRange = array(named: "ByteRange", in: signature),
+        guard let byteRange = PdfChefVerifiedCopy.array("ByteRange", in: signature),
               CGPDFArrayGetCount(byteRange) == 4 else {
             throw VerificationFailure(.invalid, "The signed byte range is malformed.")
         }
@@ -426,7 +426,7 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
         }
         let ranges = try validateByteRange(values, documentSize: document.count)
 
-        guard let subfilter = name(named: "SubFilter", in: signature) else {
+        guard let subfilter = PdfChefVerifiedCopy.name("SubFilter", in: signature) else {
             throw VerificationFailure(.invalid, "The signature format is missing.")
         }
         guard let parsedContents = pdfStringData(named: "Contents", in: signature) else {
@@ -452,22 +452,6 @@ final class PdfChefSignatureVerifier: @unchecked Sendable {
             coversWholeDocument: ranges[0].lowerBound == 0 && ranges[1].upperBound == document.count,
             hasDSS: hasDSS
         )
-    }
-
-    private static func dictionary(named key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFDictionaryRef? {
-        var value: CGPDFDictionaryRef?
-        return CGPDFDictionaryGetDictionary(dictionary, key, &value) ? value : nil
-    }
-
-    private static func array(named key: String, in dictionary: CGPDFDictionaryRef) -> CGPDFArrayRef? {
-        var value: CGPDFArrayRef?
-        return CGPDFDictionaryGetArray(dictionary, key, &value) ? value : nil
-    }
-
-    private static func name(named key: String, in dictionary: CGPDFDictionaryRef) -> String? {
-        var value: UnsafePointer<CChar>?
-        guard CGPDFDictionaryGetName(dictionary, key, &value), let value else { return nil }
-        return String(cString: value)
     }
 
     private static func pdfStringData(named key: String, in dictionary: CGPDFDictionaryRef) -> Data? {

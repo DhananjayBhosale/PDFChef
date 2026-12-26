@@ -43,7 +43,7 @@ public final class LegacyMutationCoordinator {
     }
 
     public Result setThemeMode(File filesDir, String mode) throws Failure {
-        if (!isMode(mode)) {
+        if (!LegacyThemeModeWirePatcher.isMode(mode)) {
             throw new Failure("LEGACY_THEME_INVALID_ARGUMENT");
         }
         try {
@@ -145,13 +145,6 @@ public final class LegacyMutationCoordinator {
         if (Thread.interrupted()) {
             throw new InterruptedException();
         }
-    }
-
-    private static boolean isMode(String mode) {
-        return "SYSTEM".equals(mode)
-                || "DYNAMIC".equals(mode)
-                || "LIGHT".equals(mode)
-                || "DARK".equals(mode);
     }
 
     private static Path requireDirectory(Path path) throws UnsafePathException {

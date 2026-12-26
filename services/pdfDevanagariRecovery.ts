@@ -17,7 +17,7 @@
  * unrecovered, and the editor keeps refusing to redraw it.
  */
 import 'regenerator-runtime/runtime.js';
-import { createFontFace } from './pdfFontFace.ts';
+import { createFontFace, importFontkit } from './pdfFontFace.ts';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import type { DrawnGlyph, PositionedTextSource, TextItemTrace } from './pdfTextBlocks.ts';
 
@@ -474,6 +474,9 @@ export const devanagariSyllables = (text: string): string[] => text.match(SYLLAB
 
 const DEVANAGARI_LETTER = /[\u0900-\u0963\u0966-\u097f]/u;
 
+/** What each face draws for a syllable. A text says the same few hundred again and again. */
+const shapedSyllables = new WeakMap<object, Map<string, { glyphs: unknown[]; positions: unknown[] }>>();
+
 /**
  * Shape text as Word (Uniscribe) and HarfBuzz do: each Devanagari syllable on its own, and the
  * text between them in runs. fontkit lets a font's substitutions reach across syllables and even
@@ -491,10 +494,17 @@ export const layoutBySyllable = <G, P>(
     if (last >= 0 && !DEVANAGARI_LETTER.test(syllable) && !DEVANAGARI_LETTER.test(chunks[last])) chunks[last] += syllable;
     else chunks.push(syllable);
   }
+  let known = shapedSyllables.get(face) as Map<string, { glyphs: G[]; positions: P[] }> | undefined;
+  if (!known) shapedSyllables.set(face, known = new Map());
   const glyphs: G[] = [];
   const positions: P[] = [];
   for (const chunk of chunks) {
-    const shaped = face.layout(chunk);
+    let shaped = known.get(chunk);
+    if (!shaped) {
+      shaped = face.layout(chunk);
+      // The text between syllables can be any length and seldom comes back, but for a space.
+      if (chunk === ' ' || DEVANAGARI_LETTER.test(chunk)) known.set(chunk, shaped);
+    }
     glyphs.push(...shaped.glyphs);
     positions.push(...shaped.positions);
   }
@@ -1039,11 +1049,6 @@ export const pageDrawsDevanagari = (glyphs: DrawnGlyph[], fontFor: (fontName: st
 ));
 
 type Fontkit = { create: (bytes: Uint8Array) => RecoveryFontkitFont };
-let fontkitLoad: Promise<Fontkit> | null = null;
-const loadFontkit = () => {
-  fontkitLoad ??= import('@pdf-lib/fontkit').then((module) => ((module as any).default ?? module) as Fontkit);
-  return fontkitLoad;
-};
 
 export interface DocumentRecovery {
   fonts: DocumentCompositeFont[];
@@ -1063,7 +1068,7 @@ export const documentRecovery = (pdfDoc: { getData: () => Promise<Uint8Array> })
   let pending = documentRecoveries.get(pdfDoc);
   if (!pending) {
     pending = (async () => {
-      const [bytes, fontkit] = await Promise.all([pdfDoc.getData(), loadFontkit()]);
+      const [bytes, fontkit] = await Promise.all([pdfDoc.getData(), importFontkit<Fontkit>()]);
       const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false });
       return { fonts: readCompositeFonts(pdf), faces: new Map(), learnt: new Set<DocumentCompositeFont>(), fontkit };
     })().catch(() => null);

@@ -32,12 +32,19 @@ test('adding, moving, resizing and removing an image each change the snapshot', 
 test('the same state serializes identically, so a saved document reads as clean', () => {
   const formValues = { name: 'Ada', agree: true };
   assert.equal(
-    serializeEditorState([image, text], formValues, { b1: { blockId: 'b1', pageIndex: 0, text: 'x', reflowing: false, patch: dataUrl } }),
-    serializeEditorState([{ ...image }, { ...text }], { ...formValues }, { b1: { blockId: 'b1', pageIndex: 0, text: 'x', reflowing: false } }),
+    serializeEditorState([image, text], formValues, { b1: { blockId: 'b1', pageIndex: 0, text: 'x', patch: dataUrl } }),
+    serializeEditorState([{ ...image }, { ...text }], { ...formValues }, { b1: { blockId: 'b1', pageIndex: 0, text: 'x' } }),
   );
 });
 
 test('a different picture of the same size on the same box is still a different element', () => {
   const other = { ...image, id: 'img-2' };
   assert.notEqual(serializeEditorState([image], {}), serializeEditorState([other], {}));
+});
+
+test('a paragraph edit counts as a change, so it can be undone and is not lost on leaving', () => {
+  assert.notEqual(
+    serializeEditorState([], {}, { b: { blockId: 'b', pageIndex: 0, text: 'x' } }),
+    serializeEditorState([], {}),
+  );
 });

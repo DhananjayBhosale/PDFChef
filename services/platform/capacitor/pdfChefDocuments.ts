@@ -7,6 +7,7 @@ import type {
 import { toDurableDocumentRef } from '../../domain/workspacePolicy.ts';
 import type {
   DocumentScanResult,
+  HapticSignal,
   ImportedDocument,
   StorageInformation,
 } from '../contracts.ts';
@@ -36,15 +37,15 @@ export interface PdfChefDocumentsNativePlugin {
   takePendingImports(): Promise<unknown>;
   acknowledgePendingImports(options: { refs: string[] }): Promise<unknown>;
   pickDocuments(options: { acceptedMimeTypes: string[]; maximumItems: number }): Promise<unknown>;
-  exportDocument(options: { ref: string; name?: string; mimeType?: string }): Promise<unknown>;
-  shareDocument(options: { ref: string; name?: string; mimeType?: string }): Promise<unknown>;
+  exportDocument(options: { ref: string; name?: string }): Promise<unknown>;
+  shareDocument(options: { ref: string; name?: string }): Promise<unknown>;
   signatureVerificationAvailable(): Promise<unknown>;
   presentSignatureReport(options: { ref: string; name?: string }): Promise<unknown>;
   openReader(options: { ref: string; displayName: string }): Promise<unknown>;
   documentScannerAvailable(): Promise<unknown>;
   scanDocument(): Promise<unknown>;
   setLanguage(options: { language: string }): Promise<unknown>;
-  signalHaptic(options: { signal: string }): Promise<unknown>;
+  signalHaptic(options: { signal: HapticSignal }): Promise<unknown>;
   getApplicationMetadata(): Promise<unknown>;
   addListener(
     eventName: 'pendingImportReady',
@@ -354,21 +355,19 @@ export class PdfChefDocumentsBridge {
     return picked;
   }
 
-  async exportDocument(ref: DurableDocumentRef, name: string | null, mimeType: string | null): Promise<void> {
+  async exportDocument(ref: DurableDocumentRef, name: string | null): Promise<void> {
     const payload = object(await this.native.exportDocument({
       ref: durableRef(ref, 'ref'),
       name: optionalNativeString(nullableString(name, 'name')),
-      mimeType: optionalNativeString(nullableString(mimeType, 'mimeType')),
     }), 'exportDocument result');
     if (typeof payload.completed !== 'boolean') throw new TypeError('exportDocument result.completed must be boolean');
     if (!payload.completed) throw new DOMException('Operation cancelled.', 'AbortError');
   }
 
-  async shareDocument(ref: DurableDocumentRef, name: string | null, mimeType: string | null): Promise<void> {
+  async shareDocument(ref: DurableDocumentRef, name: string | null): Promise<void> {
     const payload = object(await this.native.shareDocument({
       ref: durableRef(ref, 'ref'),
       name: optionalNativeString(nullableString(name, 'name')),
-      mimeType: optionalNativeString(nullableString(mimeType, 'mimeType')),
     }), 'shareDocument result');
     if (typeof payload.completed !== 'boolean') throw new TypeError('shareDocument result.completed must be boolean');
     if (!payload.completed) throw new DOMException('Operation cancelled.', 'AbortError');
@@ -438,12 +437,8 @@ export class PdfChefDocumentsBridge {
     await this.native.setLanguage({ language: nonEmptyString(language, 'language') });
   }
 
-  async signalHaptic(signal: string): Promise<void> {
-    const value = nonEmptyString(signal, 'signal');
-    if (!['selection', 'commit', 'warning', 'error'].includes(value)) {
-      throw new TypeError('signal is not a supported haptic signal');
-    }
-    await this.native.signalHaptic({ signal: value });
+  async signalHaptic(signal: HapticSignal): Promise<void> {
+    await this.native.signalHaptic({ signal });
   }
 
   async getApplicationMetadata(): Promise<ApplicationMetadata> {

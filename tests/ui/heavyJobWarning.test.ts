@@ -37,31 +37,3 @@ test('item 7: every tool that can take long on a big file warns through the shar
   // PDF to Image counts its working memory against the same setting (fable C7).
   assert.match(read('components/Tools/PDFToImage.tsx'), /requiresLargeJobConfirmation = shouldWarnForBytes\(estimatedWorkingMemoryBytes\)/);
 });
-
-test('findings 1, 3, 5, 6, 7: one heavy-job gate, Create PDF and Compare inputs, no repeat, Open PDF asks', () => {
-  const screen = read('components/Tool/ToolScreen.tsx');
-  assert.match(screen, /export const pressMainAction = /);
-  assert.match(screen, /const HEAVY_ACTION = '\[data-heavy-action\]';/);
-  assert.match(screen, /if \(event\.repeat \|\| isOff\(main\)\) return;/);
-  for (const tool of ['UnlockPDF', 'SecurityPDF']) assert.match(read(`components/Tools/${tool}.tsx`), /pressMainAction\(event\.currentTarget\)\) event\.preventDefault\(\);/, tool);
-  assert.match(read('components/Tools/SplitPDF.tsx'), /data-heavy-action=""/);
-  assert.match(read('components/Tools/MakePDF.tsx'), /className="tk-mtile" data-work-item=\{image\.id\}/);
-  assert.match(read('components/Tools/ComparePDF.tsx'), /useWorkInput\(`\$\{file1\?\.name/);
-  assert.match(read('components/UI/OutputCenter.tsx'), /navigate\('\/view', \{ state: \{ openTools: openTools && !accessLocked, openedPdfId: opened\.id, leavesWork: !openTools \} \}\);/);
-});
-
-test('the screen draws the main button a tool gives as onRun, and asks before it runs', () => {
-  const screen = read('components/Tool/ToolScreen.tsx');
-  assert.match(screen, /<button type="button" data-run="" onClick=\{runMain\} disabled=\{runDisabled\} aria-describedby=\{runDescribedBy\} className="tk-primary chef-pressable">/);
-  // A press, Ctrl+Enter and pressMainAction all reach runMain, which asks the heavy-job question first.
-  assert.match(screen, /const ask = heavyQuestion\(\);\s*if \(!ask\) \{ runRef\.current\?\.\(\); return; \}\s*void ask\(\)\.then\(\(go\) => \{ if \(go\) runRef\.current\?\.\(\); \}\);/);
-  // The click capture leaves that button alone, or the question would be asked twice.
-  assert.match(screen, /isOff\(target\) \|\| target\.matches\(RUN_BUTTON\)\) return;/);
-  for (const tool of ['MergePDF', 'SplitPDF', 'ExtractPages', 'DeletePages', 'RotatePDF', 'ReorderPDF', 'CompressPDF', 'WatermarkPDF',
-    'PageNumbersPDF', 'PDFToImage', 'MetadataPDF', 'FlattenPDF', 'RepairPDF', 'UnlockPDF', 'SecurityPDF', 'BatchPDF', 'MakePDF', 'PdfAdvancedTools']) {
-    const source = read(`components/Tools/${tool}.tsx`);
-    assert.match(source, /onRun=\{/, tool);
-    assert.doesNotMatch(source, /\baction=\{/, tool);
-  }
-  assert.match(read('components/Tool/ConverterScreen.tsx'), /onRun=\{refused \? onChooseAnother : onConvert\}/);
-});

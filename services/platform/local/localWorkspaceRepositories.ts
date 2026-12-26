@@ -2,10 +2,9 @@ import { LocalizedError } from '../../i18n/errors.ts';
 import type {
   DurableDocumentRef,
   RecentEntry,
-  WorkspaceSettings,
 } from '../../domain/workspaceModels.ts';
 import { toDurableDocumentRef } from '../../domain/workspacePolicy.ts';
-import type { RecentRepository, SettingsRepository } from '../contracts.ts';
+import type { RecentRepository } from '../contracts.ts';
 
 export interface LocalStringStorage {
   getItem(key: string): string | null;
@@ -13,7 +12,6 @@ export interface LocalStringStorage {
   removeItem(key: string): void;
 }
 
-export const WORKSPACE_SETTINGS_KEY = 'pdf-chef:workspace-settings:v1';
 export const WORKSPACE_RECENT_KEY = 'pdf-chef:recent:v1';
 
 const storageOrThrow = (): LocalStringStorage => {
@@ -89,12 +87,6 @@ const readJSON = (storage: LocalStringStorage, key: string): unknown => {
   }
 };
 
-const parseSettings = (value: unknown): WorkspaceSettings | null => {
-  if (!isObject(value) || !Number.isSafeInteger(value.schemaVersion) || (value.schemaVersion as number) < 0) return null;
-  if (!isObject(value.values)) return null;
-  return { schemaVersion: value.schemaVersion as number, values: value.values };
-};
-
 const parseRecentList = (value: unknown): RecentEntry[] => {
   if (!Array.isArray(value)) return [];
   const entries: RecentEntry[] = [];
@@ -113,42 +105,11 @@ const readRecentRaw = (storage: LocalStringStorage): unknown[] => {
   return Array.isArray(value) ? value : [];
 };
 
-const assertSettings = (settings: WorkspaceSettings): WorkspaceSettings => {
-  const parsed = parseSettings(settings);
-  if (!parsed) throw new TypeError('Workspace settings do not match the persistence contract');
-  try {
-    JSON.stringify(parsed);
-  } catch {
-    throw new TypeError('Workspace settings must be JSON serializable');
-  }
-  return parsed;
-};
-
 const assertRecentEntry = (entry: RecentEntry): RecentEntry => {
   const parsed = parseRecentEntry(entry);
   if (!parsed) throw new TypeError('Recent entry does not match the persistence contract');
   return parsed;
 };
-
-export class LocalSettingsRepository implements SettingsRepository {
-  private readonly storage: LocalStringStorage;
-
-  constructor(storage: LocalStringStorage = storageOrThrow()) {
-    this.storage = storage;
-  }
-
-  async load(): Promise<WorkspaceSettings | null> {
-    return parseSettings(readJSON(this.storage, WORKSPACE_SETTINGS_KEY));
-  }
-
-  async save(settings: WorkspaceSettings): Promise<void> {
-    this.storage.setItem(WORKSPACE_SETTINGS_KEY, JSON.stringify(assertSettings(settings)));
-  }
-
-  async clear(): Promise<void> {
-    this.storage.removeItem(WORKSPACE_SETTINGS_KEY);
-  }
-}
 
 export class LocalRecentRepository implements RecentRepository {
   private readonly storage: LocalStringStorage;
@@ -190,8 +151,3 @@ export class LocalRecentRepository implements RecentRepository {
     this.storage.removeItem(WORKSPACE_RECENT_KEY);
   }
 }
-
-export const createLocalWorkspaceRepositories = (storage: LocalStringStorage = storageOrThrow()) => ({
-  settings: new LocalSettingsRepository(storage),
-  recent: new LocalRecentRepository(storage),
-});

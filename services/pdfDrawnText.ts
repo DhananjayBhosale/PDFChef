@@ -10,6 +10,8 @@ import {
   type Color,
   type PDFFont,
 } from 'pdf-lib';
+import { canvasToBlob } from './pdfShared.ts';
+import { embedPng, readPng } from './pictureEmbedding.ts';
 
 /**
  * Text no bundled font can write: Tamil, Bengali, Gujarati, Arabic, Hebrew, Chinese, Japanese,
@@ -87,7 +89,7 @@ const colourOf = (color: Color) => {
 };
 
 export interface DrawnTextImage {
-  png: Uint8Array;
+  png: Uint8Array<ArrayBuffer>;
   /** Points, at the size asked for. */
   width: number;
   ascent: number;
@@ -118,17 +120,29 @@ export const renderDrawnText = async (text: string, size: number, color: Color, 
   context.textBaseline = 'alphabetic';
   context.fillStyle = colourOf(color);
   context.fillText(text, left + 1, ascent + 1);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  const png = new Uint8Array(await (await canvasToBlob(canvas, 'image/png')).arrayBuffer());
   const pixelWidth = canvas.width;
   canvas.width = 0;
   canvas.height = 0;
-  if (!blob) throw new Error('The text could not be drawn');
   return {
-    png: new Uint8Array(await blob.arrayBuffer()),
+    png,
     width: pixelWidth / SCALE,
     ascent: (ascent + 1) / SCALE,
     descent: (descent + 1) / SCALE,
   };
+};
+
+/** A line drawn before its turn, with its picture on the way into the document's form. */
+export interface ReadyDrawing extends DrawnTextImage {
+  reading?: ReturnType<typeof readPng>;
+}
+
+/** Draws a line ahead of `drawTextAsImage`, so that a text with many of them can have several made at once. */
+export const drawAhead = async (text: string, size: number, color: Color): Promise<ReadyDrawing> => {
+  const drawn = await renderDrawnText(text, size, color);
+  const reading = readPng(drawn.png.buffer);
+  await reading;
+  return { ...drawn, reading };
 };
 
 const actualText = (page: PDFPage, text: string) => PDFOperator.of('BDC' as never, [
@@ -142,12 +156,12 @@ const actualText = (page: PDFPage, text: string) => PDFOperator.of('BDC' as neve
  * page is still drawn: the browser can draw the first few before the font is in.
  */
 const lastDrawing = new WeakMap<PDFDocument, Map<string, { png: Uint8Array; image: Promise<PDFImage> }>>();
-const embedOnce = (pdfDoc: PDFDocument, line: string, png: Uint8Array) => {
+const embedOnce = (pdfDoc: PDFDocument, line: string, { png, reading }: ReadyDrawing) => {
   let lines = lastDrawing.get(pdfDoc);
   if (!lines) lastDrawing.set(pdfDoc, lines = new Map());
   let last = lines.get(line);
   if (last?.png.length !== png.length || last.png.some((byte, index) => byte !== png[index])) {
-    lines.set(line, last = { png, image: pdfDoc.embedPng(png) });
+    lines.set(line, last = { png, image: embedPng(pdfDoc, png.buffer, reading) });
   }
   return last.image;
 };
@@ -161,10 +175,11 @@ export const drawTextAsImage = async (
   text: string,
   at: { x: number; y: number; size: number; color: Color; rotation?: number; opacity?: number },
   style: DrawnTextStyle = {},
+  ready?: ReadyDrawing,
 ): Promise<void> => {
   if (!text.trim()) return;
-  const drawn = await renderDrawnText(text, at.size, at.color, style);
-  const image = await embedOnce(page.doc, text, drawn.png);
+  const drawn: ReadyDrawing = ready ?? await renderDrawnText(text, at.size, at.color, style);
+  const image = await embedOnce(page.doc, text, drawn);
   const rotation = ((at.rotation ?? 0) * Math.PI) / 180;
   // The picture's corner sits the descent below the baseline, turned with the line.
   const x = at.x + drawn.descent * Math.sin(rotation);
@@ -218,7 +233,7 @@ export const drawnTextAppearance = async (
     }
     if (line.trim()) {
       const drawn = await renderDrawnText(line, box.size, box.color, style);
-      const image = await pdfDoc.embedPng(drawn.png);
+      const image = await embedPng(pdfDoc, drawn.png.buffer);
       const key = `Im${index}`;
       resources[key] = image.ref;
       const x = box.align === 1 ? (box.width - drawn.width) / 2 : box.align === 2 ? box.width - padding - drawn.width : padding;

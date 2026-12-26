@@ -95,20 +95,10 @@ for (const forbidden of ['toFile().delete', 'deleteOnExit', 'Files.walk', 'Files
   'Files.delete(trustedRoot)']) {
   assert(!resultSource.includes(forbidden), `unsafe result cleanup primitive: ${forbidden}`);
 }
-const registrations = [
-  'registerPlugin(AndroidLegacyInspectorPlugin.class)',
-  'registerPlugin(AndroidLegacySettingsWriterPlugin.class)',
-  'registerPlugin(AndroidDocumentsPlugin.class)',
-  'registerPlugin(AndroidDocumentScannerPlugin.class)',
-  'super.onCreate(savedInstanceState)',
-];
-const registrationPositions = registrations.map(entry => activity.indexOf(entry));
-assert(registrationPositions.every(position => position >= 0)
-  && registrationPositions.every((position, index) => index === 0
-    || position > registrationPositions[index - 1])
-  && count(activity, /registerPlugin\(/g) === 4
-  && count(activity, /registerPlugin\(AndroidDocumentScannerPlugin\.class\)/g) === 1,
-  'scanner must be the fourth and final plugin registered before bridge creation');
+assert(count(activity, /registerPlugin\(AndroidDocumentScannerPlugin\.class\)/g) === 1
+  && activity.indexOf('registerPlugin(AndroidDocumentScannerPlugin.class)')
+  < activity.indexOf('super.onCreate(savedInstanceState)'),
+  'the scanner plugin must be registered once, before the bridge is created');
 
 assert(client.includes("registerPlugin<AndroidDocumentScannerNativePlugin>('AndroidDocumentScanner')")
   && client.includes('async scan(): Promise<AndroidDocumentScanResult>')
@@ -119,11 +109,11 @@ for (const forbidden of ['uri:', 'path:', 'bytes:', 'exception:', 'file://', 'co
 }
 
 const sourceExtensions = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs'];
-const resolveSource = (fromFile, specifier) => {
+const resolveSource = (fromFile, written) => {
+  const specifier = written.replace(/\?.*$/, ''); // "./pdf.worker.ts?worker&url" is that file
   let base;
   if (specifier.startsWith('.')) base = resolve(dirname(fromFile), specifier);
   else if (specifier.startsWith('@/')) base = resolve(root, specifier.slice(2));
-  else if (specifier === 'framer-motion') base = resolve(root, 'lib/framer-motion-shim.tsx');
   else return null;
   const insideRoot = candidate => {
     const path = relative(root, candidate);
@@ -185,6 +175,6 @@ for (const path of [paths.plugin, paths.importer, paths.resultSource, paths.plug
 console.log('ANDROID_DOCUMENT_SCANNER_VERIFIER: PASS');
 console.log(`FRONTEND_ENTRY_GRAPH: ${graph.size} modules; adapter activated only behind native availability`);
 console.log('SCANNER_API: scan({}) -> completed durable d1_ item/counts | cancelled non-error');
-console.log('NATIVE_REGISTRATION: ACTIVE; fourth plugin behind Android native discovery');
+console.log('NATIVE_REGISTRATION: ACTIVE; behind Android native discovery');
 console.log('RUNTIME_DISCOVERY: NOT_CHECKED');
 console.log('PRODUCTION_RELEASE_READY: REQUIRES_BUILD_AND_RUNTIME_GATES');

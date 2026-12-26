@@ -21,9 +21,10 @@ import { useFileDrop } from '../../hooks/useFileDrop';
 import { quoted, clipLength } from '../Tool/values';
 import { useWide } from '../../hooks/useMediaQuery';
 import { addPageNumbersToPDF, addWatermarkToPDF, analyzePDF, compressPDFAdaptive, convertPDFToDocx, extractTextFromPDF, flattenPDF, getPDFPageCount, loadJSZip, loadPDFDocument, needsOpenPassword, pdfFileProblem, protectPDF, releasePDFDocument, removePDFMetadata, renderPageAsImage, repairPDF, rotatePDF, splitPDFByPagesPerFile, unlockPDF } from '../../services/pdfLazy';
+import { inOrder } from '../../services/mapWithConcurrency.ts';
+import { pixelJobsAtOnce } from '../../services/pixelPool.ts';
 import { downloadBlob, revokeObjectUrl } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { recordSavings } from '../../services/workspace';
 import { isUsefulCompression } from '../../services/pdfCompressionConfig';
 import type { ProcessingStatus } from '../../types';
 import { formatBytes, keptPdfName, toolOutputName, datedOutputName } from '../UI/format';
@@ -242,7 +243,7 @@ export const BatchPDF: React.FC = () => {
     file: File,
     onProgress: (progress: number) => void,
     isCanceled: () => boolean,
-  ): Promise<{ blob: Blob; filename: string; reducedFrom?: number }> => {
+  ): Promise<{ blob: Blob; filename: string }> => {
     const checkCanceled = () => {
       if (isCanceled()) throw new BatchCanceledError();
     };
@@ -259,17 +260,15 @@ export const BatchPDF: React.FC = () => {
         file,
         'recommended',
         (progress) => onProgress(progress),
-        false,
         undefined,
         // Keep text selectable, as Compress PDF does by default.
         false,
         analysis.isTextHeavy,
       );
       checkCanceled();
-      if (result.status !== 'success') throw new Error(t("batch-pdf.compression.was.blocked.by.the.readability.safety.99233a"));
       // Like Compress PDF: when the new copy is not clearly smaller, the original is what is kept.
       if (!isUsefulCompression(file.size, result.data.length)) return { blob: file, filename: keptPdfName(file.name) };
-      return { blob: bytesBlob(result.data), filename: toolOutputName('compress', file.name, 'pdf'), reducedFrom: file.size };
+      return { blob: bytesBlob(result.data), filename: toolOutputName('compress', file.name, 'pdf') };
     }
     if (action === 'split') {
       const result = finish(await splitPDFByPagesPerFile(file, pagesPerSplit));
@@ -278,15 +277,16 @@ export const BatchPDF: React.FC = () => {
     if (action === 'pdf-to-image') {
       const pdf = await loadPDFDocument(file);
       const zip = new (await loadJSZip())();
-      for (let pageIndex = 0; pageIndex < pdf.numPages; pageIndex += 1) {
+      let drawn = 0;
+      for await (const blob of inOrder(pdf.numPages, pixelJobsAtOnce(), async (pageIndex) => {
         checkCanceled();
         const rendered = await renderPageAsImage(pdf, pageIndex, { format: 'image/jpeg', quality: 0.88, scale: 1.5 }, { fullSize: true });
-        try {
-          zip.file(`page-${String(pageIndex + 1).padStart(3, '0')}.jpg`, rendered.blob);
-        } finally {
-          revokeObjectUrl(rendered.objectUrl);
-        }
-        onProgress(((pageIndex + 1) / pdf.numPages) * 90);
+        revokeObjectUrl(rendered.objectUrl);
+        return rendered.blob;
+      })) {
+        drawn += 1;
+        zip.file(`page-${String(drawn).padStart(3, '0')}.jpg`, blob);
+        onProgress((drawn / pdf.numPages) * 90);
       }
       const blob = await zip.generateAsync({ type: 'blob' }, (metadata) => onProgress(90 + metadata.percent / 10));
       return { blob: finish(blob), filename: toolOutputName('images', file.name, 'zip') };
@@ -348,7 +348,6 @@ export const BatchPDF: React.FC = () => {
 
     const archiveNames = new Set<string>(['failures.txt']);
     const failures: string[] = [];
-    const savings: [before: number, after: number][] = [];
     let completedCount = 0;
 
     try {
@@ -374,7 +373,6 @@ export const BatchPDF: React.FC = () => {
           const result = await processFile(file, updateProgress, () => cancelRequestedRef.current);
           if (cancelRequestedRef.current) throw new BatchCanceledError();
           zip.file(reserveArchiveName(result.filename, archiveNames), result.blob);
-          if (result.reducedFrom) savings.push([result.reducedFrom, result.blob.size]);
           completedCount += 1;
           setItemStatuses((current) => ({ ...current, [key]: { phase: 'completed', progress: 100 } }));
         } catch (error) {
@@ -434,8 +432,6 @@ export const BatchPDF: React.FC = () => {
       }
       const outputName = datedOutputName(t("tool-catalog.batch.processing.36bf5b"), 'zip');
       downloadBlob(archive, outputName, 'application/zip', { screen });
-      // Counted once the ZIP exists: a canceled batch saved nothing.
-      for (const [before, after] of savings) recordSavings(before, after);
       // As Protect PDF and Unlock PDF do: the password is not kept once the job is done.
       setPassword('');
       setStatus({

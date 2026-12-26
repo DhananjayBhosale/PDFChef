@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import android.net.Uri;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.AndroidDocumentIngressPolicy;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.StorageQuarantine;
@@ -20,7 +22,6 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -306,35 +307,6 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
         return ensureDirectory(documents, "reader");
     }
 
-    private static Path existingDirectory(Path path) throws IOException {
-        Path normalized = Objects.requireNonNull(path).toAbsolutePath().normalize();
-        if (Files.isSymbolicLink(normalized)
-                || !Files.isDirectory(normalized, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("unsafe");
-        }
-        return normalized.toRealPath(LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static Path ensureDirectory(Path parent, String name) throws IOException {
-        Path child = direct(parent, name);
-        if (!Files.exists(child, LinkOption.NOFOLLOW_LINKS)) {
-            Files.createDirectory(child);
-            fsyncDirectory(parent);
-        }
-        return existingDirectory(child);
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path normalized = parent.toAbsolutePath().normalize();
-        Path child = normalized.resolve(name).normalize();
-        if (!normalized.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
-    private static BasicFileAttributes attributes(Path path) throws IOException {
-        return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-    }
-
     private static void makeReadOnly(Path path) throws IOException {
         try {
             Set<PosixFilePermission> permissions = EnumSet.of(PosixFilePermission.OWNER_READ);
@@ -359,12 +331,6 @@ public final class PdfReaderDocumentSession implements AutoCloseable {
     private static void fsyncFile(Path path) throws IOException {
         try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ,
                 LinkOption.NOFOLLOW_LINKS)) {
-            channel.force(true);
-        }
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
             channel.force(true);
         }
     }

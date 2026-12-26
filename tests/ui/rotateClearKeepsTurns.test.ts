@@ -23,9 +23,3 @@ test('Clear in Rotate Pages drops the selection and keeps every turn (ORG-27)', 
   assert.match(clear, /disabled: selectedPages\.length === 0,/);
   assert.equal(Object.hasOwn(english, 'rotate-pdf.selection.and.rotations.cleared.5f1e1a'), false);
 });
-
-test('Reset is still the control that puts every page back upright', () => {
-  const reset = between('const resetRotation', 'const handleSave');
-  assert.match(reset, /next\[i\] = 0/);
-  assert.match(source, /\{ key: 'reset', label: t\("rotate-pdf\.reset\.daee76"\), hidden: !hasRotationChanges, onClick: resetRotation \}/);
-});

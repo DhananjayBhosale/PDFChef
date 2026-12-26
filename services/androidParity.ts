@@ -1,6 +1,4 @@
 import { LocalizedError } from './i18n/errors.ts';
-import english from './i18n/en-US.ts';
-import { t } from './i18n/core.ts';
 import type { DevanagariFontId } from './pdfDevanagari.ts';
 /**
  * Browser ports of the Android app's option parsing, clamping and layout maths, so the same
@@ -449,7 +447,6 @@ export const pageRotationMetadataDegreesOrNull = (rawDegrees: number): number | 
 export const DEFAULT_IMAGE_EXPORT_QUALITY = 85;
 export const DEFAULT_IMAGE_EXPORT_SCALE = 1.2;
 export const MIN_IMAGE_EXPORT_QUALITY = 1;
-export const MAX_IMAGE_EXPORT_QUALITY = 100;
 export const MIN_IMAGE_EXPORT_SCALE = 0.75;
 export const MAX_IMAGE_EXPORT_SCALE = 3;
 
@@ -495,18 +492,7 @@ export const imageExportExtension = (mimeType: string): 'png' | 'webp' | 'jpg' =
 // ---------------------------------------------------------------------------
 
 /** `ProtectPdfToolProcessor`. */
-export const PASSWORD_REQUIRED_MESSAGE = english["android-parity.password.is.required.to.protect.a.pdf.5153a4"];
-export const PASSWORD_TOO_SHORT_MESSAGE = english["android-parity.password.must.be.at.least.4.characters.cf116c"];
 export const MIN_PROTECT_PASSWORD_LENGTH = 4;
 
-/** `UnlockPdfToolProcessor`. */
-export const UNLOCK_PASSWORD_REQUIRED_MESSAGE = english["android-parity.password.is.required.to.unlock.the.pdf.be2e2e"];
-export const UNLOCK_FAILED_MESSAGE = english["android-parity.unable.to.unlock.pdf.check.password.and.5aefc8"];
-
 /** `DeletePagesToolProcessor`. */
-export const DELETE_ALL_PAGES_MESSAGE = english["android-parity.you.cannot.delete.all.pages.58dee9"];
 export const MAX_DELETE_PAGES_INPUT_BYTES = 128 * 1024 * 1024;
-export const DELETE_PAGES_TOO_LARGE_MESSAGE =
-  english["android-parity.this.pdf.is.too.big.to.remove.b67882"];
-
-export const NO_PAGES_MESSAGE = english["android-parity.selected.pdf.has.no.pages.3882f9"];

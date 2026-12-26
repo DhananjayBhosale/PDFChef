@@ -18,6 +18,17 @@ export const isFontkitContainer = (bytes: ArrayLike<number> | null | undefined):
   return SIGNATURES.includes(tag);
 };
 
+let fontkitRequest: Promise<any> | null = null;
+
+/** fontkit, loaded the first time a font has to be read. A load that failed is tried again the next time. */
+export const importFontkit = <Fontkit = any>(): Promise<Fontkit> => {
+  fontkitRequest ??= import('@pdf-lib/fontkit').then(
+    (module) => (module as any).default ?? module,
+    (error) => { fontkitRequest = null; throw error; },
+  );
+  return fontkitRequest;
+};
+
 export const createFontFace = <Face = unknown>(
   fontkit: { create: (data: any) => unknown } | null | undefined,
   bytes: Uint8Array | null | undefined,

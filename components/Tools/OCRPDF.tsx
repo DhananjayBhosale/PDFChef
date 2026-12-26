@@ -5,11 +5,12 @@ import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorText } from '../UI/ErrorText';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import { motion } from 'framer-motion';
 import { Copy, Download, FileText } from 'lucide-react';
 import type { createWorker } from 'tesseract.js';
+import { inOrder } from '../../services/mapWithConcurrency.ts';
+import { ocrReadersFor, startOcrReaders, type OcrReaders } from '../../services/ocrReaders.ts';
 import { FileUpload } from '../UI/FileUpload';
 import { SegmentedControl } from '../UI/Primitives';
 import { ToolScreen } from '../Tool/ToolScreen';
@@ -229,7 +230,12 @@ export const OCRPDF: React.FC = () => {
   const [status, setStatus] = useState<ProcessingStatus & { noticeKind?: 'cancelled' | 'copied' }>({ isProcessing: false, progress: 0, message: '' });
   const pageResultsRef = useRef<OCRPageResult[]>([]);
   const activeRunRef = useRef(0);
-  const activeWorkerRef = useRef<OCRWorker | null>(null);
+  const readersRef = useRef<OcrReaders<OCRWorker> | null>(null);
+  const endReaders = () => {
+    const readers = readersRef.current;
+    readersRef.current = null;
+    void readers?.end();
+  };
   // Password opens are not in the File cache. Cancellation can leave a pending
   // recognize() promise, so release the document even if that promise never settles.
   const protectedDocRef = useRef<{ destroy(): Promise<void> } | null>(null);
@@ -253,9 +259,7 @@ export const OCRPDF: React.FC = () => {
       // Stops drawing pictures: a picture made after leaving would reopen the file's document.
       previewDocRef.current = null;
       closeProtectedDoc();
-      const worker = activeWorkerRef.current;
-      activeWorkerRef.current = null;
-      if (worker) void Promise.resolve(worker.terminate()).catch(() => undefined);
+      endReaders();
       revokePageResults(pageResultsRef.current);
     };
   }, []);
@@ -271,9 +275,7 @@ export const OCRPDF: React.FC = () => {
     activeRunRef.current += 1;
     previewDocRef.current = null;
     closeProtectedDoc();
-    const worker = activeWorkerRef.current;
-    activeWorkerRef.current = null;
-    if (worker) void Promise.resolve(worker.terminate()).catch(() => undefined);
+    endReaders();
   };
 
   const clearExtraction = () => {
@@ -291,15 +293,10 @@ export const OCRPDF: React.FC = () => {
 
   /**
    * The page has no text layer to export. Re-run the same file through OCR
-   * rather than sending the reader back to the picker, clearing the refusal
-   * results first so nothing stale is shown mid-run.
+   * rather than sending the reader back to the picker.
    */
   const switchToOcr = () => {
     if (!file) return;
-    invalidateActiveRun();
-    replacePageResults([]);
-    setResultMeta(null);
-    setPageFilter('all');
     modeChosenRef.current = true;
     setMode('ocr');
     void runExtraction(file, 'ocr');
@@ -330,65 +327,57 @@ export const OCRPDF: React.FC = () => {
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
     const nextResults: OCRPageResult[] = [];
 
-    try {
-      for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
-        if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-        setStatus({
-          isProcessing: true,
-          progress: Math.max(5, Math.round(5 + (pageIndex / totalPages) * 90)),
-          message: t("ocrpdf.reading.page.of.71ef9b", { v0: pageIndex + 1, v1: totalPages }),
-        });
+    for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
+      if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+      setStatus({
+        isProcessing: true,
+        progress: Math.max(5, Math.round(5 + (pageIndex / totalPages) * 90)),
+        message: t("ocrpdf.reading.page.of.71ef9b", { v0: pageIndex + 1, v1: totalPages }),
+      });
 
-        // Only the words here: a page's picture is drawn when its card comes on screen, so a
-        // 500-page file draws the dozen on screen instead of 500 (12 Dec review, item 8).
-        const [size, textLines] = await Promise.all([
-          pdfDoc.getPage(pageIndex + 1).then(previewSize),
-          getPageSelectableTextLines(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG.scale),
-        ]);
-        if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+      // Only the words here: a page's picture is drawn when its card comes on screen, so a
+      // 500-page file draws the dozen on screen instead of 500 (12 Dec review, item 8).
+      const [size, textLines] = await Promise.all([
+        pdfDoc.getPage(pageIndex + 1).then(previewSize),
+        getPageSelectableTextLines(pdfDoc, pageIndex, PAGE_PREVIEW_CONFIG.scale),
+      ]);
+      if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
 
-        const selectionLines = buildPdfSelectionLines(pageIndex + 1, textLines);
-        // From the builder's own words: they carry the page's reading turn, so a page turned with
-        // /Rotate is read along its lines (the selection lines keep only the on-screen boxes).
-        const pageText = textFromSelectionTargets(textLines) || NO_TEXT_LAYER_PLACEHOLDER;
+      const selectionLines = buildPdfSelectionLines(pageIndex + 1, textLines);
+      // From the builder's own words: they carry the page's reading turn, so a page turned with
+      // /Rotate is read along its lines (the selection lines keep only the on-screen boxes).
+      const pageText = textFromSelectionTargets(textLines) || NO_TEXT_LAYER_PLACEHOLDER;
 
-        nextResults.push({
-          pageNumber: pageIndex + 1,
-          text: pageText,
-          previewUrl: null,
-          previewWidth: size.width,
-          previewHeight: size.height,
-          previewPending: true,
-          selectionLines,
-        });
-      }
-
-      // A scan stamped with page numbers: some words, but at most a line on most pages. Up to 10 of
-      // the nearly wordless pages are looked at for a page-sized picture, and their answer stands for
-      // the rest. A PDF with no words at all already gets the scan notice, so it is not looked at.
-      const wordsOf = (page: OCRPageResult) => (page.text === NO_TEXT_LAYER_PLACEHOLDER ? '' : page.text);
-      const nearlyWordlessPages = nextResults.filter((page) => nearlyWordless(wordsOf(page)));
-      let scanLike = false;
-      // Only when such pages are at least half the PDF: otherwise the offer cannot show.
-      if (nearlyWordlessPages.length * 2 >= nextResults.length && nextResults.some((page) => wordsOf(page) !== '')) {
-        const sample = spreadSample(nearlyWordlessPages, 10);
-        let pictured = 0;
-        for (const page of sample) {
-          if (await pageIsPicture(pdfDoc, page.pageNumber - 1).catch(() => false)) pictured += 1;
-          if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-        }
-        scanLike = pictured * 2 >= sample.length;
-      }
-      for (const page of nextResults) page.stampedScan = scanLike && nearlyWordless(wordsOf(page));
-    } catch (error) {
-      revokePageResults(nextResults);
-      throw error;
+      nextResults.push({
+        pageNumber: pageIndex + 1,
+        text: pageText,
+        previewUrl: null,
+        previewWidth: size.width,
+        previewHeight: size.height,
+        previewPending: true,
+        selectionLines,
+      });
     }
 
-    if (activeRunRef.current !== runId) {
-      revokePageResults(nextResults);
-      throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+    // A scan stamped with page numbers: some words, but at most a line on most pages. Up to 10 of
+    // the nearly wordless pages are looked at for a page-sized picture, and their answer stands for
+    // the rest. A PDF with no words at all already gets the scan notice, so it is not looked at.
+    const wordsOf = (page: OCRPageResult) => (page.text === NO_TEXT_LAYER_PLACEHOLDER ? '' : page.text);
+    const nearlyWordlessPages = nextResults.filter((page) => nearlyWordless(wordsOf(page)));
+    let scanLike = false;
+    // Only when such pages are at least half the PDF: otherwise the offer cannot show.
+    if (nearlyWordlessPages.length * 2 >= nextResults.length && nextResults.some((page) => wordsOf(page) !== '')) {
+      const sample = spreadSample(nearlyWordlessPages, 10);
+      let pictured = 0;
+      for (const page of sample) {
+        if (await pageIsPicture(pdfDoc, page.pageNumber - 1).catch(() => false)) pictured += 1;
+        if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+      }
+      scanLike = pictured * 2 >= sample.length;
     }
+    for (const page of nextResults) page.stampedScan = scanLike && nearlyWordless(wordsOf(page));
+
+    if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
     previewDocRef.current = { doc: pdfDoc, file: inputFile, locked };
     replacePageResults(nextResults);
     setResultMeta({ processedPages: totalPages, totalPages });
@@ -400,61 +389,79 @@ export const OCRPDF: React.FC = () => {
     if (totalPages < 1) throw new Error(t("ocrpdf.selected.pdf.has.no.pages.3882f9"));
     const limit = Math.max(1, Math.min(totalPages, Number(ocrMaxPages) || 1));
     const { createWorker, OEM } = await import('tesseract.js');
-    const worker = await createWorker(OCR_WORKER_LANGUAGES[ocrLanguage], OEM.LSTM_ONLY, {
-      workerPath: `${LOCAL_OCR_ROOT}/worker.min.js`,
-      corePath: `${LOCAL_OCR_ROOT}/core`,
-      langPath: `${LOCAL_OCR_ROOT}/lang`,
-      // Android asset packaging strips .gz; use the same uncompressed URL everywhere.
-      gzip: false,
+    const readers = await startOcrReaders(await ocrReadersFor(limit), async () => {
+      const reader = await new Promise<OCRWorker>((resolve, reject) => {
+        createWorker([], OEM.LSTM_ONLY, {
+          workerPath: `${LOCAL_OCR_ROOT}/worker.min.js`,
+          corePath: `${LOCAL_OCR_ROOT}/core`,
+          langPath: `${LOCAL_OCR_ROOT}/lang`,
+          // Android asset packaging strips .gz; use the same uncompressed URL everywhere.
+          gzip: false,
+          // Without this Tesseract never answers when its engine does not load.
+          errorHandler: reject,
+        }).then(resolve, reject);
+      });
+      // The language after the engine: when it does not load there is a reader to end.
+      await reader.reinitialize(OCR_WORKER_LANGUAGES[ocrLanguage], OEM.LSTM_ONLY).catch((problem) => {
+        void reader.terminate();
+        throw problem;
+      });
+      return reader;
     });
+    const stopIfCancelled = () => {
+      if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+    };
     if (activeRunRef.current !== runId) {
-      await worker.terminate();
-      throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
+      await readers.end();
+      stopIfCancelled();
     }
-    activeWorkerRef.current = worker;
+    readersRef.current = readers;
     const nextResults: OCRPageResult[] = [];
+    /** The page being waited for: the ones after it are read at the same time. */
+    const showPage = (pageIndex: number) => setStatus({
+      isProcessing: true,
+      progress: Math.max(5, Math.round(5 + (pageIndex / limit) * 90)),
+      message: t("ocrpdf.running.ocr.on.page.of.108941", { v0: pageIndex + 1, v1: limit }),
+    });
+    const readPage = async (pageIndex: number): Promise<OCRPageResult> => {
+      stopIfCancelled();
+      const rendered = await renderPageAsImage(pdfDoc, pageIndex, OCR_RENDER_CONFIG);
+      try {
+        stopIfCancelled();
+        const result = await readers.read((reader) => reader.recognize(rendered.objectUrl, {}, { text: true, blocks: true }));
+        stopIfCancelled();
+        const selectionLines = buildOcrSelectionLines(pageIndex + 1, result.data, rendered.width, rendered.height);
+        return {
+          pageNumber: pageIndex + 1,
+          text: result.data.text?.trim() || textFromSelectionTargets(selectionLines) || NO_OCR_TEXT_PLACEHOLDER,
+          previewUrl: rendered.objectUrl,
+          previewWidth: rendered.width,
+          previewHeight: rendered.height,
+          selectionLines,
+        };
+      } catch (error) {
+        revokeObjectUrl(rendered.objectUrl);
+        throw error;
+      }
+    };
 
+    const made: OCRPageResult[] = [];
     try {
-      for (let pageIndex = 0; pageIndex < limit; pageIndex += 1) {
-        if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-        setStatus({
-          isProcessing: true,
-          progress: Math.max(5, Math.round(5 + (pageIndex / limit) * 90)),
-          message: t("ocrpdf.running.ocr.on.page.of.108941", { v0: pageIndex + 1, v1: limit }),
-        });
-
-        const rendered = await renderPageAsImage(pdfDoc, pageIndex, OCR_RENDER_CONFIG);
-
-        try {
-          if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-          const result = await worker.recognize(rendered.objectUrl, {}, { text: true, blocks: true });
-          if (activeRunRef.current !== runId) throw new DOMException(t("ocrpdf.operation.cancelled.386cf3"), 'AbortError');
-          const selectionLines = buildOcrSelectionLines(pageIndex + 1, result.data, rendered.width, rendered.height);
-          const pageText = result.data.text?.trim() || textFromSelectionTargets(selectionLines) || NO_OCR_TEXT_PLACEHOLDER;
-
-          nextResults.push({
-            pageNumber: pageIndex + 1,
-            text: pageText,
-            previewUrl: rendered.objectUrl,
-            previewWidth: rendered.width,
-            previewHeight: rendered.height,
-            selectionLines,
-          });
-        } catch (error) {
-          revokeObjectUrl(rendered.objectUrl);
-          throw error;
-        }
+      showPage(0);
+      // One page more than there are readers is drawn ahead, so a reader never waits for a picture.
+      const ahead = readers.count > 1 ? readers.count + 1 : 1;
+      for await (const page of inOrder(limit, ahead, (index) => readPage(index).then((read) => { made.push(read); return read; }))) {
+        stopIfCancelled();
+        nextResults.push(page);
+        if (nextResults.length < limit) showPage(nextResults.length);
       }
     } catch (error) {
-      revokePageResults(nextResults);
+      revokePageResults(made);
       throw error;
     } finally {
-      if (activeWorkerRef.current === worker) activeWorkerRef.current = null;
-      try {
-        await worker.terminate();
-      } catch {
-        // Cancel may already have terminated this worker.
-      }
+      if (readersRef.current === readers) readersRef.current = null;
+      // Cancel may already have ended them.
+      await readers.end();
     }
 
     if (activeRunRef.current !== runId) {
@@ -939,11 +946,9 @@ export const OCRPDF: React.FC = () => {
           {pagePreview.modal}
           <div ref={pagePreview.pinchRef} className="grid gap-3">
             {drawnPageResults.map((page, index) => (
-              <motion.article
+              <article
                 key={page.pageNumber}
                 ref={index === drawnPageResults.length - 1 && drawnPageResults.length < visiblePageResults.length ? setMoreCardsMarker : undefined}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
                 className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--radius-panel)] border border-[var(--border-hairline)] bg-[var(--surface-raised)] p-3 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
               >
                 {/* Below the desktop width the text comes first and the picture after it, capped at 240 px
@@ -981,7 +986,7 @@ export const OCRPDF: React.FC = () => {
                       : page.text === NO_OCR_TEXT_PLACEHOLDER ? t("ocrpdf.no.words.could.be.read.from.this.8ce507") : page.text}
                   </pre>
                 </div>
-              </motion.article>
+              </article>
             ))}
           </div>
         </div>

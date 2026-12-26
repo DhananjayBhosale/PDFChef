@@ -5,6 +5,13 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { PDFDocument, StandardFonts, TextRenderingMode, setTextRenderingMode } from 'pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as core from '../../services/i18n/core.ts';
+import * as errors from '../../services/i18n/errors.ts';
+import { inOrder } from '../../services/mapWithConcurrency.ts';
+import { startOcrReaders } from '../../services/ocrReaders.ts';
+import * as ocrStartMode from '../../services/ocrStartMode.ts';
+import english from '../../services/i18n/en-US.ts';
+import { openScreen } from '../ui/screenHarness.ts';
 import { modeForNewFile, mostPagesLookScanned, PAGE_SIZED_PICTURE, pdfHasTextLayer, pictureShareOfPage, spreadSample, type ExtractionMode } from '../../services/ocrStartMode.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -179,29 +186,6 @@ test('a PDF whose first pages cannot be read for words keeps the kept mode', asy
   assert.equal(await modeForNewFile('text-layer', broken), 'text-layer');
 });
 
-test('Extract Text follows the file unless the mode or page count was chosen for it', () => {
-  const source = read('components/Tools/OCRPDF.tsx');
-  // Choosing a file passes whether the person chose the mode on this picker. A scan handed on from
-  // its result ("Extract text", 20 Dec 2026 review fixes) is read as a scan.
-  assert.match(between(source, 'const handleFilesSelected', 'const cancelExtraction'),
-    /runExtraction\(nextFile, handed, protectedPasswordRef\.current, !handed && !modeChosenRef\.current\)/);
-  // So does "Try again" after a failed or cancelled first read.
-  assert.match(source, /onClick=\{\(\) => void runExtraction\(file, undefined, protectedPasswordRef\.current, !modeChosenRef\.current\)\}/);
-  // The kept OCR mode gives way to the file's stored words before any OCR starts, and is updated.
-  const run = between(source, 'const runExtraction', 'const handleFilesSelected');
-  assert.match(run, /if \(followFile && extractionMode === 'ocr'\) \{[\s\S]*?modeForNewFile\(extractionMode, openedDoc\)[\s\S]*?setMode\(extractionMode\);[\s\S]*?\}\s*if \(extractionMode === 'ocr'\)/);
-  // A text-layer read covers every page; only OCR stops at the page count.
-  assert.match(between(source, 'const extractTextLayer', 'const extractWithOCR'), /setResultMeta\(\{ processedPages: totalPages, totalPages \}\)/);
-  // Only the person's own changes count as a choice, and the picker starts fresh for each file.
-  assert.doesNotMatch(source, /onChange=\{setMode\}/);
-  assert.equal((source.match(/onChange=\{chooseMode\}/g) ?? []).length, 2);
-  assert.match(between(source, 'const stepLimit', ';\n'), /choosePagesToRead\(/);
-  assert.match(source, /onChange=\{\(event\) => choosePagesToRead\(/);
-  assert.match(between(source, 'const clearExtraction', 'const switchToOcr'), /modeChosenRef\.current = false;/);
-  // "Use OCR on this PDF" is the person choosing OCR for this file, so Try again after it is not probed.
-  assert.match(between(source, 'const switchToOcr', 'const createPagePreview'), /modeChosenRef\.current = true;\s*setMode\('ocr'\);/);
-});
-
 /** Each page as Normal PDF reads it: its words ('' for none) and whether a picture covers it. */
 const pagesRead = (bytes: Uint8Array) => withPdfJs(bytes, async (doc) => {
   const pages: { text: string; picture: boolean }[] = [];
@@ -285,4 +269,84 @@ test('Normal PDF on a scan with page numbers offers OCR; text PDFs, short notes 
   // The same notice and button as for a scan with no words; the words found stay below it.
   assert.match(source, /\{pageResults\.length > 0 && \(offerOcr \|\| !hasExtractedText\) && \(/);
   assert.match(between(source, '(offerOcr || !hasExtractedText)', 'ocrpdf.ocr.did.not.detect'), /t\('ocrpdf\.scan\.notice'\)[\s\S]*?onClick=\{switchToOcr\}[\s\S]*?t\("ocrpdf\.use\.ocr\.on\.this\.pdf\.ae24db"\)/);
+});
+
+/** Extract Text with "Scanned pages" kept from an earlier file, and a 7-page text PDF to choose. */
+const extractText = (options: { state?: object; failFirst?: boolean } = {}) => {
+  let mode: ExtractionMode = options.state ? 'text-layer' : 'ocr';
+  let failing = options.failFirst ?? false;
+  const reads: string[] = [];
+  const opened = { openedPdf: null };
+  const location = { state: options.state ?? null };
+  const page = {
+    getViewport: () => ({ width: 100, height: 100 }),
+    getTextContent: async () => ({ items: [{ str: PROSE.join(' ') }] }),
+  };
+  const screen = openScreen('components/Tools/OCRPDF.tsx', 'OCRPDF', {
+    core, errors: { ...errors, fileHasPdfHeader: async () => true }, ocrStartMode, 'en-US': { default: english },
+    mapWithConcurrency: { inOrder }, ocrReaders: { startOcrReaders, ocrReadersFor: async () => 2 },
+    PagePeek: { usePagePreview: () => ({ peek: () => null }) },
+    uuid: { v4: () => '1' },
+    useRemembered: { useRemembered: (name: string, initial: unknown) => (name === 'mode'
+      ? [mode, (next: ExtractionMode) => { mode = next; }]
+      : [initial, () => undefined]) },
+    'react-router-dom': { useLocation: () => location },
+    useOpenedPdf: { useOpenedPdf: () => opened },
+    useHeavyJobCheck: { useHeavyJobCheck: () => ({ confirm: async () => true }) },
+    useMonetization: { useMonetization: () => ({ completeJob: async () => 'allowed' }) },
+    pdfShared: { isPdfFile: () => true, revokeObjectUrl: () => undefined },
+    pdfLazy: {
+      loadPDFDocument: async () => {
+        if (failing) { failing = false; throw new Error('busy'); }
+        return { numPages: 7, getPage: async () => page };
+      },
+      getPageSelectableTextLines: async () => { reads.push('words'); return []; },
+      renderPageAsImage: async () => ({ objectUrl: 'data:,', width: 1, height: 1 }),
+    },
+    'tesseract.js': { OEM: {}, createWorker: async () => ({ reinitialize: async () => undefined, recognize: async () => { reads.push('ocr'); return { data: { text: 'word' } }; }, terminate: async () => undefined }) },
+  });
+  screen.open();
+  const choose = async () => {
+    reads.length = 0;
+    screen.one('FileUpload').onFilesSelected([new File(['%PDF-1.7'], 'a.pdf', { type: 'application/pdf' })]);
+    await screen.settle(30);
+  };
+  // The Normal PDF / Scanned pages switch (the language choice is a segmented control too).
+  const modeSwitch = () => screen.all('SegmentedControl').find((node) => node.props.options.some((option: { value: string }) => option.value === 'ocr'))!.props;
+  const pick = async (next: ExtractionMode) => { modeSwitch().onChange(next); screen.open(); await screen.settle(2); };
+  return { screen, reads, choose, pick, mode: () => mode };
+};
+
+test('a text PDF chosen after a scan is read from its own words, every page', async () => {
+  const { reads, choose, mode } = extractText();
+  await choose();
+  assert.deepEqual(reads, Array(7).fill('words'));
+  assert.equal(mode(), 'text-layer', 'and the switch shows how it was read');
+});
+
+test('"Scanned pages" chosen for this file stays, and is forgotten for the next file', async () => {
+  const { screen, reads, choose, pick } = extractText();
+  await pick('ocr');
+  await choose();
+  assert.deepEqual(reads, Array(5).fill('ocr'), 'only OCR stops at the page count');
+  screen.one('ChangeFile').onClick();
+  await screen.settle(2);
+  await choose();
+  assert.deepEqual(reads, Array(7).fill('words'), 'the kept mode is OCR, and the next file is followed again');
+});
+
+test('a scan handed on from its result is read as a scan', async () => {
+  const { reads, choose, mode } = extractText({ state: { ocrMode: 'ocr' } });
+  await choose();
+  assert.deepEqual(reads, Array(5).fill('ocr'));
+  assert.equal(mode(), 'ocr', 'and the switch shows it');
+});
+
+test('"Try again" after a first read that failed still follows the file', async () => {
+  const { screen, reads, choose } = extractText({ failFirst: true });
+  await choose();
+  assert.deepEqual(reads, []);
+  screen.all('button').find((button) => screen.text(button) === english['ocrpdf.try.again.d8b839'])!.props.onClick();
+  await screen.settle(30);
+  assert.deepEqual(reads, Array(7).fill('words'));
 });

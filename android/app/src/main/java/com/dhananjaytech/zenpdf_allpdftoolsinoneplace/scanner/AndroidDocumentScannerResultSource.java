@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.scanner;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -16,7 +18,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /** Validates native scanner result addresses without exposing them across the bridge. */
 final class AndroidDocumentScannerResultSource {
@@ -63,9 +64,9 @@ final class AndroidDocumentScannerResultSource {
         if (!"file".equals(uri.getScheme()) || uri.isOpaque() || uri.getRawAuthority() != null
                 || uri.getRawQuery() != null || uri.getRawFragment() != null) throw invalid();
         try {
-            Path cache = requireDirectory(cacheDir);
+            Path cache = existingDirectory(cacheDir);
             Path staging = direct(cache, ML_KIT_STAGING_ROOT);
-            Path trustedRoot = requireDirectory(staging);
+            Path trustedRoot = existingDirectory(staging);
             Path candidate = Paths.get(uri).toAbsolutePath().normalize();
             if (!candidate.startsWith(trustedRoot) || candidate.equals(trustedRoot)) {
                 throw invalid();
@@ -220,31 +221,6 @@ final class AndroidDocumentScannerResultSource {
                 || !expected.lastModifiedTime().equals(current.lastModifiedTime())
                 || !expected.creationTime().equals(current.creationTime())) {
             throw new IOException("changed");
-        }
-    }
-
-    private static Path requireDirectory(Path path) throws IOException {
-        Path normalized = path.toAbsolutePath().normalize();
-        if (Files.isSymbolicLink(normalized)
-                || !Files.isDirectory(normalized, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("directory");
-        }
-        return normalized.toRealPath(LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static Path direct(Path parent, String name) throws IOException {
-        Path child = parent.resolve(name).normalize();
-        if (!parent.equals(child.getParent())) throw new IOException("unsafe");
-        return child;
-    }
-
-    private static BasicFileAttributes attributes(Path path) throws IOException {
-        return Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-    }
-
-    private static void fsyncDirectory(Path directory) throws IOException {
-        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
-            channel.force(true);
         }
     }
 

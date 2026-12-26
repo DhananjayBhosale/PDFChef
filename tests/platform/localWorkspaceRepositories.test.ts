@@ -3,9 +3,7 @@ import test from 'node:test';
 import type { DurableDocumentRef, RecentEntry } from '../../services/domain/workspaceModels.ts';
 import {
   LocalRecentRepository,
-  LocalSettingsRepository,
   WORKSPACE_RECENT_KEY,
-  WORKSPACE_SETTINGS_KEY,
   type LocalStringStorage,
 } from '../../services/platform/local/localWorkspaceRepositories.ts';
 
@@ -26,21 +24,6 @@ const entry = (id: string, ref = `DOC-${id}` as DurableDocumentRef): RecentEntry
   inputSizeBytes: 20,
   outputSizeBytes: 10,
   spaceSavedBytes: 10,
-});
-
-test('settings round-trip JSON data and fail closed on corrupted payloads', async () => {
-  const storage = new MemoryStorage();
-  const repository = new LocalSettingsRepository(storage);
-  await repository.save({ schemaVersion: 1, values: { theme: 'system', offline: true } });
-  assert.deepEqual(await repository.load(), {
-    schemaVersion: 1,
-    values: { theme: 'system', offline: true },
-  });
-
-  storage.values.set(WORKSPACE_SETTINGS_KEY, '{broken');
-  assert.equal(await repository.load(), null);
-  await repository.clear();
-  assert.equal(storage.getItem(WORKSPACE_SETTINGS_KEY), null);
 });
 
 test('recent repository persists newest first and supports get, delete and clear', async () => {

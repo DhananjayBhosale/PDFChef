@@ -111,8 +111,11 @@ public final class AndroidDocumentIngressPolicyTest {
                 new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) 0xe0});
         assertMagic(AndroidDocumentIngressPolicy.MIME_PNG,
                 new byte[] {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a});
-        assertMagic(AndroidDocumentIngressPolicy.MIME_HEIC,
-                new byte[] {0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63});
+        // Samsung and Apple photos use several brands of the same format.
+        for (String brand : new String[] {"heic", "heix", "hevc", "hevx", "mif1", "msf1"}) {
+            assertMagic(AndroidDocumentIngressPolicy.MIME_HEIC, ("\0\0\0\30ftyp" + brand)
+                    .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        }
         assertMagic(AndroidDocumentIngressPolicy.MIME_DOCX,
                 new byte[] {0x50, 0x4b, 0x03, 0x04});
         assertMagic(AndroidDocumentIngressPolicy.MIME_PPTX,

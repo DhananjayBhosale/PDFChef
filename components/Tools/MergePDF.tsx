@@ -238,12 +238,7 @@ export const MergePDF: React.FC = () => {
   };
 
   const handleMerge = async () => {
-    if (files.length < 2 || status.isProcessing || activeMergeRef.current || preflightActiveRef.current) {
-      if (files.length < 2) {
-        setStatus({ ...idleStatus(), error: t("merge-pdf.add.at.least.two.pdfs.before.merging.6daff4") });
-      }
-      return;
-    }
+    if (files.length < 2 || status.isProcessing || activeMergeRef.current || preflightActiveRef.current) return;
 
     const controller = new AbortController();
     activeMergeRef.current = controller;

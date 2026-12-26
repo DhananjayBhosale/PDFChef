@@ -246,15 +246,6 @@ public final class LegacyThemeModeWirePatcherTest {
         assertFailure(null, "SYSTEM", LegacyThemeModeWirePatcher.FailureReason.CORRUPT);
     }
 
-    @Test public void compatibilityByteArrayApiMatchesTypedResult() throws Exception {
-        byte[] source = mapEntry(entry(stringField(1, "theme_mode"),
-                field(2, stringValue("LIGHT"))));
-        byte[] compatibility = patcher.patch(source, "SYSTEM");
-        LegacyThemeModeWirePatcher.PatchResult typed = patcher.patchResult(source, "SYSTEM");
-        assertArrayEquals(typed.bytes, compatibility);
-        assertEffective(compatibility, "SYSTEM");
-    }
-
     private void assertFailure(byte[] source, String mode,
             LegacyThemeModeWirePatcher.FailureReason expected) throws Exception {
         try {

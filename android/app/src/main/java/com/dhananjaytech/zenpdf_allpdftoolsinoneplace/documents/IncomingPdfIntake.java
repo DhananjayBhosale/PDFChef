@@ -52,23 +52,15 @@ public final class IncomingPdfIntake {
     }
 
     /**
-     * Copy the handed-over PDF into owned storage.
+     * Copy the handed-over PDF into owned storage, keeping the name the sending app
+     * gave the file. Without it every PDF opened from Files, WhatsApp or
+     * Gmail showed as "Document", and every later save was called "edited-Document".
+     * Opening the same file again reuses its existing copy instead of adding another
+     * identical row to Recent.
      *
      * Blocking: the bytes are read here, so this belongs off the main thread.
      * Returns the owned reference the reader can open, or null when the
      * intent carried nothing this app will accept.
-     */
-    public String accept(DocumentLifecycleCoordinator coordinator, Intent intent)
-            throws DocumentLifecycleCoordinator.Failure {
-        return accept(coordinator, intent, null, null);
-    }
-
-    /**
-     * As {@link #accept(DocumentLifecycleCoordinator, Intent)}, keeping the name the
-     * sending app gave the file. Without it every PDF opened from Files, WhatsApp or
-     * Gmail showed as "Document", and every later save was called "edited-Document".
-     * Opening the same file again reuses its existing copy instead of adding another
-     * identical row to Recent.
      *
      * A sender that gives no usable name, or a name storage refuses, gets
      * {@code fallbackDisplayName} (the translated "Document.pdf"): a copy with no name

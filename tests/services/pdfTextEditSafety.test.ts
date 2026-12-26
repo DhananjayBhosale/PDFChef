@@ -8,6 +8,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { boundsFitWithinCropBox } from '../../services/pdfTextEditSafety.ts';
 import { namesEncryption } from '../../services/pdfPageTree.ts';
 import { qpdf } from '../../scripts/pdf-corpus/qpdf-node.mjs';
+import { asFile, engine } from './pdfEngineNode.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -71,4 +72,27 @@ test('a change-protected PDF is refused before any edit is written', async () =>
   assert.ok(guard > 0, 'the save checks for encryption');
   assert.ok(guard < saver.indexOf('applyNativePdfTextEdits(sourceBytes'), 'before the in-place rewrite');
   assert.ok(guard < saver.indexOf('if (containsOnlyDirectText) return sourceBytes'), 'before the early return');
+});
+
+// A redraw paints over the old words. If they cannot be removed they stay in the file, searchable,
+// so the save must fail and not claim they are gone. Here one text object is drawn twice on the page.
+test('a save fails when the old words of a redrawn paragraph cannot be removed', async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([400, 300]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const form = doc.context.stream('BT /F1 12 Tf 0 0 Td (Shared 3 ..... 4) Tj ET', {
+    Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 300, 30], Resources: { Font: { F1: font.ref } },
+  });
+  const name = page.node.newXObject('X1', doc.context.register(form)).asString().slice(1);
+  page.node.addContentStream(doc.context.register(doc.context.stream(`q 1 0 0 1 60 150 cm /${name} Do Q q 1 0 0 1 60 60 cm /${name} Do Q`)));
+  const right = 60 + font.widthOfTextAtSize('Shared 3', 12);
+  const redraw = {
+    mode: 'reflow' as const, pageIndex: 0, x: 0.15, y: 0.45, width: 0.2, height: 0.05,
+    runDeletions: [{ sourceText: 'Shared 3', sourcePdfRect: [60, 150, right, 162] as [number, number, number, number] }],
+    backgroundColor: '#ffffff', backgroundFlat: true, lines: [], fontSize: 12, lineHeight: 14, color: '#000000',
+  };
+  await assert.rejects(
+    engine.savePDFWithAnnotations(asFile(await doc.save()), [], {}, [redraw as never]),
+    { translationKey: 'pdf-document.direct.text.edit.failed.some.original.text.0b7352' },
+  );
 });

@@ -181,11 +181,11 @@ final class PdfChefPdfBatcher {
                 try checkCancellation(cancellation)
                 progress(.init(stage: .saving, completed: savedCount, total: temporaryParts.count))
                 let part = temporaryParts[index]
-                let document = try retain(
-                    part.url,
+                let document = try store.copyIn(
+                    url: part.url,
                     name: names[index],
-                    store: store,
-                    cancellation: cancellation
+                    mimeType: "application/pdf",
+                    beforeEachChunk: { try self.checkCancellation(cancellation) }
                 )
                 committedByIndex[index] = document
                 savedCount += 1
@@ -233,9 +233,6 @@ final class PdfChefPdfBatcher {
         }
         if size <= configuration.maximumBytes {
             parts.append(TemporaryPart(url: url))
-            guard parts.count <= configuration.maximumParts else {
-                throw PdfChefPdfBatcherError.tooManyParts(maximum: configuration.maximumParts)
-            }
             return
         }
 
@@ -265,29 +262,6 @@ final class PdfChefPdfBatcher {
             progress: progress,
             parts: &parts
         )
-    }
-
-    private func retain(
-        _ url: URL,
-        name: String,
-        store: PdfChefDocumentStore,
-        cancellation: PdfChefPdfBatchCancellationToken
-    ) throws -> PdfChefStoredDocument {
-        let sessionID = try store.beginWrite(name: name, mimeType: "application/pdf", bounded: false)
-        do {
-            let input = try FileHandle(forReadingFrom: url)
-            defer { try? input.close() }
-            while true {
-                try checkCancellation(cancellation)
-                let data = try input.read(upToCount: PdfChefDocumentStore.maximumChunkBytes) ?? Data()
-                if data.isEmpty { break }
-                try store.append(sessionID: sessionID, data: data)
-            }
-            return try store.finishWrite(sessionID: sessionID)
-        } catch {
-            try? store.abortWrite(sessionID: sessionID)
-            throw error
-        }
     }
 
     private func partNames(baseName: String, count: Int) -> [String] {

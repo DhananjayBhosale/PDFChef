@@ -15,7 +15,7 @@ import { Layers, Loader2, AlertTriangle, Download, Eye, Trash2, X } from 'lucide
 import { v4 as uuidv4 } from 'uuid';
 import { StatusToast } from '../UI/StatusToast';
 import { ChefSlider } from '../UI/ChefSlider';
-import { getWorkspaceSettings, recordSavings } from '../../services/workspace';
+import { getWorkspaceSettings } from '../../services/workspace';
 import { useWide } from '../../hooks/useMediaQuery';
 import { ToolScreen } from '../Tool/ToolScreen';
 import { ChangeFile } from '../Tool/ToolTop';
@@ -296,7 +296,6 @@ export const CompressPDF: React.FC = () => {
 
   const deliver = (results: { name: string; originalSize: number; blob: Blob }[]) => {
     for (const result of results) {
-      recordSavings(result.originalSize, result.blob.size);
       // Sizes, not the result: the count must not keep the file in memory.
       const { originalSize, blob: { size: newSize } } = result;
       const before = formatSize(originalSize);
@@ -313,7 +312,7 @@ export const CompressPDF: React.FC = () => {
     }
   };
 
-  const executeCompression = async (overrideSafety = false, customConfig?: AdaptiveConfig) => {
+  const executeCompression = async (customConfig?: AdaptiveConfig) => {
     if (files.length === 0) return;
 
     const effectiveConfig = customConfig ?? config;
@@ -343,17 +342,10 @@ export const CompressPDF: React.FC = () => {
             const batchProgress = ((index + p / 100) / files.length) * 100;
             setStatus((prev) => ({ ...prev, progress: Math.max(5, Math.round(batchProgress)) }));
           },
-          overrideSafety,
           effectiveConfig,
           !keepText,
           analysis.byId[selectedFile.id] ?? analysis.isTextHeavy,
         );
-
-        if (resultObj.status === 'blocked') {
-          setStatus({ isProcessing: false, progress: 0, message: '' });
-          setShowPreview(true);
-          return;
-        }
 
         // A copy that is not smaller is not written: the original is what would be kept.
         if (resultObj.meta.compressedSize >= selectedFile.size || resultObj.data.length === 0) continue;
@@ -379,7 +371,6 @@ export const CompressPDF: React.FC = () => {
         for (const result of made) zip.file(reserveArchiveName(result.name, names), result.blob);
         const archive = await zip.generateAsync({ type: 'blob' });
         if (cancelRef.current) throw cancelledRun();
-        for (const result of made) recordSavings(result.originalSize, result.blob.size);
         downloadBlob(archive, datedOutputName(title, 'zip'), 'application/zip');
         setSkipped(false);
         setStatus({ isProcessing: false, progress: 100, message: '' });
@@ -762,7 +753,7 @@ export const CompressPDF: React.FC = () => {
       sentence={sentence}
       notice={notice}
       secondary={previewButton}
-      onRun={() => void executeCompression(false)}
+      onRun={() => void executeCompression()}
       runDisabled={status.isProcessing || !analysis.done || blocked}
       runLabel={runLabel}
       progress={progress}
@@ -780,7 +771,7 @@ export const CompressPDF: React.FC = () => {
               setShowPreview(false);
               // The screen shows the quality the file is made with.
               setQuality(chosen);
-              void executeCompression(true, getInterpolatedConfig(chosen, analysis.isTextHeavy));
+              void executeCompression(getInterpolatedConfig(chosen, analysis.isTextHeavy));
             }}
           />
         </React.Suspense>

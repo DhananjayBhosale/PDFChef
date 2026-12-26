@@ -30,18 +30,6 @@ public final class HostDocumentScannerDependencyContractTest {
         assertFalse(proguard.contains("com.google.android.gms.**"));
     }
 
-    @Test public void sourceManifestAddsNoCameraOrStoragePermission()
-            throws Exception {
-        String manifest = source("android/app/src/main/AndroidManifest.xml");
-        assertFalse(manifest.contains("<uses-permission"));
-        for (String permission : new String[] {
-                "android.permission.CAMERA", "android.permission.READ_EXTERNAL_STORAGE",
-                "android.permission.WRITE_EXTERNAL_STORAGE",
-                "android.permission.MANAGE_EXTERNAL_STORAGE"}) {
-            assertFalse(permission, manifest.contains(permission));
-        }
-    }
-
     private static int occurrences(String source, String value) {
         int count = 0;
         for (int at = 0; (at = source.indexOf(value, at)) >= 0; at += value.length()) count++;

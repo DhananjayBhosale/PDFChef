@@ -160,4 +160,28 @@ try {
   await page.locator('[data-file-upload]').waitFor();
   assert.deepEqual(errors, []);
   console.log('PASS: Make Fillable asks before Choose another file loses drawn fields; Cancel keeps them.');
+
+  // A file dropped on a tool that already holds one stays in that tool.
+  const load = (files) => page.locator('input[type=file]').first().setInputFiles(files);
+  const picture = (name) => ({ name, mimeType: 'image/png', buffer: Buffer.from(image.base64, 'base64') });
+  await go('/flatten');
+  await load({ name: fixture.name, mimeType: fixture.type, buffer: pdfBytes });
+  await page.getByText(fixture.name, { exact: true }).first().waitFor();
+  await drop([{ ...fixture, name: 'replacement.pdf' }]);
+  await page.getByText('replacement.pdf', { exact: true }).first().waitFor();
+  assert.match(page.url(), /\/flatten$/);
+  await go('/batch');
+  await load({ name: fixture.name, mimeType: fixture.type, buffer: pdfBytes });
+  await page.getByText(fixture.name, { exact: true }).first().waitFor();
+  await drop([{ ...fixture, name: 'added.pdf' }]);
+  await page.getByText('added.pdf', { exact: true }).first().waitFor();
+  assert.ok(await page.getByText(fixture.name, { exact: true }).count() > 0, 'the first file left the batch');
+  assert.match(page.url(), /\/batch$/);
+  await go('/image-to-pdf');
+  await load(picture('one.png'));
+  await page.locator('.tk-i2p-canvas img').first().waitFor();
+  await drop([{ name: 'two.png', type: 'image/png', base64: image.base64 }]);
+  await page.locator('.tk-i2p-canvas img').nth(1).waitFor({ timeout: 15_000 });
+  assert.match(page.url(), /\/image-to-pdf$/);
+  console.log('PASS: a drop on a loaded Flatten replaces its file; Batch and Image to PDF add it.');
 } finally { await browser.close(); }

@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Inactive picker mechanics. No Activity, plugin, manifest, or visible route registers this class. */
+/** Builds the request for the system file picker and imports what it returns. */
 public final class AndroidDocumentPickerController {
     private static final int MAGIC_PREFIX_BYTES = 16;
     private static final Set<String> UNTYPED_MIME_TYPES = Set.of(

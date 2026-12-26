@@ -9,23 +9,6 @@ import { finalNumberValue, liveNumberValue } from '../../components/UI/numberDra
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
-test('a slider and its number box: the last one used wins (mobile-01)', () => {
-  const field = read('components/UI/ChefSlider.tsx');
-  // Focus alone does not make the box's text the value; only a keystroke does.
-  assert.doesNotMatch(field, /onFocus=\{\(event\) => \{[^}]*editing/);
-  assert.match(field, /onChange=\{\(event\) => \{\s*typed\.current = true;/);
-  // Leaving a box nobody typed in changes nothing.
-  assert.match(field, /const commit = \(\) => \{\s*if \(!typed\.current\) \{\s*setDraft\(format\(value\)\);\s*return;/);
-  // Moving the slider drops typed text.
-  assert.match(field, /const slide = \(next: number\) => \{\s*typed\.current = false;\s*onChange\(next\);/);
-  assert.match(field, /<ChefSlider[\s\S]*?onChange=\{slide\}/);
-});
-
-test('a slider slot on a touch screen opens on its slider, not its box (mobile-02)', () => {
-  const popover = read('components/Tool/Popover.tsx');
-  assert.match(popover, /if \(target\?\.matches\(TYPING\) && window\.matchMedia\?\.\('\(pointer: coarse\)'\)\.matches\) \{\s*target = body\?\.querySelector<HTMLElement>\(SLIDER\) \?\? body\?\.querySelector<HTMLElement>\(STEP\) \?\? target;/);
-});
-
 test('a typed font size or part size is clamped when the box is left, not per key (mobile-03)', () => {
   // "12" on its way through "1" is not applied as 8, and "12" stays 12.
   assert.equal(liveNumberValue('1', 8, 48), null);

@@ -1,5 +1,4 @@
 import { LocalizedError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import { StandardFonts, degrees, rgb } from 'pdf-lib';
 import { loadPdfLib } from './pdfPageTree.ts';
 import { readFileAsArrayBuffer } from './pdfShared.ts';

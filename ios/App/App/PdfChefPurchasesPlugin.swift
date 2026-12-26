@@ -53,7 +53,7 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                     .map(Self.productDictionary)
                 call.resolve(["products": payload])
             } catch {
-                self.reject(call, message: "Products could not be loaded.", code: "PRODUCTS_UNAVAILABLE", error: error)
+                call.reject("Products could not be loaded.", "PRODUCTS_UNAVAILABLE", error)
             }
         }
     }
@@ -150,7 +150,7 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                     call.resolve(["status": "cancelled", "access": self.accessDictionary()])
                 }
             } catch {
-                self.reject(call, message: "Purchase could not be completed.", code: "PURCHASE_FAILED", error: error)
+                call.reject("Purchase could not be completed.", "PURCHASE_FAILED", error)
             }
         }
     }
@@ -163,7 +163,7 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
                 await self.refreshEntitlements(notify: true)
                 call.resolve(["access": self.accessDictionary()])
             } catch {
-                self.reject(call, message: "Purchases could not be restored.", code: "RESTORE_FAILED", error: error)
+                call.reject("Purchases could not be restored.", "RESTORE_FAILED", error)
             }
         }
     }
@@ -295,10 +295,6 @@ final class PdfChefPurchasesPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private static func iso8601String(_ date: Date) -> String {
         ISO8601DateFormatter().string(from: date)
-    }
-
-    private func reject(_ call: CAPPluginCall, message: String, code: String, error: Error) {
-        call.reject(message, code, error)
     }
 }
 

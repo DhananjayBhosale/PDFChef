@@ -4,12 +4,12 @@ import pako from 'pako';
 import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from 'pdf-lib';
 import {
   deflateUnfilteredStreams,
-  dropUnreachableObjects,
   imageSamples,
   mergeDuplicateStreams,
   undoPredictor,
   withoutExif,
 } from '../../services/pdfCompressionPasses.ts';
+import { removeUnusedPdfObjects } from '../../services/pdfHiddenInfo.ts';
 import { jpegExifOrientation } from '../../services/jpegOrientation.ts';
 
 // Review, Jul 2026: "10.6 MB pdf compress to 10.03 MB, high, medium, low all options tried". A Flate
@@ -87,7 +87,7 @@ test('pictures of deleted pages are left out and nothing a page uses is lost', a
   for (let index = 0; index < 3; index += 1) pdf.addPage().drawText(`page ${index}`, { font, x: 20, y: 20 });
   const orphan = pdf.context.register(PDFRawStream.of(pdf.context.obj({ Subtype: 'Image' }), new Uint8Array(5000)));
   pdf.removePage(2);
-  const removed = dropUnreachableObjects(pdf);
+  const removed = removeUnusedPdfObjects(pdf);
   assert.ok(removed >= 2, 'the deleted page and the orphaned picture are removed');
   assert.equal(pdf.context.lookup(orphan), undefined);
   const reloaded = await PDFDocument.load(await pdf.save());

@@ -2,7 +2,6 @@ package com.dhananjaytech.zenpdf_allpdftoolsinoneplace;
 
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -10,7 +9,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
-/** Inactive public application-metadata bridge; registration is deliberately owned by a later gate. */
+/** Gives the web app the name, version and build number of this app. */
 @CapacitorPlugin(name = "AndroidAppMetadata")
 public final class AndroidAppMetadataPlugin extends Plugin {
     @PluginMethod
@@ -47,8 +46,7 @@ public final class AndroidAppMetadataPlugin extends Plugin {
     }
 
     private static String publicBuild(PackageInfo packageInfo) {
-        long versionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                ? packageInfo.getLongVersionCode() : packageInfo.versionCode;
+        long versionCode = packageInfo.getLongVersionCode();
         return versionCode < 0 ? null : Long.toString(versionCode);
     }
 

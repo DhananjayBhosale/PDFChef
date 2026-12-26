@@ -42,7 +42,7 @@ Node 24 / npm 11 were used to check these. Run from the repo root.
 | Build | `npm run build` | Writes `dist/` (or `$PDF_CHEF_DIST_DIR`) and injects the service-worker manifest. Checked, ~3 s |
 | Preview | `npm run preview -- --port 4173 --strictPort --host 127.0.0.1` | Serves `dist/` (or `$PDF_CHEF_DIST_DIR`). Checked: 200 |
 | Lint | `npm run lint` | `tsc --noEmit`. Checked: pass |
-| Unit tests | `npm run test:unit` | 1547 tests (2 skip themselves). Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier). With no Android sync in the checkout, "Android package verifier accepts the synced assets" is skipped ("no Android sync in this checkout (run npm run android:sync)"); after a sync it fails until Android has the same `dist/`. Checked 2026-12-25 after a sync: 1545 pass, 2 skipped |
+| Unit tests | `npm run test:unit` | 1497 tests (2 skip themselves). Needs a fresh `dist/` (`tests/offline` runs the offline-asset verifier). With no Android sync in the checkout, "Android package verifier accepts the synced assets" is skipped ("no Android sync in this checkout (run npm run android:sync)"); after a sync it fails until Android has the same `dist/`. Checked 2026-12-26: 1495 pass, 2 skipped |
 | Tool catalog | `npm run test:catalog` | Routes, sitemap, Android mapping. Checked: pass |
 | Localization | `node scripts/check-localization.mjs` | Also `--drafts`, `check-localization-assets.mjs`. Checked 2026-12-25: pass, 2424 keys, 22 languages, 0 missing, 0 pending translation (`--no-pending` passes) |
 | English-first sync | `node scripts/sync-locale-fallbacks.mjs` | Writes the English text of every key in `pending.ts` into the other 21 locale files and drafts. `--check` fails if a file would change; `--prune` removes keys no longer in `en-US.ts`. Checked: pass |
@@ -73,7 +73,7 @@ The new tool kit's scripts, besides the older `test:browser:*` ones:
 | `test:browser:reader-zoom` | Read PDF zoom pill hides on scroll (phone) and never hides (desktop) |
 | `test:browser:reader-pages` | Read PDF "Page by page": the switch, turning by swipe, tap, wheel and keys, right to left, Reduce Motion |
 
-**All at once.** `npm run test:browser:all` (`scripts/run-browser-checks.mjs`) builds into its own folder (never `dist/`), starts the dev and preview servers, runs every browser check on the right one, one at a time with one log each, prints a table and stops both servers.
+**All at once.** `npm run test:browser:all` (`scripts/run-browser-checks.mjs`) builds into its own folder (never `dist/`), starts the dev and preview servers, runs every browser check on the right one, one at a time with one log each, prints a table and stops both servers. Run it before every release: the unit tests alone do not see faults on a screen, for example Back that drops unsaved work without a question.
 
 **Which server.** Scripts that load TypeScript source (`/App.tsx`, `/services/*.ts`) need `npm run dev -- --port 4195 --strictPort` instead of preview. Checked 2026-11-12: `test:browser:preview-progress`, `test:browser:geometry`, `test:browser:tools`, `test:browser:edit-pdf:shared-forms`, `test:browser:edit-pdf:trailing-blank` and `tests/browser/workspaceResultLifecycle.mjs` fail on preview and pass on dev; every other `test:browser:*` script passes on preview (built `dist/`). Starting dev re-copies `public/vendor/`, which makes `dist/` look stale to `tests/offline`: run `npm run build` again afterwards.
 

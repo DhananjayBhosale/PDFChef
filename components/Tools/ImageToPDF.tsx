@@ -10,7 +10,7 @@ import { mapWithConcurrency } from '../../services/mapWithConcurrency';
 import { imageProblemOf, skippedImagesMessage, type SkippedImage } from '../../services/imageIntake';
 import { downloadBlob, revokeObjectUrls } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
-import { AlertTriangle, X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn, SlidersHorizontal } from 'lucide-react';
+import { X, Save, Loader2, FileImage, Plus, Trash2, Move, RotateCw, ChevronLeft, ZoomIn, SlidersHorizontal } from 'lucide-react';
 import { PhotoEditor, type PhotoEditorResult } from '../Tool/PhotoEditor';
 import type { PhotoEdit } from '../../services/photoEditMath';
 import { v4 as uuidv4 } from 'uuid';

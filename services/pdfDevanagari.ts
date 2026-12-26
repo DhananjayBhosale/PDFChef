@@ -1,5 +1,5 @@
 import 'regenerator-runtime/runtime.js';
-import { createFontFace } from './pdfFontFace.ts';
+import { createFontFace, importFontkit } from './pdfFontFace.ts';
 import {
   PDFArray,
   PDFDict,
@@ -142,8 +142,7 @@ export const loadDevanagariFonts = async (
   if ((Object.keys(fontAssets) as BundledFontId[]).every((id) => loadedFonts.has(id))) return;
   if (loadingFonts) return loadingFonts;
   loadingFonts = (async () => {
-    const module = await import('@pdf-lib/fontkit');
-    const fontkit = (module as any).default ?? module;
+    const fontkit = await importFontkit();
     await Promise.all((Object.entries(fontAssets) as Array<[BundledFontId, typeof fontAssets[BundledFontId]]>).map(async ([id, asset]) => {
       if (loadedFonts.has(id)) return;
       const bytes = await readBytes(id, asset.url);
@@ -357,8 +356,7 @@ export class DevanagariPdfWriter {
     const existing = this.fonts.get(id);
     if (existing) return existing;
     const loaded = fontFor(id);
-    const module = await import('@pdf-lib/fontkit');
-    this.document.registerFontkit((module as any).default ?? module);
+    this.document.registerFontkit(await importFontkit());
     const font = await this.document.embedFont(loaded.bytes, { subset: false });
     await font.embed();
     const embedded = { font, face: loaded.face, nextCid: 1, gids: [0], unicode: [''], widths: [0], cids: new Map<string, number>() };

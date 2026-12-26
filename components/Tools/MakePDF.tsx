@@ -3,7 +3,7 @@ import { LocalizedError, localizeError } from '../../services/i18n/errors.ts';
 import { getLocale, t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useNavigationType } from 'react-router-dom';
+import { useNavigate, useNavigationType } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import {
   AlertTriangle,

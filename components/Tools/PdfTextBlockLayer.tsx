@@ -26,6 +26,7 @@ import { normalizeParagraphLineBreaks } from '../../services/pdfParagraphLayout'
 import { drawnGlyphColors, glyphInkColors, sampleGlyphInks } from '../../services/pdfGlyphInks';
 import { highlightPatches, measureTextHighlight, type TextHighlight } from '../../services/pdfTextHighlight';
 import {
+  FALLBACK_RESOLVED_FONT,
   fitTextMetrics,
   measureTextWidth,
   resolveFont,
@@ -65,7 +66,6 @@ export interface BlockEditState {
   sampledColors?: boolean;
   /** The reader chose `color` for the whole paragraph, even if it matches the page's own. */
   recolored?: boolean;
-  reflowing: boolean;
 }
 
 /**
@@ -175,15 +175,7 @@ export const useResolvedBlocks = (
     const edit = edits[block.id];
     const font = descriptor
       ? resolveFont(descriptor, edit?.text ?? block.text, edit?.fontOverride)
-      : {
-        mode: 'substituted' as const,
-        cssFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-        cssWeight: '400',
-        cssStyle: 'normal',
-        klass: 'sans-serif' as const,
-        reason: t('font.missingInformation'),
-        missingGlyphs: [],
-      };
+      : { ...FALLBACK_RESOLVED_FONT, reason: t('font.missingInformation') };
 
     // Paragraphs routinely mix faces — a bold lead-in, an italic term, a different size. Each run
     // is resolved on its own so the overlay lands on the same pixels the page already shows.

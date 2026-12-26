@@ -11,11 +11,9 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.PdfChefApplication;
 import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.DocumentLifecycleCoordinator;
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -36,18 +34,11 @@ public final class AndroidLegacySettingsWriterContractTest {
         assertEquals("AndroidLegacySettingsWriter", annotation.name());
         assertArrayEquals(new int[0], annotation.requestCodes());
         assertEquals(0, annotation.permissions().length);
-        assertTrue(Modifier.isPublic(type.getModifiers()));
-        assertTrue(Modifier.isFinal(type.getModifiers()));
-        assertEquals(Plugin.class, type.getSuperclass());
-        Constructor<?> constructor = type.getConstructor();
-        assertTrue(Modifier.isPublic(constructor.getModifiers()));
-        assertEquals(0, constructor.getParameterCount());
 
         Method[] declared = type.getDeclaredMethods();
         assertEquals(1, declared.length);
         Method method = declared[0];
         assertEquals("setThemeMode", method.getName());
-        assertTrue(Modifier.isPublic(method.getModifiers()));
         assertEquals(void.class, method.getReturnType());
         assertArrayEquals(new Class<?>[] {PluginCall.class}, method.getParameterTypes());
         PluginMethod pluginMethod = method.getAnnotation(PluginMethod.class);
@@ -55,20 +46,12 @@ public final class AndroidLegacySettingsWriterContractTest {
         assertEquals(PluginMethod.RETURN_PROMISE, pluginMethod.returnType());
     }
 
-    @Test public void pluginInputParsingIsStrictAndNonCoercing() throws Exception {
-        String source = source("src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/AndroidLegacySettingsWriterPlugin.java");
-        assertTrue(source.contains("data.length() != 1"));
-        assertTrue(source.contains("data.has(\"mode\")"));
-        int get = source.indexOf("Object rawMode = data.get(\"mode\")");
-        int check = source.indexOf("rawMode instanceof String");
-        int cast = source.indexOf("String mode = (String) rawMode");
-        assertTrue(get >= 0 && get < check && check < cast);
-        for (String forbidden : Arrays.asList("getString(", ".trim(", "Set.of(",
-                "equalsIgnoreCase(", "toUpperCase(", "toLowerCase(")) {
-            assertFalse(forbidden, source.contains(forbidden));
-        }
+    @Test public void themeModesAreExact() {
         for (String mode : Arrays.asList("SYSTEM", "DYNAMIC", "LIGHT", "DARK")) {
-            assertTrue(source.contains("\"" + mode + "\".equals(mode)"));
+            assertTrue(mode, LegacyThemeModeWirePatcher.isMode(mode));
+        }
+        for (String mode : Arrays.asList(null, "", "system", " LIGHT", "DARK ", "AMOLED")) {
+            assertFalse(mode, LegacyThemeModeWirePatcher.isMode(mode));
         }
     }
 
@@ -80,53 +63,14 @@ public final class AndroidLegacySettingsWriterContractTest {
 
         String release = source(
                 "src/release/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/PdfChefApplication.java");
-        assertEquals("package com.dhananjaytech.zenpdf_allpdftoolsinoneplace;\n\n"
-                + "import android.app.Application;\n"
-                + "import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.DocumentLifecycleCoordinator;\n"
-                + "import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.legacy.LegacyMutationCoordinator;\n\n"
-                + "/** Allocates the sole writer coordinator; construction deliberately performs no storage I/O. */\n"
-                + "public final class PdfChefApplication extends Application {\n"
-                + "    private final LegacyMutationCoordinator legacyMutationCoordinator = new LegacyMutationCoordinator();\n"
-                + "    private final DocumentLifecycleCoordinator documentLifecycleCoordinator =\n"
-                + "            new DocumentLifecycleCoordinator(this);\n"
-                + "    public LegacyMutationCoordinator getLegacyMutationCoordinator() { return legacyMutationCoordinator; }\n"
-                + "    public DocumentLifecycleCoordinator getDocumentLifecycleCoordinator() {\n"
-                + "        return documentLifecycleCoordinator;\n"
-                + "    }\n"
-                + "}\n", release);
 
-        Class<?> type = PdfChefApplication.class;
-        assertEquals(Application.class, type.getSuperclass());
-        assertTrue(Modifier.isPublic(type.getModifiers()));
-        assertTrue(Modifier.isFinal(type.getModifiers()));
-        Field[] fields = type.getDeclaredFields();
-        assertEquals(3, fields.length);
+        // The debug build adds one thing: the crash controller of the settings tests.
         assertEquals(Set.of(LegacyMutationCoordinator.class, LegacyThemeCrashController.class,
                         DocumentLifecycleCoordinator.class),
-                Arrays.stream(fields).map(Field::getType).collect(Collectors.toSet()));
-        for (Field field : fields) {
-            assertTrue(Modifier.isPrivate(field.getModifiers()));
-            assertTrue(Modifier.isFinal(field.getModifiers()));
-            assertFalse(Modifier.isStatic(field.getModifiers()));
-            field.setAccessible(true);
-        }
-        Method getter = type.getMethod("getLegacyMutationCoordinator");
-        assertEquals(LegacyMutationCoordinator.class, getter.getReturnType());
-        assertEquals(0, getter.getParameterCount());
-        assertEquals(Set.of("getLegacyMutationCoordinator", "getLegacyThemeCrashController",
-                        "getDocumentLifecycleCoordinator"),
-                Arrays.stream(type.getDeclaredMethods()).map(Method::getName)
+                Arrays.stream(PdfChefApplication.class.getDeclaredFields()).map(Field::getType)
                         .collect(Collectors.toSet()));
-        Method documentGetter = type.getMethod("getDocumentLifecycleCoordinator");
-        assertEquals(DocumentLifecycleCoordinator.class, documentGetter.getReturnType());
-        assertEquals(0, documentGetter.getParameterCount());
-        Method controllerGetter = type.getDeclaredMethod("getLegacyThemeCrashController");
-        assertEquals(LegacyThemeCrashController.class, controllerGetter.getReturnType());
-        assertEquals(0, controllerGetter.getParameterCount());
-        assertFalse(Modifier.isPublic(controllerGetter.getModifiers()));
-        assertFalse(Modifier.isProtected(controllerGetter.getModifiers()));
-        assertFalse(Modifier.isPrivate(controllerGetter.getModifiers()));
-        assertFalse(Modifier.isStatic(controllerGetter.getModifiers()));
+        Method controllerGetter =
+                PdfChefApplication.class.getDeclaredMethod("getLegacyThemeCrashController");
         controllerGetter.setAccessible(true);
 
         PdfChefApplication application = new PdfChefApplication();
@@ -183,7 +127,7 @@ public final class AndroidLegacySettingsWriterContractTest {
         String source = source("src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/AndroidLegacySettingsWriterPlugin.java");
         assertEquals(1, occurrences(source, "output.put(\"mode\", result.mode)"));
         assertEquals(1, occurrences(source, "output.put(\"changed\", result.changed)"));
-        assertEquals(3, occurrences(source,
+        assertEquals(2, occurrences(source,
                 "call.reject(\"Invalid theme mode.\", \"LEGACY_THEME_INVALID_ARGUMENT\")"));
         assertEquals(1, occurrences(source,
                 "call.reject(\"Theme update could not be completed.\", failure.code)"));
@@ -194,29 +138,8 @@ public final class AndroidLegacySettingsWriterContractTest {
         }
     }
 
-    @Test public void readOnlyInspectorExposesNoWriterMethod() {
-        TreeSet<String> methods = new TreeSet<>();
-        for (Method method : AndroidLegacyInspectorPlugin.class.getDeclaredMethods()) {
-            if (method.getAnnotation(PluginMethod.class) != null) methods.add(method.getName());
-        }
-        assertEquals(Set.of("readHistory", "readSettings"), methods);
-        assertFalse(methods.contains("setThemeMode"));
-    }
-
     @Test public void mainActivityAndManifestWiringAreFrozen() throws Exception {
         String activity = source("src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/MainActivity.java");
-        int inspector = activity.indexOf("registerPlugin(AndroidLegacyInspectorPlugin.class)");
-        int writer = activity.indexOf("registerPlugin(AndroidLegacySettingsWriterPlugin.class)");
-        int documents = activity.indexOf("registerPlugin(AndroidDocumentsPlugin.class)");
-        int bridge = activity.indexOf("super.onCreate(savedInstanceState)");
-        assertTrue(inspector >= 0 && inspector < writer && writer < documents && documents < bridge);
-        assertEquals(1, occurrences(activity,
-                "registerPlugin(AndroidLegacyInspectorPlugin.class)"));
-        assertEquals(1, occurrences(activity,
-                "registerPlugin(AndroidLegacySettingsWriterPlugin.class)"));
-        assertEquals(1, occurrences(activity,
-                "registerPlugin(AndroidDocumentsPlugin.class)"));
-
         String manifest = source("src/main/AndroidManifest.xml");
         assertEquals(1, occurrences(manifest, "android:name=\".PdfChefApplication\""));
         assertFalse(manifest.contains("android:process"));

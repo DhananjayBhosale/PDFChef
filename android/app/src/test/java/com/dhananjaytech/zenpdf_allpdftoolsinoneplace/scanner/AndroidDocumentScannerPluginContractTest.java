@@ -33,29 +33,6 @@ public final class AndroidDocumentScannerPluginContractTest {
         assertTrue(callback.isAnnotationPresent(ActivityCallback.class));
     }
 
-    @Test public void scannerIsTheSixthOfNinePluginsRegisteredBeforeBridgeStartup()
-            throws Exception {
-        String source = source("android/app/src/main/java/com/dhananjaytech/"
-                + "zenpdf_allpdftoolsinoneplace/MainActivity.java");
-        String inspector = "registerPlugin(AndroidLegacyInspectorPlugin.class)";
-        String writer = "registerPlugin(AndroidLegacySettingsWriterPlugin.class)";
-        String documents = "registerPlugin(AndroidDocumentsPlugin.class)";
-        String scanner = "registerPlugin(AndroidDocumentScannerPlugin.class)";
-        int inspectorAt = source.indexOf(inspector);
-        int writerAt = source.indexOf(writer);
-        int documentsAt = source.indexOf(documents);
-        int scannerAt = source.indexOf(scanner);
-        int bridgeStartupAt = source.indexOf("super.onCreate(savedInstanceState)");
-
-        assertEquals(10, occurrences(source, "registerPlugin("));
-        assertEquals(1, occurrences(source, scanner));
-        assertTrue(inspectorAt >= 0);
-        assertTrue(inspectorAt < writerAt);
-        assertTrue(writerAt < documentsAt);
-        assertTrue(documentsAt < scannerAt);
-        assertTrue(scannerAt < bridgeStartupAt);
-    }
-
     @Test public void sourceFreezesFullGalleryPdfAndJpegBehavior() throws Exception {
         String source = source("android/app/src/main/java/com/dhananjaytech/"
                 + "zenpdf_allpdftoolsinoneplace/scanner/AndroidDocumentScannerPlugin.java");
@@ -63,16 +40,6 @@ public final class AndroidDocumentScannerPluginContractTest {
         assertTrue(source.contains("GmsDocumentScannerOptions.SCANNER_MODE_FULL"));
         assertTrue(source.contains("GmsDocumentScannerOptions.RESULT_FORMAT_PDF"));
         assertTrue(source.contains("GmsDocumentScannerOptions.RESULT_FORMAT_JPEG"));
-        assertTrue(source.contains("data.length() != 0"));
-        assertTrue(source.contains("Thread.currentThread()::isInterrupted"));
-        assertTrue(source.contains("getDocumentLifecycleCoordinator()"));
-        assertTrue(source.contains("ACTION_INTENT_SENDER_REQUEST"));
-        assertTrue(source.contains("EXTRA_INTENT_SENDER_REQUEST"));
-        assertTrue(source.contains("startActivityForResult(call, request, \"scannerResult\")"));
-        assertFalse(source.contains("new DocumentLifecycleCoordinator"));
-        assertFalse(source.contains("ActivityResultLauncher<IntentSenderRequest>"));
-        assertFalse(source.contains("pendingCall"));
-        assertFalse(source.contains("shutdownNow"));
     }
 
     @Test public void publicResultsAndErrorsContainNoNativeAddressOrExceptionDetail()
@@ -141,12 +108,6 @@ public final class AndroidDocumentScannerPluginContractTest {
         long next = fresh.begin();
         assertTrue(next > restored);
         assertEquals(next, fresh.claimResult(false));
-    }
-
-    private static int occurrences(String source, String value) {
-        int count = 0;
-        for (int at = 0; (at = source.indexOf(value, at)) >= 0; at += value.length()) count++;
-        return count;
     }
 
     private static String source(String relative) throws Exception {

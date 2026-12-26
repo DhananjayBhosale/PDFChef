@@ -35,9 +35,6 @@ cases.set('boundary-input/reject-collection-bytes.json', json({ ...collection(6)
 cases.set('boundary-input/reject-collection-zero.json', json(collection(6, { itemCount: 0 })));
 cases.set('boundary-input/reject-settings-key.json', json(settings('ok', 0, { storedFileName: 'private.pdf' })));
 cases.set('boundary-input/reject-settings-value.json', json(settings('ok', 0, { tool_usage_memory: 'valid text\u0000hidden' })));
-cases.set('boundary-input/reject-tool-usage-memory-shape.json', json(settings('ok', 0, { tool_usage_memory: JSON.stringify({ runs: { COMPRESS: 3 }, followUps: { COMPRESS: 2 } }) })));
-cases.set('boundary-input/reject-savings-tally-shape.json', json(settings('ok', 0, { savings_tally: JSON.stringify({ inputBytes: 12500, outputBytes: 9250 }) })));
-cases.set('boundary-input/reject-tool-option-memory-shape.json', json(settings('ok', 0, { tool_option_memory: JSON.stringify({ compress: { quality: 75 }, watermark: { text: 'A/B' } }) })));
 cases.set('raw/valid/index-directory-output.json', json([rawRecord(1, { displayName: 'Synthetic images', storedFileName: 'synthetic-images', toolName: 'PDF to Images', sizeBytes: 24000, mimeType: '', isDirectory: true, itemCount: 3 })]));
 cases.set('raw/invalid/index-traversal-name.json', json([rawRecord(1, { storedFileName: '../escape.pdf' })]));
 cases.set('raw/invalid/index-invented-toolId.json', json([{ ...rawRecord(1), toolId: 'compress' }]));

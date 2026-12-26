@@ -13,17 +13,17 @@ const requireText = (condition, message) => {
 const count = (source, pattern) => [...source.matchAll(pattern)].length;
 
 const frozen = new Map([
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStore.java', '77a48d3e2640ef296359a5a14d44a94704852c58f06fdbe9483e1385bddf8991'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportBatch.java', '363b55b5feb5f53dc785d549984d52409e395f1f744ceacace2ee38c7398ad16'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportRecord.java', '78739adf5462f6899ca39f0efa4038db2d51268487f7e38ee27beee8050ce0a1'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerController.java', 'c3f41330e2e262f8074dae6c3c5d17b2ed5b4873cccccc535ac668bc9b7ce91d'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicy.java', '3a8ae90c005fff0c702ca05b9c4c4a06d7bae19a82f3fafa1d47c07582c87a52'],
-  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReader.java', 'a17bc32bbb030994fc2e6468a045bd23053b0e5060340f59fd8a25948da3a1e4'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStore.java', '26ccb3c31d6b7a1154d2f7a540a23f95b0586e5c0f904ff42aefce072ad84150'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportBatch.java', '5c03dab111ffc6ed3b19095dab94a8a4c55cdc77c83d9d29758a4c5e13b19280'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PendingImportRecord.java', '3825ce03ab4208a892fe2b6f4c497fd41b486fa7b91f18d153c0f71b392b61c5'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerController.java', 'ef2d191d7ab38f5322b628ebdc5b05a59af4ee1035f433baf8867a5a2b45c174'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicy.java', 'f70655a8a7cebd497b0fcdf61cf8cd202bae7452184daa3aa0a6a20807ef4aab'],
+  ['android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReader.java', 'c73bf624bce45b690e827de432d6b3efa87b2d6ea8165668f4b116d0d952c154'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/OwnedPendingImportStoreTest.java', 'dd855000234d954e046bc4ffc7d9e8ebde0583d0888a11b6fdc7726d593daf8b'],
-  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerTest.java', '1b0ce66c73f0e6c1dd4a8b717662bf27733c662018cdf022d817d5fdb95b31a4'],
+  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerTest.java', '089032c3b48b035b6f50437115fae26812cd565d06570c01bd9dbfe157f4f0e7'],
   ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/PickerRequestPolicyTest.java', 'c7af51502fc20906a5c51207063bbb1622914a6e00f76daeb2f9abb064e01ac5'],
   ['android/app/src/androidTest/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/AndroidDocumentPickerControllerInstrumentedTest.java', 'c5be2fa0f1b27f8292f7e1949c7bf9d535b70e0936e76156f555ece8a69aef8c'],
-  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReaderTest.java', 'ca2c7c44b2bad374bbe44cd4d1b36339c441d754ccc1b1482a479b25fca28187'],
+  ['android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/documents/BoundedDocumentReaderTest.java', 'e06fa88834c4bef3ba995b5a2f72c35bc061d2f9f609d3a7cf6671b4b4c5d7c3'],
 ]);
 for (const [path, expected] of frozen) {
   requireText(sha256(path) === expected, `frozen source drift: ${path}`);
@@ -170,17 +170,17 @@ requireText(coordinator.includes('graph().legacyResolver.openCollection(ref)')
 requireText(plugin.includes(': (hasDisplayName ? null : AndroidDocumentIngressPolicy.MIME_PDF)')
   && plugin.includes('coordinator.createShareContentUris(handle)'),
   'omitted MIME must select opaque collection delivery without exposing addresses');
-requireText(coordinator.includes('snapshotLegacy') && sharer.includes('copy(')
-  && exporter.includes('copySnapshot('), 'legacy delivery must use bounded snapshots');
+requireText(coordinator.includes('snapshotLegacy') && sharer.includes('DocumentSnapshot.copy(')
+  && exporter.includes('DocumentSnapshot.copy('), 'legacy delivery must use bounded snapshots');
 const pinnedLegacySource = legacyResolver.slice(
-  legacyResolver.indexOf('private final class ResolvedSource'),
+  legacyResolver.indexOf('private static final class PinnedSource'),
   legacyResolver.indexOf('private static void closeQuietly'),
 );
 for (const invariant of [
-  'OwnedDocumentWriter.DocumentSource openSource(', 'new ResolvedSource(resolved)',
-  'private final FileChannel channel', 'FileChannel.open(resolved.path, StandardOpenOption.READ',
+  'OwnedDocumentWriter.DocumentSource openPdfSource(', 'new PinnedSource(',
+  'private final FileChannel channel', 'FileChannel.open(path, StandardOpenOption.READ',
   'LinkOption.NOFOLLOW_LINKS', 'channel.read(buffer, offset + total)',
-  'resolved.identity.requireSame(attributes(resolved.path))', 'closeQuietly(channel)',
+  'identity.requireSame(attributes(path))', 'closeQuietly(channel)',
 ]) {
   requireText(legacyResolver.includes(invariant) || pinnedLegacySource.includes(invariant),
     `legacy pinned-source invariant missing: ${invariant}`);

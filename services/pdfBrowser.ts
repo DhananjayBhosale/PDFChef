@@ -1,8 +1,7 @@
 import { LocalizedError, classifyPdfError, hasPdfHeader } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pictureShareOfPage, PAGE_SIZED_PICTURE } from './ocrStartMode.ts';
-import pdfWorkerSrc from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import pdfWorkerSrc from './pdf.worker.ts?worker&url';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from 'pdf-lib';
 import { canvasToBlob, readFileAsArrayBuffer } from './pdfShared';
 import { loadPdfLib } from './pdfPageTree';
@@ -23,6 +22,9 @@ import { positionedTextItemsToWordTargets, sortForReading } from './pdfTextLineG
 import { pageTextFromItems } from './pdfPageText.ts';
 import { exportCanvasScale, getPdfRenderScale } from './pdfPageGeometry';
 import { createWorkerLease, openOnLease } from './sharedWorkerLease';
+import { inOrder } from './mapWithConcurrency.ts';
+import { holdPixels, pixelJobsAtOnce, runPixelJob } from './pixelPool.ts';
+import { rgbaOf } from './pixelJobs.ts';
 import { nextFrame } from './yieldToBrowser.ts';
 export type { PageSelectableTextLine } from './pdfTextLineGrouping';
 import type { PageSelectableTextLine } from './pdfTextLineGrouping';
@@ -104,8 +106,17 @@ const renderPageToBlob = async (
   quality: number,
   signal?: AbortSignal,
 ) => {
-  signal?.throwIfAborted();
   const viewport = page.getViewport({ scale: exportCanvasScale(page, scale) });
+  const letGo = await holdPixels(viewport.width * viewport.height);
+  try {
+    return await drawPageToBlob(page, viewport, format, quality, signal);
+  } finally {
+    letGo();
+  }
+};
+
+const drawPageToBlob = async (page: any, viewport: any, format: string, quality: number, signal?: AbortSignal) => {
+  signal?.throwIfAborted();
   const canvas = document.createElement('canvas');
   canvas.width = viewport.width;
   canvas.height = viewport.height;
@@ -394,7 +405,7 @@ export const analyzePDF = async (file: File): Promise<{ isTextHeavy: boolean; pa
 export interface PdfPreviewProgress { completed: number; total: number; }
 
 /** Thumbnails drawn at once. More would hold more decoded page pictures in memory together. */
-const PREVIEW_GROUP = 4;
+const PREVIEWS_AT_ONCE = 4;
 
 export const getPdfPagePreviews = async (
   file: File,
@@ -431,33 +442,29 @@ export const getPdfPagePreviews = async (
     const scale = options?.scale ?? 0.3;
     options?.onProgress?.({ completed: 0, total: pageLimit });
     const drawPage = async (index: number) => {
+      await options?.pause?.wait(options.signal);
+      options?.signal?.throwIfAborted();
       const page = await pdf.getPage(index + 1);
       // Never above the page canvas cap: an A0 or larger page asked for more canvas than a phone has (s4-04).
       return (await renderPageToBlob(page, getPdfRenderScale(page, scale), 'image/jpeg', 0.7, options?.signal)).blob;
     };
     let nextDrawn = 1;
-    // PDF.js draws one step of a page per screen frame, so one page at a time was one page per frame:
-    // over 16 seconds for 1,000 pages, however fast the device. Pages drawn together share the frame.
-    // The first page goes alone, so it shows as soon as it can; every group ends at a paint point
-    // (page 1, then every fourth page, then the last).
-    for (let start = 0; start < pageLimit;) {
-      options?.signal?.throwIfAborted();
-      await options?.pause?.wait(options.signal);
-      const end = Math.min(pageLimit, start === 0 ? 1 : start - (start % PREVIEW_GROUP) + PREVIEW_GROUP);
-      // All of a group is waited for, so a page that fails leaves no drawing running behind it.
-      const group = await Promise.allSettled(Array.from({ length: end - start }, (_, offset) => drawPage(start + offset)));
-      for (const drawn of group) {
-        if (drawn.status === 'rejected') throw drawn.reason;
-        previews.push(URL.createObjectURL(drawn.value));
-      }
-      // Progress only at the paint points: each report re-renders the screen, and once pages are
-      // drawn that means the whole grid.
-      options?.onProgress?.({ completed: end, total: pageLimit });
-      if (previews.length === nextDrawn && previews.length < pageLimit) {
+    const add = (picture: Blob) => {
+      previews.push(URL.createObjectURL(picture));
+      const { length } = previews;
+      // Progress only at the paint points (page 1, then every fourth page, then the last): each
+      // report re-renders the screen, and once pages are drawn that means the whole grid.
+      if (length === 1 || length % 4 === 0 || length === pageLimit) options?.onProgress?.({ completed: length, total: pageLimit });
+      if (length === nextDrawn && length < pageLimit) {
         options?.onDrawn?.(previews.slice());
-        nextDrawn = previews.length < 4 ? 4 : previews.length * 2;
+        nextDrawn = length < 4 ? 4 : length * 2;
       }
-      start = end;
+    };
+    // The first page goes alone, so it shows as soon as it can.
+    add(await drawPage(0));
+    for await (const picture of inOrder(pageLimit - 1, PREVIEWS_AT_ONCE, (index) => drawPage(index + 1))) {
+      options?.signal?.throwIfAborted();
+      add(picture);
     }
     options?.signal?.throwIfAborted();
     return previews;
@@ -893,11 +900,14 @@ export const extractEmbeddedImagesFromPDF = async (
   // A JPEG already kept, by PDF.js's reference: drawn again on another page, it is the same picture.
   const keptJpegs = new Map<string, string>();
 
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
-    options?.onProgress?.(pageIndex + 1, totalPages);
-
+  // The next page is read while this one's pictures are written.
+  const readPages = inOrder(totalPages, 2, async (pageIndex) => {
     const page = await pdfDoc.getPage(pageIndex + 1);
-    const operatorList = await page.getOperatorList();
+    return { page, pageIndex, operatorList: await page.getOperatorList() };
+  });
+  if (totalPages) options?.onProgress?.(1, totalPages);
+
+  for await (const { page, pageIndex, operatorList } of readPages) {
     const pageImageRefs = new Set<string>();
 
     for (let opIndex = 0; opIndex < operatorList.fnArray.length; opIndex += 1) {
@@ -1195,8 +1205,9 @@ const recompressSelectableImages = async (
       && imageChannels(dictionary) !== null;
   }) as Array<[PDFRef, PDFRawStream]>;
 
-  for (let index = 0; index < images.length; index += 1) {
-    const [ref, original] = images[index];
+  const pixelsOf = ({ dict }: PDFRawStream) => dict.lookup(name('Width'), PDFNumber).asNumber() * dict.lookup(name('Height'), PDFNumber).asNumber();
+  const shrink = async ([ref, original]: [PDFRef, PDFRawStream]) => {
+    const letGo = await holdPixels(pixelsOf(original));
     let objectUrl: string | null = null;
     let sourceCanvas: HTMLCanvasElement | null = null;
     let canvas: HTMLCanvasElement | null = null;
@@ -1207,54 +1218,54 @@ const recompressSelectableImages = async (
       let drawable: CanvasImageSource;
       const filter = original.dict.lookup(name('Filter'));
       const isJpeg = (filter instanceof PDFArray ? filter.lookup(0) : filter)?.toString() === '/DCTDecode';
-      if (isJpeg) {
-        let contents = original.getContents();
-        // The browser would turn a JPEG with an EXIF orientation upright; the PDF shows the stored
-        // pixels. Without its EXIF block the browser decodes those pixels too (phone-camera PDFs).
-        if (jpegExifOrientation(contents) !== 1) contents = withoutExif(contents);
-        if (jpegExifOrientation(contents) !== 1) continue;
-        objectUrl = URL.createObjectURL(new Blob([contents], { type: 'image/jpeg' }));
-        const image = new Image();
-        image.src = objectUrl;
-        await image.decode();
-        if (image.naturalWidth !== width || image.naturalHeight !== height) continue;
-        drawable = image;
-      } else {
-        const pixels = imageSamples(original, width, height, channels);
-        if (!pixels) continue;
-        sourceCanvas = document.createElement('canvas');
-        sourceCanvas.width = width;
-        sourceCanvas.height = height;
-        const sourceContext = sourceCanvas.getContext('2d');
-        if (!sourceContext) continue;
-        const rgba = sourceContext.createImageData(width, height);
-        for (let pixel = 0; pixel < width * height; pixel += 1) {
-          const source = pixel * channels;
-          const target = pixel * 4;
-          rgba.data[target] = pixels[source];
-          rgba.data[target + 1] = pixels[source + (channels === 3 ? 1 : 0)];
-          rgba.data[target + 2] = pixels[source + (channels === 3 ? 2 : 0)];
-          rgba.data[target + 3] = 255;
-        }
-        sourceContext.putImageData(rgba, 0, 0);
-        drawable = sourceCanvas;
-      }
       const pageCap = longestUsefulPixels > 0 ? longestUsefulPixels / Math.max(width, height) : 1;
       const scale = Math.min(1, config.scale, pageCap);
       const nextWidth = Math.max(1, Math.round(width * scale));
       const nextHeight = Math.max(1, Math.round(height * scale));
-      canvas = document.createElement('canvas');
-      canvas.width = nextWidth;
-      canvas.height = nextHeight;
-      const context = canvas.getContext('2d');
-      if (!context) continue;
-      // The default smoothing breaks thin strokes when a scan shrinks by more than half.
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(drawable, 0, 0, nextWidth, nextHeight);
-      const encoded = await canvasToBlob(canvas, 'image/jpeg', config.quality);
-      if (encoded.size >= original.getContentsSize() * 0.95) continue;
+      let contents = original.getContents();
+      // The browser would turn a JPEG with an EXIF orientation upright; the PDF shows the stored
+      // pixels. Without its EXIF block the browser decodes those pixels too (phone-camera PDFs).
+      if (isJpeg && jpegExifOrientation(contents) !== 1) contents = withoutExif(contents);
+      if (isJpeg && jpegExifOrientation(contents) !== 1) return;
+      const samples = isJpeg ? null : imageSamples(original, width, height, channels);
+      if (!isJpeg && !samples) return;
+      // The worker takes the bytes for good, so it gets a copy of any that are still the PDF's.
+      const data = samples && samples.buffer !== contents.buffer ? samples : (samples ?? contents).slice();
+      let bytes = await runPixelJob<'shrink'>({
+        kind: 'shrink', data, jpeg: isJpeg, channels, width, height, nextWidth, nextHeight, quality: config.quality,
+      }, [data.buffer as ArrayBuffer]);
+      if (!bytes) {
+        const again = isJpeg ? null : imageSamples(original, width, height, channels);
+        if (again) {
+          sourceCanvas = document.createElement('canvas');
+          sourceCanvas.width = width;
+          sourceCanvas.height = height;
+          const sourceContext = sourceCanvas.getContext('2d');
+          if (!sourceContext) return;
+          const rgba = sourceContext.createImageData(width, height);
+          rgbaOf(again, channels, rgba.data);
+          sourceContext.putImageData(rgba, 0, 0);
+          drawable = sourceCanvas;
+        } else {
+          objectUrl = URL.createObjectURL(new Blob([contents], { type: 'image/jpeg' }));
+          const image = new Image();
+          image.src = objectUrl;
+          await image.decode();
+          if (image.naturalWidth !== width || image.naturalHeight !== height) return;
+          drawable = image;
+        }
+        canvas = document.createElement('canvas');
+        canvas.width = nextWidth;
+        canvas.height = nextHeight;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        // The default smoothing breaks thin strokes when a scan shrinks by more than half.
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(drawable, 0, 0, nextWidth, nextHeight);
+        bytes = new Uint8Array(await (await canvasToBlob(canvas, 'image/jpeg', config.quality)).arrayBuffer());
+      }
+      if (bytes.length >= original.getContentsSize() * 0.95) return;
 
-      const bytes = new Uint8Array(await encoded.arrayBuffer());
       const dictionary = original.dict.clone();
       dictionary.set(name('Width'), PDFNumber.of(nextWidth));
       dictionary.set(name('Height'), PDFNumber.of(nextHeight));
@@ -1270,8 +1281,14 @@ const recompressSelectableImages = async (
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       if (canvas) { canvas.width = 0; canvas.height = 0; }
       if (sourceCanvas) { sourceCanvas.width = 0; sourceCanvas.height = 0; }
-      onProgress(10 + ((index + 1) / images.length) * 80);
+      letGo();
     }
+  };
+
+  let done = 0;
+  for await (const _ of inOrder(images.length, pixelJobsAtOnce(), (index) => shrink(images[index]))) {
+    done += 1;
+    onProgress(10 + (done / images.length) * 80);
   }
 };
 
@@ -1279,25 +1296,12 @@ export const compressPDFAdaptive = async (
   file: File,
   level: CompressionLevel,
   onProgress: (p: number) => void,
-  overrideSafety = false,
   customConfig?: AdaptiveConfig,
   // Turning every page into a picture is the opt-in; by default text stays selectable.
   flatten = false,
   isTextHeavy = false,
 ) => {
   const config = customConfig || getAdaptiveConfig(level, isTextHeavy);
-
-  if (!overrideSafety && config.projectedDPI < 72 && flatten) {
-    return {
-      data: new Uint8Array(0),
-      meta: {
-        compressedSize: 0,
-        projectedDPI: config.projectedDPI,
-        strategyUsed: 'Blocked (Low DPI)',
-      },
-      status: 'blocked' as const,
-    };
-  }
 
   if (!flatten) {
     const arrayBuffer = await readFileAsArrayBuffer(file);
@@ -1325,37 +1329,19 @@ export const compressPDFAdaptive = async (
   const newPdf = await PDFDocument.create();
   let completedPages = 0;
 
-  // Render two pages at a time for throughput, then embed and release that batch before rendering
-  // more. Keeping every rendered JPEG until the end made peak memory grow with the page count.
-  const renderBatchSize = 2;
-  for (let batchStart = 0; batchStart < numPages; batchStart += renderBatchSize) {
-    const batchEnd = Math.min(numPages, batchStart + renderBatchSize);
-    const renderedPages = await Promise.all(
-      Array.from({ length: batchEnd - batchStart }, async (_, offset) => {
-        const page = await pdf.getPage(batchStart + offset + 1);
-        const originalViewport = page.getViewport({ scale: 1.0 });
-        const { blob } = await renderCompressedPage(page, config);
-        completedPages += 1;
-        onProgress((completedPages / numPages) * 90);
-
-        return {
-          imageBytes: await blob.arrayBuffer(),
-          width: originalViewport.width,
-          height: originalViewport.height,
-        };
-      }),
-    );
-
-    for (const renderedPage of renderedPages) {
-      const embed = await newPdf.embedJpg(renderedPage.imageBytes);
-      const outputPage = newPdf.addPage([renderedPage.width, renderedPage.height]);
-      outputPage.drawImage(embed, {
-        x: 0,
-        y: 0,
-        width: renderedPage.width,
-        height: renderedPage.height,
-      });
-    }
+  // A few pages at a time: each is embedded and let go as soon as its turn comes. Keeping every
+  // rendered JPEG until the end made peak memory grow with the page count.
+  const render = async (index: number) => {
+    const page = await pdf.getPage(index + 1);
+    const { width, height } = page.getViewport({ scale: 1.0 });
+    const { blob } = await renderCompressedPage(page, config);
+    return { imageBytes: await blob.arrayBuffer(), width, height };
+  };
+  for await (const { imageBytes, width, height } of inOrder(numPages, Math.max(2, pixelJobsAtOnce()), render)) {
+    const embed = await newPdf.embedJpg(imageBytes);
+    newPdf.addPage([width, height]).drawImage(embed, { x: 0, y: 0, width, height });
+    completedPages += 1;
+    onProgress((completedPages / numPages) * 90);
   }
 
   const saved = await newPdf.save();

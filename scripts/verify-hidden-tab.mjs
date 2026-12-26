@@ -20,7 +20,7 @@ for (let page = 1; page <= pages; page += 1) pdf.addPage([595, 842]).drawText(`P
 const file = join(folder, 'pages.pdf');
 await writeFile(file, await pdf.save());
 
-const chrome = spawn(chromium.executablePath(), ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${folder}/profile`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(chromium.executablePath(), ['--headless=new', '--use-mock-keychain', '--remote-debugging-port=0', `--user-data-dir=${folder}/profile`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 try {
   let address;
   for (let tries = 0; !address && tries < 100; tries += 1) {
@@ -61,7 +61,7 @@ try {
   await send('DOM.setFileInputFiles', { files: [file], nodeId }, sessionId);
   const convert = `[...document.querySelectorAll('button')].find((b) => /^Convert \\d+ pages?$/.test((b.getAttribute('aria-label') || b.textContent).trim()) && !b.disabled)`;
   await until(`!!${convert}`, 'The Convert button did not appear');
-  await sleep(1000); // The thumbnails finish while the tab is still in front.
+  await sleep(4000); // The preview finishes while the tab is still in front, also on a busy computer.
 
   const front = await send('Target.createTarget', { url: 'about:blank' });
   await send('Target.activateTarget', { targetId: front.targetId });

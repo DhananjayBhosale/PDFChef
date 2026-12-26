@@ -22,6 +22,8 @@ import {
   ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES,
   ANDROID_DOCUMENT_MAXIMUM_FILE_BYTES,
   AndroidDocumentsClient,
+  isAndroidLegacyReference,
+  isAndroidOwnedReference,
   type AndroidDeliveryResult,
   type AndroidOwnedDocument,
   type AndroidPendingDocument,
@@ -79,27 +81,12 @@ const LEGACY_HISTORY_UNAVAILABLE_ERROR = 'Legacy history is unavailable.';
 
 /** Native documents are listed under their own id space so no browser id can collide. */
 const SYNTHETIC_PREFIX = 'android:';
-/** The older Android app's history is readable and openable, and nothing more. */
-const LEGACY_REF = /^a1_[1-9][0-9]*$/;
-/**
- * The exact durable ref shape this app owns, held to the same form the client
- * validates. A row addressed by anything else is not ours to rename or trash,
- * and asking the native store about it would be a request it must reject.
- */
-const OWNED_REF = /^d1_[A-Za-z0-9_-]{22,64}$/;
-
 const syntheticId = (ref: string): string => `${SYNTHETIC_PREFIX}${ref}`;
 
 const refFromSyntheticId = (id: unknown): string | null =>
   typeof id === 'string' && id.startsWith(SYNTHETIC_PREFIX)
     ? id.slice(SYNTHETIC_PREFIX.length)
     : null;
-
-export const isLegacyAndroidRef = (ref: unknown): boolean =>
-  typeof ref === 'string' && LEGACY_REF.test(ref);
-
-export const isOwnedAndroidRef = (ref: unknown): ref is string =>
-  typeof ref === 'string' && OWNED_REF.test(ref);
 
 const FALLBACK_NAME = 'Document';
 
@@ -149,17 +136,12 @@ const openOwnedStream = (
   ref: string,
 ): ReadableStream<Uint8Array> => {
   let offset = 0;
-  let done = false;
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      if (done) return;
       const chunk = await documents.readChunk(ref, offset, ANDROID_DOCUMENT_MAXIMUM_CHUNK_BYTES);
       offset = chunk.nextOffset;
       if (chunk.data.length > 0) controller.enqueue(chunk.data);
-      if (chunk.done) {
-        done = true;
-        controller.close();
-      }
+      if (chunk.done) controller.close();
     },
   });
 };
@@ -182,14 +164,14 @@ type NativeView = NativeDocumentView | NativeCollectionView;
 const viewOf = (record: RecentRecord): NativeView | null => {
   const ref = refFromSyntheticId(record.entry.id);
   if (!ref) return null;
-  if (record.collection?.ref === ref && isLegacyAndroidRef(ref)) {
+  if (record.collection?.ref === ref && isAndroidLegacyReference(ref)) {
     return {
       kind: 'collection',
       ref,
       name: record.collection.name ?? record.entry.name ?? FALLBACK_NAME,
     };
   }
-  const legacy = isLegacyAndroidRef(ref);
+  const legacy = isAndroidLegacyReference(ref);
   return {
     kind: 'file',
     ref,
@@ -391,10 +373,10 @@ export const createAndroidWorkspacePlatform = (
    */
   const abilitiesFor = (record: RecentRecord): RecordAbilities => {
     const ref = refFromSyntheticId(record.entry.id);
-    if (isLegacyAndroidRef(ref)) {
+    if (isAndroidLegacyReference(ref)) {
       return { rename: false, reversibleDelete: false, limitation: 'legacy-read-only' };
     }
-    if (!isOwnedAndroidRef(ref)) {
+    if (!isAndroidOwnedReference(ref)) {
       return { rename: false, reversibleDelete: false, limitation: 'session-only' };
     }
     if (!record.available) {
@@ -406,7 +388,7 @@ export const createAndroidWorkspacePlatform = (
   /** The one place a record turns into a durable ref this app may write to. */
   const ownedRefFor = (record: RecentRecord): string => {
     const ref = refFromSyntheticId(record.entry.id);
-    if (!isOwnedAndroidRef(ref) || !record.available) {
+    if (!isAndroidOwnedReference(ref) || !record.available) {
       throw new LocalizedError("android-workspace-platform.error.17284fe28e");
     }
     return ref;
@@ -485,17 +467,6 @@ export const createAndroidWorkspacePlatform = (
   };
   void requirePendingRecovery().catch(() => undefined);
 
-  const pickerMimeTypes = (values: readonly string[] | undefined): readonly SupportedPickerMime[] => {
-    const selected = values ?? ANDROID_PICKER_MIME_TYPES;
-    const allowed = new Set<string>(ANDROID_PICKER_MIME_TYPES);
-    if (selected.length < 1 || selected.length > ANDROID_PICKER_MIME_TYPES.length
-        || selected.some(value => !allowed.has(value))
-        || new Set(selected).size !== selected.length) {
-      throw new TypeError('Android document request is invalid.');
-    }
-    return selected as readonly SupportedPickerMime[];
-  };
-
   const platform: WorkspacePlatform = {
     ...platformWithDeviceFacts,
 
@@ -518,13 +489,10 @@ export const createAndroidWorkspacePlatform = (
 
     documentImport: {
       async importDocuments(options) {
-        const maximumItems = options?.maximumItems ?? 100;
-        if (!Number.isSafeInteger(maximumItems) || maximumItems < 1 || maximumItems > 100) {
-          throw new TypeError('Android document request is invalid.');
-        }
+        // The client checks the types and the number before it opens the picker.
         const picked = await documents.pickDocuments(
-          pickerMimeTypes(options?.acceptedMimeTypes),
-          maximumItems,
+          (options?.acceptedMimeTypes ?? ANDROID_PICKER_MIME_TYPES) as readonly SupportedPickerMime[],
+          options?.maximumItems ?? 100,
         );
         if (picked.status === 'cancelled') return [];
         const imports = picked.items.map(importedDocumentOf);
@@ -535,10 +503,6 @@ export const createAndroidWorkspacePlatform = (
           picked.items.map(item => item.ref),
         );
         return imports;
-      },
-      async takePendingImports() {
-        const batch = await documents.takePendingImports();
-        return batch.items.map(importedDocumentOf);
       },
     },
 
@@ -580,7 +544,7 @@ export const createAndroidWorkspacePlatform = (
         // The older app's history is read-only by contract. It is never handed
         // to the owned-document delete, and the interface says so rather than
         // letting a press fail silently.
-        if (isLegacyAndroidRef(ref)) {
+        if (isAndroidLegacyReference(ref)) {
           throw new LocalizedError("android-workspace-platform.error.ce5f360252");
         }
         await documents.deleteOwned(ref);
@@ -629,7 +593,7 @@ export const createAndroidWorkspacePlatform = (
         if (!base.rename) throw new LocalizedError("android-workspace-platform.error.0414c2710f");
         return base.rename(record, name);
       }
-      if (isLegacyAndroidRef(ref)) {
+      if (isAndroidLegacyReference(ref)) {
         throw new LocalizedError("android-workspace-platform.error.ce5f360252");
       }
       // The same durable record is renamed in place. Nothing is copied, and the

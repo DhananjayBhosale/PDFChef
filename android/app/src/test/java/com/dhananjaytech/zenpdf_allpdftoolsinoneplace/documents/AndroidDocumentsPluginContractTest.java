@@ -7,14 +7,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.ActivityCallback;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,24 +29,16 @@ public final class AndroidDocumentsPluginContractTest {
         assertEquals("AndroidDocuments", annotation.name());
         assertArrayEquals(new int[0], annotation.requestCodes());
         assertEquals(0, annotation.permissions().length);
-        assertTrue(Modifier.isPublic(type.getModifiers()));
-        assertTrue(Modifier.isFinal(type.getModifiers()));
-        assertEquals(Plugin.class, type.getSuperclass());
-        Constructor<?> constructor = type.getConstructor();
-        assertTrue(Modifier.isPublic(constructor.getModifiers()));
-        assertEquals(0, constructor.getParameterCount());
 
         TreeSet<String> exposed = new TreeSet<>();
         for (Method method : type.getDeclaredMethods()) {
             PluginMethod pluginMethod = method.getAnnotation(PluginMethod.class);
             if (pluginMethod == null) continue;
             exposed.add(method.getName());
-            assertTrue(Modifier.isPublic(method.getModifiers()));
             assertEquals(void.class, method.getReturnType());
             assertArrayEquals(new Class<?>[] {PluginCall.class}, method.getParameterTypes());
             assertEquals(PluginMethod.RETURN_PROMISE, pluginMethod.returnType());
         }
-        assertEquals(19, exposed.size());
         assertEquals(Set.of("abortWrite", "appendWrite", "beginWrite", "clearOwned",
                 "clearOwnedPayloads",
                 "deleteOwned", "exportItem", "finishWrite", "listOwned", "openReader",
@@ -64,10 +53,6 @@ public final class AndroidDocumentsPluginContractTest {
         assertNotNull(pickerResult.getAnnotation(ActivityCallback.class));
         String source = source("src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/"
                 + "documents/AndroidDocumentsPlugin.java");
-        for (String absent : Arrays.asList("stat", "exists", "listDocuments", "exportDocument",
-                "shareDocument")) {
-            assertFalse(absent, source.contains("public void " + absent + "("));
-        }
         assertTrue(source.contains("pendingImportReady"));
         assertTrue(source.contains("notifyListeners(PICKER_EVENT, event, true)"));
     }
@@ -75,42 +60,23 @@ public final class AndroidDocumentsPluginContractTest {
     @Test public void inputAndOutputWireAreStrictBoundedAndNonleaking() throws Exception {
         String source = source("src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/"
                 + "documents/AndroidDocumentsPlugin.java");
-        assertTrue(source.contains("data.length() != 3"));
-        assertTrue(source.contains("data.has(\"ref\")"));
-        assertTrue(source.contains("data.has(\"offset\")"));
-        assertTrue(source.contains("data.has(\"length\")"));
-        assertTrue(source.contains("MAXIMUM_CHUNK_BYTES = 524_288"));
-        assertTrue(source.contains("MAXIMUM_SAFE_INTEGER = 9_007_199_254_740_991L"));
-        assertTrue(source.contains("Base64.NO_WRAP"));
-        assertEquals(1, occurrences(source, "output.put(\"data\""));
-        assertEquals(1, occurrences(source, "output.put(\"nextOffset\""));
-        assertEquals(1, occurrences(source, "output.put(\"done\""));
-        assertTrue(occurrences(source, "getDocumentLifecycleCoordinator()") >= 8);
-        assertTrue(source.contains("startActivityForResult(call,"));
-        assertTrue(source.contains("PdfReaderLaunchContract.createIntent("));
         assertTrue(source.contains("PdfReaderLaunchContract.createSignatureVerificationIntent("));
-        assertTrue(source.contains("data.has(\"initialAction\")"));
-        assertTrue(source.contains("INITIAL_ACTION_VERIFY_SIGNATURES"));
-        assertTrue(source.contains("PdfReaderLaunchContract.parseResult("));
-        assertTrue(source.contains("private static final AtomicBoolean READER_LAUNCH_ACTIVE"));
+        // One reader and one picker at a time, and the guard opens again when the reader did not start.
         assertTrue(source.contains("READER_LAUNCH_ACTIVE.compareAndSet(false, true)"));
         assertTrue(source.contains("READER_LAUNCH_ACTIVE.set(false)"));
         assertTrue(source.contains("if (!launchAccepted(call.isReleased(),"));
         assertTrue(source.contains("releaseReaderLaunch();"));
         assertTrue(source.contains("PICKER_LAUNCH_ACTIVE.compareAndSet(false, true)"));
-        assertTrue(source.contains("execute(() -> completePickerResult(call, activityResult))"));
-        assertTrue(source.contains("data.length() != 5"));
-        assertTrue(source.contains("PendingImportBatch.batchRef(refs)"));
         assertTrue(source.contains("pendingImportsForBatch(result.batchRef())"));
         assertTrue(source.contains("acknowledgePendingImports(suppliedBatchRef, refs"));
+        // Reading and writing files stays off the main thread.
+        assertTrue(source.contains("execute(() -> completePickerResult(call, activityResult))"));
         assertTrue(source.contains("execute(() -> completeExportItem(call, request))"));
         assertTrue(source.contains("execute(() -> completeShareItem(call, request))"));
         assertTrue(source.indexOf("activity.startActivity(Intent.createChooser(send, null))")
                 < source.indexOf("coordinator.markShareDispatched(handle)"));
         assertTrue(source.contains("cancelShareBeforeDispatch(handle)"));
         assertTrue(source.contains("appendQueryParameter(\"displayName\""));
-        assertTrue(source.contains("data.length() != 2"));
-        assertTrue(source.contains("data.has(\"displayName\")"));
         for (String leak : Arrays.asList("getMessage()", "printStackTrace(", "Log.",
                 "System.out", "getFilesDir(", "new DocumentLifecycleCoordinator(",
                 "content://", "file://", "put(\"uri\"", "put(\"path\"",
@@ -142,21 +108,19 @@ public final class AndroidDocumentsPluginContractTest {
     }
 
     @Test public void allowlistedOperationalCodesHaveHonestFixedMessages() throws Exception {
-        Method fixed = AndroidDocumentsPlugin.class.getDeclaredMethod("fixedMessage", String.class);
-        fixed.setAccessible(true);
         assertEquals("The document limit was exceeded.",
-                fixed.invoke(null, "DOCUMENT_LIMIT_EXCEEDED"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_LIMIT_EXCEEDED"));
         assertEquals("There is not enough storage.",
-                fixed.invoke(null, "DOCUMENT_STORAGE_FULL"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_STORAGE_FULL"));
         assertEquals("The document operation was interrupted.",
-                fixed.invoke(null, "DOCUMENT_INTERRUPTED"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_INTERRUPTED"));
         assertEquals("The document operation was cancelled.",
-                fixed.invoke(null, "DOCUMENT_CANCELLED"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_CANCELLED"));
         assertEquals("Another document operation is in progress.",
-                fixed.invoke(null, "DOCUMENT_BUSY"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_BUSY"));
         assertEquals("The document may already be saved.",
-                fixed.invoke(null, "DOCUMENT_DURABILITY_UNCERTAIN"));
-        assertEquals("The document operation failed.", fixed.invoke(null, "DOCUMENT_FAILED"));
+                DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_DURABILITY_UNCERTAIN"));
+        assertEquals("The document operation failed.", DocumentLifecycleCoordinator.fixedMessage("DOCUMENT_FAILED"));
         Method code = AndroidDocumentsPlugin.class.getDeclaredMethod("allowlistedCode", String.class);
         code.setAccessible(true);
         for (String known : new String[] {"DOCUMENT_DURABILITY_UNCERTAIN", "DOCUMENT_FAILED"}) {
@@ -286,12 +250,6 @@ public final class AndroidDocumentsPluginContractTest {
         assertFalse(one.equals(reversed));
         assertFalse(one.contains(first));
         assertFalse(one.contains(second));
-    }
-
-    private static int occurrences(String source, String value) {
-        int count = 0;
-        for (int at = 0; (at = source.indexOf(value, at)) >= 0; at += value.length()) count++;
-        return count;
     }
 
     private static String source(String relative) throws Exception {

@@ -1,8 +1,8 @@
-import { fileHasZipHeader, isKnownError, localizeError } from '../../services/i18n/errors.ts';
+import { fileHasZipHeader, isKnownError } from '../../services/i18n/errors.ts';
 import { useWide } from '../../hooks/useMediaQuery';
 import { t, type TranslationKey } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { FileSliders, Save } from 'lucide-react';
 import { ConverterScreen } from '../Tool/ConverterScreen';
 import { ToggleValue } from '../Tool/ToggleValue';
@@ -11,7 +11,7 @@ import type { PptxPageRotation } from '../../services/officeDocument';
 import { downloadBytes } from '../../services/pdfShared';
 import { OfficeReadButton } from '../Tool/OfficeReadButton';
 import { pdfNameFor } from '../../services/officeToPdf';
-import type { ProcessingStatus } from '../../types';
+import { useConverterRun } from '../Tool/useConverterRun';
 import { useRemembered } from '../Tool/useRemembered';
 
 /** A file that is not a presentation, or one with no slides, fails the same way again. */
@@ -20,91 +20,40 @@ const REFUSALS: readonly TranslationKey[] = [
   'office-document.this.presentation.does.not.contain.any.slides.53aa4d',
 ];
 
-const idleStatus = (): ProcessingStatus & { refused?: boolean } => ({ isProcessing: false, progress: 0, message: '' });
-
-const isAbortError = (error: unknown) => error instanceof Error && error.name === 'AbortError';
-
 /** The first slide, for the preview (research r2, H3-03); the converter loads on demand. */
 const renderFirstSlide = async (file: File) => (await import('../../services/officeDocument')).renderPptxFirstSlide(file);
 
 export const PowerPointToPDF: React.FC = () => {
   useI18n();
-  const [file, setFile] = useState<File | null>(null);
+  const converter = useConverterRun((error) => isKnownError(error, REFUSALS));
+  const { file, status } = converter;
   const [rotation, setRotation] = useRemembered<PptxPageRotation>('orientation', 'keep', (value) => value === 'keep' || value === 'rotate_clockwise');
-  const [status, setStatus] = useState(idleStatus);
-  const activeRun = useRef(0);
   const orientationRef = useRef<HTMLFieldSetElement>(null);
   const wide = useWide();
-
-  useEffect(() => () => {
-    activeRun.current += 1;
-  }, []);
 
   const select = (files: File[]) => {
     const selected = files[0];
     if (!selected) return;
-    if (!selected.name.toLowerCase().endsWith('.pptx')) {
-      setStatus({ ...idleStatus(), error: t("power-point-to-pdf.choose.a.pptx.powerpoint.file.older.ppt.e54210") });
-      return;
-    }
-
-    activeRun.current += 1;
-    const read = activeRun.current;
+    const refused = t("power-point-to-pdf.choose.a.pptx.powerpoint.file.older.ppt.e54210");
     // A file that only has the right name is refused in the drop zone, before it looks ready (ui14 PDF-F-206).
-    void fileHasZipHeader(selected).catch(() => true).then((ok) => {
-      if (activeRun.current !== read) return;
-      if (!ok) {
-        setStatus({ ...idleStatus(), error: t("power-point-to-pdf.choose.a.pptx.powerpoint.file.older.ppt.e54210") });
-        return;
-      }
-      setFile(selected);
-      setStatus(idleStatus());
-    });
+    if (!selected.name.toLowerCase().endsWith('.pptx')) converter.fail(refused);
+    else converter.chooseChecked(selected, fileHasZipHeader, refused);
   };
 
-  const convert = async () => {
-    if (!file) return;
-    const runId = activeRun.current + 1;
-    activeRun.current = runId;
-    setStatus({ isProcessing: true, progress: 5, message: t("power-point-to-pdf.opening.presentation.0efdbf") });
-
-    try {
+  const convert = (source: File) => converter.run(
+    t("power-point-to-pdf.opening.presentation.0efdbf"),
+    t("power-point-to-pdf.powerpoint.to.pdf.conversion.failed.8ad688"),
+    async (step) => {
       const { convertPptxToPdf } = await import('../../services/officeDocument');
-      const bytes = await convertPptxToPdf(file, rotation, (current, total) => {
-        if (activeRun.current !== runId) throw new DOMException(t("power-point-to-pdf.operation.cancelled.386cf3"), 'AbortError');
-        const progress = Math.round(5 + (current / Math.max(1, total)) * 90);
-        setStatus({
-          isProcessing: true,
-          progress,
-          message: t("power-point-to-pdf.rendering.slide.of.f9574b", { v0: current, v1: total }),
-        });
+      const bytes = await convertPptxToPdf(source, rotation, (current, total) => {
+        step(Math.round(5 + (current / Math.max(1, total)) * 90), t("power-point-to-pdf.rendering.slide.of.f9574b", { v0: current, v1: total }));
       });
-      if (activeRun.current !== runId) return;
-
-      downloadBytes(bytes, `${file.name.replace(/\.pptx$/i, '')}.pdf`, 'application/pdf');
-      setStatus({ isProcessing: false, progress: 100, message: t("power-point-to-pdf.pdf.ready.cf5972") });
-    } catch (error) {
-      if (activeRun.current !== runId || isAbortError(error)) return;
-      setStatus({
-        isProcessing: false,
-        progress: 0,
-        message: '',
-        error: error instanceof Error && error.message ? localizeError(error) : t("power-point-to-pdf.powerpoint.to.pdf.conversion.failed.8ad688"),
-        refused: isKnownError(error, REFUSALS),
-      });
-    }
-  };
-
-  const cancel = () => {
-    activeRun.current += 1;
-    setStatus({ isProcessing: false, progress: 0, message: t("power-point-to-pdf.conversion.cancelled.nothing.was.saved.44e2e7") });
-  };
-
-  const chooseAnother = () => {
-    activeRun.current += 1;
-    setFile(null);
-    setStatus(idleStatus());
-  };
+      return () => {
+        downloadBytes(bytes, `${source.name.replace(/\.pptx$/i, '')}.pdf`, 'application/pdf');
+        return t("power-point-to-pdf.pdf.ready.cf5972");
+      };
+    },
+  );
 
   const title = t("power-point-to-pdf.powerpoint.to.pdf.7f2bc0");
   const orientationLabel = t("power-point-to-pdf.page.orientation.6a6e01");
@@ -187,9 +136,9 @@ export const PowerPointToPDF: React.FC = () => {
       cancelLabel={t("power-point-to-pdf.cancel.19766e")}
       chooseAnotherLabel={t('tool.chooseAnotherFile')}
       actionIcon={<Save aria-hidden size={18} />}
-      onConvert={() => void convert()}
-      onCancel={cancel}
-      onChooseAnother={chooseAnother}
+      onConvert={() => file && void convert(file)}
+      onCancel={() => converter.cancel(t("power-point-to-pdf.conversion.cancelled.nothing.was.saved.44e2e7"))}
+      onChooseAnother={converter.chooseAnother}
       secondary={file ? (
         <OfficeReadButton
           file={file}
@@ -198,7 +147,7 @@ export const PowerPointToPDF: React.FC = () => {
             const { convertPptxToPdf } = await import('../../services/officeDocument');
             return new File([await convertPptxToPdf(chosen, rotation)], pdfNameFor(chosen.name), { type: 'application/pdf' });
           }}
-          onError={(message, error) => setStatus({ ...idleStatus(), error: message, refused: isKnownError(error, REFUSALS) })}
+          onError={converter.failWith}
         />
       ) : undefined}
     />

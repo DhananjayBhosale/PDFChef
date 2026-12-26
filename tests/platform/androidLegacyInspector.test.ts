@@ -6,7 +6,6 @@ import {
   isAndroidLegacyInspectorAvailable,
   type AndroidLegacyInspectorNativePlugin,
 } from '../../services/platform/android/androidLegacyInspector.ts';
-import { ANDROID_LEGACY_READ_CAPABILITIES } from '../../services/platform/android/legacyCompatibilityContracts.ts';
 
 const fixture = async (name: string): Promise<unknown> =>
   JSON.parse(await readFile(new URL(`../fixtures/android-legacy/public/${name}`, import.meta.url), 'utf8'));
@@ -17,20 +16,6 @@ const nativeStub = (
   readHistory: async () => fixture('history-001.json'),
   readSettings: async () => fixture('settings-ok.json'),
   ...overrides,
-});
-
-test('client exposes the accepted local read-only capability descriptor', () => {
-  const client = new AndroidLegacyInspectorClient(nativeStub());
-  assert.equal(client.capabilities, ANDROID_LEGACY_READ_CAPABILITIES);
-  assert.deepEqual(client.capabilities, {
-    readOnly: true,
-    history: true,
-    settings: true,
-    files: true,
-    collections: true,
-    maximumHistoryEntries: 300,
-  });
-  assert.equal(Object.isFrozen(client.capabilities), true);
 });
 
 test('injected native reads are decoded into accepted history and settings snapshots', async () => {

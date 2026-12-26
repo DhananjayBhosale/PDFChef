@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Pure validation for future content-URI ingress. This class does not activate intent handling. */
+/** The checks for files that other apps and the picker hand to this app. */
 public final class AndroidDocumentIngressPolicy {
     public static final String ACTION_VIEW = "android.intent.action.VIEW";
     public static final String ACTION_SEND = "android.intent.action.SEND";

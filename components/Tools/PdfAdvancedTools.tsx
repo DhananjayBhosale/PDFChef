@@ -3,7 +3,7 @@ import { classifyPdfError, fileHasPdfHeader, LocalizedError, pdfFailureMessage, 
 import { useI18n } from '../../services/i18n/react';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Archive, Check, ChevronLeft, ChevronRight, Crop, Download, FileCheck, Save, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
+import { Archive, Check, Crop, Download, FileCheck, Save, PanelBottom, PanelLeft, PanelRight, PanelTop, Trash2, Type } from 'lucide-react';
 import { FileUpload } from '../UI/FileUpload';
 import { PDFFile, ProcessingStatus } from '../../types';
 import { storedZip } from '../../services/storedZip';
@@ -241,7 +241,7 @@ const hiddenInfoValue = (item: HiddenInfoItem): string => (
  * What the file holds before the run, and what is gone after it (path to 9, part 2): read from the
  * chosen file, then again from the saved one. `left` is what the saved file still holds.
  */
-const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable?: 'locked' | boolean; file?: File }> = ({ items, left, unreadable, file }) => {
+const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInfoItem[] | null; unreadable: boolean }> = ({ items, left, unreadable }) => {
   useI18n();
   const headingId = useId();
   const saved = left !== null;
@@ -255,7 +255,7 @@ const HiddenInfoList: React.FC<{ items: HiddenInfoItem[] | null; left: HiddenInf
       {items === null ? (
         <p className="tk-hidinfo-state">{t('metadata-pdf.reading.this.pdf.s.details.on.your.3b0103')}</p>
       ) : items.length === 0 ? (
-        <p className="tk-hidinfo-state" role={unreadable === 'locked' ? 'alert' : undefined}>{unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file} /> : unreadable ? t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c') : t('hiddenInfo.none')}</p>
+        <p className="tk-hidinfo-state">{t('hiddenInfo.none')}</p>
       ) : (
         <dl className="tk-hidinfo-list">
           {items.map((item) => {
@@ -351,7 +351,7 @@ export const RemoveMetadataPDF: React.FC = () => {
       actionLabel={t('pdf-advanced-tools.remove.hidden.info.fa4793')}
       onAction={run}
       className="tk-hidinfo-tool"
-      side={<HiddenInfoList items={found} left={left} unreadable={unreadable} file={file?.file} />}
+      side={<HiddenInfoList items={found} left={left} unreadable={Boolean(unreadable)} />}
       notice={unreadable && !status.error ? (
         <Notice tone="error" role="alert">
           {unreadable === 'locked' ? <ErrorText text={t('error.pdfLocked')} file={file?.file} /> : t('metadata-pdf.this.pdf.s.details.could.not.be.ac723c')}
@@ -874,6 +874,7 @@ export const HeaderFooterPDF: React.FC = () => {
     return () => { live = false; };
   }, [hasFile, previewFont]);
   // Page 1's lines, checked here because the early return for "no file" comes before they are shown.
+  // A file whose pages could not be counted still shows page 1 of 1, not the raw "{n}" codes (ui14 PDF-F-294).
   const firstPage = headerFooterLines({ headerText, footerText, fontSize, includePageNumbers }, 1, Math.max(1, pageTotal));
   const lineText = useLineTextCheck(previewFont, [firstPage.header, firstPage.footer].filter(Boolean), 'MuktaRegular');
 
@@ -883,10 +884,6 @@ export const HeaderFooterPDF: React.FC = () => {
 
   const handleApply = async () => {
     if (!file) return;
-    if (!hasContent) {
-      setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.add.header.text.footer.text.or.page.0b0900") });
-      return;
-    }
     setStatus({ isProcessing: true, progress: 20, message: t("pdf-advanced-tools.adding.header.and.footer.c9c262") });
     try {
       const bytes = await addHeaderFooterToPDF(file.file, { headerText, footerText, fontSize, includePageNumbers });
@@ -941,8 +938,6 @@ export const HeaderFooterPDF: React.FC = () => {
   const clipTo = clipLength(true);
   // The slots show page 1 as it will print ("Page 1 of 3"), once the page count is known (T-13).
   const options: HeaderFooterOptions = { headerText, footerText, fontSize, includePageNumbers };
-  // A file whose pages could not be counted still shows page 1 of 1, not the raw "{n}" codes (ui14 PDF-F-294).
-  const printed = firstPage;
   const headerLabel = t("pdf-advanced-tools.header.text.a16987");
   const footerLabel = t("pdf-advanced-tools.footer.text.0b0272");
   const sizeLabel = t("pdf-advanced-tools.font.size.6d784d");
@@ -952,10 +947,10 @@ export const HeaderFooterPDF: React.FC = () => {
   const hasHeader = Boolean(headerText.trim());
   const hasFooter = Boolean(footerText.trim());
   const hasFooterLine = hasFooter || includePageNumbers;
-  const headerValue = hasHeader ? quoted(printed.header, clipTo)
+  const headerValue = hasHeader ? quoted(firstPage.header, clipTo)
     : hasFooterLine ? t('sentence.headerFooter.header.none') : t('sentence.headerFooter.header.unset');
   const footerValue = hasFooter
-    ? quoted(printed.footer, clipTo)
+    ? quoted(firstPage.footer, clipTo)
     : includePageNumbers ? t('sentence.headerFooter.footer.numbers')
       : hasHeader ? t('sentence.headerFooter.footer.none') : t('sentence.headerFooter.footer.unset');
   const headerFooterTemplate: TranslationKey = !hasHeader && !hasFooterLine ? 'sentence.headerFooter.neither'
@@ -1480,7 +1475,6 @@ export const ExtractImagesPDF: React.FC = () => {
       setStatus({ ...idleStatus(), error: t("pdf-advanced-tools.choose.a.pdf.file.c2a7df") });
       return;
     }
-    images.forEach((image) => URL.revokeObjectURL(image.objectUrl));
     setImages([]);
     setFoundNone(false);
     imageOperationIdRef.current = null;
@@ -1547,7 +1541,6 @@ export const ExtractImagesPDF: React.FC = () => {
       status={status}
       onFilesSelected={handleFilesSelected}
       onReset={() => {
-        images.forEach((image) => URL.revokeObjectURL(image.objectUrl));
         setImages([]);
         setFoundNone(false);
         setFile(null);

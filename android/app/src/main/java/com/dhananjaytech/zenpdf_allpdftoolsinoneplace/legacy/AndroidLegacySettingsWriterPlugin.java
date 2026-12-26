@@ -18,13 +18,7 @@ public final class AndroidLegacySettingsWriterPlugin extends Plugin {
                 return;
             }
             Object rawMode = data.get("mode");
-            if (!(rawMode instanceof String)) {
-                call.reject("Invalid theme mode.", "LEGACY_THEME_INVALID_ARGUMENT");
-                return;
-            }
-            String mode = (String) rawMode;
-            if (!("SYSTEM".equals(mode) || "DYNAMIC".equals(mode)
-                    || "LIGHT".equals(mode) || "DARK".equals(mode))) {
+            if (!(rawMode instanceof String mode) || !LegacyThemeModeWirePatcher.isMode(mode)) {
                 call.reject("Invalid theme mode.", "LEGACY_THEME_INVALID_ARGUMENT");
                 return;
             }

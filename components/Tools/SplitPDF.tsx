@@ -21,6 +21,7 @@ import { ChangeFile } from '../Tool/ToolTop';
 import { Sentence } from '../Tool/Sentence';
 import { Notice, ProgressLine, Stepper } from '../Tool/parts';
 import { PageGrid, type GridFit } from '../Tool/PageGrid';
+import { PREVIEW_SCALES, useSharpPreviews } from '../Tool/useSharpPreviews';
 import { usePagePreview } from '../Tool/PagePeek';
 import { pagesPhrase, type PageKeys } from '../Tool/values';
 import { formatBytes, toolOutputName } from '../UI/format';
@@ -45,10 +46,6 @@ const SPLIT_PAGE_KEYS: PageKeys = {
   selected: 'sentence.split.pages.selected',
 };
 
-/** Preview render scales: a grid that draws tiles larger than the bitmap asks for the next one. */
-const PREVIEW_SCALES = [0.3, 0.6, 1, 1.5] as const;
-/** Above this many pages the previews keep today's scale (memory). */
-const SHARP_PREVIEW_LIMIT = 24;
 type ActiveJob = 'split' | 'extract' | null;
 
 const idleStatus = (): ProcessingStatus => ({ isProcessing: false, progress: 0, message: '' });
@@ -92,10 +89,6 @@ export const SplitPDF: React.FC = () => {
   const [drawnSoFar, setDrawnSoFar] = useState<readonly string[]>([]);
   const [previewError, setPreviewError] = useState('');
   const [previewReloadKey, setPreviewReloadKey] = useState(0);
-  // The scale the previews were drawn at, and the scale the grid's tiles ask for (plan 2.4).
-  const loadedScaleRef = useRef<number>(PREVIEW_SCALES[0]);
-  const [wantedScale, setWantedScale] = useState<number>(PREVIEW_SCALES[0]);
-  const [pageWidthPoints, setPageWidthPoints] = useState(0);
   const activeJobControllerRef = useRef<AbortController | null>(null);
   const fileInspectionRef = useRef(false);
   const [inspectingFile, setInspectingFile] = useState(false);
@@ -137,8 +130,6 @@ export const SplitPDF: React.FC = () => {
 
     setLoadingPreviews(true);
     setPreviews([]);
-    loadedScaleRef.current = PREVIEW_SCALES[0];
-    setWantedScale(PREVIEW_SCALES[0]);
     getPdfPagePreviews(file.file, {
       scale: PREVIEW_SCALES[0],
       signal: controller.signal,
@@ -523,17 +514,6 @@ export const SplitPDF: React.FC = () => {
   // Where parts cannot be saved one by one (the iOS app) the line keeps today's consequence:
   // more than one part arrives as a single ZIP, not as several PDFs.
 
-  // Sharper thumbnails when the grid draws tiles wider than the preview bitmap (plan 2.4).
-  useEffect(() => {
-    const first = previews[0];
-    if (!first) return undefined;
-    let alive = true;
-    const image = new Image();
-    image.onload = () => { if (alive && image.naturalWidth) setPageWidthPoints(image.naturalWidth / loadedScaleRef.current); };
-    image.src = first;
-    return () => { alive = false; };
-  }, [previews]);
-
   const [gridFit, setGridFit] = useState<GridFit | null>(null);
   const gaps = useMemo(() => (
     gridFit && splitMode === 'pageCount' && estimatedPartCount > 1 && !loadingPreviews
@@ -541,33 +521,12 @@ export const SplitPDF: React.FC = () => {
       : null
   ), [gridFit, splitMode, estimatedPartCount, loadingPreviews, previews.length, effectiveSelectedPages, parsedPagesPerSplit]);
 
+  // Sharper thumbnails for wide tiles; a running split makes this redraw wait too.
+  const sharpen = useSharpPreviews(file?.file ?? null, previews, setPreviews, !loadingPreviews && !previewError, previewPause);
   const onGridFit = useCallback((fit: GridFit) => {
     setGridFit(fit);
-    if (totalPages > SHARP_PREVIEW_LIMIT || !pageWidthPoints) return;
-    const needed = (fit.tile * (window.devicePixelRatio || 1)) / pageWidthPoints;
-    const next = PREVIEW_SCALES.find((scale) => scale >= needed) ?? PREVIEW_SCALES[PREVIEW_SCALES.length - 1];
-    setWantedScale((current) => Math.max(current, next));
-  }, [pageWidthPoints, totalPages]);
-
-  useEffect(() => {
-    if (!file || loadingPreviews || previewError || !previews.length || wantedScale <= loadedScaleRef.current) return undefined;
-    const controller = new AbortController();
-    let cancelled = false;
-    const scale = wantedScale;
-    getPdfPagePreviews(file.file, { scale, signal: controller.signal, pause: previewPause })
-      .then((urls) => {
-        if (cancelled) { revokeObjectUrls(urls); return; }
-        loadedScaleRef.current = scale;
-        setPreviews(urls);
-      })
-      .catch(() => { /* the smaller previews stay */ });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-    // `previews` changes when this effect itself succeeds; the scale check stops a second run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, loadingPreviews, previewError, wantedScale]);
+    sharpen(fit);
+  }, [sharpen]);
 
   const title = t("split-pdf.split.pdf.4f1b84");
   const toast = <StatusToast status={status} />;

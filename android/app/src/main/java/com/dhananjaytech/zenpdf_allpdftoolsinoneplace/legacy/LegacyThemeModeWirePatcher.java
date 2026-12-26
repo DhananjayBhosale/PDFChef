@@ -17,13 +17,10 @@ public final class LegacyThemeModeWirePatcher {
     private static final int MAX_RECURSION = 8;
     private static final String THEME_KEY = "theme_mode";
 
-    /** Compatibility entry point for the coordinator while it adopts the typed result. */
-    public byte[] patch(byte[] source, String mode) throws IOException {
-        return patchResult(source, mode).bytes;
-    }
-
     public PatchResult patchResult(byte[] source, String mode) throws PatchFailure {
-        validateMode(mode);
+        if (!isMode(mode)) {
+            throw new PatchFailure(FailureReason.INVALID_ARGUMENT);
+        }
         if (source == null) {
             throw new PatchFailure(FailureReason.CORRUPT);
         }
@@ -353,13 +350,11 @@ public final class LegacyThemeModeWirePatcher {
         return true;
     }
 
-    private static void validateMode(String mode) throws PatchFailure {
-        if (!("SYSTEM".equals(mode)
+    static boolean isMode(String mode) {
+        return "SYSTEM".equals(mode)
                 || "DYNAMIC".equals(mode)
                 || "LIGHT".equals(mode)
-                || "DARK".equals(mode))) {
-            throw new PatchFailure(FailureReason.INVALID_ARGUMENT);
-        }
+                || "DARK".equals(mode);
     }
 
     public enum FailureReason {

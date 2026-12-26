@@ -1,5 +1,4 @@
 import { LocalizedError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import JSZip from 'jszip';
 import { PDFDocument, rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
@@ -20,8 +19,11 @@ import {
   loadDevanagariFonts,
   measureDevanagariText,
 } from './pdfDevanagari.ts';
-import { measureWordRuns, splitWordRuns, uncoveredCharacters, type WordFace } from './wordTextFaces.ts';
-import { canDrawText, drawTextAsImage, measureDrawnText } from './pdfDrawnText.ts';
+import { createWordMeasurer, splitWordRuns, uncoveredCharacters, writeByWord, type WordFace } from './wordTextFaces.ts';
+import { canDrawText, drawAhead, drawTextAsImage, measureDrawnText } from './pdfDrawnText.ts';
+import { inOrder } from './mapWithConcurrency.ts';
+import { canvasToBlob } from './pdfShared.ts';
+import { pixelJobsAtOnce } from './pixelPool.ts';
 import { nextFrame } from './yieldToBrowser.ts';
 import type {
   PresentationData,
@@ -44,6 +46,7 @@ const MAX_DOCX_XML_BYTES = 16 * 1024 * 1024;
 const MAX_DOCX_ENTRIES = 4000;
 const MAX_PPTX_BYTES = 128 * 1024 * 1024;
 const MAX_PPTX_SLIDES = 250;
+const SLIDES_AT_ONCE = 6;
 const EMPTY_RELATIONSHIPS_XML = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
 
 const stripExternalRelationshipsFromXml = (xml: string): string => {
@@ -345,7 +348,7 @@ export const convertDocxToPdf = async (
     const has = (codePoint: number) => coverage.hasGlyphForCodePoint(codePoint);
     const covers = (character: string) => has(character.codePointAt(0)!);
     if (index === 0 || remaining.some((line) => Array.from(line).some(covers))) {
-      faces.push({ font: await pdf.embedFont(bytes, { subset: true }), has });
+      faces.push({ font: writeByWord(await pdf.embedFont(bytes, { subset: true })), has });
     }
     remaining = remaining.map((line) => Array.from(line).filter((character) => !covers(character)).join(''));
   }
@@ -372,11 +375,18 @@ export const convertDocxToPdf = async (
 
   const textColor = rgb(0.08, 0.1, 0.14);
   // A source line with Devanagari wraps with the shaped face's widths; any other line with Noto's.
+  const measureWords = createWordMeasurer(faces, fontSize);
   const measureFor = (source: string): MeasureText => (drawn.has(source)
     ? (text) => measureDrawnText(text, fontSize)
     : hasDevanagari(source)
     ? (text) => measureDevanagariText(text, DOCX_DEVANAGARI_FONT, fontSize)
-    : (text) => measureWordRuns(text, faces, fontSize));
+    : measureWords);
+
+  const laidOut = blocks.map((block) => block.text.split('\n')
+    .flatMap((source) => wrapLine(source, measureFor(source), pageWidth - margin * 2)
+      .map((text) => ({ text, isDrawn: drawn.has(source) }))));
+  const drawings = laidOut.flat().filter(({ text, isDrawn }) => text && isDrawn);
+  const ready = inOrder(drawings.length, pixelJobsAtOnce(), (index) => drawAhead(drawings[index].text, fontSize, textColor));
 
   for (const [index, block] of blocks.entries()) {
     if (pageBreakPending || (block.breakBefore && y !== pageHeight - margin)) {
@@ -384,20 +394,20 @@ export const convertDocxToPdf = async (
       pageBreakPending = false;
     }
 
-    const lines = block.text.split('\n').flatMap((source) => wrapLine(source, measureFor(source), pageWidth - margin * 2)
-      .map((text) => ({ text, isDrawn: drawn.has(source) })));
-    for (const { text: line, isDrawn } of lines) {
+    for (const { text: line, isDrawn } of laidOut[index]) {
       if (y < margin) newPage();
       if (line && isDrawn) {
-        await drawTextAsImage(page, line, { x: margin, y, size: fontSize, color: textColor });
+        await drawTextAsImage(page, line, { x: margin, y, size: fontSize, color: textColor }, {}, (await ready.next()).value);
       } else if (line && hasDevanagari(line)) {
         const width = measureDevanagariText(line, DOCX_DEVANAGARI_FONT, fontSize);
         await devanagariWriter!.drawLine(page, [{ text: line, fontId: DOCX_DEVANAGARI_FONT, x: margin, y, width }], fontSize, textColor, 0);
       } else if (line) {
         let x = margin;
-        for (const run of splitWordRuns(line, faces)) {
+        const runs = splitWordRuns(line, faces);
+        for (const [nth, run] of runs.entries()) {
           page.drawText(run.text, { x, y, font: run.face.font, size: fontSize, color: textColor });
-          x += run.face.font.widthOfTextAtSize(run.text, fontSize);
+          // Most lines are one run, with nothing behind it to place.
+          if (nth < runs.length - 1) x += run.face.font.widthOfTextAtSize(run.text, fontSize);
         }
       }
       y -= lineHeight;
@@ -483,6 +493,8 @@ const drawSlide = async (
       scale,
       logging: false,
       useCORS: false,
+      // It copies the whole page for each slide; the app's screen and the slides beside this one stay out.
+      ignoreElements: (element) => element.parentElement === document.body && element !== root,
     });
   } finally {
     handle.dispose();
@@ -506,10 +518,9 @@ export const renderPptxFirstSlide = async (file: File, longEdge = 960): Promise<
   try {
     const scale = longEdge / Math.max(presentation.width, presentation.height);
     const canvas = await drawSlide(renderer, html2canvasModule.default, presentation, 0, scale, root);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    const blob = await canvasToBlob(canvas, 'image/jpeg', 0.9);
     canvas.width = 0;
     canvas.height = 0;
-    if (!blob) throw new Error('The slide could not be drawn.');
     return URL.createObjectURL(blob);
   } finally {
     root.remove();
@@ -562,12 +573,10 @@ export const convertPptxToPdf = async (
   // shapes to the slide's 960 x 720 box while drawing them at 1280 x 960.
   const longEdge = 1280;
   const scale = longEdge / Math.max(sourceWidth, sourceHeight);
-  const root = slideRoot(sourceWidth, sourceHeight);
-
-  try {
-    for (let index = 0; index < presentation.slides.length; index += 1) {
+  const slidePicture = async (index: number) => {
+    const root = slideRoot(sourceWidth, sourceHeight);
+    try {
       const canvas = await drawSlide(renderer, html2canvasModule.default, presentation, index, scale, root);
-
       let imageCanvas = canvas;
       if (rotated) {
         const rotatedCanvas = document.createElement('canvas');
@@ -580,18 +589,28 @@ export const convertPptxToPdf = async (
         context.drawImage(canvas, 0, 0);
         imageCanvas = rotatedCanvas;
       }
-
-      if (index > 0) pdf.addPage([pageWidth, pageHeight], orientation);
-      pdf.addImage(imageCanvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
-      // The JPEG is in the PDF now: free each slide's pixels before the next one (review N-17 / F-18).
+      const picture = await canvasToBlob(imageCanvas, 'image/jpeg', 0.94);
+      // Free each slide's pixels before the next one (review N-17 / F-18).
       for (const used of new Set([canvas, imageCanvas])) {
         used.width = 0;
         used.height = 0;
       }
-      onProgress?.(index + 1, presentation.slides.length);
+      return new Uint8Array(await picture.arrayBuffer());
+    } finally {
+      root.remove();
     }
-  } finally {
-    root.remove();
+  };
+
+  const added: Uint8Array[] = [];
+  // Drawing a slide is mostly waiting for its layout and its copy, so a few are drawn at once.
+  for await (const picture of inOrder(presentation.slides.length, SLIDES_AT_ONCE, slidePicture)) {
+    if (added.length > 0) pdf.addPage([pageWidth, pageHeight], orientation);
+    // jsPDF would name a picture after the first half of its bytes, and draw an earlier slide in place
+    // of one that differs only lower down. A slide shown twice is still stored once.
+    const same = added.findIndex((earlier) => earlier.length === picture.length && earlier.every((byte, index) => byte === picture[index]));
+    pdf.addImage(picture, 'JPEG', 0, 0, pageWidth, pageHeight, `slide-${same === -1 ? added.length : same}`, 'FAST');
+    added.push(picture);
+    onProgress?.(added.length, presentation.slides.length);
   }
 
   return new Uint8Array(pdf.output('arraybuffer'));

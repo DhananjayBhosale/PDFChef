@@ -31,20 +31,14 @@ export interface RecentToolRecord {
   uses: number;
 }
 
-export interface SavingsTally {
-  bytesSaved: number;
-  filesReduced: number;
-}
-
 export const WORKSPACE_SETTINGS_KEY = 'pdfchef.workspace.settings.v1';
 export const WORKSPACE_INTERFACE_FONT_AUTHORITY_KEY = 'pdfchef.workspace.interface-font-authority.v1';
 export const ANDROID_LEGACY_INTERFACE_FONT_CHECK_KEY = 'pdfchef.android.legacy-interface-font.v1';
 export const RECENT_TOOLS_KEY = 'pdfchef.workspace.recent-tools.v1';
-export const SAVINGS_TALLY_KEY = 'pdfchef.workspace.savings.v1';
 export const OUTPUT_EVENT = 'pdfchef:output-ready';
 export const RECORDS_CHANGED_EVENT = 'pdfchef:records-changed';
 
-const DEFAULT_SETTINGS: WorkspaceSettings = {
+export const DEFAULT_SETTINGS: WorkspaceSettings = {
   autoDownload: true,
   keepLocalHistory: true,
   confirmLargeJobs: true,
@@ -140,25 +134,6 @@ export const rememberToolUse = (path: string) => {
 export const getRecentTools = (): RecentToolRecord[] => {
   if (typeof window === 'undefined') return [];
   return safeParse<RecentToolRecord[]>(readStored(RECENT_TOOLS_KEY), []);
-};
-
-export const getSavingsTally = (): SavingsTally => {
-  if (typeof window === 'undefined') return { bytesSaved: 0, filesReduced: 0 };
-  const saved = safeParse<Partial<SavingsTally>>(readStored(SAVINGS_TALLY_KEY), {});
-  return {
-    bytesSaved: Math.max(0, Number(saved.bytesSaved) || 0),
-    filesReduced: Math.max(0, Math.floor(Number(saved.filesReduced) || 0)),
-  };
-};
-
-export const recordSavings = (originalSize: number, resultSize: number): SavingsTally => {
-  const current = getSavingsTally();
-  const saved = originalSize - resultSize;
-  if (!Number.isFinite(saved) || saved <= 0) return current;
-  const next = { bytesSaved: current.bytesSaved + saved, filesReduced: current.filesReduced + 1 };
-  writeStored(SAVINGS_TALLY_KEY, JSON.stringify(next));
-  window.dispatchEvent(new CustomEvent('pdfchef:savings-changed', { detail: next }));
-  return next;
 };
 
 const openWorkspaceDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {

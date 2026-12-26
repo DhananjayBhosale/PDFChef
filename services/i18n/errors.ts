@@ -153,3 +153,12 @@ export function nativeTextPlanningError(reason: string): LocalizedError {
 // The constructor already retains a checked catalog key; variables are validated by catalog checks.
 const translateError = (key: TranslationKey, values: Record<string, string | number>) =>
   (t as (key: TranslationKey, values: Record<string, string | number>) => string)(key, values);
+
+/** Why Edit PDF could not open a file, when it is one the reader can do something about. */
+export const editorOpenProblem = (error: unknown): 'locked' | 'damaged' | null => {
+  const reason = error instanceof Error ? error.message : '';
+  const name = (error as { name?: string })?.name ?? '';
+  if (name === 'PasswordException' || /password|encrypt/i.test(reason)) return 'locked';
+  if (name === 'InvalidPDFException' || /invalid pdf|structure|corrupt/i.test(reason)) return 'damaged';
+  return null;
+};

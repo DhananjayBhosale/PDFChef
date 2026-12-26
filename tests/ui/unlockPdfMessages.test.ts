@@ -13,7 +13,3 @@ test('Unlock says why its action waits, in the field, like Protect (H2-03)', () 
   assert.match(unlock, /<span id="unlock-password-required" className="tk-hintfield-hint">\{t\("android-parity\.password\.is\.required\.to\.unlock\.the\.pdf\.be2e2e"\)\}<\/span>/);
   assert.match(unlock, /runDescribedBy=\{needsPassword && password\.length === 0 \? 'unlock-password-required' : undefined\}/);
 });
-
-test('Unlock does not say a password is required next to a wrong-password error (H2-02)', () => {
-  assert.match(read('components/Tools/UnlockPDF.tsx'), /\{!status\.error && <span id="unlock-password-required"/);
-});

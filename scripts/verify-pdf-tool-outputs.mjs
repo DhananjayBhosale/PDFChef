@@ -28,6 +28,13 @@ for (let index = 0; index < 3; index += 1) {
   }
 }
 const blankInput = Array.from(await blanks.save());
+// A page with only a few small letters is not blank: removing it loses them.
+const tiny = await PDFDocument.create();
+for (const [words, size] of [['PAGE-1', 18], ['Signed', 8], [null]]) {
+  const page = tiny.addPage([320, 480]);
+  if (words) page.drawText(words, { x: 40, y: 40, size });
+}
+const tinyInput = Array.from(await tiny.save());
 const large = await PDFDocument.create();
 for (let index = 0; index < 3; index += 1) {
   const page = large.addPage([320, 480]);
@@ -54,7 +61,7 @@ try {
     autoDownload: false, keepLocalHistory: false, confirmLargeJobs: false, onboardingComplete: true,
   })));
   await page.goto(baseUrl);
-  const result = await page.evaluate(async ({ input, blankInput, largeInput, rotatedInput }) => {
+  const result = await page.evaluate(async ({ input, blankInput, tinyInput, largeInput, rotatedInput }) => {
     const d = await import('/services/pdfDocument.ts');
     const b = await import('/services/pdfBrowser.ts');
     const { convertPDFToDocx } = await import('/services/docxExport.ts');
@@ -87,6 +94,7 @@ try {
     await record('rotatedCrop', await d.cropPDFMargins(asFile(rotatedInput), { top: 20, right: 0, bottom: 0, left: 0 }));
     const noBlanks = await d.removeBlankPagesFromPDF(asFile(blankInput));
     await record('removeBlank', noBlanks.bytes);
+    const tinyRemoved = (await d.removeBlankPagesFromPDF(asFile(tinyInput))).removedPages;
     console.log('Checking split');
     const split = await d.splitPDFByPagesPerFile(file, 2);
     const single = await d.splitPDFByPagesPerFile(file, 3);
@@ -138,11 +146,11 @@ try {
         items: [{ description: 'Service', quantity: 2, unitPrice: 100 }],
       }));
     }
-    return { outputs, imageCheck, removedPages: noBlanks.removedPages, refused,
+    return { outputs, imageCheck, removedPages: noBlanks.removedPages, tinyRemoved, refused,
       split: Array.from(new Uint8Array(await split.blob.arrayBuffer())), partCount: split.partCount,
       singleArchive: single.isArchive, sizeSplit: Array.from(new Uint8Array(await sizeSplit.blob.arrayBuffer())),
       sizeParts: sizeSplit.partCount, docx: Array.from(new Uint8Array(await docx.arrayBuffer())) };
-  }, { input, blankInput, largeInput, rotatedInput });
+  }, { input, blankInput, tinyInput, largeInput, rotatedInput });
 
   for (const [label, expected] of Object.entries({
     merge: [1, 2, 3, 1, 2, 3], extract: [1, 3], delete: [1, 3], reorder: [3, 1, 2],
@@ -174,6 +182,7 @@ try {
     checks.push(`${label}: saved page order, content and fields`);
   }
   assert.deepEqual(result.removedPages, [2]);
+  assert.deepEqual(result.tinyRemoved, [3], 'a page with only small words was removed as blank');
   const smallCrop = (await PDFDocument.load(new Uint8Array(result.outputs.smallCrop.bytes))).getPage(0).getCropBox();
   assert.ok(Math.abs(smallCrop.width - 12.8) < 0.01 && Math.abs(smallCrop.height - 19.2) < 0.01,
     'repeated cropping must not impose an unrelated minimum box size');

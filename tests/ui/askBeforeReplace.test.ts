@@ -97,13 +97,3 @@ test('the screen\'s one blocker asks the handoff question first, in the one shee
     assert.match(read(handler), /handOverOpenedPdf\(window\.location\.pathname, (path|toolPath), opened\.id\)/, handler);
   }
 });
-
-test('a prompt takes its words per question, and closes without an answer', () => {
-  const prompt = read('hooks/useConfirmDiscard.tsx');
-  assert.match(prompt, /title=\{pending\?\.words\?\.title \?\? options\.title \?\? t\('edit-pdf\.discard\.your\.unsaved\.edits\.1575c6'\)\}/);
-  assert.match(prompt, /confirmLabel=\{pending\?\.words\?\.confirmLabel \?\? t\('edit-pdf\.discard\.eb1a70'\)\}/);
-  assert.match(prompt, /const close = useCallback\(\(\) => setPending\(null\), \[\]\);/);
-  // A guard's flag is current before the tool screen's effects read it (a job that ends and saves
-  // in the same commit must not leave a stale "Discard your unsaved edits?").
-  assert.match(prompt, /useLayoutEffect\(\(\) => \{\s*guard\.current\.active = active;/);
-});

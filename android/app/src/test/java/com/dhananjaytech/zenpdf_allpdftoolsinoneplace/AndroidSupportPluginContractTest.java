@@ -6,12 +6,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,15 +25,12 @@ public final class AndroidSupportPluginContractTest {
         assertNotNull(annotation);
         assertEquals("AndroidSupport", annotation.name());
         assertEquals(0, annotation.permissions().length);
-        assertTrue(Modifier.isFinal(type.getModifiers()));
-        assertEquals(Plugin.class, type.getSuperclass());
 
         TreeSet<String> exposed = new TreeSet<>();
         for (Method method : type.getDeclaredMethods()) {
             PluginMethod pluginMethod = method.getAnnotation(PluginMethod.class);
             if (pluginMethod == null) continue;
             exposed.add(method.getName());
-            assertTrue(Modifier.isPublic(method.getModifiers()));
             assertArrayEquals(new Class<?>[] {PluginCall.class}, method.getParameterTypes());
             assertEquals(PluginMethod.RETURN_PROMISE, pluginMethod.returnType());
         }

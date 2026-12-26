@@ -164,6 +164,27 @@ for (const route of ['/invoice', '/receipt', '/quote']) {
   });
 }
 
+// desktop-03: a loaded file is guarded by the browser's own prompt. Verify Signatures takes no file here.
+check('b1', 'a loaded tool raises the leave prompt on reload or close; an empty one does not', async (browser) => {
+  const file = await textPdf('three.pdf', 3);
+  const photo = resolve(process.cwd(), 'tests/fixtures/photos/wide.jpg');
+  const context = await newContext(browser, { width: 1440, height: 900 });
+  for (const [route, files, asks] of [['/merge', null, false], ['/merge', [file, file], true], ['/make-pdf', null, false], ['/make-pdf', photo, true]]) {
+    const page = await context.newPage();
+    await page.goto(`${origin}${route}`, { waitUntil: 'domcontentloaded' });
+    const input = page.locator('input[type=file]').first();
+    await input.waitFor({ state: 'attached', timeout: 60_000 });
+    if (files) {
+      await input.setInputFiles(files);
+      await page.getByRole('button', { name: 'Tools' }).or(page.getByRole('link', { name: 'Tools' })).first().waitFor();
+      await page.waitForTimeout(1500);
+    }
+    await page.mouse.click(5, 300);
+    assert.equal(await leavePromptFires(page), asks, `${route} ${files ? 'with a file' : 'empty'}`);
+  }
+  await context.close();
+});
+
 // B7 (s3-07): Reorder's order is locked while it saves, so the saved PDF is the order on the screen.
 check('b7', 'Reorder: the move, drag and history controls are off while it saves, and the order holds', async (browser) => {
   const file = await textPdf('forty.pdf', 40);
@@ -171,8 +192,14 @@ check('b7', 'Reorder: the move, drag and history controls are off while it saves
   const page = await context.newPage();
   await page.goto(`${origin}/reorder`, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type=file]').first().setInputFiles(file);
-  await page.getByRole('button', { name: 'Move page 1 down', exact: true }).click();
+  const moveFirst = page.getByRole('button', { name: 'Move page 1 down', exact: true });
+  await moveFirst.waitFor();
+  const save = page.getByRole('button', { name: 'Save new order', exact: true });
+  const off = () => save.evaluate((button) => button.disabled || button.getAttribute('aria-disabled') === 'true');
+  assert.equal(await off(), true, 'the original order can be saved');
+  await moveFirst.click();
   await page.waitForTimeout(300);
+  assert.equal(await off(), false, 'a new order cannot be saved');
   const order = () => page.evaluate(() => Array.from(document.querySelectorAll('[data-peek-page]')).slice(0, 4).map((tile) => tile.getAttribute('data-peek-page')).join(','));
   assert.equal(await order(), '1,0,2,3');
   const cdp = await context.newCDPSession(page);

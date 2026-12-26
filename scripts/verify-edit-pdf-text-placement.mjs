@@ -36,6 +36,19 @@ try {
     const field = editor.getByTestId('pdf-form-field').first();
     await paragraph.waitFor({ timeout: 60_000 });
     await field.waitFor({ timeout: 60_000 });
+    const look = () => field.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { font: parseFloat(style.fontSize), color: style.color, background: style.backgroundColor };
+    });
+    // iOS zooms the screen to a focused field under 16 px, and Save goes off it.
+    if (mobile) assert.ok((await look()).font >= 16, `a form field would make the phone zoom: ${(await look()).font} px`);
+    else {
+      // Form fields sit on the white page, so they keep paper colours in the dark appearance.
+      await editor.emulateMedia({ colorScheme: 'dark' });
+      await editor.waitForFunction(() => globalThis.document.documentElement.classList.contains('dark'));
+      assert.deepEqual([(await look()).color, (await look()).background], ['rgb(17, 24, 39)', 'rgba(255, 255, 255, 0.92)']);
+      await editor.emulateMedia({ colorScheme: 'light' });
+    }
     await editor.getByRole('button', { name: 'Text', exact: true }).click();
     await editor.getByTestId('pdf-placement-target').waitFor();
     await editor.keyboard.press('Escape');

@@ -1185,7 +1185,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         document?.cancelFindString()
     }
 
-    private func stopSearch(resetQueryValue: Bool = true) {
+    private func stopSearch() {
         searchWorkItem?.cancel()
         searchWorkItem = nil
         stopActiveSearch(document: document)
@@ -1202,9 +1202,7 @@ final class PdfChefReaderViewController: UIViewController, UISearchResultsUpdati
         if !pageToolbarItems.isEmpty, toolbarItems?.first !== pageToolbarItems.first {
             setToolbarItems(pageToolbarItems, animated: false)
         }
-        if resetQueryValue {
-            searchController.searchBar.accessibilityValue = nil
-        }
+        searchController.searchBar.accessibilityValue = nil
     }
 
     @objc private func pageChanged() {

@@ -116,11 +116,13 @@ if (!(await readFile(ocrChunk, 'utf8')).includes('/vendor/tesseract')) fail('bui
 // PDF.js worker is emitted once and its consumer binds the hashed local URL.
 const pdfSource = await readFile(resolve(root, 'services/pdfBrowser.ts'), 'utf8');
 if (!pdfSource.includes("from 'pdfjs-dist/legacy/build/pdf.mjs'")) fail('PDF.js API import is not WebView-compatible');
-if (!pdfSource.includes("from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'")) fail('PDF.js worker URL import is not WebView-compatible');
+if (!pdfSource.includes("from './pdf.worker.ts?worker&url'")
+  || !(await readFile(resolve(root, 'services/pdf.worker.ts'), 'utf8')).includes("from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs'")) fail('PDF.js worker URL import is not WebView-compatible');
 if (!pdfSource.includes('GlobalWorkerOptions.workerSrc = pdfWorkerSrc')) fail('PDF.js worker binding is missing');
-const pdfWorkerName = only(assetNames.filter(name => /^pdf\.worker\.min-[\w-]+\.mjs$/.test(name)), 'PDF.js worker');
+const pdfWorkerName = only(assetNames.filter(name => /^pdf\.worker-[\w-]+\.js$/.test(name)), 'PDF.js worker');
 const pdfWorkerBytes = await readFile(resolve(assetsDirectory, pdfWorkerName));
-if (pdfWorkerBytes.length === 0) fail('PDF.js worker is empty');
+if (!pdfWorkerBytes.includes('ICC_PROFILE')) fail('PDF.js worker lacks the JPEG decoder for Safari');
+if (!/export\s*\{\s*[\w$]+ as WorkerMessageHandler\s*\}/.test(pdfWorkerBytes.toString('utf8').slice(-200))) fail('PDF.js cannot work without a worker');
 const pdfConsumers = [];
 for (const path of assetFiles.filter(path => extname(path) === '.js')) {
   const text = await readFile(path, 'utf8');

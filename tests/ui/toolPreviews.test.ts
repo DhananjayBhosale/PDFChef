@@ -3,24 +3,42 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openScreen } from './screenHarness.ts';
 
 // Previews show only what they can stand behind.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
-test('PowerPoint to PDF shows the first slide, with its file card if that fails (H3-03)', () => {
-  assert.match(read('services/officeDocument.ts'), /export const renderPptxFirstSlide = async \(file: File, longEdge = 960\): Promise<string>/);
-  assert.match(read('components/Tools/PowerPointToPDF.tsx'), /renderPreview=\{renderFirstSlide\}/);
-  // The fallback is the same compact file card Word shows (pass 5, item 7).
-  const converter = read('components/Tool/ConverterScreen.tsx');
-  assert.match(converter, /render=\{renderPreview\} fallback=\{fileCard\}/);
-  assert.match(converter, /const fileCard = \(?\s*<div className="tk-cardstage">\s*<FileCard icon=\{icon\}/);
+// The preview needs a real browser to draw, so the two ends of the number are read here.
+test('the Compress preview does not show a file size it cannot stand behind', () => {
+  assert.match(read('services/pdfBrowser.ts'), /metrics: \{ estimatedTotalSize: 0 \}/);
+  assert.match(read('components/Tools/ReadabilityPreview.tsx'), /setSizeEstimate\(result\.metrics\.estimatedTotalSize > 0 \?/);
 });
 
-test('the Compress preview shows no size it cannot stand behind (desktop-02)', () => {
-  const browser = read('services/pdfBrowser.ts');
-  // Keep-text mode has no honest estimate; pictures mode measures as the Compress screen does.
-  assert.match(browser, /metrics: \{ estimatedTotalSize: 0 \}/);
-  assert.match(browser, /const estimatedTotalSize = await measureProjectedSize\(file, config, \{ maxSamples: 2 \}\);/);
-  assert.match(read('components/Tools/ReadabilityPreview.tsx'), /setSizeEstimate\(result\.metrics\.estimatedTotalSize > 0 \?/);
+const preview = async (render: (file: File) => Promise<string>) => {
+  const screen = openScreen('components/Tool/FilePreview.tsx', 'FilePreview');
+  screen.open({ file: new File(['x'], 'talk.pptx'), render });
+  await screen.settle();
+  return screen;
+};
+
+test('a file that is not a PDF shows the picture its tool draws, or its card when that fails', async () => {
+  const slide = await preview(async () => 'blob:first-slide');
+  assert.equal(slide.one('img').src, 'blob:first-slide');
+  assert.equal(slide.all('FileCard').length, 0);
+  const broken = await preview(async () => { throw new Error('damaged'); });
+  assert.equal(broken.all('img').length, 0);
+  assert.equal(broken.one('FileCard').name, 'talk.pptx');
+});
+
+test('PowerPoint to PDF shows the first slide', async () => {
+  const drawn: File[] = [];
+  const screen = openScreen('components/Tools/PowerPointToPDF.tsx', 'PowerPointToPDF', {
+    officeDocument: { renderPptxFirstSlide: async (file: File) => { drawn.push(file); return 'blob:first-slide'; } },
+    useConverterRun: { useConverterRun: () => ({ file: null, status: {}, run() {}, fail() {}, chooseChecked() {} }) },
+  });
+  screen.open();
+  const file = new File(['x'], 'talk.pptx');
+  assert.equal(await screen.one('ConverterScreen').renderPreview(file), 'blob:first-slide');
+  assert.deepEqual(drawn, [file]);
 });

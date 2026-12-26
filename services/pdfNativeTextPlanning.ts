@@ -5,7 +5,6 @@ export interface PdfTextObjectSnapshot {
   text: string;
   bounds: PdfSpaceRect;
   characters: PdfTextCharacterSnapshot[];
-  appearance?: NativePdfTextAppearance;
   /** Engine-local font identity and baseline origin, used to match fragmented source runs. */
   fontId?: number;
   baseline?: [number, number];
@@ -37,14 +36,6 @@ export interface PdfTextCharacterSnapshot {
   generated: boolean;
 }
 
-export interface NativePdfTextAppearance {
-  fontFamily: 'Helvetica' | 'TimesRoman' | 'Courier';
-  fontSize: number;
-  color: string;
-  fontWeight: number;
-  fontStyle: 'normal' | 'italic';
-}
-
 export interface NativePdfTextTarget {
   sourceText: string;
   pdfRect: PdfSpaceRect;
@@ -64,7 +55,6 @@ export interface ResolvedNativePdfTextTarget {
   score: number;
   pdfRect: PdfSpaceRect;
   objectPdfRect: PdfSpaceRect;
-  appearance?: NativePdfTextAppearance;
 }
 
 export type NativePdfTextTargetResolution =
@@ -183,7 +173,6 @@ export const resolveNativePdfTextTarget = (
         ? selectedCharacters.filter((character) => !character.generated)
         : selectedCharacters).map((character) => normalizedRect(character.bounds))),
       objectPdfRect: bounds,
-      appearance: object.appearance,
     });
   });
 

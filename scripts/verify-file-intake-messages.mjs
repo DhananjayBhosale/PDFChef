@@ -95,6 +95,29 @@ for (const width of [360, 1280]) {
     });
   }
 
+  // Every other tool names the file's own problem too, not a fixed "could not be opened".
+  for (const route of ['/flatten', '/extract', '/metadata', '/repair', '/sign', '/ocr', '/pdf-to-jpg']) {
+    for (const [file, message] of [[locked, LOCKED], [notPdf, NOT_PDF]]) {
+      await check(`${route} ${file.name} at ${width}: the reason is said`, async () => {
+        const { context, page } = await screen(width, route, file, { run: true });
+        try {
+          const said = await page.evaluate(() => document.body.innerText);
+          expect(said.includes(message), `"${message}" is not on the screen`);
+        } finally { await context.close(); }
+      });
+    }
+  }
+
+  // The message's own link hands the locked file on: Unlock PDF opens with it, not empty.
+  await check(`/page-numbers locked.pdf at ${width}: the Unlock PDF link takes the file along`, async () => {
+    const { context, page } = await screen(width, '/page-numbers', locked);
+    try {
+      await page.getByRole('link', { name: 'Unlock PDF' }).or(page.getByRole('button', { name: 'Unlock PDF' })).filter({ visible: true }).first().click();
+      await page.waitForURL(`${origin}/unlock`);
+      await page.getByText(locked.name).first().waitFor({ timeout: 15_000 });
+    } finally { await context.close(); }
+  });
+
   await check(`/header-footer ${notPdf.name} after a run at ${width}: said once`, async () => {
     const { context, page } = await screen(width, '/header-footer', notPdf, { run: true });
     try { expect(await shown(page, NOT_PDF) === 1, `shown ${await shown(page, NOT_PDF)} times`); } finally { await context.close(); }

@@ -87,7 +87,7 @@ test('a redrawn paragraph is repainted before it is redrawn, and before any anno
 
   // A page whose drawing operations cannot be reconstructed falls back to the sampled paper
   // colour rather than an assumed white rectangle.
-  assert.match(reflow, /page\.drawRectangle\(\{ \.\.\.patch, color: hexToRgb\(edit\.backgroundColor\) \}\)/);
+  assert.match(reflow, /page\.drawRectangle\(\{ \.\.\.patch, color: parseHexColor\(edit\.backgroundColor\) \}\)/);
   assert.match(reflow, /visualRectangleToPdf/);
   assert.match(reflow, /rotate: degrees\(geometry\.rotation\)/);
   // The document's own program is deliberately NOT re-embedded: what PDF.js exposes is a copy

@@ -1,21 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import React from 'react';
 import ReactDOMServer from 'react-dom/server';
 import { useDragReorder } from '../../hooks/useDragReorder.ts';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
-const between = (source: string, start: string, end: string) => {
-  const from = source.indexOf(start);
-  assert.ok(from > -1, `missing ${start}`);
-  const to = source.indexOf(end, from + start.length);
-  assert.ok(to > from, `missing ${end} after ${start}`);
-  return source.slice(from, to);
-};
 
 interface Page { id: string }
 type PointerListener = (event: { clientX: number; clientY: number }) => void;
@@ -210,34 +197,6 @@ test('a drag that leaves nothing changed still ends once, and Merge needs no end
   assert.notEqual(merge.pages[0].id, 'page-0');
   assert.doesNotThrow(() => merge.dispatch('pointerup', 300, 240));
   assert.equal(merge.listenerCount(), 0);
-});
-
-test('Reorder Pages drags with the shared hook and records one undo step per drag', () => {
-  const source = read('components/Tools/ReorderPDF.tsx');
-  const hook = between(source, 'useDragReorder<PageItem>({', '});');
-  assert.match(hook, /onReorder: setItems/);
-  assert.match(hook, /onDragEnd: commitToHistory/);
-  assert.match(source, /ref=\{\(element\) => registerItem\(item\.id, element\)\}/);
-  // A page marks itself as the drag starts, so it stays marked where it lands.
-  assert.match(source, /onPointerDown=\{\(e\) => \{ setSelectedId\(item\.id\); dragHandlers\.onPointerDown\(e, item\.id\); \}\}/);
-  assert.match(source, /<LiftedCopy item=\{dragged\.node\} size="tile" style=\{overlayStyle\} overlayRef=\{overlayRef\} \/>/);
-  // The hand-rolled drag that never scrolled is gone.
-  assert.doesNotMatch(source, /requestAnimationFrame|data-pageid|addEventListener\('pointermove'/);
-  // The buttons still move a page one place without dragging, and the moved page stays marked.
-  assert.match(source, /onClick=\{\(\) => moveAndMark\(item, i, i - 1, 'up'\)\}/);
-  assert.match(source, /onClick=\{\(\) => moveAndMark\(item, i, i \+ 1, 'down'\)\}/);
-  assert.match(between(source, 'const moveAndMark', '};'), /moveItem\(from, to\);\s*setSelectedId\(item\.id\);/);
-});
-
-test('phone tiles show Move up and Move down at rest, with no tap first (research r1, H2-01)', () => {
-  const source = read('components/Tools/ReorderPDF.tsx');
-  // A file whose pages all fit lays the same tiles out by the kit's grid fit (pass 4).
-  const phoneGrid = between(source, 'ref={phoneGridRef}', '</div>\n  );');
-  assert.match(phoneGrid, /<div className="tk-rtile-moves">\{moveButtons\(item, i, true\)\}<\/div>/);
-  const css = read('components/Tool/tool.css');
-  // No rule hides an unselected tile's arrows any more, and the row is a 48 px touch target.
-  assert.doesNotMatch(css, /\.tk-rtile:not\(\[data-selected\]\)[^{]*\.tk-move/);
-  assert.match(css, /\.tk-tool \.tk-rgrid \.tk-rtile-moves > \.tk-move \{[^}]*height: 48px/);
 });
 
 /** Twelve 100 x 150 tiles in three columns with 10 px gaps, no scrolling, placed by the current order. */

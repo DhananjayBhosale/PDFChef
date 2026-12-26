@@ -124,7 +124,7 @@ for (const invariant of [
 const pending = read(paths.pending);
 assert(pending.includes('PendingImportRecord loadMetadataForImmediateValidation(String ref)')
   && pending.includes('return readMetadata(record, layout.dataPath(ref), ref)')
-  && pending.includes('requireRegularFile(dataPath, record.sizeBytes())'),
+  && pending.includes('requireRegular(dataPath, record.sizeBytes())'),
   'metadata-only retain read must preserve record and structural validation');
 const ownedReader = owned.slice(owned.indexOf('private final class OwnedReaderSource'),
   owned.indexOf('static final class Failure'));
@@ -146,11 +146,11 @@ assert(prepareReader.includes('finally {') && prepareReader.includes('source.clo
   'the pinned owned or legacy source must close on every reader preparation path');
 
 const legacy = read(paths.legacy);
-const legacySource = legacy.slice(legacy.indexOf('private final class ResolvedSource'),
+const legacySource = legacy.slice(legacy.indexOf('private static final class PinnedSource'),
   legacy.indexOf('private static void closeQuietly'));
 for (const invariant of [
-  'private final FileChannel channel', 'FileChannel.open(resolved.path, StandardOpenOption.READ',
-  'channel.read(buffer, offset + total)', 'resolved.identity.requireSame(attributes(resolved.path))',
+  'private final FileChannel channel', 'FileChannel.open(path, StandardOpenOption.READ',
+  'channel.read(buffer, offset + total)', 'identity.requireSame(attributes(path))',
   'closeQuietly(channel)',
 ]) assert(legacySource.includes(invariant), `legacy-reader pinned-source invariant missing ${invariant}`);
 assert(count(legacySource, /FileChannel\.open\(/g) === 1,
@@ -203,10 +203,10 @@ assert(documentsClient.includes("registerPlugin<AndroidDocumentsNativePlugin>('A
   && documentsClient.includes("action: 'tool'"),
   'strict TypeScript AndroidDocuments reader adapter missing');
 for (const invariant of [
-  'const LEGACY_REF = /^a1_', 'const OWNED_REF = /^d1_',
+  'isAndroidReference(document.ref)',
   "document.mimeType === 'application/pdf'", 'MAXIMUM_NATIVE_PDF_BYTES = 256 * 1024 * 1024',
   'isAndroidDocumentsAvailable()', 'supportsSignatureVerification: true',
-  'documents.openReader(document.ref, safeName(document), options?.initialAction)',
+  'documents.openReader(document.ref, nativeReaderName(document.name), options?.initialAction)',
 ]) assert(readerClient.includes(invariant), `native reader eligibility invariant missing ${invariant}`);
 assert(workspace.includes("if (!documentsOverride && Capacitor.getPlatform() !== 'android') return platformWithDeviceFacts;")
   && workspace.includes('if (isAndroidNativePdfReaderAvailable())')

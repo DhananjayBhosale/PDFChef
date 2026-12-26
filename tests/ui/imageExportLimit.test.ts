@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { pdfFailureMessage } from '../../services/i18n/errors.ts';
+import * as core from '../../services/i18n/core.ts';
+import * as errors from '../../services/i18n/errors.ts';
+import { LocalizedError, pdfFailureMessage } from '../../services/i18n/errors.ts';
 import { assertOutputSize } from '../../services/pdfShared.ts';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
+import { openScreen } from './screenHarness.ts';
 
 // On Android a ZIP of extracted pictures over the 256 MB save limit said only "The pictures could
 // not be put into a zip file" (Extract Images) or "Embedded image export failed" (PDF to Image):
@@ -27,18 +24,28 @@ test('a picture ZIP too big to save says so, with its size and the limit', () =>
   assert.equal(pdfFailureMessage(new Error('zip internals'), 'fallback'), 'fallback', 'other failures keep the screen\'s own words');
 });
 
-test('both picture ZIP screens show the save\'s reason instead of a vague failure', () => {
-  assert.match(
-    read('components/Tools/PdfAdvancedTools.tsx'),
-    /error: pdfFailureMessage\(error, t\("pdf-advanced-tools\.the\.pictures\.could\.not\.be\.put\.into\.d67287"\)\)/,
-  );
-  // Also when the download first waited for access (a preview-only result).
-  assert.match(
-    read('components/Tools/PdfAdvancedTools.tsx'),
-    /catch \(error\) \{\s*\/\/ [^\n]*\n\s*if \(error instanceof LocalizedError && error\.translationKey === 'error\.outputTooLarge'\) throw error;/,
-  );
-  assert.match(
-    read('components/Tools/PDFToImage.tsx'),
-    /error: pdfFailureMessage\(error, t\("pdfto-image\.embedded\.image\.export\.failed\.e49cf7"\)\)/,
-  );
-});
+// Also when the download first waited for access (a preview-only result).
+for (const grant of ['allowed', 'preview-only']) {
+  test(`Extract Images says why its ZIP is too big to save (${grant} result)`, async () => {
+    const screen = openScreen('components/Tools/PdfAdvancedTools.tsx', 'ExtractImagesPDF', {
+      core, errors,
+      uuid: { v4: () => '1' },
+      pdfLazy: {
+        loadDisposablePDFDocument: async () => ({ numPages: 1, destroy: async () => undefined }),
+        extractEmbeddedImagesFromPDF: async () => [{ id: '1', extension: 'png', pageNumbers: [1], objectUrl: 'blob:x', blob: new Blob(['p']) }],
+      },
+      storedZip: { storedZip: async () => new Blob(['zip']) },
+      pdfShared: { downloadBlob: () => { throw new LocalizedError('error.outputTooLarge', { v0: '300', v1: '256' }); } },
+      useMonetization: { useMonetization: () => ({
+        completeJob: async () => grant,
+        runWithExportAccess: async (download: () => Promise<void>) => { await download(); return { status: 'allowed' }; },
+      }) },
+    });
+    screen.open();
+    screen.one('FileToolScreen').onFilesSelected([new File(['%PDF-1.7'], 'a.pdf', { type: 'application/pdf' })]);
+    await screen.settle();
+    screen.one('FileToolScreen').onAction();
+    await screen.settle();
+    assert.match(screen.one('FileToolScreen').status.error, /too big to save: 300 MB/);
+  });
+}

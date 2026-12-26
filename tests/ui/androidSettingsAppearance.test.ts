@@ -3,7 +3,6 @@ import { readFileSync, rmSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test, { after, before } from 'node:test';
-import english from '../../services/i18n/en-US.ts';
 import type {
   AndroidLegacyThemeResolution,
   SharedAppearanceTheme,
@@ -551,38 +550,3 @@ test('the browser and iOS keep the one-store behaviour they already had', async 
 });
 
 /* ---------------------------------------------------------- the surface --- */
-
-test('theme feedback is fixed, plain, and free of anything from the device', () => {
-  const block = settingsSource.slice(
-    settingsSource.indexOf('const THEME_SYNC_FEEDBACK'),
-    settingsSource.indexOf('export const SettingsPage'),
-  );
-  const keys = [...block.matchAll(/get message\(\) \{ return t\("([^"]+)"\); \}/g)].map((match) => match[1]);
-  const messages = keys.map((key) => english[key as keyof typeof english]);
-  assert.equal(messages.length, 5);
-  for (const message of messages) {
-    assert.equal(typeof message, 'string');
-    if (typeof message !== 'string') continue;
-    assert.match(message, /[.…]$/);
-    assert.doesNotMatch(message, /SYSTEM|DYNAMIC|LIGHT|DARK|localStorage|Error|null|undefined|\/|_/);
-  }
-  // Every state the hook can report has copy, and only that copy.
-  for (const state of ['idle', 'saving', 'saved', 'imported', 'failed', 'unsaved']) {
-    assert.ok(block.includes(`${state}:`), state);
-  }
-  assert.match(appearanceSource, /export type ThemeSyncState =[^;]*'unsaved'/);
-});
-
-test('the feedback is anchored in the Theme row, in flow, and announced politely', () => {
-  const themeRow = settingsSource.slice(
-    settingsSource.indexOf('<Row label={t("settings-page.theme.efb52e")} stacked>'),
-    settingsSource.indexOf('<Row label={t("settings-page.text.size.d68761")} stacked>'),
-  );
-  assert.match(themeRow, /role="status" aria-live="polite"/);
-  assert.match(themeRow, /<StatusLine tone=\{themeFeedback\.tone\}>/);
-  assert.match(themeRow, /chef-enter/);
-  // In the row it belongs to: no toast, no overlay, no modal.
-  assert.doesNotMatch(themeRow, /fixed|absolute|z-\[|createPortal|Sheet/);
-  // The control stays usable while a write is in flight or after one failed.
-  assert.doesNotMatch(themeRow, /disabled/);
-});

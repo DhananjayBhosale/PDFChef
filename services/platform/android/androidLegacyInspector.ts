@@ -1,10 +1,8 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
-  ANDROID_LEGACY_READ_CAPABILITIES,
   parseAndroidLegacyHistorySnapshot,
   parseAndroidLegacySettingsSnapshot,
   type AndroidLegacyHistorySnapshot,
-  type AndroidLegacyReadCapabilities,
   type AndroidLegacySettingsSnapshot,
 } from './legacyCompatibilityContracts.ts';
 
@@ -21,7 +19,6 @@ export const isAndroidLegacyInspectorAvailable = (): boolean =>
   && Capacitor.isPluginAvailable('AndroidLegacyInspector');
 
 export class AndroidLegacyInspectorClient {
-  readonly capabilities: AndroidLegacyReadCapabilities = ANDROID_LEGACY_READ_CAPABILITIES;
   private readonly native: AndroidLegacyInspectorNativePlugin;
 
   constructor(native: AndroidLegacyInspectorNativePlugin = AndroidLegacyInspector) {

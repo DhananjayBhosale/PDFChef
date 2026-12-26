@@ -1,5 +1,7 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import static com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents.PrivateFiles.*;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -143,24 +145,6 @@ final class PendingImportBatch implements Comparable<PendingImportBatch> {
             checked.add(ref);
         }
         return List.copyOf(checked);
-    }
-
-    private static void writeAscii(DataOutputStream output, String value) throws IOException {
-        byte[] bytes = value.getBytes(StandardCharsets.US_ASCII);
-        if (!value.equals(new String(bytes, StandardCharsets.US_ASCII)) || bytes.length > 255) {
-            throw new IOException("Invalid ASCII field");
-        }
-        output.writeByte(bytes.length);
-        output.write(bytes);
-    }
-
-    private static String readAscii(DataInputStream input, int maximum) throws IOException {
-        int length = input.readUnsignedByte();
-        if (length == 0 || length > maximum) throw new IOException("Invalid field length");
-        byte[] bytes = new byte[length];
-        input.readFully(bytes);
-        for (byte value : bytes) if ((value & 0x80) != 0) throw new IOException("Invalid ASCII field");
-        return new String(bytes, StandardCharsets.US_ASCII);
     }
 
     @Override public int compareTo(PendingImportBatch other) {

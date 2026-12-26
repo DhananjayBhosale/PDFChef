@@ -132,6 +132,41 @@ const runQpdfTool = async (browser, route, file, password = 'corpus-open') => {
   } finally { await context.close(); }
 };
 
+/** Two photos put into a PDF come back out of `route`'s ZIP as the same bytes. */
+const keepsOriginalJpegs = async (browser, route, action, choose) => {
+  const photos = await Promise.all(['wide', 'tall'].map((name) => fs.readFile(path.join(root, `tests/fixtures/photos/${name}.jpg`))));
+  const doc = await PDFDocument.create();
+  for (const photo of photos) {
+    const image = await doc.embedJpg(photo);
+    doc.addPage([300, 300]).drawImage(image, { x: 10, y: 10, width: image.width * 4, height: image.height * 4 });
+  }
+  const file = path.join(os.tmpdir(), `pdfchef-photos-${process.pid}.pdf`);
+  await fs.writeFile(file, await doc.save());
+  const { context, page } = await open(browser, route);
+  try {
+    await page.locator('input[type=file]').first().setInputFiles(file);
+    if (choose) await choose(page);
+    const run = page.locator('button[data-run]:visible', { hasText: action }).first();
+    await run.and(page.locator(':enabled')).waitFor({ timeout: 30_000 });
+    const download = page.waitForEvent('download', { timeout: 30_000 });
+    await run.click();
+    const zip = await JSZip.loadAsync(await fs.readFile(await (await download).path()), { checkCRC32: true });
+    const names = Object.keys(zip.files).sort();
+    assert.deepEqual(names.map((name) => name.slice(name.lastIndexOf('.'))), ['.jpg', '.jpg'], `saved ${names.join(', ')}`);
+    if (route === '/extract-images') assert.deepEqual(names, ['image-01-pages-1.jpg', 'image-02-pages-2.jpg']);
+    const saved = await Promise.all(names.map((name) => zip.file(name).async('nodebuffer')));
+    saved.forEach((bytes, index) => assert.ok(bytes.equals(photos[index]), `${names[index]} is not the original JPEG (${bytes.length} bytes, original ${photos[index].length})`));
+    const opened = await page.evaluate(async (files) => Promise.all(files.map(async (base64) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
+      return [bitmap.width, bitmap.height];
+    })), saved.map((bytes) => bytes.toString('base64')));
+    assert.deepEqual(opened, [[40, 20], [20, 40]]);
+  } finally {
+    await context.close();
+    await fs.rm(file, { force: true });
+  }
+};
+
 const checks = {
   /**
    * A file locked by a security handler other than the standard password one (enc-unknown-filter):
@@ -188,35 +223,12 @@ const checks = {
    * bytes (.jpg), and the browser still opens it at its own size.
    */
   async 'extract-images-keeps-jpeg'(browser) {
-    const photos = await Promise.all(['wide', 'tall'].map((name) => fs.readFile(path.join(root, `tests/fixtures/photos/${name}.jpg`))));
-    const doc = await PDFDocument.create();
-    for (const photo of photos) {
-      const image = await doc.embedJpg(photo);
-      doc.addPage([300, 300]).drawImage(image, { x: 10, y: 10, width: image.width * 4, height: image.height * 4 });
-    }
-    const file = path.join(os.tmpdir(), `pdfchef-photos-${process.pid}.pdf`);
-    await fs.writeFile(file, await doc.save());
-    const { context, page } = await open(browser, '/extract-images');
-    try {
-      await page.locator('input[type=file]').first().setInputFiles(file);
-      const run = page.locator('button[data-run]:visible', { hasText: 'Download all images' }).first();
-      await run.and(page.locator(':enabled')).waitFor({ timeout: 30_000 });
-      const download = page.waitForEvent('download', { timeout: 30_000 });
-      await run.click();
-      const zip = await JSZip.loadAsync(await fs.readFile(await (await download).path()), { checkCRC32: true });
-      const names = Object.keys(zip.files).sort();
-      assert.deepEqual(names, ['image-01-pages-1.jpg', 'image-02-pages-2.jpg'], `saved ${names.join(', ')}`);
-      const saved = await Promise.all(names.map((name) => zip.file(name).async('nodebuffer')));
-      saved.forEach((bytes, index) => assert.ok(bytes.equals(photos[index]), `${names[index]} is not the original JPEG (${bytes.length} bytes, original ${photos[index].length})`));
-      const opened = await page.evaluate(async (files) => Promise.all(files.map(async (base64) => {
-        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }));
-        return [bitmap.width, bitmap.height];
-      })), saved.map((bytes) => bytes.toString('base64')));
-      assert.deepEqual(opened, [[40, 20], [20, 40]]);
-    } finally {
-      await context.close();
-      await fs.rm(file, { force: true });
-    }
+    await keepsOriginalJpegs(browser, '/extract-images', 'Download all images');
+  },
+
+  /** PDF to Image's stored pictures are the same originals, not drawn and encoded again. */
+  async 'pdf-to-jpg-keeps-jpeg'(browser) {
+    await keepsOriginalJpegs(browser, '/pdf-to-jpg', 'Download selected', (page) => page.getByText('Images (2)', { exact: true }).first().click());
   },
 
   /** Compare: a file that does not open is named under its own box, and stays there when the other box is filled. */

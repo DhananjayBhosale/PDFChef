@@ -3,17 +3,8 @@ import type {
   DurableDocumentRef,
   RecentEntry,
   RecentRecord,
-  StoredCollection,
   StoredDocument,
-  StoredWorkspaceItem,
-  WorkspaceSettings,
 } from '../domain/workspaceModels.ts';
-
-export interface SettingsRepository {
-  load(): Promise<WorkspaceSettings | null>;
-  save(settings: WorkspaceSettings): Promise<void>;
-  clear(): Promise<void>;
-}
 
 export interface RecentRepository {
   list(): Promise<readonly RecentEntry[]>;
@@ -40,43 +31,10 @@ export interface DocumentImportService {
     acceptedMimeTypes?: readonly string[];
     maximumItems?: number;
   }): Promise<readonly ImportedDocument[]>;
-  takePendingImports(): Promise<readonly ImportedDocument[]>;
-}
-
-export interface ListedStoredDocument {
-  document: StoredDocument;
-  available: boolean;
-}
-
-export interface ListedStoredCollection {
-  collection: StoredCollection;
-  available: boolean;
-}
-
-export interface ListedStoredWorkspaceItem {
-  item: StoredWorkspaceItem;
-  available: boolean;
 }
 
 export interface DocumentStorageService {
-  retain(
-    input: ReadableStream<Uint8Array>,
-    metadata: Pick<StoredDocument, 'name' | 'mimeType'>,
-  ): Promise<StoredDocument>;
-  open(ref: DurableDocumentRef): Promise<ReadableStream<Uint8Array>>;
-  list(): Promise<readonly ListedStoredDocument[]>;
-  rename(ref: DurableDocumentRef, name: string): Promise<void>;
   delete(ref: DurableDocumentRef): Promise<void>;
-  clear(): Promise<void>;
-  exists(ref: DurableDocumentRef): Promise<boolean>;
-}
-
-export interface DocumentExportService {
-  export(ref: DurableDocumentRef, metadata: Pick<StoredDocument, 'name' | 'mimeType'>): Promise<void>;
-}
-
-export interface DocumentShareService {
-  share(ref: DurableDocumentRef, metadata: Pick<StoredDocument, 'name' | 'mimeType'>): Promise<void>;
 }
 
 export interface StorageInformation {
@@ -264,8 +222,6 @@ export interface WorkspacePlatform {
   capabilities: WorkspaceCapabilities;
   documentImport?: DocumentImportService;
   documentStorage?: DocumentStorageService;
-  documentExport?: DocumentExportService;
-  documentShare?: DocumentShareService;
   storageInformation?: StorageInformationService;
   haptics?: HapticsService;
   applicationMetadata?: ApplicationMetadataService;

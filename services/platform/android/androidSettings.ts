@@ -1,8 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import {
-  AndroidLegacyInspectorClient,
-  isAndroidLegacyInspectorAvailable,
-} from './androidLegacyInspector.ts';
+import { AndroidLegacyInspectorClient } from './androidLegacyInspector.ts';
 import type {
   AndroidLegacySettingsSnapshot,
   AndroidLegacyStoreHealth,
@@ -31,11 +28,6 @@ export interface AndroidLegacySettingsWriterNativePlugin {
 
 const AndroidLegacySettingsWriter =
   registerPlugin<AndroidLegacySettingsWriterNativePlugin>('AndroidLegacySettingsWriter');
-
-export const isAndroidSettingsAvailable = (): boolean =>
-  isAndroidLegacyInspectorAvailable()
-  && Capacitor.getPlatform() === 'android'
-  && Capacitor.isPluginAvailable('AndroidLegacySettingsWriter');
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;

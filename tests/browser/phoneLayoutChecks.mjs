@@ -22,6 +22,8 @@ const phones = [
   { key: '390', width: 390, height: 844, phone: true },
   { key: '360', width: 360, height: 800, phone: true },
 ];
+/** A small phone: too short for the tall cards, so the rules that hold them back have work to do. */
+const short = { key: '360-short', width: 360, height: 640, phone: true };
 const tablet = { key: '768', width: 768, height: 1024, phone: false };
 const laptop = { key: '1440', width: 1440, height: 900, phone: false };
 await ensureFixtures(chromium);
@@ -135,9 +137,9 @@ for (const tool of [
 }
 
 // Polish item 1: a card's head and close stay in view when its body scrolls.
-await check('head-stays', phones, async (page) => {
-  await open(page, '/page-numbers', [qaPdf]);
-  const card = await openCard(page, page.getByRole('button', { name: /^Position, / }).first());
+await check('head-stays', [...phones, short], async (page, size) => {
+  await open(page, size === short ? '/watermark' : '/page-numbers', [qaPdf]);
+  const card = await openCard(page, page.getByRole('button', { name: size === short ? /^Opacity · Rotation, / : /^Position, / }).first());
   const result = await card.evaluate((node) => {
     const body = node.querySelector('.tk-pop-body');
     body.scrollTop = body.scrollHeight;
@@ -149,6 +151,7 @@ await check('head-stays', phones, async (page) => {
   });
   assertThat(result.closeSeen, 'the close control scrolled away');
   assertThat(result.lastSeen, 'the last slider cannot be scrolled into view');
+  if (size === short) assertThat(result.scrolls, 'nothing scrolls, so this proves nothing');
   return `close in view after scrolling (body scrolls: ${result.scrolls})`;
 });
 
@@ -207,7 +210,7 @@ for (const tool of [
   });
 }
 
-// Item 4: with any card open on a live-preview tool, the preview keeps 40% of the screen.
+// Item 4: with any card open on a live-preview tool, the preview keeps its share of the screen.
 for (const tool of [
   { id: 'watermark', route: '/watermark' },
   { id: 'page-numbers', route: '/page-numbers' },
@@ -215,15 +218,16 @@ for (const tool of [
   { id: 'crop', route: '/crop' },
   { id: 'pdf-to-jpg', route: '/pdf-to-jpg' },
 ]) {
-  await check(`preview-${tool.id}`, phones, async (page, size) => {
+  await check(`preview-${tool.id}`, [...phones, short], async (page, size) => {
     await open(page, tool.route, [qaPdf]);
     const openers = page.locator('.tk-band-foot [aria-haspopup="dialog"], .tk-pframe [aria-haspopup="dialog"]').filter({ visible: true });
     const count = await openers.count();
     assertThat(count > 0, 'no values to open');
     // Polish item 2: a card that needs more room may take the preview down to 30%; one that fits
-    // at 40% stays there (it is sized to its content).
-    const limit = Math.floor(size.height * 0.3);
+    // at 40% stays there (it is sized to its content). Two cards may take it down to 20%.
+    const limitOf = (name) => Math.floor(size.height * (/^(Opacity · Rotation|Position), /.test(name) ? 0.2 : 0.3));
     const seen = [];
+    let held = 0;
     for (let index = 0; index < count; index += 1) {
       const opener = openers.nth(index);
       const name = await opener.getAttribute('aria-label');
@@ -234,12 +238,15 @@ for (const tool of [
         return Math.round(pop.top - frame.top);
       }, await card.getAttribute('id'));
       seen.push(room);
+      const limit = limitOf(name);
       assertThat(room >= limit, `"${name}": preview ${room} px, needs ${limit}`);
       assertThat(await card.isVisible(), 'card closed');
+      if (await card.locator('.tk-pop-body').evaluate((body) => body.scrollHeight > body.clientHeight + 1)) held += 1;
       await page.keyboard.press('Escape');
       await card.waitFor({ state: 'hidden', timeout: 3000 });
     }
-    return `preview ${Math.min(...seen)}–${Math.max(...seen)} px with a card open (needs ${limit})`;
+    if (size === short && tool.id !== 'pdf-to-jpg') assertThat(held > 0, 'every card fits, so this proves nothing');
+    return `preview ${Math.min(...seen)}–${Math.max(...seen)} px with a card open`;
   });
 }
 

@@ -254,9 +254,6 @@ public final class PdfReaderActivity extends AppCompatActivity {
     private long lastSearchKeyAt;
     /** Internal links the viewer leaves out, read on demand; closed with the session. */
     @Nullable private PdfReaderLinkIndex linkIndex;
-    /** When this document started opening and when its copy was staged (debug timing only). */
-    private long openStartedAt;
-    private long stagedAt;
     private GestureDetector tapDetector;
     private boolean sharePending;
     private boolean savePending;
@@ -498,7 +495,6 @@ public final class PdfReaderActivity extends AppCompatActivity {
         if (preparing) return;
         preparing = true;
         failed = false;
-        openStartedAt = android.os.SystemClock.elapsedRealtime();
         showLoading();
         final String requestedRef = ref;
         final String requestedName = displayName;
@@ -520,7 +516,6 @@ public final class PdfReaderActivity extends AppCompatActivity {
                     showError();
                     return;
                 }
-                stagedAt = android.os.SystemClock.elapsedRealtime();
                 // Back on the page this document was left on earlier. A page restored from saved
                 // state is newer, and the reader's launch request has no page of its own.
                 if (currentPage <= 1) {
@@ -602,13 +597,6 @@ public final class PdfReaderActivity extends AppCompatActivity {
         pageCount = Math.max(pages, 0);
         if (currentPage < 1 || currentPage > pageCount) currentPage = 1;
         keepReadingPlace();
-        if (BuildConfig.DEBUG && openStartedAt > 0) {
-            long now = android.os.SystemClock.elapsedRealtime();
-            android.util.Log.d("PdfChefReader", "opened " + pageCount + " pages in "
-                    + (now - openStartedAt) + " ms (copy " + (stagedAt - openStartedAt) + " ms, load "
-                    + (now - stagedAt) + " ms)");
-            openStartedAt = 0;
-        }
         // The viewer gets the document only after this call returns.
         setViewerHidden(readsPageByPage());
         main.post(this::applyReadingView);

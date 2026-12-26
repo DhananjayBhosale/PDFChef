@@ -3,6 +3,7 @@ import { CreditCard, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { t } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
 import { ToolScreen } from '../Tool/ToolScreen';
+import { ChoiceRow } from '../Tool/ChoiceRow';
 import { Sentence, type SlotDef } from '../Tool/Sentence';
 import { Notice, ProgressLine, useToolAnnounce } from '../Tool/parts';
 import { PhotoEditor, type PhotoEditorResult } from '../Tool/PhotoEditor';
@@ -36,27 +37,6 @@ interface SidePhoto {
 }
 
 const PAPERS: readonly IdCardPaper[] = ['a4', 'letter'];
-
-function ChoiceRow<T extends string>({ label, value, options, onChange }: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="tk-chipgroup">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="tk-chip tk-choice chef-pressable"
-        >{option.label}</button>
-      ))}
-    </div>
-  );
-}
 
 export const IdCardPDF: React.FC = () => {
   useI18n();

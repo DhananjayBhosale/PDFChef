@@ -11,17 +11,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const snap = (wide: boolean, entries: Record<string, string>): WorkSnapshot => ({ wide, entries: new Map(Object.entries(entries)) });
 
-test('item 1: the earlier-result snapshot reads every input from the screen, not a list per tool', () => {
-  const signature = read('components/UI/workSignature.ts');
-  assert.match(signature, /const READ = 'input, select, textarea, \[role="slider"\], \[aria-pressed\], \[aria-checked\], \[aria-selected\], \[data-work-item\], \[data-page-item\]'/);
-  assert.match(signature, /attributeFilter: \['aria-pressed', 'aria-checked', 'aria-selected', 'aria-valuenow', 'data-work-item', 'data-page-item', 'value', 'data-kind'\]/);
-  assert.match(read('components/Tool/QueueRow.tsx'), /data-work-item=\{`\$\{name\}:\$\{file\.size\}`\}/);
-  assert.match(read('components/UI/PageThumbnail.tsx'), /data-work-item=\{`\$\{pageIndex\}:\$\{normalizedRotation\}`\}/);
-  for (const [tool, model] of [['EditPDF', 'currentSnapshot'], ['SignPDF', 'signatures'], ['ImageToPDF', 'pages'], ['MakeFillable', 'fields']]) {
+// finalFixChecks.mjs proves the other tools in a browser; these three hand over their work themselves.
+test('a change in Edit PDF, Sign or Make Fillable does not leave the old result offered as current', () => {
+  for (const [tool, model] of [['EditPDF', 'currentSnapshot'], ['SignPDF', 'signatures'], ['MakeFillable', 'fields']]) {
     assert.match(read(`components/Tools/${tool}.tsx`), new RegExp(`useWorkInput\\(${model}\\)`), tool);
   }
-  // Every input back as it was: the result is current again.
-  assert.match(read('components/UI/OutputCenter.tsx'), /if \(sameWork\(now, base\.baseline\)\) \{ setStale\(false\); return; \}/);
 });
 
 test('finding 4: "Earlier result" compares by name, and a layout change alone changes nothing', () => {

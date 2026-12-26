@@ -50,11 +50,11 @@ test('every public and built payload bypasses Functions except deliberate crawle
 
 test('static headers retain existing immutable and revalidation policies', async () => {
   const headers = read('public/_headers');
-  for (const path of ['/assets/app-abc.js', '/sw.js', '/site.webmanifest']) {
-    const response = await onRequest({ request: new Request(`https://pdfchef.dhananjaytech.app${path}`), next: async () => new Response('asset', { headers: { 'content-type': 'application/javascript' } }) });
-    const rule = path.startsWith('/assets/') ? '/assets/*' : path;
-    assert.ok(headers.includes(`${rule}\n  Cache-Control: ${response.headers.get('cache-control')}`));
-  }
+  for (const rule of ['/assets/*\n  Cache-Control: public, max-age=31536000, immutable', '/site.webmanifest\n  Cache-Control: no-cache']) assert.ok(headers.includes(rule), rule);
+  // The service worker is the one file that also passes the middleware: both say the same.
+  const worker = await onRequest({ request: new Request('https://pdfchef.dhananjaytech.app/sw.js'), next: async () => new Response('worker', { headers: { 'content-type': 'application/javascript' } }) });
+  assert.ok(headers.includes(`/sw.js\n  Cache-Control: ${worker.headers.get('cache-control')}`));
+  assert.equal(worker.headers.get('vary'), 'Cookie');
   assert.doesNotMatch(headers, /\/vendor\/|\/tool-icons\//);
 });
 

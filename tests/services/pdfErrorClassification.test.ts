@@ -16,6 +16,11 @@ import {
   pdfFailureNotice,
   pdfProblemMessage,
 } from '../../services/i18n/errors.ts';
+import * as core from '../../services/i18n/core.ts';
+import * as errors from '../../services/i18n/errors.ts';
+import english from '../../services/i18n/en-US.ts';
+import { openScreen } from '../ui/screenHarness.ts';
+import { asFile, engine } from './pdfEngineNode.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -113,26 +118,6 @@ test('screens that used a fixed Repair PDF sentence show the real cause instead'
   });
 });
 
-test('PDF services raise the classified problem instead of a count of zero or a raw sentence', () => {
-  const documentService = read('services/pdfDocument.ts');
-  // FIL-22: a JPEG renamed .pdf counted as zero pages, which read as "Selected PDF has no pages."
-  const pageCount = documentService.slice(documentService.indexOf('export const getPDFPageCount'), documentService.indexOf('export const flattenPDF'));
-  assert.doesNotMatch(pageCount, /return 0;/);
-  assert.match(pageCount, /if \(pdfDoc\.isEncrypted\) throw new LocalizedError\('error\.pdfLocked'\)/);
-  assert.match(pageCount, /new LocalizedError\('error\.pdfUnreadable'\)/);
-  assert.match(documentService, /loadPdfLib\(arrayBuffer\)\.catch\(\(error\) => \{ throw namedPdfError\(error, file\.name\); \}\)/);
-  // An owner-only file is refused by every pdf-lib tool and sent to Unlock PDF, which must take it.
-  const unlock = documentService.slice(documentService.indexOf('export const unlockPDF'), documentService.indexOf('export interface EditorElement'));
-  assert.doesNotMatch(unlock, /password\.is\.required/);
-  assert.match(read('services/qpdfBrowser.ts'), /\.\.\.\(password \? \[`--password=\$\{password\}`\] : \[\]\)/);
-  const browser = read('services/pdfBrowser.ts');
-  const loader = browser.slice(browser.indexOf('const loadOwnedPDFDocument'), browser.indexOf('export const loadDisposablePDFDocument'));
-  // The bytes move to the worker when the document is opened (on the shared worker, openDocumentTask).
-  assert.ok(loader.indexOf('openDocumentTask(') > 0, 'the loader opens the document');
-  assert.ok(loader.indexOf('hasPdfHeader(data)') < loader.indexOf('openDocumentTask('), 'the header is read before the bytes move to the worker');
-  assert.match(loader, /new LocalizedError\('error\.pdfNotPdf'\)/);
-});
-
 // ADD1R-15: a page holding only "Signed" at 8 pt was removed.
 test('blank-page removal keeps any page with words and counts fainter ink at a larger scale', () => {
   const documentService = read('services/pdfDocument.ts');
@@ -171,28 +156,6 @@ test('every screen that used a fixed sentence asks the classifier first', () => 
   const compress = read('components/Tools/CompressPDF.tsx');
   assert.doesNotMatch(compress, /\/password\|encrypted\/i/);
   assert.match(compress, /classifyPdfError\(error\) === 'locked'/);
-});
-
-test('Unlock PDF asks for no password when the file opens without one', () => {
-  const unlock = read('components/Tools/UnlockPDF.tsx');
-  // Review C-20: a file that fails for another reason is named unreadable, not asked for a password.
-  assert.match(unlock, /needsOpenPassword\(selected\)/);
-  assert.match(unlock, /if \(locked === null\) \{\s+setStatus\(\{ \.\.\.EMPTY_STATUS, error: t\('error\.pdfUnreadable'\) \}\);/);
-  assert.match(unlock, /const form = needsPassword \? \(/);
-  assert.match(unlock, /unlockPDF\(file\.file, needsPassword \? password : ''\)/);
-  assert.match(unlock, /\(needsPassword !== false && password\.length === 0\)/);
-});
-
-// NAV-45, FIL-31: "Open with PDF Chef" failed silently.
-test('a refused Open with hand-over shows why', () => {
-  const handler = read('components/Layout/AndroidIncomingPdfHandler.tsx');
-  assert.match(handler, /addIncomingPdfRejectedListener\(reason =>/);
-  assert.match(handler, /<IncomingPdfNotice notice=\{notice\}/);
-  assert.match(read('components/Layout/IosIncomingPdfHandler.tsx'), /catch \{[^}]*setNotice\('failed'\);/);
-  const notice = read('components/Layout/IncomingPdfNotice.tsx');
-  assert.match(notice, /"android-incoming-pdf-handler\.this\.pdf\.is\.too\.large\.to\.open\.080096"/);
-  assert.match(notice, /'error\.pdfNotPdf'/);
-  assert.match(notice, /"android-incoming-pdf-handler\.this\.file\.could\.not\.be\.opened\.bf6e8b"/);
 });
 
 // Fuzz corpus, Dec 2026: Merge, Split and Rotate showed pdf-lib's own words for a damaged file
@@ -267,4 +230,106 @@ test('pdf.js parser errors and an unknown security handler are named as a file t
   await task.destroy();
   assert.ok(error, 'pdf.js refuses the file');
   assert.equal(classifyPdfError(error), 'unreadable', `${error.name}: ${error.message}`);
+});
+
+// FIL-22: a JPEG renamed .pdf counted as zero pages, which read as "Selected PDF has no pages."
+test('counting the pages of a locked file or a picture named .pdf says why, not "0 pages"', async () => {
+  await assert.rejects(engine.getPDFPageCount(asFile(userLocked())), { translationKey: 'error.pdfLocked' });
+  // Rejected with the library's own error, which the screens word as "not a PDF".
+  await assert.rejects(engine.getPDFPageCount(asFile(jpeg())), (error) => classifyPdfError(error) === 'notPdf');
+});
+
+/** Unlock PDF with a chosen file, whose need for a password is `locked` (null: it does not open at all). */
+const unlockScreen = async (locked: boolean | null) => {
+  const passwords: string[] = [];
+  const screen = openScreen('components/Tools/UnlockPDF.tsx', 'UnlockPDF', {
+    core, errors: { ...errors, fileHasPdfHeader: async () => true },
+    uuid: { v4: () => '1' },
+    pdfLazy: { needsOpenPassword: async () => locked, unlockPDF: async (_: File, password: string) => { passwords.push(password); return new Uint8Array(4); } },
+    pdfShared: { isPdfFile: () => true, downloadBlob: () => undefined },
+    format: { formatBytes: () => '', toolOutputName: () => 'a.pdf' },
+  });
+  screen.open();
+  screen.one('FileUpload').onFilesSelected([new File(['%PDF-1.7'], 'a.pdf', { type: 'application/pdf' })]);
+  await screen.settle();
+  return { screen, passwords };
+};
+
+test('Unlock PDF asks for no password when the file opens without one', async () => {
+  const { screen, passwords } = await unlockScreen(false);
+  assert.equal(screen.all('input').length, 0);
+  assert.equal(screen.one('ToolScreen').runDisabled, false);
+  screen.one('ToolScreen').onRun();
+  await screen.settle();
+  assert.deepEqual(passwords, ['']);
+});
+
+// Review C-20: asking a damaged file for a password only ended in "Check password".
+test('Unlock PDF names a file that will not open as unreadable, and asks for no password', async () => {
+  const { screen } = await unlockScreen(null);
+  assert.equal(screen.text(screen.one('ToolScreen').notice), english['error.pdfUnreadable']);
+  assert.equal(screen.all('input').length, 0);
+  assert.equal(screen.one('ToolScreen').runDisabled, true);
+});
+
+// NAV-45, FIL-31: "Open with PDF Chef" failed silently.
+test('a file the Android phone refuses, or that will not open, is said', async () => {
+  let refuse: (reason: string) => void = () => undefined;
+  let arrive = () => {};
+  const screen = openScreen('components/Layout/AndroidIncomingPdfHandler.tsx', 'AndroidIncomingPdfHandler', {
+    'react-router-dom': { useNavigate: () => () => undefined },
+    useWorkspaceRuntime: { useWorkspacePlatform: () => ({}) },
+    useOpenedPdf: { useOpenedPdf: () => ({}) },
+    workspace: { announceRecordsChanged: () => undefined },
+    incomingFileFlow: { beginIncomingFile: () => () => undefined },
+    openIncomingPdf: { openIncomingAndroidPdf: async () => { throw new Error('gone'); } },
+    androidDocuments: {
+      isAndroidDocumentsAvailable: () => true,
+      AndroidDocumentsClient: class {
+        async addIncomingPdfRejectedListener(listener: (reason: string) => void) { refuse = listener; return async () => undefined; }
+        async addIncomingPdfListener(listener: (ref: string, tool: string) => void) { arrive = () => listener('ref', '/ocr'); return async () => undefined; }
+      },
+    },
+  });
+  screen.open();
+  const notice = () => screen.one('IncomingPdfNotice').notice;
+  assert.equal(notice(), null);
+  refuse('tooLarge');
+  await screen.settle(2);
+  assert.equal(notice(), 'tooLarge');
+  arrive();
+  await screen.settle();
+  assert.equal(notice(), 'failed');
+});
+
+test('a PDF that will not open from another app on iPhone is said', async () => {
+  let arrive = () => {};
+  const platform = {
+    reopen: async () => { throw new Error('gone'); },
+    pdfOpenHandoffs: { start: async (handler: (handoff: object) => Promise<void>) => { arrive = () => void handler({ record: {}, toolPath: '/view' }); return async () => undefined; } },
+  };
+  const screen = openScreen('components/Layout/IosIncomingPdfHandler.tsx', 'IosIncomingPdfHandler', {
+    core,
+    'react-router-dom': { useNavigate: () => () => undefined },
+    useWorkspaceRuntime: { useWorkspacePlatform: () => platform },
+    useOpenedPdf: { useOpenedPdf: () => ({}) },
+    incomingFileFlow: { beginIncomingFile: () => () => undefined },
+  });
+  screen.open();
+  arrive();
+  await screen.settle();
+  assert.equal(screen.one('IncomingPdfNotice').notice, 'failed');
+});
+
+test('each refusal of an incoming file has its own words', () => {
+  for (const [notice, key] of [
+    ['tooLarge', 'android-incoming-pdf-handler.this.pdf.is.too.large.to.open.080096'],
+    ['notPdf', 'error.pdfNotPdf'],
+    ['other', 'android-incoming-pdf-handler.this.file.could.not.be.opened.bf6e8b'],
+    ['failed', 'android-incoming-pdf-handler.the.incoming.pdf.could.not.be.opened.9b5b95'],
+  ] as const) {
+    const screen = openScreen('components/Layout/IncomingPdfNotice.tsx', 'IncomingPdfNotice', { core });
+    screen.open({ notice, onDismiss() {} });
+    assert.equal(screen.text(screen.one('p').children), english[key]);
+  }
 });

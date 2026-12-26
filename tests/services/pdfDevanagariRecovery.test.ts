@@ -7,6 +7,7 @@ import {
   devanagariSyllables,
   drawnWords,
   glyphForCid,
+  layoutBySyllable,
   learnPreBaseMatra,
   prepareRecoveryFace,
   readCidWidths,
@@ -49,6 +50,23 @@ test('syllables are split as a shaper sees them', () => {
   assert.deepEqual(devanagariSyllables('स्त्र'), ['स्त्र']);
   assert.deepEqual(devanagariSyllables('स्तर्'), ['स्त', 'र्']);
   assert.deepEqual(devanagariSyllables('क्ष.2'), ['क्ष', '.', '2']);
+});
+
+test('a syllable is shaped one time for each font, and the text comes out the same', () => {
+  const text = `${WORDS.join(' ')} (Form 12), ${WORDS.join(' ')}`;
+  for (const program of [mukta, martel]) {
+    const font = fontkit.create(program);
+    const asked: string[] = [];
+    const face = { layout: (chunk: string) => { asked.push(chunk); return font.layout(chunk) as { glyphs: { id: number }[]; positions: { xAdvance: number }[] }; } };
+    const read = (shaped: ReturnType<typeof face.layout>) => [shaped.glyphs.map(({ id }) => id), shaped.positions.map(({ xAdvance }) => xAdvance)];
+    // A font object of its own each time knows nothing yet.
+    const fresh = () => read(layoutBySyllable({ layout: (chunk: string) => face.layout(chunk) }, text));
+    const expected = fresh();
+    assert.deepEqual(read(layoutBySyllable(face, text)), expected);
+    asked.length = 0;
+    assert.deepEqual(read(layoutBySyllable(face, text)), expected);
+    assert.deepEqual(asked.filter((chunk) => /[\u0900-\u097f]/u.test(chunk)), []);
+  }
 });
 
 test('words are read back from the glyphs a font draws, and proven by shaping again', () => {

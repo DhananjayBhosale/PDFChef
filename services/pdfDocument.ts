@@ -1,12 +1,10 @@
 import { spacedText, withStrokeWidths, originalFill, type InkRun } from './pdfStreamStyle';
 import english from './i18n/en-US.ts';
 import { LocalizedError, classifyPdfError, namedPdfError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import {
   PDFAcroSignature,
   PDFHexString,
   PDFString,
-  PDFArray,
   PDFCheckBox,
   PDFDict,
   PDFDocument,
@@ -17,7 +15,6 @@ import {
   drawText,
   PDFOptionList,
   PDFRadioGroup,
-  PDFRef,
   PDFStream,
   PDFTextField,
   rgb,
@@ -36,9 +33,12 @@ import {
   setCharacterSqueeze,
   StandardFonts,
   type PDFFont,
+  type PDFImage,
 } from 'pdf-lib';
 import { flattenFormFields } from './pdfFormFlatten';
 import { waitForTick } from './yieldToBrowser';
+import { inOrder } from './mapWithConcurrency.ts';
+import { embedPictures } from './pictureEmbedding.ts';
 import { loadPdfLib, namesEncryption } from './pdfPageTree';
 import JSZip from 'jszip';
 import { keepsSplitParts, type KeepSplitParts } from './splitKeepParts.ts';
@@ -72,6 +72,7 @@ import type { StrokedTextScale } from './pdfTextBlocks';
 import { layoutParagraphLines, paragraphStandardFontKey } from './pdfParagraphLayout';
 import { highlightPatches, type TextHighlight } from './pdfTextHighlight';
 import { embeddedPdfFont, type EmbeddedPdfFontId } from './pdfEmbeddedFonts';
+import { importFontkit } from './pdfFontFace.ts';
 import { createLineTextFont } from './pdfLineText';
 import { nearestInk, redrawInk } from './pdfRedrawInk.ts';
 import { fitInside } from './imagePixels.ts';
@@ -85,15 +86,8 @@ import {
 } from './pdfDevanagari';
 import { canDrawText, drawTextAsImage, drawnTextAppearance, fontCanEncode, measureDrawnText } from './pdfDrawnText';
 import {
-  DELETE_ALL_PAGES_MESSAGE,
-  DELETE_PAGES_TOO_LARGE_MESSAGE,
   MAX_DELETE_PAGES_INPUT_BYTES,
   MIN_PROTECT_PASSWORD_LENGTH,
-  NO_PAGES_MESSAGE,
-  PASSWORD_REQUIRED_MESSAGE,
-  PASSWORD_TOO_SHORT_MESSAGE,
-  UNLOCK_FAILED_MESSAGE,
-  UNLOCK_PASSWORD_REQUIRED_MESSAGE,
   buildPageExportLabel,
   buildPageNumberText,
   pageNumberLayout,
@@ -177,14 +171,7 @@ export const mergePDFs = async (files: File[], signal?: AbortSignal): Promise<Ui
 export const createPDFFromImages = async (files: File[]): Promise<Uint8Array> => {
   const pdfDoc = await PDFDocument.create();
 
-  for (const file of files) {
-    const arrayBuffer = await readFileAsArrayBuffer(file);
-    let image;
-
-    if (file.type === 'image/jpeg') image = await pdfDoc.embedJpg(arrayBuffer);
-    else if (file.type === 'image/png') image = await pdfDoc.embedPng(arrayBuffer);
-    else throw new LocalizedError("pdf-document.this.image.format.cannot.be.included.in.493031");
-
+  for await (const image of embedPictures(pdfDoc, files, () => new LocalizedError("pdf-document.this.image.format.cannot.be.included.in.493031"))) {
     const pageWidth = 595.28;
     const pageHeight = 841.89;
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
@@ -220,22 +207,12 @@ export interface PDFImageElement {
 
 export const createPDFFromLayout = async (pages: PDFPageLayout[]): Promise<Uint8Array> => {
   const pdfDoc = await PDFDocument.create();
-  const imageCache = new WeakMap<File, Promise<any>>();
-
-  const loadEmbeddedImage = async (file: File) => {
-    const cached = imageCache.get(file);
-    if (cached) return cached;
-
-    const promise = (async () => {
-      const arrayBuffer = await readFileAsArrayBuffer(file);
-      if (file.type === 'image/jpeg') return pdfDoc.embedJpg(arrayBuffer);
-      if (file.type === 'image/png') return pdfDoc.embedPng(arrayBuffer);
-      throw new LocalizedError("pdf-document.unsupported.image.type.3e9279", { v0: file.type });
-    })();
-
-    imageCache.set(file, promise);
-    return promise;
-  };
+  // A picture used on several pages is in the file once.
+  const files = [...new Set(pages.flatMap(({ elements }) => elements.map(({ file }) => file)))];
+  const images = new Map<File, PDFImage>();
+  for await (const image of embedPictures(pdfDoc, files, (file) => new LocalizedError("pdf-document.unsupported.image.type.3e9279", { v0: file.type }))) {
+    images.set(files[images.size], image);
+  }
 
   for (const layout of pages) {
     const page = pdfDoc.addPage([
@@ -245,7 +222,7 @@ export const createPDFFromLayout = async (pages: PDFPageLayout[]): Promise<Uint8
     const { width: pageWidth, height: pageHeight } = page.getSize();
 
     for (const element of layout.elements) {
-      const image = await loadEmbeddedImage(element.file);
+      const image = images.get(element.file)!;
       const boxX = element.x * pageWidth;
       const boxTop = pageHeight - element.y * pageHeight;
       const boxW = element.width * pageWidth;
@@ -993,6 +970,8 @@ export const addHeaderFooterToPDF = async (file: File, options: HeaderFooterOpti
 const DEFAULT_BLANK_INK_THRESHOLD = 0.0003;
 /** Large enough that small type still leaves dark pixels after anti-aliasing. */
 const BLANK_CHECK_SCALE = 0.4;
+/** Pages checked at once: a scan's picture is decoded beside the page being drawn. */
+const BLANK_CHECKS_AT_ONCE = 4;
 
 const isPageBlank = async (pdfDoc: any, pageIndex: number, threshold: number) => {
   const page = await pdfDoc.getPage(pageIndex + 1);
@@ -1049,10 +1028,15 @@ export const findBlankPages = async (
   const totalPages = Number(renderedPdf.numPages) || 0;
   const threshold = Math.max(0.0001, Math.min(0.02, options?.threshold ?? DEFAULT_BLANK_INK_THRESHOLD));
   const blankPages: number[] = [];
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex += 1) {
+  let checked = 0;
+  for await (const blank of inOrder(totalPages, BLANK_CHECKS_AT_ONCE, async (pageIndex) => {
     options?.signal?.throwIfAborted();
-    options?.onProgress?.(pageIndex + 1, totalPages);
-    if (await isPageBlank(renderedPdf, pageIndex, threshold)) blankPages.push(pageIndex + 1);
+    return isPageBlank(renderedPdf, pageIndex, threshold);
+  })) {
+    options?.signal?.throwIfAborted();
+    checked += 1;
+    options?.onProgress?.(checked, totalPages);
+    if (blank) blankPages.push(checked);
   }
   return blankPages;
 };
@@ -1461,9 +1445,7 @@ const saveAnnotations = async (
     const {
       applyNativePdfTextEdits,
       clearNativePdfTextInAreas,
-      releaseNativePdfTextDocument,
     } = await import('./pdfNativeTextEditor');
-    await releaseNativePdfTextDocument(file);
     const { printColourPages, prepareStreamText, readNativeFills } = await import('./pdfStreamText');
     const exactPages = new Set<number>();
     const printPages = await printColourPages(prepared?.pdf ?? sourceBytes, [...new Set(paragraphEdits.map(edit => edit.pageIndex))],
@@ -1609,7 +1591,6 @@ const saveAnnotations = async (
     CourierBoldOblique: await pdfDoc.embedFont(StandardFonts.CourierBoldOblique),
   };
 
-  const hexToRgb = parseHexColor;
 
   if (Object.keys(formValues).length) {
     const form = pdfDoc.getForm();
@@ -1705,7 +1686,7 @@ const saveAnnotations = async (
         // A uniform background reproduces exactly as a filled rectangle, so the page keeps its
         // vectors instead of gaining a resampled image of itself.
         const patch = visualRectangleToPdf(geometry, visualX, visualY, width, height);
-        page.drawRectangle({ ...patch, color: hexToRgb(edit.backgroundColor) });
+        page.drawRectangle({ ...patch, color: parseHexColor(edit.backgroundColor) });
       } else if (edit.runDeletions.length === 0 && edit.backgroundImage) {
         const background = await pdfDoc.embedPng(edit.backgroundImage);
         const center = visualPointToPdf(geometry, visualX + width / 2, visualY + height / 2);
@@ -1730,7 +1711,7 @@ const saveAnnotations = async (
         if (fill?.values.length) {
           const [a, b, c, d] = fill.values;
           const { opacity, boldStroke } = fill;
-          if (fill.operator && allowNamed) return { color: hexToRgb(sampled), opacity, fill, boldStroke };
+          if (fill.operator && allowNamed) return { color: parseHexColor(sampled), opacity, fill, boldStroke };
           if (fill.space === '/DeviceGray') return { color: grayscale(a), opacity, boldStroke };
           if (fill.space === '/DeviceRGB') return { color: rgb(a, b, c), opacity, boldStroke };
           if (fill.space === '/DeviceCMYK') return { color: cmyk(a, b, c, d), opacity, boldStroke };
@@ -1742,12 +1723,12 @@ const saveAnnotations = async (
         if (edit.colorsSampled && inks?.length === 1 && alphas && alphas.size > 1) {
           const alpha = nearestInk(sampled, [...alphas], value => inks[0].replace(/[a-f0-9]{2}/gi, channel =>
             Math.round(255 * (1 - value) + parseInt(channel, 16) * value).toString(16).padStart(2, '0')));
-          if (alpha !== undefined) return { color: hexToRgb(inks[0]), opacity: alpha };
-          return { color: hexToRgb(sampled), opacity: 1 };
+          if (alpha !== undefined) return { color: parseHexColor(inks[0]), opacity: alpha };
+          return { color: parseHexColor(sampled), opacity: 1 };
         }
         const ink = redrawInk(sampled, inks, edit.colorsSampled);
         const opacity = edit.colorsSampled && inks?.includes(ink) && alphas?.size === 1 ? [...alphas][0] : 1;
-        return { color: hexToRgb(ink), opacity };
+        return { color: parseHexColor(ink), opacity };
       };
       const lines = edit.verifiedRedraw && edit.colorsSampled ? withStrokeWidths(edit.lines, fills) : edit.lines;
       const positioned = layoutParagraphLines(lines, {
@@ -1765,7 +1746,7 @@ const saveAnnotations = async (
         for (const box of highlightPatches(edit.highlight, positioned)) {
           const rect = visualRectangleToPdf(geometry, visualX + box.left, visualY + box.top, box.right - box.left, box.bottom - box.top);
           highlightRects.push({ pageIndex: edit.pageIndex, ...rect });
-          page.drawRectangle({ ...rect, color: hexToRgb(edit.highlight.color) });
+          page.drawRectangle({ ...rect, color: parseHexColor(edit.highlight.color) });
         }
       }
       // A tagged PDF keeps the redrawn paragraph in its structure tree: the new text goes inside the
@@ -1807,7 +1788,7 @@ const saveAnnotations = async (
               ...(piece.sourceStroke !== undefined && { boldStroke: piece.sourceStroke ?? undefined }),
             };
           });
-          await devanagariWriter.drawLine(page, pieces, edit.fontSize, hexToRgb(edit.color), geometry.rotation);
+          await devanagariWriter.drawLine(page, pieces, edit.fontSize, parseHexColor(edit.color), geometry.rotation);
         }
         if (marked) page.pushOperators(PDFOperator.of('EMC' as never));
         if (layer) page.pushOperators(PDFOperator.of('EMC' as never));
@@ -1842,8 +1823,7 @@ const saveAnnotations = async (
           if (!originalFont) {
             const original = embeddedPdfFont(id);
             if (!original) throw new Error('The document font is not loaded');
-            const module = await import('@pdf-lib/fontkit');
-            pdfDoc.registerFontkit((module as any).default ?? module);
+            pdfDoc.registerFontkit(await importFontkit());
             // A rebuilt font is saved under the document font's own name, not a random variant of it.
             const customName = original.rebuilt ? (original.face as { postscriptName?: string }).postscriptName : undefined;
             originalFont = await pdfDoc.embedFont(original.bytes, { subset: true, customName });
@@ -1927,9 +1907,9 @@ const saveAnnotations = async (
     if (element.type === 'rectangle' || element.type === 'ellipse' || element.type === 'line' || element.type === 'arrow') {
       const width = Math.max(2, (element.width || 0.22) * visualSize.width);
       const height = Math.max(2, (element.height || 0.12) * visualSize.height);
-      const borderColor = hexToRgb(element.color || '#2563eb');
+      const borderColor = parseHexColor(element.color || '#2563eb');
       const fillColor = element.fillColor && element.fillColor !== 'transparent'
-        ? hexToRgb(element.fillColor)
+        ? parseHexColor(element.fillColor)
         : undefined;
       const borderWidth = Math.max(0.5, Math.min(16, element.strokeWidth || 2));
 
@@ -2059,7 +2039,7 @@ const saveAnnotations = async (
     const rotation = -(element.rotation || 0);
     const writing = layout.writing;
     if (writing.mode !== 'standard') {
-      const color = element.color ? hexToRgb(element.color) : rgb(0, 0, 0);
+      const color = element.color ? parseHexColor(element.color) : rgb(0, 0, 0);
       for (const line of layout.lines) {
         if (!line.text.trim()) continue;
         const baseline = visualPointToPdf(geometry, visualX + line.x, visualY + line.baseline);
@@ -2096,7 +2076,7 @@ const saveAnnotations = async (
         y: origin.y,
         size: layout.fontSize,
         font,
-        color: element.color ? hexToRgb(element.color) : rgb(0, 0, 0),
+        color: element.color ? parseHexColor(element.color) : rgb(0, 0, 0),
         rotate: degrees(geometry.rotation + rotation),
       });
     });

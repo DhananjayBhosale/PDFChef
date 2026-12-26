@@ -5,7 +5,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Objects;
@@ -142,8 +141,7 @@ public final class PdfReaderLaunchContract {
     public static boolean isSafeDisplayName(String value) {
         if (value == null || value.isBlank() || value.length() > 180
                 || value.indexOf('\0') >= 0 || value.indexOf('/') >= 0
-                || value.indexOf('\\') >= 0 || ".".equals(value) || "..".equals(value)
-                || value.getBytes(StandardCharsets.UTF_8).length > 720) return false;
+                || value.indexOf('\\') >= 0 || ".".equals(value) || "..".equals(value)) return false;
         for (int index = 0; index < value.length(); index++) {
             char unit = value.charAt(index);
             if (Character.isHighSurrogate(unit)) {

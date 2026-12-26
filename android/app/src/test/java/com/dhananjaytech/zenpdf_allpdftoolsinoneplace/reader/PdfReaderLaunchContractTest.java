@@ -22,7 +22,8 @@ public final class PdfReaderLaunchContractTest {
                 "bad\\name.pdf", "bad\0name.pdf", "bad\ud800name", "bad\udc00name"}) {
             assertFalse(invalid, PdfReaderLaunchContract.isSafeDisplayName(invalid));
         }
-        assertFalse(PdfReaderLaunchContract.isSafeDisplayName("é".repeat(361)));
+        assertTrue(PdfReaderLaunchContract.isSafeDisplayName("é".repeat(180)));
+        assertFalse(PdfReaderLaunchContract.isSafeDisplayName("é".repeat(181)));
     }
 
     @Test public void toolAllowlistExactlyMatchesTheFrozenViewerRoutes() {

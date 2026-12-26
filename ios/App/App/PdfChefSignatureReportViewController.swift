@@ -324,17 +324,6 @@ final class PdfChefSignatureReportViewController: UIViewController {
 
     private func checkRow(title: String, check: PdfChefSignatureCheck) -> UIView {
         let presentation = presentation(for: check.status)
-        let icon = UIImageView(image: UIImage(systemName: presentation.symbol))
-        icon.tintColor = presentation.color
-        icon.contentMode = .scaleAspectFit
-        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .title3)
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        let iconDimension = UIFontMetrics(forTextStyle: .title3).scaledValue(for: 28)
-        NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: iconDimension),
-            icon.heightAnchor.constraint(equalToConstant: iconDimension),
-        ])
-
         let titleLabel = headerLabel(title, style: .subheadline, color: .secondaryLabel)
         let statusLabel = headerLabel(presentation.label, style: .headline, color: presentation.color)
         let detailLabel = headerLabel(check.localizedDetail, style: .footnote, color: .secondaryLabel)
@@ -343,32 +332,26 @@ final class PdfChefSignatureReportViewController: UIViewController {
         let labels = UIStackView(arrangedSubviews: [titleLabel, statusLabel, detailLabel])
         labels.axis = .vertical
         labels.spacing = 3
-        let row = UIStackView(arrangedSubviews: [icon, labels])
-        row.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
-        row.alignment = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .leading : .top
-        row.spacing = 12
-
-        let card = UIView()
-        card.backgroundColor = .secondarySystemGroupedBackground
-        card.layer.cornerRadius = 14
-        card.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: card.layoutMarginsGuide.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: card.layoutMarginsGuide.trailingAnchor),
-            row.topAnchor.constraint(equalTo: card.layoutMarginsGuide.topAnchor),
-            row.bottomAnchor.constraint(equalTo: card.layoutMarginsGuide.bottomAnchor),
-            card.heightAnchor.constraint(greaterThanOrEqualToConstant: 64),
-        ])
-        card.isAccessibilityElement = true
-        card.accessibilityLabel = title
-        card.accessibilityValue = "\(presentation.label). \(check.localizedDetail)"
-        card.accessibilityHint = nil
-        return card
+        return card(
+            symbol: presentation.symbol,
+            color: presentation.color,
+            labels: labels,
+            title: title,
+            value: "\(presentation.label). \(check.localizedDetail)"
+        )
     }
 
     private func messageCard(symbol: String, title: String, detail: String, color: UIColor) -> UIView {
+        let titleLabel = headerLabel(title, style: .headline, color: .label)
+        let detailLabel = headerLabel(detail, style: .footnote, color: .secondaryLabel)
+        let labels = UIStackView(arrangedSubviews: [titleLabel, detailLabel])
+        labels.axis = .vertical
+        labels.spacing = 4
+        return card(symbol: symbol, color: color, labels: labels, title: title, value: detail)
+    }
+
+    /// An icon beside its labels on a rounded card, read by VoiceOver as one element.
+    private func card(symbol: String, color: UIColor, labels: UIStackView, title: String, value: String) -> UIView {
         let icon = UIImageView(image: UIImage(systemName: symbol))
         icon.tintColor = color
         icon.contentMode = .scaleAspectFit
@@ -379,20 +362,17 @@ final class PdfChefSignatureReportViewController: UIViewController {
             icon.widthAnchor.constraint(equalToConstant: iconDimension),
             icon.heightAnchor.constraint(equalToConstant: iconDimension),
         ])
-        let titleLabel = headerLabel(title, style: .headline, color: .label)
-        let detailLabel = headerLabel(detail, style: .footnote, color: .secondaryLabel)
-        let labels = UIStackView(arrangedSubviews: [titleLabel, detailLabel])
-        labels.axis = .vertical
-        labels.spacing = 4
+        let isLargeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let row = UIStackView(arrangedSubviews: [icon, labels])
-        row.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
-        row.alignment = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .leading : .top
+        row.axis = isLargeText ? .vertical : .horizontal
+        row.alignment = isLargeText ? .leading : .top
         row.spacing = 12
+        row.translatesAutoresizingMaskIntoConstraints = false
+
         let card = UIView()
         card.backgroundColor = .secondarySystemGroupedBackground
         card.layer.cornerRadius = 14
         card.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
-        row.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(row)
         NSLayoutConstraint.activate([
             row.leadingAnchor.constraint(equalTo: card.layoutMarginsGuide.leadingAnchor),
@@ -401,10 +381,9 @@ final class PdfChefSignatureReportViewController: UIViewController {
             row.bottomAnchor.constraint(equalTo: card.layoutMarginsGuide.bottomAnchor),
             card.heightAnchor.constraint(greaterThanOrEqualToConstant: 64),
         ])
-        card.accessibilityLabel = title
-        card.accessibilityValue = detail
-        card.accessibilityHint = nil
         card.isAccessibilityElement = true
+        card.accessibilityLabel = title
+        card.accessibilityValue = value
         return card
     }
 

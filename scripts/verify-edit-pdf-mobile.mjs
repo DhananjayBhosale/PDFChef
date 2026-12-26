@@ -159,6 +159,12 @@ try {
   // The fling/pinch control above may retain compositor momentum; isolate focus geometry from it.
   await upload();
 
+  const save = page.locator('#main').getByRole('button', { name: 'Save', exact: true });
+  assert.equal(await save.isDisabled(), true, 'an unchanged file can be saved, and would cost a free job');
+  // The page box ends where the bottom bar begins, so the last lines are not behind it.
+  const pageBoxBottom = (await page.getByTestId('pdf-zoom-viewport').boundingBox());
+  const bottomBar = await page.locator('.tk-edit-bottom').boundingBox();
+  assert.ok(pageBoxBottom.y + pageBoxBottom.height <= bottomBar.y + 1, `the page box runs under the bottom bar: ${pageBoxBottom.y + pageBoxBottom.height} > ${bottomBar.y}`);
   const currentPage = page.getByLabel('Current editor page');
   const paragraphs = page.locator('[data-testid="pdf-text-block"]');
   await paragraphs.first().waitFor({ timeout: 60_000 });
@@ -263,6 +269,7 @@ try {
   await page.getByTestId('pdf-block-preview').first().waitFor();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   assert.equal(await ordinaryParagraph.innerText(), 'This is QA content for tool verification!', 'Done discarded the inline change');
+  assert.equal(await save.isEnabled(), true, 'an edit cannot be saved');
   assert.equal(await ordinaryParagraph.evaluate(element => document.activeElement === element), false, 'Done did not dismiss editing');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   assert.equal(await ordinaryParagraph.innerText(), 'This is QA content for tool verification.', 'Undo did not restore the original paragraph');
@@ -277,6 +284,11 @@ try {
   assert.equal(await field.inputValue(), 'This is QA content for tool verification. More.');
   assert.doesNotMatch(await page.getByTestId('pdf-paragraph-status').innerText(), /Longer than the original line/,
     'wrapped text still claims to be longer than the original line');
+  // While the keyboard is up (the app marks the page then), a formatting button leaves the caret in the field.
+  await page.evaluate(() => document.documentElement.setAttribute('data-chef-keyboard', ''));
+  await page.getByRole('button', { name: 'Bold', exact: true }).tap();
+  assert.equal(await field.evaluate(element => document.activeElement === element), true, 'Bold took the caret out of the field');
+  await page.evaluate(() => document.documentElement.removeAttribute('data-chef-keyboard'));
   await page.getByRole('button', { name: 'About this change' }).click();
   await page.getByTestId('pdf-paragraph-provenance').filter({ hasText: /Long lines wrap to fit its width/ }).waitFor();
   assert.equal(await field.evaluate(element => document.activeElement === element), true,

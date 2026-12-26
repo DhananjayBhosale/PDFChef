@@ -19,6 +19,3 @@ export const calculateSpaceSaved = (input: ByteCount, output: ByteCount): ByteCo
   if (input === null || output === null) return null;
   return Math.max(0, input - output);
 };
-
-export const totalKnownSpaceSaved = (values: readonly ByteCount[]): number =>
-  values.reduce<number>((total, value) => total + (value ?? 0), 0);

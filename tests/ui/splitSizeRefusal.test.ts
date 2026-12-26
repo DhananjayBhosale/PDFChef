@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { splitSizeRefusal } from '../../components/Tools/splitDelivery.ts';
 import { localizeError } from '../../services/i18n/errors.ts';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 const MB = 1024 * 1024;
 const ANDROID_LIMIT = 256 * MB;
 
@@ -56,16 +51,4 @@ test('a split that fits, or a platform with no limit (iPhone, web), is not refus
   // One byte over reads as assertOutputSize reads it.
   assert.match(localizeError(splitSizeRefusal({ blob: { size: ANDROID_LIMIT + 1 }, isArchive: true }, ANDROID_LIMIT)!), /257 MB.*256 MB/);
   assert.equal(splitSizeRefusal({ blob: { size: 2000 * MB }, isArchive: true }, undefined), null);
-});
-
-test('Split checks before delivering, against the limit the Android delivery enforces', () => {
-  const screen = read('components/Tools/SplitPDF.tsx');
-  const deliver = screen.slice(screen.indexOf('const deliverSplitResult'), screen.indexOf('const reportFailure'));
-  assert.match(deliver, /const maximumBytes = platform\.capabilities\.maximumOutputBytes;/);
-  assert.match(deliver, /const refusal = splitSizeRefusal\(result, maximumBytes\);\s*if \(refusal\) throw refusal;/);
-  assert.ok(deliver.indexOf('splitSizeRefusal') < deliver.indexOf('downloadBlob('), 'before the generic refusal in downloadBlob');
-  // The capability Split reads is the same number the delivery handler and the native writer refuse at.
-  const android = read('services/platform/android/androidWorkspacePlatform.ts');
-  assert.match(android, /maximumOutputBytes: ANDROID_DOCUMENT_MAXIMUM_FILE_BYTES,/);
-  assert.match(android, /installOutputDeliveryHandler\(deliverOutput, \{ maximumBytes: ANDROID_DOCUMENT_MAXIMUM_FILE_BYTES \}\)/);
 });

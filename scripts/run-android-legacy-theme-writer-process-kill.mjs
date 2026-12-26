@@ -287,7 +287,6 @@ async function runCrashCase(serial, jdk, crashCase, line, expected) {
 
 async function main() {
   const serial = parseSerial(process.argv.slice(2));
-  await run(process.execPath, [resolve(root, 'scripts/verify-android-legacy-theme-writer.mjs')]);
   const avd = await verifyEmulator(serial);
   const jdk = await findJdk21();
   const lines = sourceLines();

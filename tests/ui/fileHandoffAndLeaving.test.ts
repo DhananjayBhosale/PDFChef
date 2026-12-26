@@ -42,14 +42,3 @@ test('a loaded file is guarded by the browser\'s own leave prompt, with no strin
   // Invoice, Receipt and Quote ask once something is typed and not saved (overnight 2026-11-24, s1-01).
   assert.match(read('components/Tools/BusinessDocumentBuilder.tsx'), /holdsWork=\{work !== savedWork\}/);
 });
-
-test('item 2: one blocker asks on Back as the links do, and not after a save', () => {
-  const screen = read('components/Tool/ToolScreen.tsx');
-  assert.equal(screen.match(/useBlocker\(/g)?.length, 1);
-  // The same screen (same path and handed-over file) never asks; see tests/ui/sameToolHandoff.test.ts.
-  assert.match(screen, /if \(sameToolScreen\(currentLocation, nextLocation\)\) return false;/);
-  assert.match(screen, /historyAction === NavigationType\.Replace && nextLocation\.pathname === '\/'/);
-  assert.match(screen, /return asks && wouldLose\(\);/);
-  assert.match(screen, /getStripSaved/);
-  for (const file of ['hooks/useConfirmDiscard.tsx', 'components/Tools/EditPDF.tsx']) assert.doesNotMatch(read(file), /useBlocker/, file);
-});

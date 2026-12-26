@@ -221,13 +221,12 @@ const readDrawnItems = async (
  * Blocks are positioned in scale-1 viewport pixels, which for a PDF is the same as points, so the
  * caller can scale them to whatever zoom the page is displayed at without re-extracting.
  *
- * Every page with text now reads its drawing operations, which also reads its fonts, so
- * `readFonts` no longer changes anything; a page cached by a whole-document scan is complete.
+ * Every page with text reads its drawing operations, which also reads its fonts, so a page cached
+ * by a whole-document scan is complete.
  */
 export const getPageTextBlocks = async (
   pdfDoc: any,
   pageIndex: number,
-  _options: { readFonts?: boolean } = {},
 ): Promise<PageTextBlocks> => {
   const page = await pdfDoc.getPage(pageIndex + 1);
   const viewport = page.getViewport({ scale: 1 });

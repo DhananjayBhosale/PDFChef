@@ -64,6 +64,7 @@ const files = Object.freeze({
   activity: 'android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/MainActivity.java',
   plugin: 'android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/AndroidLegacyInspectorPlugin.java',
   history: 'android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacyHistoryInspector.java',
+  record: 'android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacyIndexRecord.java',
   settings: 'android/app/src/main/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacySettingsInspector.java',
   historyTest: 'android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacyHistoryInspectorTest.java',
   settingsTest: 'android/app/src/test/java/com/dhananjaytech/zenpdf_allpdftoolsinoneplace/legacy/LegacySettingsInspectorTest.java',
@@ -74,13 +75,14 @@ const files = Object.freeze({
 const source = Object.fromEntries(Object.entries(files).map(([key, name]) => [key, read(name)]));
 
 const frozen = Object.freeze({
-  history: '4c664195be8dc66c121187a54dbd979d6fefe5d384d43c3d05d11296f57b3ebd',
+  history: '3a641eaf1cca01d449ecf1f56a8369374c4903e9d611bcb0cc13d103b469c501',
+  record: 'e9739553c88a415f2334de730d85e2920651cee43f6a442a159e4d1b0fb8ea03',
   settings: 'bf4acfb0efd1e5199a6b540b43e7b99a55bbbf96b256ae49301998431d304827',
-  t012: 'ba6d3576e82a196a4311c2946f540e90bcf730e91560e8f58549fddb37defa96',
-  t016: '44af983eebb6b419f64e5890f0025188850370c45dc6e04aa9245e0403674909',
-  fixtures: 'f51428fcd0d5a058ef359ec07eef8950888a6b6059d83bc7ef5ec7efbb669ca4',
+  t012: 'aff6f9c768b0bff9496dfc693ee29d10dbf25b6c714eead0d9017ca2908ac047',
+  t016: '2284a9edd0fb3bb19ff3662e743cea2b51f6f063d5f9322faeeda81b0dd21d07',
+  fixtures: '62d737bc80c077fa38f3cb682e920776f5df0a8b1f949e70a2daee11e65ba626',
 });
-for (const key of ['history', 'settings', 't012', 't016']) {
+for (const key of ['history', 'record', 'settings', 't012', 't016']) {
   const actual = hashFile(files[key]);
   if (actual !== frozen[key]) throw new Error(`${key.toUpperCase()} frozen source drift: ${actual}`);
 }
@@ -163,7 +165,7 @@ if (occurrenceCount(activityCode, /\bregisterPlugin\s*\(/g) !== 10) {
   throw new Error('MainActivity must contain exactly the accepted ten registrations');
 }
 
-for (const [label, inspector] of [['history', source.history], ['settings', source.settings]]) {
+for (const [label, inspector] of [['history', source.history + source.record], ['settings', source.settings]]) {
   forbid(inspector, /com\.getcapacitor|org\.json/, `${label} inspector platform/JSON coupling`);
   requireMatch(inspector, /public\s+JsonObject\s+read\s*\(\s*\)/, `${label} pure Gson read result`);
   requireMatch(inspector, /setStrictness\s*\(\s*Strictness\.STRICT\s*\)/, `${label} strict JSON parsing`);
@@ -202,7 +204,7 @@ const stripCommentsAndLiterals = text => text
   .replace(/\/\/[^\n\r]*/g, ' ')
   .replace(/"(?:\\.|[^"\\])*"/g, '""')
   .replace(/'(?:\\.|[^'\\])*'/g, "''");
-const productionLegacy = stripCommentsAndLiterals([source.plugin, source.history, source.settings].join('\n'));
+const productionLegacy = stripCommentsAndLiterals([source.plugin, source.history, source.record, source.settings].join('\n'));
 const mutationPatterns = [
   /new\s+(?:FileOutputStream|FileWriter|PrintWriter|RandomAccessFile)\b/,
   /Files\s*\.\s*(?:write|writeString|copy|move|delete|deleteIfExists|newOutputStream|createFile|createDirectory|createDirectories|setLastModifiedTime)\s*\(/,
@@ -241,12 +243,10 @@ const requiredTests = [
   'unknownOnlyAndMixedUnknownMapsStayOkAndOmitUnknownKeys',
   'bytePreferenceAndJsonNestingLimitsHaveExactBoundaries',
   'pluginSurfaceIsExactlyTwoPublicPromiseReads',
-  'inspectorsExposePureGsonReadResults',
-  'registrationExpansionPreservesLegacyFirstAndSecond',
 ];
 const tests = source.historyTest + source.settingsTest + source.contractTest;
 for (const name of requiredTests) requireMatch(tests, new RegExp(`@Test\\s+public\\s+void\\s+${name}\\s*\\(`), `test ${name}`);
-if (occurrenceCount(tests, /@Test\s+public\s+void\s+\w+\s*\(/g) !== 27) throw new Error('expected exactly 27 focused JUnit4 tests');
+if (occurrenceCount(tests, /@Test\s+public\s+void\s+\w+\s*\(/g) !== 25) throw new Error('expected exactly 25 focused JUnit4 tests');
 for (const marker of ['inspectTwiceUnchanged', 'snapshotTree', 'walkFileTree', 'NOFOLLOW_LINKS', 'readSymbolicLink', 'SHA-256', 'modifiedMillis', 'size', 'sha256', 'symlinkTarget']) {
   requireMatch(tests, new RegExp(marker), `preservation marker ${marker}`);
 }

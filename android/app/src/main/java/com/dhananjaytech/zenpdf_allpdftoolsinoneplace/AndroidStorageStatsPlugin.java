@@ -8,7 +8,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
-/** Inactive storage-statistics bridge; registration is deliberately owned by a later gate. */
+/** Gives the web app the free and total space of this phone. */
 @CapacitorPlugin(name = "AndroidStorageStats")
 public final class AndroidStorageStatsPlugin extends Plugin {
     @PluginMethod

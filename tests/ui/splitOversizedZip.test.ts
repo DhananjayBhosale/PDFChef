@@ -4,8 +4,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import * as splitDelivery from '../../components/Tools/splitDelivery.ts';
-import { splitSizeRefusal } from '../../components/Tools/splitDelivery.ts';
+import * as core from '../../services/i18n/core.ts';
 import { t } from '../../services/i18n/core.ts';
+import * as errors from '../../services/i18n/errors.ts';
+import english from '../../services/i18n/en-US.ts';
+import { later, openScreen } from './screenHarness.ts';
+import { splitSizeRefusal } from '../../components/Tools/splitDelivery.ts';
 
 // Owner, 14 Dec 2026 (item 3, "yes, separate PDFs"): on Android, when every part of a split fits
 // the 256 MB limit but their ZIP does not, the parts are saved as separate PDFs for that run
@@ -107,11 +111,6 @@ test('with automatic saving off, nothing goes to Downloads without a yes', () =>
   assert.equal(needsYes(settings(false, true), true), false, 'kept in Recent only');
   assert.equal(needsYes(settings(false, false), true), true);
   assert.equal(needsYes(settings(false, true), false), true, 'no Recent on the platform');
-  const screen = read('components/Tools/SplitPDF.tsx');
-  const save = screen.slice(screen.indexOf('const saveOversizedSplit'), screen.indexOf('const deliverSplitResult'));
-  assert.ok(save.indexOf('oversizedNeedsYes(') > 0 && save.indexOf('question.ask(') < save.indexOf('await saveOversizedSplitParts('), 'asked before the first write');
-  assert.match(save, /if \(!yes \|\| controller\.signal\.aborted\) return/);
-  assert.match(screen, /\{question\.sheet\}/);
 });
 
 test('progress names the part being written; Cancel leaves the rest', async () => {
@@ -155,23 +154,100 @@ test('a part that fails is left out and the rest are still saved', async () => {
   assert.equal((await save({ parts: realParts, settings: settings(false, true), ...recentOnly, toolPath: '/split' })).saved, 5);
 });
 
-test('Split saves the parts of a ZIP too big to keep before refusing it, and stops with the screen', () => {
-  const screen = read('components/Tools/SplitPDF.tsx');
-  const deliver = screen.slice(screen.indexOf('const deliverSplitResult'), screen.indexOf('const reportFailure'));
-  assert.match(deliver, /const oversized = oversizedZipParts\(result, maximumBytes\);\s*if \(oversized\) return saveOversizedSplit\(/);
-  assert.ok(deliver.indexOf('oversizedZipParts') < deliver.indexOf('splitSizeRefusal('), 'the parts are tried before the refusal');
-  // The parts come back from the split only where a limit applies, or when saved one by one anyway.
-  assert.match(screen, /const keepParts = separately \|\| \(platform\.capabilities\.maximumOutputBytes \?\? false\);/);
-  const save = screen.slice(screen.indexOf('const saveOversizedSplit'), screen.indexOf('const deliverSplitResult'));
-  assert.match(save, /signal: controller\.signal,/, 'Cancel and leaving the tool stop the saves (unmount aborts the controller)');
-  assert.match(save, /settings: getWorkspaceSettings\(\),/);
-  assert.match(save, /if \(outcome\.keptInRecent > 0\) announceRecordsChanged\(\);/);
-  assert.match(save, /oversizedSplitLine\(outcome, zipBytes, platform\.capabilities\.exportFolder\)/);
-  // The line stays on the screen until the next run or file: no result strip follows to hold it.
-  assert.match(screen, /if \('lasting' in outcome && outcome\.lasting\) setSavedLine\(outcome\.message\);/);
-  assert.match(screen, /useEffect\(\(\) => \{ setSavedLine\(null\); \}, \[file\?\.id\]\);/);
-  assert.match(screen, /<Notice role="status"><span data-live>\{savedLine\}<\/span><\/Notice>/);
-  assert.match(screen, /setActiveJob\('extract'\);\s*setSavedLine\(null\);/);
-  // The parts are named as "Save N files separately" names them.
-  assert.match(save, /separatePartName\(zipName, part\.name\)/);
+// ------------------------------------------------------------------ The Split screen itself
+
+/** Split PDF with a 100-byte keeping limit: one three-page file, and a split that makes `result`. */
+const splitScreen = async (options: { autoDownload?: boolean; keepLocalHistory?: boolean; result?: object; saveFresh?: () => Promise<unknown> } = {}) => {
+  const log = { saved: [] as string[], kept: [] as string[], downloads: [] as string[], refreshed: 0, keepParts: undefined as unknown, signal: undefined as AbortSignal | undefined };
+  const answer = later<boolean>();
+  const question = { ask: () => answer.promise, sheet: null };
+  const platform = {
+    capabilities: { maximumOutputBytes: 100, exportFolder: 'Download/PDF Chef' },
+    saveFresh: async ({ name }: { name: string }) => { log.saved.push(name); await options.saveFresh?.(); },
+    keepFresh: async ({ name }: { name: string }) => { log.kept.push(name); },
+  };
+  const parts = ['1', '2', '3'].map((name) => ({ name, blob: new Blob([name]) }));
+  const screen = openScreen('components/Tools/SplitPDF.tsx', 'SplitPDF', {
+    core, errors, splitDelivery,
+    format: { formatBytes: String, toolOutputName: (tool: string, _: string, extension: string) => `${tool}.${extension}` },
+    values: { pagesPhrase: () => ({ text: 'all', ltr: false }) },
+    uuid: (() => { let next = 0; return { v4: () => String(next += 1) }; })(),
+    useConfirmDiscard: { useQuestion: () => question },
+    useWorkspaceRuntime: { useWorkspacePlatform: () => platform },
+    workspace: {
+      getWorkspaceSettings: () => ({ autoDownload: options.autoDownload ?? true, keepLocalHistory: options.keepLocalHistory ?? true }),
+      announceRecordsChanged: () => { log.refreshed += 1; },
+    },
+    saveSeparately: { separatePath: () => null, separatePartName: (_: string, part: string) => `part-${part}.pdf` },
+    renderPause: { createRenderPause: () => ({}), withRenderPaused: (_: unknown, run: () => unknown) => run() },
+    useSharpPreviews: { PREVIEW_SCALES: [1], useSharpPreviews: () => () => undefined },
+    PagePeek: { usePagePreview: () => ({ peek: () => null }) },
+    pdfShared: { isPdfFile: () => true, revokeObjectUrls: () => undefined, downloadBlob: (_: unknown, name: string) => { log.downloads.push(name); } },
+    pdfLazy: {
+      getPDFPageCount: async () => 3,
+      getPdfPagePreviews: async () => ['a', 'b', 'c'],
+      splitPDFByPagesPerFile: async (...args: unknown[]) => {
+        log.signal = args[4] as AbortSignal;
+        log.keepParts = args[5];
+        return options.result ?? { blob: { size: 150 }, isArchive: true, partCount: 3, parts };
+      },
+    },
+  });
+  screen.open();
+  const choose = async () => { screen.one('FileUpload').onFilesSelected([new File(['x'], 'report.pdf', { type: 'application/pdf' })]); await screen.settle(); };
+  const run = async () => { screen.one('ToolScreen').onRun(); await screen.settle(30); };
+  await choose();
+  const line = () => screen.text(screen.one('ToolScreen').notice);
+  return { screen, log, answer, choose, run, line, status: () => screen.one('StatusToast').status };
+};
+
+test('Split saves the parts of a ZIP too big to keep instead of refusing it, and says so until the next file', async () => {
+  const { screen, log, choose, run, line, status } = await splitScreen();
+  await run();
+  assert.equal(log.keepParts, 100, 'the parts come back where a limit applies');
+  assert.deepEqual(log.saved, ['part-1.pdf', 'part-2.pdf', 'part-3.pdf']);
+  assert.deepEqual(log.kept, log.saved);
+  assert.equal(log.refreshed, 1, 'Recent is told');
+  assert.deepEqual(log.downloads, [], 'no ZIP');
+  assert.equal(status().error, undefined);
+  assert.match(line(), /3 separate PDFs were saved in Download\/PDF Chef/);
+  screen.one('ChangeFile').onClick();
+  await screen.settle();
+  await choose();
+  assert.doesNotMatch(line(), /separate PDFs were saved/);
+});
+
+test('leaving Split while the parts are being saved leaves the rest', async () => {
+  const first = later();
+  const { screen, log, run } = await splitScreen({ saveFresh: () => first.promise });
+  await run();
+  screen.close();
+  assert.equal(log.signal?.aborted, true);
+  first.resolve();
+  await screen.settle(30);
+  assert.deepEqual(log.saved, ['part-1.pdf']);
+});
+
+test('with automatic saving and Recent off, Split writes no part without a yes', async () => {
+  for (const yes of [false, true]) {
+    const { screen, log, answer, run, status } = await splitScreen({ autoDownload: false, keepLocalHistory: false });
+    await run();
+    assert.deepEqual(log.saved, [], 'asked before the first write');
+    answer.resolve(yes);
+    await screen.settle(30);
+    assert.equal(log.saved.length, yes ? 3 : 0);
+    if (!yes) assert.equal(status().message, english['split-pdf.split.cancelled.14898b']);
+  }
+});
+
+// Android: one PDF over the limit must be refused by Split, in its words, before delivery refuses it.
+test('a split too big to keep is refused before anything is delivered', async () => {
+  const single = { blob: { size: 150 }, isArchive: false, partCount: 1 };
+  const big = await splitScreen({ result: single });
+  await big.run();
+  assert.equal(big.status().error, errors.localizeError(splitSizeRefusal(single, 100)!));
+  assert.deepEqual(big.log.downloads, []);
+  const fits = await splitScreen({ result: { ...single, blob: { size: 100 } } });
+  await fits.run();
+  assert.deepEqual(fits.log.downloads, ['split.pdf']);
 });

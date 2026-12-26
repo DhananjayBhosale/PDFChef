@@ -1,13 +1,10 @@
 import { localizeError } from '../services/i18n/errors.ts';
-import english from '../services/i18n/en-US.ts';
 import { t } from '../services/i18n/core.ts';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type {
   ApplicationMetadataService,
-  DocumentExportService,
   DocumentImportService,
   DocumentScannerService,
-  DocumentShareService,
   DocumentStorageService,
   HapticSignal,
   HapticsService,
@@ -38,7 +35,6 @@ import {
   renameOutput,
   OUTPUT_EVENT,
   RECORDS_CHANGED_EVENT,
-  type OutputRecord,
 } from '../services/workspace';
 import { triggerBrowserDownload } from '../services/pdfShared';
 
@@ -111,8 +107,6 @@ export interface WorkspacePlatform {
   capabilities: WorkspaceCapabilities;
   documentImport?: DocumentImportService;
   documentStorage?: DocumentStorageService;
-  documentExport?: DocumentExportService;
-  documentShare?: DocumentShareService;
   storageInformation?: StorageInformationService;
   haptics?: HapticsService;
   applicationMetadata?: ApplicationMetadataService;
@@ -158,7 +152,6 @@ export interface WorkspacePlatform {
  * It reports honestly on what it cannot do rather than faking it.
  * ------------------------------------------------------------------ */
 
-export const FALLBACK_DOCUMENT_NAME = english["use-workspace-runtime.untitled.document.9f6d7c"];
 export const FALLBACK_MIME_TYPE = 'application/octet-stream';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');

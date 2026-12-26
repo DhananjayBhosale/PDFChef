@@ -45,7 +45,7 @@ try {
     const annotations = await document.removePDFAnnotations(file);
     const hiddenInfo = await document.removePDFMetadata(file);
     const sanitized = await document.sanitizePDF(file);
-    const compressed = await pdfBrowser.compressPDFAdaptive(file, 'recommended', () => {}, false, undefined, false);
+    const compressed = await pdfBrowser.compressPDFAdaptive(file, 'recommended', () => {});
     const protectedBytes = await document.protectPDF(file, 'test-password');
     const encryptedRefusals = [];
     for (const operation of ['repairPDF', 'removePDFAnnotations', 'removePDFMetadata', 'sanitizePDF']) {

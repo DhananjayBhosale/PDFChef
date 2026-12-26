@@ -95,6 +95,43 @@ public final class AndroidDocumentExporterTest {
         assertFalse(Files.exists(files.resolve("pdfchef_documents/export/current.export")));
     }
 
+    @Test public void aCancelledSaveSaysSoAndLeavesNothingBehind() throws Exception {
+        Path files = Files.createTempDirectory("export-cancelled");
+        FakeDestination destination = new FakeDestination();
+        AndroidDocumentExporter exporter = exporter(files, destination, () -> 100,
+                tokens("abcdefghijklmnopqrstuv"), ignored -> {});
+        // Cancelled while the document is copied: after its first part was read.
+        boolean[] cancelled = {false};
+        OwnedDocumentWriter.DocumentSource whole = source(java.util.Arrays.copyOf(PDF, 100_000));
+        OwnedDocumentWriter.DocumentSource cancelling = new OwnedDocumentWriter.DocumentSource() {
+            @Override public String mimeType() { return whole.mimeType(); }
+            @Override public long sizeBytes() { return whole.sizeBytes(); }
+            @Override public int read(long offset, byte[] target)
+                    throws OwnedDocumentWriter.Failure {
+                cancelled[0] = true;
+                return whole.read(offset, target);
+            }
+        };
+        assertFailure("DOCUMENT_CANCELLED", () -> exporter.export(cancelling, "gone.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> cancelled[0]));
+        assertEquals(0, destination.rows.size());
+    }
+
+    @Test public void aSaveCancelledWhileItIsWrittenTakesItsRowAway() throws Exception {
+        Path files = Files.createTempDirectory("export-cancelled-late");
+        boolean[] cancelled = {false};
+        FakeDestination destination = new FakeDestination();
+        // Cancelled after the first part reached Downloads.
+        destination.afterWrite = () -> cancelled[0] = true;
+        AndroidDocumentExporter exporter = exporter(files, destination, () -> 100,
+                tokens("abcdefghijklmnopqrstuv"), ignored -> {});
+        assertFailure("DOCUMENT_CANCELLED", () -> exporter.export(
+                source(java.util.Arrays.copyOf(PDF, 100_000)), "gone.pdf",
+                AndroidDocumentIngressPolicy.MIME_PDF, () -> cancelled[0]));
+        assertTrue(destination.rows.isEmpty());
+        assertEquals(1, destination.deletedAddresses);
+    }
+
     @Test public void postpublicationFailureNeverDeletesVisibleExport() throws Exception {
         Path files = Files.createTempDirectory("export-published");
         FakeDestination destination = new FakeDestination();
@@ -414,6 +451,7 @@ public final class AndroidDocumentExporterTest {
         boolean unknownProbe;
         int allocationCount;
         int failAllocationNumber;
+        Runnable afterWrite = () -> {};
         @Override public String allocate(String token, String mimeType) {
             String address = "content://fake/" + token;
             rows.put(address, new Row(token, mimeType));
@@ -434,6 +472,7 @@ public final class AndroidDocumentExporterTest {
             return new Output() {
                 @Override public void write(byte[] source, int offset, int length) {
                     bytes.write(source, offset, length);
+                    afterWrite.run();
                 }
                 @Override public void force() { row.forced = true; }
                 @Override public void close() { row.bytes = bytes.toByteArray(); }

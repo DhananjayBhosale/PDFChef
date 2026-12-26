@@ -1,5 +1,6 @@
 package com.dhananjaytech.zenpdf_allpdftoolsinoneplace.documents;
 
+import com.dhananjaytech.zenpdf_allpdftoolsinoneplace.reader.PdfReaderLaunchContract;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
@@ -23,12 +24,7 @@ final class OwnedDocumentWritePolicy {
     static boolean isSupportedMimeType(String value) { return MIME_TYPES.contains(value); }
 
     static boolean isValidDisplayName(String value) {
-        if (value == null) return true;
-        if (value.isBlank() || value.indexOf('\0') >= 0 || value.indexOf('/') >= 0
-                || value.indexOf('\\') >= 0 || ".".equals(value) || "..".equals(value)
-                || value.length() > 180) return false;
-        byte[] bytes = utf8Bytes(value);
-        return bytes != null && bytes.length <= 720;
+        return value == null || PdfReaderLaunchContract.isSafeDisplayName(value);
     }
 
     static byte[] utf8Bytes(String value) {
@@ -52,11 +48,7 @@ final class OwnedDocumentWritePolicy {
         if (MIME_PNG.equals(mimeType)) return begins(prefix, 0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
         if (MIME_WEBP.equals(mimeType)) return begins(prefix, 0, 0x52, 0x49, 0x46, 0x46)
                 && begins(prefix, 8, 0x57, 0x45, 0x42, 0x50);
-        if (MIME_HEIC.equals(mimeType) && prefix.length >= 12 && begins(prefix, 4, 0x66, 0x74, 0x79, 0x70)) {
-            String brand = new String(prefix, 8, 4, StandardCharsets.US_ASCII);
-            return Set.of("heic", "heix", "hevc", "hevx", "mif1", "msf1").contains(brand);
-        }
-        return false;
+        return MIME_HEIC.equals(mimeType) && AndroidDocumentIngressPolicy.isHeif(prefix);
     }
 
     private static boolean begins(byte[] value, int offset, int... expected) {

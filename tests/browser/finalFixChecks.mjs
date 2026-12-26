@@ -77,12 +77,12 @@ const reveal = async (page, target, size) => {
   throw new Error('the control is in no slot\'s card');
 };
 
-/** A three-page PDF whose middle page is empty (Remove blank pages). */
-const blankPdf = async () => {
-  const path = resolve(tmpdir(), 'pdfchef-final-fix-blank.pdf');
+/** A PDF with these pages' words, `null` for an empty page: by default the middle one of three. */
+const blankPdf = async (pages = ['First page with text', null, 'Third page with text'], name = 'blank') => {
+  const path = resolve(tmpdir(), `pdfchef-final-fix-${name}.pdf`);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
-  for (const words of ['First page with text', null, 'Third page with text']) {
+  for (const words of pages) {
     const sheet = doc.addPage([595, 842]);
     if (words) sheet.drawText(words, { x: 60, y: 760, size: 18, font });
   }
@@ -201,6 +201,8 @@ await check('sheet-escape-focus', laptop, async (page) => {
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').waitFor();
   await page.waitForTimeout(200);
+  const onMain = await page.evaluate(() => Boolean(document.activeElement?.closest('[data-sheet-primary-focus]')));
+  assertThat(onMain, 'the sheet does not open on its main action');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.waitForTimeout(200);
@@ -258,6 +260,16 @@ for (const size of [phone, laptop]) {
     return notice;
   });
 }
+
+// Every page blank: all are marked, and there is nothing left to save.
+await check('blank-all', laptop, async (page) => {
+  await loadFixture(page, '/remove-blank-pages', [await blankPdf([null, null], 'all-blank')], { origin });
+  await page.getByRole('button', { name: 'Restore page 2' }).waitFor({ timeout: 20_000 });
+  assertThat(await page.getByRole('button', { name: /^Restore page/ }).count() === 2, 'not every page is marked');
+  const main = page.locator('.tk-primary').filter({ visible: true }).first();
+  assertThat(await main.isDisabled() || await main.getAttribute('aria-disabled') === 'true', 'the main action is on with every page marked');
+  return text(main);
+});
 
 // 9. Split: a typed range enables Save without Select.
 for (const size of [phone, laptop]) {
@@ -648,9 +660,10 @@ await check('ctrl-enter-runs', laptop, async (page) => {
   await page.locator('.chef-result-face').first().waitFor({ timeout: 20_000 });
   return 'result';
 });
-for (const [route, name] of [['/delete-pages', 'Delete marked pages'], ['/protect', /Protect/]]) {
+for (const [route, name, file = qaPdf] of [['/delete-pages', 'Delete marked pages'], ['/protect', /Protect/], ['/unlock', /Unlock/, fixtureFiles.locked]]) {
   await check(`main-disabled-reachable${route.replace('/', '-')}`, laptop, async (page) => {
-    await loadFixture(page, route, [qaPdf], { origin });
+    await ensureFixtures(chromium);
+    await loadFixture(page, route, [file], { origin });
     await settle(page, 600);
     const main = page.locator('.tk-primary').filter({ visible: true }).filter({ hasText: name }).first();
     const state = await main.evaluate((button) => ({
@@ -705,6 +718,42 @@ for (const route of ['/rotate', '/compress', '/split']) {
     return 'Cancel kept the file; Continue ran';
   });
 }
+
+// Every other tool that can take long on a big file asks too, through the same sheet.
+const warnTools = ['metadata', 'flatten', 'repair', 'page-numbers', 'extract', 'delete-pages', 'reorder', 'watermark',
+  'merge', 'batch', 'compare', 'crop', 'header-footer', 'remove-blank-pages', 'extract-images', 'remove-metadata',
+  'remove-annotations', 'sanitize', 'word-to-pdf', 'powerpoint-to-pdf', 'pdf-to-word', 'ocr', 'make-fillable'];
+for (const tool of tools.filter((item) => warnTools.includes(item.id))) {
+  const size = { ...laptop, settings: { confirmLargeJobs: true, largeFileWarningMb: 0.001 } };
+  await check(`heavy-warns-${tool.id}`, size, async (page) => {
+    await ensureFixtures(chromium);
+    // These two have nothing to do on the ordinary file.
+    const own = { 'remove-blank-pages': await blankPdf(), 'extract-images': resolve('tests/fixtures/pdf-corpus/scanned-2p.pdf') }[tool.id];
+    await loadFixture(page, tool.route, own ? [own] : tool.files(), { origin, perInput: tool.perInput });
+    await settle(page, 600);
+    const sheet = page.getByRole('dialog').filter({ hasText: /large/ });
+    // Extract Text and Make Fillable ask as soon as the file is chosen; the others on their action.
+    if (!(await sheet.isVisible())) {
+      const first = { extract: 'Select all', 'delete-pages': 'Mark page 2', reorder: 'Move page 1 down' }[tool.id];
+      if (first) await page.getByRole('button', { name: first, exact: true }).first().click();
+      if (tool.id === 'remove-blank-pages') await page.locator('.tk-notice').filter({ hasText: /will be removed/ }).first().waitFor();
+      await page.locator('.tk-primary').filter({ visible: true }).first().click();
+    }
+    await sheet.waitFor({ timeout: 5000 });
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+    await page.waitForTimeout(400);
+    assertThat(!(await page.locator('.chef-result-face').first().isVisible().catch(() => false)), 'Cancel ran the job');
+    return 'asked';
+  });
+}
+
+// PDF to Image counts its working memory against the same setting and asks on the screen.
+await check('heavy-warns-pdf-to-jpg', { ...laptop, settings: { confirmLargeJobs: true, largeFileWarningMb: 0.001 } }, async (page) => {
+  await loadFixture(page, '/pdf-to-jpg', [qaPdf], { origin });
+  const box = page.getByRole('checkbox', { name: 'Continue with this export' });
+  await box.waitFor({ timeout: 20_000 });
+  return 'asked';
+});
 
 // Item 8. 400% zoom (a 1280×800 window): the tab bar takes no more than a quarter of the screen,
 // and at a phone's normal size it is unchanged.

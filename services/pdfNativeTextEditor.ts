@@ -1,15 +1,12 @@
 import { LocalizedError, nativeTextPlanningError } from './i18n/errors.ts';
-import { t } from './i18n/core.ts';
 import { init, type WrappedPdfiumModule } from '@embedpdf/pdfium';
 import pdfiumWasmUrl from '@embedpdf/pdfium/pdfium.wasm?url';
-import { boundsFitWithinCropBox, PDF_TEXT_OVERFLOW_MESSAGE } from './pdfTextEditSafety';
+import { boundsFitWithinCropBox } from './pdfTextEditSafety';
 import {
   planNativePdfTextEdits,
-  resolveNativePdfTextTarget,
   sameSourceRun,
   type NativePdfTextClearance,
   type NativePdfTextTarget,
-  type NativePdfTextAppearance,
   type PdfSpaceRect,
   type PdfTextCharacterSnapshot,
   type PdfTextObjectSnapshot,
@@ -22,8 +19,6 @@ export type { NativePdfTextClearance };
 const PDF_PAGE_OBJECT_TEXT = 1;
 const PDF_PAGE_OBJECT_FORM = 5;
 const PDF_TEXT_RENDER_MODE_INVISIBLE = 3;
-const MAX_NATIVE_TEXT_FILE_BYTES = 64 * 1024 * 1024;
-const MAX_FIRST_INSPECTION_MS = 400;
 /**
  * How far a glyph the reader did not touch may sit from where it started, before the rewrite is
  * abandoned and the paragraph is redrawn instead.
@@ -58,27 +53,6 @@ export interface PdfTextRunPlacement {
   y: number;
 }
 
-export interface NativePdfTextCapability {
-  supported: boolean;
-  reason?: string;
-  match?: {
-    pdfRect: PdfSpaceRect;
-    sourceRun: {
-      text: string;
-      start: number;
-      end: number;
-      pdfRect: PdfSpaceRect;
-    };
-    appearance?: NativePdfTextAppearance;
-  };
-}
-
-interface CachedInspectionDocument {
-  engine: PdfiumEngine;
-  inputPointer: number;
-  document: number;
-}
-
 interface PageObjectState {
   objectIndex: number;
   type: number;
@@ -106,8 +80,6 @@ interface SerializedPageExpectation {
 
 let enginePromise: Promise<PdfiumEngine> | null = null;
 let operationChain: Promise<unknown> = Promise.resolve();
-const inspectionDocuments = new WeakMap<File, CachedInspectionDocument>();
-const inspectionDisabledReasons = new WeakMap<File, string>();
 
 const loadEngine = () => {
   enginePromise ??= (async () => {
@@ -143,10 +115,6 @@ const readFloat64 = (engine: PdfiumEngine, pointer: number) => (
 
 const readUint32 = (engine: PdfiumEngine, pointer: number) => (
   new DataView(engine.pdfium.HEAPU8.buffer).getUint32(pointer, true)
-);
-
-const readUtf8 = (engine: PdfiumEngine, pointer: number, byteLength: number) => (
-  new TextDecoder().decode(engine.pdfium.HEAPU8.slice(pointer, pointer + Math.max(0, byteLength - 1)))
 );
 
 const utf16Pointer = (engine: PdfiumEngine, text: string) => {
@@ -351,27 +319,6 @@ const readObjectFillColor = (
   }
 };
 
-const classifyFontFamily = (name: string, flags: number): NativePdfTextAppearance['fontFamily'] => {
-  const normalized = name.replace(/^[A-Z]{6}\+/, '').toLowerCase();
-  if ((flags & 1) !== 0 || /courier|mono|typewriter/.test(normalized)) return 'Courier';
-  if ((flags & 2) !== 0 || /times|serif|minion|garamond|georgia|cambria|palatino/.test(normalized)) {
-    return 'TimesRoman';
-  }
-  return 'Helvetica';
-};
-
-const readFontName = (engine: PdfiumEngine, font: number) => {
-  const byteLength = engine.FPDFFont_GetBaseFontName(font, 0, 0);
-  if (byteLength <= 1) return '';
-  const pointer = malloc(engine, byteLength);
-  try {
-    const written = engine.FPDFFont_GetBaseFontName(font, pointer, byteLength);
-    return written > 1 ? readUtf8(engine, pointer, written) : '';
-  } finally {
-    free(engine, pointer);
-  }
-};
-
 const readEffectiveTextSize = (engine: PdfiumEngine, object: number) => {
   const fontSize = readTextObjectFontSize(engine, object);
   if (!fontSize) return undefined;
@@ -379,37 +326,6 @@ const readEffectiveTextSize = (engine: PdfiumEngine, object: number) => {
   if (!matrix) return fontSize;
   const verticalScale = Math.hypot(matrix[2], matrix[3]);
   return fontSize * (Number.isFinite(verticalScale) && verticalScale > 0 ? verticalScale : 1);
-};
-
-const readTextAppearance = (
-  engine: PdfiumEngine,
-  object: number,
-): NativePdfTextAppearance | undefined => {
-  const font = engine.FPDFTextObj_GetFont(object);
-  const fontSize = readEffectiveTextSize(engine, object);
-  if (!font || !fontSize) return undefined;
-  const colorPointers = [malloc(engine, 4), malloc(engine, 4), malloc(engine, 4), malloc(engine, 4)];
-  const [redPointer, greenPointer, bluePointer, alphaPointer] = colorPointers;
-  try {
-    const flags = engine.FPDFFont_GetFlags(font);
-    const fontName = readFontName(engine, font);
-    const hasColor = engine.FPDFPageObj_GetFillColor(object, redPointer, greenPointer, bluePointer, alphaPointer);
-    const color = hasColor
-      ? `#${[redPointer, greenPointer, bluePointer]
-        .map((pointer) => Math.min(255, readUint32(engine, pointer)).toString(16).padStart(2, '0'))
-        .join('')}`
-      : '#000000';
-    const weight = engine.FPDFFont_GetWeight(font);
-    return {
-      fontFamily: classifyFontFamily(fontName, flags),
-      fontSize,
-      color,
-      fontWeight: Number.isFinite(weight) && weight > 0 ? Math.max(100, Math.min(900, weight)) : 400,
-      fontStyle: (flags & 64) !== 0 || /italic|oblique/i.test(fontName) ? 'italic' : 'normal',
-    };
-  } finally {
-    colorPointers.forEach((pointer) => free(engine, pointer));
-  }
 };
 
 /**
@@ -585,114 +501,6 @@ const saveDocument = (engine: PdfiumEngine, document: number) => {
 const pageExists = (engine: PdfiumEngine, document: number, pageIndex: number) => (
   Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < engine.FPDF_GetPageCount(document)
 );
-
-const closeInspectionDocument = (file: File) => {
-  const cached = inspectionDocuments.get(file);
-  if (!cached) return;
-  cached.engine.FPDF_CloseDocument(cached.document);
-  free(cached.engine, cached.inputPointer);
-  inspectionDocuments.delete(file);
-};
-
-const openInspectionDocument = async (engine: PdfiumEngine, file: File) => {
-  const cached = inspectionDocuments.get(file);
-  if (cached) return cached;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const inputPointer = malloc(engine, bytes.byteLength);
-  engine.pdfium.HEAPU8.set(bytes, inputPointer);
-  const document = engine.FPDF_LoadMemDocument64(inputPointer, bytes.byteLength, '');
-  if (!document) {
-    free(engine, inputPointer);
-    throw new LocalizedError("pdf-native-text-editor.pdfium.could.not.open.this.document.for.8200b9");
-  }
-  const opened = { engine, inputPointer, document };
-  inspectionDocuments.set(file, opened);
-  return opened;
-};
-
-export const releaseNativePdfTextDocument = (file: File): Promise<void> => (
-  serializePdfiumOperation(async () => {
-    closeInspectionDocument(file);
-    inspectionDisabledReasons.delete(file);
-  })
-);
-
-const inspectTarget = (
-  engine: PdfiumEngine,
-  document: number,
-  pageIndex: number,
-  target: NativePdfTextTarget,
-) => {
-  if (!pageExists(engine, document, pageIndex)) {
-    return { supported: false as const, reason: 'The selected PDF page does not exist.' };
-  }
-  const page = engine.FPDF_LoadPage(document, pageIndex);
-  if (!page) return { supported: false as const, reason: 'The selected PDF page could not be opened.' };
-  const textPage = engine.FPDFText_LoadPage(page);
-  if (!textPage) {
-    engine.FPDF_ClosePage(page);
-    return { supported: false as const, reason: 'The selected page has no editable PDF text layer.' };
-  }
-
-  try {
-    const result = resolveNativePdfTextTarget(collectTextObjects(engine, page, textPage), target);
-    if (result.supported) {
-      const object = engine.FPDFPage_GetObject(page, result.target.objectIndex);
-      result.target.appearance = object ? readTextAppearance(engine, object) : undefined;
-    }
-    return result;
-  } finally {
-    engine.FPDFText_ClosePage(textPage);
-    engine.FPDF_ClosePage(page);
-  }
-};
-
-export const inspectNativePdfTextTarget = async (
-  file: File,
-  pageIndex: number,
-  target: NativePdfTextTarget,
-): Promise<NativePdfTextCapability> => serializePdfiumOperation(async () => {
-  try {
-    if (file.size > MAX_NATIVE_TEXT_FILE_BYTES) {
-      return {
-        supported: false,
-        reason: 'Direct text editing is limited to PDFs up to 64 MB to protect this device. Visual fallback is available.',
-      };
-    }
-    const disabledReason = inspectionDisabledReasons.get(file);
-    if (disabledReason) return { supported: false, reason: disabledReason };
-    const engine = await loadEngine();
-    const cached = await openInspectionDocument(engine, file);
-    const startedAt = performance.now();
-    const result = inspectTarget(engine, cached.document, pageIndex, target);
-    const elapsedMs = performance.now() - startedAt;
-    if (elapsedMs > MAX_FIRST_INSPECTION_MS) {
-      const reason = t("pdf-native-text-editor.direct.text.analysis.is.too.slow.for.d97968");
-      closeInspectionDocument(file);
-      inspectionDisabledReasons.set(file, reason);
-      return { supported: false, reason };
-    }
-    if ('reason' in result) return { supported: false, reason: result.reason };
-    return {
-      supported: true,
-      match: {
-        pdfRect: result.target.pdfRect,
-        sourceRun: {
-          text: result.target.objectText,
-          start: result.target.start,
-          end: result.target.end,
-          pdfRect: result.target.objectPdfRect,
-        },
-        appearance: result.target.appearance,
-      },
-    };
-  } catch (error) {
-    return {
-      supported: false,
-      reason: error instanceof Error ? error.message : 'Direct text editing is unavailable for this word.',
-    };
-  }
-});
 
 const collectPageObjectStates = (
   engine: PdfiumEngine,

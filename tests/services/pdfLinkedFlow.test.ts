@@ -4,7 +4,7 @@ import { flowOverlaps, linkedFlow } from '../../services/pdfLinkedFlow.ts';
 import { serializeEditorState } from '../../services/pdfEditorSnapshot.ts';
 
 const target = { left: 60, top: 150, pageIndex: 1 };
-const edit = { text: 'A new sentence in two styles', pageIndex: 0, blockId: 'a', reflowing: true };
+const edit = { text: 'A new sentence in two styles', pageIndex: 0, blockId: 'a' };
 const piece = (lineIndex: number, x: number, text: string) => ({ lineIndex, text, x, y: 10 + lineIndex * 14, width: 40, fontSize: 10 });
 const pieces = [piece(0, 0, 'A new'), piece(1, 0, 'sen'), piece(1, 40, 'tence'), piece(2, 0, 'in two styles')];
 

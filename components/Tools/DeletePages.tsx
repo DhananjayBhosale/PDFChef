@@ -177,11 +177,7 @@ export const DeletePages: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    if (!file || pagesToDelete.length === 0) return;
-    if (pagesToDelete.length >= totalPages) {
-      setSelectionMessage({ text: t("delete-pages.at.least.one.page.must.remain.in.ba102e"), tone: 'caution' });
-      return;
-    }
+    if (!file) return;
     setStatus({ isProcessing: true, progress: 10, message: t("delete-pages.removing.pages.ea3a94") });
     try {
       const pdfBytes = await deletePagesFromPDF(file.file, pagesToDelete);

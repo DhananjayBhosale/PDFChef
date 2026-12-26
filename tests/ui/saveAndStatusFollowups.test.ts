@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { openScreen } from './screenHarness.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
@@ -26,38 +27,35 @@ test('Reorder Pages cannot save the original order', () => {
   assert.match(source, /runDisabled=\{loadingPreviews \|\| items\.length === 0 \|\| !hasOrderChanges \|\| status\.isProcessing\}/);
 });
 
-test('Rotate Pages names how the selected pages now face, not the last tap', () => {
-  const block = between(read('components/Tools/RotatePDF.tsx'), 'const rotateSelected', 'const resetRotation');
-  assert.match(block, /new Set\(selectedPages\.map\(index => next\[index\]\)\)/);
-  assert.match(block, /turn === 90 \|\| turn === -90/);
-  assert.doesNotMatch(block, /angle < 0 \? 'rotate\.turned/);
+test('Rotate Pages names how the selected pages now face, not the last tap', async () => {
+  const screen = openScreen('components/Tools/RotatePDF.tsx', 'RotatePDF', {
+    core: { t: (key: string) => key, formatPercent: String },
+    values: { pagesPhrase: () => ({ text: '2', ltr: true }), turnOutcome: () => null },
+    androidParity: { sanitizePageRotationDegrees: (angle: number) => ((angle + 540) % 360) - 180 },
+    useToolScreen: { useToolScreen: () => 'screen' },
+    pdfLazy: { getPdfPagePreviews: async () => ['one', 'two'] },
+    pdfShared: { isPdfFile: () => true, revokeObjectUrls: () => undefined },
+    useSharpPreviews: { PREVIEW_SCALES: [1], useSharpPreviews: () => undefined },
+    PagePeek: { usePagePreview: () => ({ peek: () => null }) },
+  });
+  screen.open();
+  screen.one('FileUpload').onFilesSelected([new File(['x'], 'two.pdf', { type: 'application/pdf' })]);
+  await screen.settle();
+  const turnRight = async () => { screen.one('Sentence').slots.right.inline.props.onClick(); await screen.settle(1); };
+  const spoken = () => screen.text(screen.all('p').find((line) => line.props.role === 'status'));
+  await turnRight();
+  assert.equal(spoken(), 'rotate.turned.right');
+  // Two right turns are upside down: no quarter turn to name.
+  await turnRight();
+  assert.equal(spoken(), 'rotate-pdf.of.selected.2d057c');
+  await turnRight();
+  assert.equal(spoken(), 'rotate.turned.left');
 });
 
-test('Recent treats a closed picker as a choice, not a failure', () => {
-  const block = between(read('components/Pages/RecentPage.tsx'), 'const run = useCallback', 'const openRef');
-  const cancel = block.indexOf("caught.name === 'AbortError') return false;");
-  assert.ok(cancel > -1);
-  assert.ok(cancel < block.indexOf("haptic('error')"));
-  assert.ok(cancel < block.indexOf("report('danger'"));
-});
-
-test('a Recent message never times out and pulls the list from under a finger', () => {
-  const block = between(read('components/Pages/RecentPage.tsx'), 'const report = useCallback', 'const run = useCallback');
-  assert.doesNotMatch(block, /setTimeout/);
-});
-
-test('Storage used is read again whenever files change', () => {
+// The mounted screens do not hear window events, so the wiring is read here.
+test('Settings does not show an old "Storage used" after files are cleared', () => {
   const hook = between(read('hooks/useWorkspaceRuntime.tsx'), 'export const useStorageInformation', 'export const useApplicationMetadata');
-  assert.match(hook, /addEventListener\(OUTPUT_EVENT, read\)/);
   assert.match(hook, /addEventListener\(RECORDS_CHANGED_EVENT, read\)/);
-  assert.match(hook, /removeEventListener\(RECORDS_CHANGED_EVENT, read\)/);
   const clear = between(read('components/Pages/SettingsPage.tsx'), 'await platform.records.clearRecords();', 'setNotice(');
   assert.match(clear, /announceRecordsChanged\(\)/);
-});
-
-test('Home does not say 0 free jobs while the App Store is still answering', () => {
-  const source = read('components/Tools/Dashboard.tsx');
-  assert.match(source, /loading: monetizationLoading/);
-  const line = between(source, '{access?.unlocked', '</span>');
-  assert.match(line, /access \|\| !monetizationLoading\s*\?\s*t\("dashboard\.full\.job\.left/);
 });

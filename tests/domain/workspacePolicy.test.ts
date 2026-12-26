@@ -5,7 +5,6 @@ import {
   calculateSpaceSaved,
   normalizeByteCount,
   toDurableDocumentRef,
-  totalKnownSpaceSaved,
 } from '../../services/domain/workspacePolicy.ts';
 
 test('durable references accept opaque identifiers and reject locations', () => {
@@ -39,5 +38,4 @@ test('space saved stays unknown unless both sizes are known', () => {
   assert.equal(calculateSpaceSaved(10, null), null);
   assert.equal(calculateSpaceSaved(10, 4), 6);
   assert.equal(calculateSpaceSaved(4, 10), 0);
-  assert.equal(totalKnownSpaceSaved([null, 6, 0]), 6);
 });

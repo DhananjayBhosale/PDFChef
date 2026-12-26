@@ -557,31 +557,25 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                     self.presentation.share(copyURL: copyURL, from: presenter) { result in
                         self.workQueue.async {
                             try? store.removePresentationCopy(at: copyURL)
-                            if case .failure = result {
-                                DispatchQueue.main.async {
-                                    let alert = UIAlertController(
-                                        title: localized("Couldn’t share PDF"),
-                                        message: localized("Please try again."),
-                                        preferredStyle: .alert
-                                    )
-                                    alert.addAction(UIAlertAction(title: localized("OK"), style: .default))
-                                    presenter.present(alert, animated: !UIAccessibility.isReduceMotionEnabled)
-                                }
-                            }
+                            if case .failure = result { Self.showShareFailure(on: presenter) }
                         }
                     }
                 }
             } catch {
-                DispatchQueue.main.async {
-                    let alert = UIAlertController(
-                        title: localized("Couldn’t share PDF"),
-                        message: localized("Please try again."),
-                        preferredStyle: .alert
-                    )
-                    alert.addAction(UIAlertAction(title: localized("OK"), style: .default))
-                    presenter.present(alert, animated: !UIAccessibility.isReduceMotionEnabled)
-                }
+                Self.showShareFailure(on: presenter)
             }
+        }
+    }
+
+    private static func showShareFailure(on presenter: UIViewController) {
+        DispatchQueue.main.async {
+            let alert = UIAlertController(
+                title: localized("Couldn’t share PDF"),
+                message: localized("Please try again."),
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: localized("OK"), style: .default))
+            presenter.present(alert, animated: !UIAccessibility.isReduceMotionEnabled)
         }
     }
 
@@ -664,14 +658,8 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 let store = try PdfChefDocumentStore.sharedResult.get()
                 try operation(store)
-            } catch is PluginInputError {
-                call.reject("Invalid argument.", "INVALID_ARGUMENT")
-            } catch let error as PdfChefDocumentStoreError {
-                let rejection = Self.rejection(for: error)
-                call.reject(rejection.message, rejection.code)
             } catch {
-                // Cocoa errors can embed sandbox or provider paths. Never bridge them to JavaScript.
-                Self.rejectIOFailure(call, error: error)
+                self.reject(call, error: error)
             }
         }
     }
@@ -696,8 +684,7 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func reject(_ call: CAPPluginCall, error: Error) {
-        if let input = error as? PluginInputError {
-            _ = input
+        if error is PluginInputError {
             call.reject("Invalid argument.", "INVALID_ARGUMENT")
         } else if let storeError = error as? PdfChefDocumentStoreError {
             let rejection = Self.rejection(for: storeError)
@@ -712,6 +699,7 @@ final class PdfChefDocumentsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Operation failed.", "PRESENTATION_FAILED")
             }
         } else {
+            // Cocoa errors can embed sandbox or provider paths. Never bridge them to JavaScript.
             Self.rejectIOFailure(call, error: error)
         }
     }

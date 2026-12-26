@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Capacitor } from '@capacitor/core';
 import {
   AndroidLegacyInspectorClient,
   type AndroidLegacyInspectorNativePlugin,
@@ -11,7 +10,6 @@ import {
   AndroidThemePersistence,
   AndroidSettingsClient,
   androidThemeModeFor,
-  isAndroidSettingsAvailable,
   resolveAndroidLegacyTheme,
   type AndroidLegacySettingsWriterNativePlugin,
 } from '../../services/platform/android/androidSettings.ts';
@@ -81,33 +79,12 @@ test('invalid request and result shapes do not cross the adapter boundary', asyn
   await assert.rejects(client.setThemeMode('dark' as never), /invalid Android theme mode/);
 });
 
-test('native errors retain identity and availability requires Android plus both native headers', async () => {
+test('native errors retain identity', async () => {
   const nativeError = Object.assign(new Error('LEGACY_THEME_WRITE_FAILED'), { code: 'LEGACY_THEME_WRITE_FAILED' });
   const client = new AndroidSettingsClient(inspectorStub(), writerStub({
     setThemeMode: async () => { throw nativeError; },
   }));
   await assert.rejects(client.setThemeMode('DARK'), error => error === nativeError);
-  assert.equal(isAndroidSettingsAvailable(), false);
-
-  const capacitor = Capacitor as unknown as {
-    getPlatform(): string;
-    isPluginAvailable(name: string): boolean;
-  };
-  const getPlatform = capacitor.getPlatform;
-  const isPluginAvailable = capacitor.isPluginAvailable;
-  try {
-    capacitor.getPlatform = () => 'android';
-    capacitor.isPluginAvailable = name => [
-      'AndroidLegacyInspector',
-      'AndroidLegacySettingsWriter',
-    ].includes(name);
-    assert.equal(isAndroidSettingsAvailable(), true);
-    capacitor.isPluginAvailable = name => name === 'AndroidLegacyInspector';
-    assert.equal(isAndroidSettingsAvailable(), false);
-  } finally {
-    capacitor.getPlatform = getPlatform;
-    capacitor.isPluginAvailable = isPluginAvailable;
-  }
 });
 
 test('T908: legacy theme resolution preserves health and maps DYNAMIC without rewriting it', async () => {

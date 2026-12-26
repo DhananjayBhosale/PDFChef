@@ -253,7 +253,7 @@ try {
       const file = new File([Uint8Array.from(atob(base64), char => char.charCodeAt(0))], 'contract.pdf', { type: 'application/pdf' });
       const created = [], revoked = [], progress = [];
       const originalCreate = URL.createObjectURL, originalRevoke = URL.revokeObjectURL;
-      const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+      const originalToBlob = HTMLCanvasElement.prototype.toBlob, originalBitmap = window.createImageBitmap;
       URL.createObjectURL = blob => { const url = originalCreate(blob); created.push(url); return url; };
       URL.revokeObjectURL = url => { revoked.push(url); originalRevoke(url); };
       let aborted = false, failed = false;
@@ -264,6 +264,8 @@ try {
         } catch (error) { aborted = error.name === 'AbortError'; }
         const abortCreated = [...created], abortRevoked = [...revoked];
         let encodedPages = 0;
+        // No picture for the workers, so the canvas writes each page itself and the second one fails.
+        window.createImageBitmap = async () => { throw new Error('no picture'); };
         HTMLCanvasElement.prototype.toBlob = function (...args) {
           if (++encodedPages === 2) throw new Error('controlled page failure');
           return originalToBlob.apply(this, args);
@@ -273,7 +275,7 @@ try {
         return { aborted, failed, progress, abortCreated, abortRevoked, failureCreated: created, failureRevoked: revoked };
       } finally {
         URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke;
-        HTMLCanvasElement.prototype.toBlob = originalToBlob;
+        HTMLCanvasElement.prototype.toBlob = originalToBlob; window.createImageBitmap = originalBitmap;
       }
     }, fixture.buffer.toString('base64'));
     assert.equal(outcome.aborted, true);

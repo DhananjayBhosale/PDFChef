@@ -1,4 +1,4 @@
-import { localizeError } from '../../services/i18n/errors.ts';
+import { editorOpenProblem, localizeError } from '../../services/i18n/errors.ts';
 import english from '../../services/i18n/en-US.ts';
 import { t, getLocale, formatNumber } from '../../services/i18n/core.ts';
 import { useI18n } from '../../services/i18n/react';
@@ -74,9 +74,9 @@ import {
   type StyledSegment,
 } from '../../services/pdfBlockEditPlanning';
 import {
+  FALLBACK_RESOLVED_FONT,
   checkGlyphCoverage,
   classifyFont,
-  describeCharacters,
   measureTextWidth,
   resetFontResolutionCaches,
   resolveFont,
@@ -104,7 +104,6 @@ import { deliverBlob } from '../../services/pdfShared';
 import { useToolScreen } from '../../hooks/useToolScreen';
 import { normalizeImageFileWithSize } from '../../services/imageBrowser';
 import { ArrowRight, ChevronLeft, ChevronRight, Circle, FolderOpen, ImagePlus, Minus, Move, Redo2, Save, Search, Shapes, Square, Trash2, Type, Undo2, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { StatusLine } from '../UI/Primitives';
 import { ToolLeaveGuard, ToolScreen } from '../Tool/ToolScreen';
 import { ToolTop, useRouteTool } from '../Tool/ToolTop';
@@ -124,7 +123,7 @@ import { useShellOwnChrome } from '../Layout/AppShell';
 import { PDF_TEXT_OVERFLOW_MESSAGE } from '../../services/pdfTextEditSafety';
 import { layoutTextBox, PdfFormFieldError, PdfTextBoxError, TEXT_BOX_PADDING_X, TEXT_BOX_PADDING_Y } from '../../services/pdfTextBoxLayout';
 import { pdfPageFromScrollBoundary, pdfPageFromSwipe } from '../../services/pdfZoomGesture';
-import { preflightPageRewrite, releaseNativePdfTextDocument } from '../../services/pdfNativeTextEditor';
+import { preflightPageRewrite } from '../../services/pdfNativeTextEditor';
 import { dismissOutputBanner } from '../../services/workspace';
 import { toolOutputName } from '../UI/format';
 import { pageCanvasContext } from '../../services/pageCanvas';
@@ -141,19 +140,8 @@ const MOVED_KEYS = { ArrowLeft: 'edit.moved.left', ArrowRight: 'edit.moved.right
  */
 let editAnnounce: ((words: string) => void) | null = null;
 
-const DISCARD_EDITS_MESSAGE = english["edit-pdf.discard.your.unsaved.edits.1575c6"];
 const trackingCache = new WeakMap<PdfTextBlock, Map<string, number>>();
 
-/**
- * Give a redraw face the character spacing the paragraph was set with, in ems.
- *
- * Designers track text tighter or looser than a font's own spacing, often by several percent of
- * an em, and a PDF records that only as where each run ends. Measured against the face's natural
- * advances it comes back out; without it a redrawn paragraph looks a size larger and wraps
- * differently. The lower quartile of the runs is used because justified lines are stretched by
- * word spacing, which is not tracking. A standard font standing in for the original is allowed
- * only a little, so it is never squeezed into another font's width.
- */
 /** How long one paragraph's background render may take before the editor stops waiting for it. */
 const PATCH_TIMEOUT_MS = 8000;
 
@@ -171,6 +159,16 @@ const withTextShape = (block: PdfTextBlock, fontKey: string, face: ParagraphFace
   };
 };
 
+/**
+ * Give a redraw face the character spacing the paragraph was set with, in ems.
+ *
+ * Designers track text tighter or looser than a font's own spacing, often by several percent of
+ * an em, and a PDF records that only as where each run ends. Measured against the face's natural
+ * advances it comes back out; without it a redrawn paragraph looks a size larger and wraps
+ * differently. The lower quartile of the runs is used because justified lines are stretched by
+ * word spacing, which is not tracking. A standard font standing in for the original is allowed
+ * only a little, so it is never squeezed into another font's width.
+ */
 const withTracking = (block: PdfTextBlock, fontKey: string, face: ParagraphFace): ParagraphFace => {
   const cacheKey = `${fontKey}|${face.embeddedFontId ?? `${face.family}:${face.bold}:${face.italic}`}`;
   let known = trackingCache.get(block);
@@ -278,8 +276,6 @@ const useCoarsePointer = () => {
 const MINIMUM_EDITING_FONT_PX = 16;
 /** Tapping a paragraph never leaves its text smaller than this on screen. */
 const LEGIBLE_EDITING_FONT_PX = 10;
-/** Comfortable target for a finger, in CSS pixels. Both platforms' guidance lands here. */
-const TOUCH_TARGET_PX = 44;
 /**
  * Touch region for a PDF's own form fields.
  *
@@ -328,8 +324,7 @@ const describeBlockedParagraphs = (
 /** A refusal the editor chose to make, rather than a fault: an answer, not an error. */
 const refusal = (message: string) => Object.assign(new Error(message), { name: 'PdfChefRefusal' });
 
-/** Used only when a run carries no font information at all, which real PDFs rarely do. */
-// Worked out once per page: every run on it is read to judge each font's text map.
+/** Worked out once per page: every run on it is read to judge each font's text map. */
 const damagedFontsByPage = new WeakMap<PageTextBlocks, Set<string>>();
 /**
  * True when this paragraph's Devanagari cannot be trusted. Devanagari is always redrawn, and a
@@ -356,16 +351,6 @@ const devanagariTextDamaged = (block: PdfTextBlock, pageText: PageTextBlocks | u
   }
   const fonts = damaged;
   return unproven.some((run) => fonts.has(run.fontKey));
-};
-
-const FALLBACK_RESOLVED_FONT = {
-  mode: 'substituted' as const,
-  cssFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-  cssWeight: '400',
-  cssStyle: 'normal',
-  klass: 'sans-serif' as const,
-  reason: null,
-  missingGlyphs: [] as string[],
 };
 
 /**
@@ -529,7 +514,7 @@ const PDFPage: React.FC<{
         renderTask = null;
         if (cancelled) return;
         try {
-          const pageText = cachedPageText ?? await getPageTextBlocks(pdfDoc, pageIndex, { readFonts: true });
+          const pageText = cachedPageText ?? await getPageTextBlocks(pdfDoc, pageIndex);
           if (cancelled) return;
           setTextBlocks(pageText.blocks);
           setBlockFonts(pageText.fonts);
@@ -982,7 +967,6 @@ const PDFFormFieldControl: React.FC<{
   );
 };
 
-// Re-implementing simplified ResizableElement
 const ResizableElement: React.FC<any> = ({ element, isSelected, onSelect, onUpdate, onDelete, onBeginChange, containerRef, displayScale, pageSize, pageUserUnit }) => {
   useI18n();
   const [editMode, setEditMode] = useState<'drag' | 'resize' | null>(null);
@@ -1388,7 +1372,6 @@ export const EditPDF: React.FC = () => {
   const undoStack = useRef<EditorSnapshot[]>([]);
   const redoStack = useRef<EditorSnapshot[]>([]);
   const inspectorTextChanged = useRef(false);
-  const replacingSourceIds = useRef(new Set<string>());
   const activeNativeFileRef = useRef<File | null>(null);
   
   // Editing needs more magnification than reading does. On a phone, body text at eleven points is
@@ -1403,7 +1386,6 @@ export const EditPDF: React.FC = () => {
     documentGeneration.current += 1;
     const activeFile = activeNativeFileRef.current;
     if (activeFile) {
-      void releaseNativePdfTextDocument(activeFile);
       releaseDocumentEmbeddedFonts(activeFile);
     }
   }, []);
@@ -1775,17 +1757,12 @@ export const EditPDF: React.FC = () => {
     };
   }, [activeBlockId, goToPage, insertMode, isImmersiveEditor, pageCount, selectedId, targetPageIndex, zoom]);
 
-  const handleFilesSelected = async (files: File[]) => {
-    if (files.length === 0) return;
-    const nextFile = files[0];
-    dismissOutputBanner();
-    const generation = ++documentGeneration.current;
-    replacingSourceIds.current.clear();
-    if (file?.file) {
-      void releaseNativePdfTextDocument(file.file);
-      releaseDocumentEmbeddedFonts(file.file);
-    }
+  /** Empties the editor: the document on the screen and everything that was learnt about it. */
+  const clearDocument = useCallback(() => {
+    if (file?.file) releaseDocumentEmbeddedFonts(file.file);
+    documentGeneration.current += 1;
     setPdfDoc(null);
+    setFile(null);
     replaceElements([]);
     replaceBlockEdits({});
     setActiveBlockId(null);
@@ -1801,6 +1778,7 @@ export const EditPDF: React.FC = () => {
     setFormFields([]);
     setFormValues({});
     setFontBlockedField(null);
+    setSavedSnapshot(serializeEditorState([], {}));
     setTargetPageIndex(0);
     // Each document opens fitted to the screen, not at the zoom the last one was left at.
     resetZoom();
@@ -1809,11 +1787,19 @@ export const EditPDF: React.FC = () => {
     undoStack.current = [];
     redoStack.current = [];
     setHistoryVersion((value) => value + 1);
-    setFile(null);
     setChangesForbidden(false);
     setUnsafeRewritePages(new Set());
     setUnsafeClearances(new Set());
     rewriteChecks.current = { file: null, pages: new Set(), clearances: new Set() };
+    setStatus({ isProcessing: false, progress: 0, message: '' });
+  }, [file, replaceBlockEdits, replaceElements, resetZoom]);
+
+  const handleFilesSelected = async (files: File[]) => {
+    if (files.length === 0) return;
+    const nextFile = files[0];
+    dismissOutputBanner();
+    clearDocument();
+    const generation = documentGeneration.current;
     setStatus({ isProcessing: true, progress: 10, message: t("edit-pdf.opening.this.pdf.locally.dec628") });
     let doc: any = null;
     try {
@@ -1873,18 +1859,16 @@ export const EditPDF: React.FC = () => {
       if (generation !== documentGeneration.current) return;
       setPdfDoc(null);
       const reason = error instanceof Error ? error.message : '';
-      const name = (error as { name?: string })?.name ?? '';
-      const encrypted = name === 'PasswordException' || /password|encrypt/i.test(reason);
-      const damaged = name === 'InvalidPDFException' || /invalid pdf|structure|corrupt/i.test(reason);
+      const problem = editorOpenProblem(error);
       setStatus({
         isProcessing: false,
         progress: 0,
         message: '',
         // The library's own wording is a diagnostic, not an instruction. Say what the reader can
         // do about it, and name the tool that does it.
-        error: encrypted
+        error: problem === 'locked'
           ? t("edit-pdf.this.pdf.is.password.protected.so.its.61949e")
-          : damaged
+          : problem === 'damaged'
             ? t("edit-pdf.this.file.could.not.be.read.as.bba069")
             : reason || t("edit-pdf.unable.to.open.this.pdf.9c2826"),
       });
@@ -2209,11 +2193,9 @@ export const EditPDF: React.FC = () => {
       patchColor: existing?.patchColor ?? colors?.paper ?? '#ffffff',
       patchFlat: existing?.patchFlat ?? colors?.flat ?? false,
       sampledColors: existing?.sampledColors ?? Boolean(colors),
-      reflowing: existing?.reflowing ?? false,
     };
     replaceBlockEdits({ ...blockEditsRef.current, [blockId]: next });
-
-  }, [replaceBlockEdits, requestBlockPatch]);
+  }, [replaceBlockEdits]);
 
   /** The paragraph's text as styled segments: what it was edited to, or what the PDF drew. */
   const blockSegments = useCallback((block: PdfTextBlock, edit: BlockEditState | undefined) => (
@@ -2394,7 +2376,6 @@ export const EditPDF: React.FC = () => {
           patchColor: colors?.paper ?? '#ffffff',
           patchFlat: colors?.flat ?? false,
           sampledColors: Boolean(colors),
-          reflowing: false,
         }),
         blockId: block.id,
         pageIndex: block.pageIndex,
@@ -2406,7 +2387,7 @@ export const EditPDF: React.FC = () => {
         existing?.softBreaks ?? softLineBreaks(before, block));
     });
     replaceBlockEdits(next);
-  }, [replaceBlockEdits, requestBlockPatch]);
+  }, [replaceBlockEdits]);
 
   const replaceCurrentMatch = useCallback(() => {
     const target = findMatches[findIndex];
@@ -2489,7 +2470,6 @@ export const EditPDF: React.FC = () => {
       patchColor: colors?.paper ?? '#ffffff',
       patchFlat: colors?.flat ?? false,
       sampledColors: Boolean(colors),
-      reflowing: false,
     };
     // A colour picked for the paragraph applies to all of it, including words that had their own.
     // Picking a one-colour paragraph's own ink again is no change at all.
@@ -2504,7 +2484,7 @@ export const EditPDF: React.FC = () => {
     if (merged.text === block.text && !hasParagraphRestyle(merged, colors?.ink)
       && styledTextEqual(merged.segments ?? original, original, block.fontSize)) delete next[blockId];
     replaceBlockEdits(next);
-  }, [replaceBlockEdits, requestBlockPatch]);
+  }, [replaceBlockEdits]);
 
   const addImage = async (selectedFile: File | undefined) => {
     if (!selectedFile) return;
@@ -2601,47 +2581,16 @@ export const EditPDF: React.FC = () => {
   useLeaveGuarded(hasUnsavedEdits, askToDiscard);
   const discardSheet = <>{leaveSheet}{signatureSheet}</>;
 
-  const discardAndClose = useCallback(() => {
-    if (file?.file) {
-      void releaseNativePdfTextDocument(file.file);
-      releaseDocumentEmbeddedFonts(file.file);
-    }
-    documentGeneration.current += 1;
-    replacingSourceIds.current.clear();
-    setPdfDoc(null);
-    setFile(null);
-    replaceElements([]);
-    replaceBlockEdits({});
-    setActiveBlockId(null);
-    pageTextRef.current = new Map();
-    blockIndexRef.current = new Map();
-    blockColorsRef.current = {};
-    setPagesWithoutText([]);
-    setFormFields([]);
-    setFormValues({});
-    setSavedSnapshot(serializeEditorState([], {}));
-    setSelectedId(null);
-    setTargetPageIndex(0);
-    // Each document opens fitted to the screen, not at the zoom the last one was left at.
-    resetZoom();
-    pdfZoomViewportRef.current?.scrollTo({ top: 0, left: 0 });
-    setInsertMode(null);
-    undoStack.current = [];
-    redoStack.current = [];
-    setHistoryVersion((value) => value + 1);
-    setStatus({ isProcessing: false, progress: 0, message: '' });
-  }, [file, replaceBlockEdits, replaceElements, resetZoom]);
-
   const closeEditor = useCallback(() => {
-    if (hasUnsavedEdits) askToDiscard(discardAndClose);
-    else discardAndClose();
-  }, [askToDiscard, discardAndClose, hasUnsavedEdits]);
+    if (hasUnsavedEdits) askToDiscard(clearDocument);
+    else clearDocument();
+  }, [askToDiscard, clearDocument, hasUnsavedEdits]);
 
   // A PDF dropped on the open editor replaces its document, after the same question closing asks
   // (research r3, desktop-01).
   useFileDrop({ accept: file ? '.pdf,application/pdf' : '', onFiles: (files) => {
     if (status.isProcessing) return;
-    const open = () => { discardAndClose(); void handleFilesSelected(files.slice(0, 1)); };
+    const open = () => { clearDocument(); void handleFilesSelected(files.slice(0, 1)); };
     if (hasUnsavedEdits) askToDiscard(open);
     else open();
   } });
@@ -2718,11 +2667,6 @@ export const EditPDF: React.FC = () => {
   }, [activeBlockId, cancelFlow, closeEditor, findOpen, insertMode, isImmersiveEditor, selectedId]);
 
   /**
-   * Work out, for each edited paragraph, whether the PDF's own text objects can express the change
-   * or whether the paragraph has to be redrawn. Kept in one memo so the toolbar can tell the user
-   * which of the two will happen before they ever press Save.
-   */
-  /**
    * Planning a paragraph measures every word of it, so doing that on each keystroke makes long
    * paragraphs type slowly on a phone. The answer only feeds the sentence under the toolbar and
    * the save, so it settles a moment after the reader stops rather than chasing every character.
@@ -2770,6 +2714,11 @@ export const EditPDF: React.FC = () => {
     return () => { active = false; };
   }, [blocksVersion, blockEdits, elements, file?.file]);
 
+  /**
+   * Work out, for each edited paragraph, whether the PDF's own text objects can express the change
+   * or whether the paragraph has to be redrawn. Kept in one memo so the toolbar can tell the user
+   * which of the two will happen before they ever press Save.
+   */
   const buildParagraphPlans = useCallback((edits: Record<string, BlockEditState>) => {
     return (Object.values(edits) as BlockEditState[]).map((edit) => {
       const block = blockIndexRef.current.get(edit.blockId);
@@ -2828,20 +2777,20 @@ export const EditPDF: React.FC = () => {
         : block.lines.some(line => line.runs.some(run => run.overprinted))
         ? { mode: 'blocked', reason: t("pdf-paragraph-inspector.this.paragraph.cannot.be.changed.add.a.76c083") }
         : block.hiddenText
-        ? { mode: 'blocked', reason: t("edit-pdf.hidden.scan.text") }
+        ? { mode: 'blocked', reason: 'The invisible text of a scan cannot be changed.' }
         : hasUnshapedIndicScript(block.text) || hasUnshapedIndicScript(edit.text)
         ? { mode: 'blocked', reason: 'This script cannot be shaped here, so its letters would be drawn unjoined.' }
         : devanagari
         ? rotated
-          ? { mode: 'blocked', reason: t("edit-pdf.rotated.or.skewed.text.cannot.be.redrawn.14e7bb") }
+          ? { mode: 'blocked', reason: 'Rotated or skewed text cannot be redrawn.' }
           : devanagariTextDamaged(block, pageText)
           ? { mode: 'blocked', reason: 'The PDF maps this Devanagari text to the wrong letters, so a redraw would misspell it.' }
           : { mode: 'reflow', reason: 'Devanagari text needs shaped font export' }
         : restyled
         // Restyling changes every glyph on the line, which no in-place text rewrite can express.
         ? rotated
-          ? { mode: 'blocked', reason: t("edit-pdf.rotated.or.skewed.text.cannot.be.restyled.258b98") }
-          : { mode: 'reflow', reason: t("edit-pdf.the.paragraph.s.typeface.size.or.colour.35605c") }
+          ? { mode: 'blocked', reason: 'Rotated or skewed text cannot be restyled.' }
+          : { mode: 'reflow', reason: 'The typeface, size or color of the paragraph was changed.' }
         : planBlockEdit(block, edit.text, {
           segments: edit.segments,
           inks: blockColorsRef.current[block.id]?.glyphs,
@@ -2875,7 +2824,7 @@ export const EditPDF: React.FC = () => {
         && (edit.destination || block.lines.some(line => line.runs.some(run => run.verifiedRedraw))
           || directEditUnsafe(block.text) || directEditUnsafe(edit.text) || unsafeRewritePages.has(block.pageIndex))
         ? rotated
-          ? { mode: 'blocked', reason: t("edit-pdf.rotated.or.skewed.text.cannot.be.redrawn.14e7bb") }
+          ? { mode: 'blocked', reason: 'Rotated or skewed text cannot be redrawn.' }
           : { mode: 'reflow', reason: 'This text cannot be rewritten in place here, so it is redrawn.' }
         : proposed;
       const original = new Set(block.text);
@@ -2907,17 +2856,12 @@ export const EditPDF: React.FC = () => {
           ? [] : unencodableCharacters(segment.text, FALLBACK_RESOLVED_FONT)))
         : unencodableCharacters(introduced, font ?? FALLBACK_RESOLVED_FONT, descriptor);
       if (unencodable.length > 0) {
-        // A character the reader typed is their choice to change. One that was already in the
-        // paragraph means only the document's own font can draw it, and a redraw cannot.
-        const typed = unencodable.filter((character) => !original.has(character));
         return {
           edit,
           block,
           plan: {
             mode: 'blocked' as const,
-            reason: typed.length > 0
-              ? t("edit-pdf.no.font.available.here.can.draw.324959", { v0: describeCharacters(typed) })
-              : t("edit-pdf.this.paragraph.contains.which.only.the.pdf.6a8392", { v0: describeCharacters(unencodable) }),
+            reason: 'No font here can draw every character of this paragraph.',
           },
           font,
           descriptor,
@@ -3243,12 +3187,10 @@ export const EditPDF: React.FC = () => {
    */
   const patchQueueRef = useRef<PdfTextBlock[]>([]);
   const patchDrainingRef = useRef(false);
-  const [pendingPatches, setPendingPatches] = useState(0);
 
   const enqueueBlockPatch = useCallback((block: PdfTextBlock) => {
     if (patchQueueRef.current.some((queued) => queued.id === block.id)) return;
     patchQueueRef.current.push(block);
-    setPendingPatches(patchQueueRef.current.length);
     if (patchDrainingRef.current) return;
     patchDrainingRef.current = true;
 
@@ -3260,7 +3202,6 @@ export const EditPDF: React.FC = () => {
 
     const drain = () => {
       const next = patchQueueRef.current.shift();
-      setPendingPatches(patchQueueRef.current.length);
       if (!next) {
         patchDrainingRef.current = false;
         return;
@@ -3772,8 +3713,7 @@ export const EditPDF: React.FC = () => {
       if (savablePlans.length === 0 && blockedPlans.length > 0 && !otherChanges) {
         throw refusal(describeBlockedParagraphs(blockedPlans));
       }
-      // A direct rewrite does not use preview pixels. If it later needs a background fallback,
-      // that path explicitly awaits requestBlockPatch; pending previews need not delay Save.
+      // A direct rewrite does not use preview pixels, so only a redraw waits for them.
       if (savablePlans.some((entry) => entry.plan.mode === 'reflow')) {
         if (patchQueueRef.current.length > 0 || patchDrainingRef.current) {
           setStatus({ isProcessing: true, progress: 15, message: t("edit-pdf.getting.the.page.ready.3d8730") });
@@ -3846,8 +3786,8 @@ export const EditPDF: React.FC = () => {
           const rotated = Math.abs(entry.block.angle) > 0.02;
           if (characters.length === 0 && !rotated) return;
           keepUnsaved([entry], rotated
-            ? t("edit-pdf.rotated.or.skewed.text.cannot.be.redrawn.14e7bb")
-            : t("edit-pdf.it.contains.which.only.this.pdf.s.a5b6c7", { v0: describeCharacters(characters) }));
+            ? 'Rotated or skewed text cannot be redrawn.'
+            : 'Only the font of the PDF can draw every character of this paragraph.');
         });
         if (redrawable.size === 0 && !otherChanges) {
           throw refusal(describeBlockedParagraphs(blockedPlans));
@@ -4127,6 +4067,39 @@ export const EditPDF: React.FC = () => {
     setSelectedId(null);
   };
 
+  // The page itself, the same in both layouts.
+  const pageView = (
+    <PDFPage
+      key={`${targetPageIndex}-${groupingVersion}`}
+      pageIndex={targetPageIndex}
+      pageCount={pageCount}
+      pdfDoc={pdfDoc}
+      elements={elements.filter((element) => element.pageIndex === targetPageIndex)}
+      formFields={formFields.filter((field) => field.pageIndex === targetPageIndex)}
+      formValues={formValues}
+      selectedId={selectedId}
+      onSelect={selectElement}
+      onUpdate={updateElement}
+      onBeginElementChange={rememberSnapshot}
+      onDelete={deleteElement}
+      onFormValueChange={updateFormValue}
+      fontBlockedField={fontBlockedField}
+      onPagePress={handlePagePress}
+      blockEdits={blockEdits}
+      blockPreviews={blockPreviews}
+      activeBlockId={activeBlockId}
+      coarsePointer={coarsePointer}
+      cachedText={readCachedPageText}
+      onBlocksReady={handleBlocksReady}
+      onActivateBlock={handlePageActivate}
+      onBlockChange={handleBlockChange}
+      onBeginBlockChange={handleBeginBlockChange}
+      insertMode={insertMode}
+      placementLabel={placementLabel}
+      zoom={zoom}
+    />
+  );
+
   if (isImmersiveEditor) {
     const selectedInspector = selectedElement ? (
       <PdfElementDock
@@ -4241,35 +4214,7 @@ export const EditPDF: React.FC = () => {
               data-pdf-zoom={zoom.toFixed(3)}
               className={`chef-pdf-zoom-viewport min-h-0 flex-1 overflow-x-auto overflow-y-auto p-2 sm:p-8 ${insertMode ? 'cursor-crosshair' : ''}`}
             >
-              <PDFPage
-                key={`${targetPageIndex}-${groupingVersion}`}
-                pageIndex={targetPageIndex}
-                pageCount={pageCount}
-                pdfDoc={pdfDoc}
-                elements={elements.filter((element) => element.pageIndex === targetPageIndex)}
-                formFields={formFields.filter((field) => field.pageIndex === targetPageIndex)}
-                formValues={formValues}
-                selectedId={selectedId}
-                onSelect={selectElement}
-                onUpdate={updateElement}
-                onBeginElementChange={rememberSnapshot}
-                onDelete={deleteElement}
-                onFormValueChange={updateFormValue}
-                fontBlockedField={fontBlockedField}
-                onPagePress={handlePagePress}
-                blockEdits={blockEdits}
-                blockPreviews={blockPreviews}
-                activeBlockId={activeBlockId}
-                coarsePointer={coarsePointer}
-                cachedText={readCachedPageText}
-                onBlocksReady={handleBlocksReady}
-                onActivateBlock={handlePageActivate}
-                onBlockChange={handleBlockChange}
-                onBeginBlockChange={handleBeginBlockChange}
-                insertMode={insertMode}
-                placementLabel={placementLabel}
-                zoom={zoom}
-              />
+              {pageView}
             </div>
           </div>
         </div>
@@ -4432,29 +4377,7 @@ export const EditPDF: React.FC = () => {
                   data-pdf-zoom={zoom.toFixed(3)}
                   className="chef-pdf-zoom-viewport h-[70dvh] min-h-96 max-h-[48rem] overflow-x-auto overflow-y-auto p-2 sm:p-8"
                 >
-                      <PDFPage
-                          key={`${targetPageIndex}-${groupingVersion}`} pageIndex={targetPageIndex} pageCount={pageCount} pdfDoc={pdfDoc}
-                          elements={elements.filter(e => e.pageIndex === targetPageIndex)}
-                          formFields={formFields.filter((field) => field.pageIndex === targetPageIndex)}
-                          formValues={formValues}
-                          selectedId={selectedId} onSelect={selectElement}
-                          onUpdate={updateElement} onBeginElementChange={rememberSnapshot} onDelete={deleteElement}
-                          onFormValueChange={updateFormValue}
-                          fontBlockedField={fontBlockedField}
-                          onPagePress={handlePagePress}
-                          blockEdits={blockEdits}
-                          blockPreviews={blockPreviews}
-                          activeBlockId={activeBlockId}
-                          coarsePointer={coarsePointer}
-                          cachedText={readCachedPageText}
-                          onBlocksReady={handleBlocksReady}
-                          onActivateBlock={handlePageActivate}
-                          onBlockChange={handleBlockChange}
-                          onBeginBlockChange={handleBeginBlockChange}
-                          insertMode={insertMode}
-                          placementLabel={placementLabel}
-                          zoom={zoom}
-                      />
+                  {pageView}
                 </div>
              </div>
           )}

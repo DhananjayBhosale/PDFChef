@@ -46,7 +46,7 @@ adb shell am start -W -n com.dhananjaytech.pdfchef.debug/com.dhananjaytech.zenpd
 2. `npm run android:sync`, then `npm run native:verify` and `npm run android:verify-apk -- <apk>`.
 3. `for f in plugin-catalogue app-metadata storage-stats webview-security; do node scripts/verify-android-$f.mjs; done`
    (all pass 2026-11-11). Adding a native plugin: add it to the lists in verify-android-plugin-catalogue, -webview-security,
-   -host-skeleton and -legacy-inspector, and in AndroidPluginCatalogueContractTest and AndroidDocumentScannerPluginContractTest
+   -host-skeleton and -legacy-inspector, and in AndroidPluginCatalogueContractTest
    (ten plugins since AndroidHaptics, 24 Dec 2026).
 4. `verify-android-release-security`, `-release-minification`, `-minified-qa` read from `android/app/build/outputs/…`:
    build those without the init script, or they won't find the files.
